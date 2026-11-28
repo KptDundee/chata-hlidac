@@ -33,3 +33,12 @@ Našel jsem 7 věcí – pro tebe: 2.
 5. 🔧 Oprava v hlídači: **Protichůdné rady** – v 15:42–15:54 hlídač radil „přepni na solár“ při 43–45 #, tedy pod denní hranicí 50 #. Teď stojí „Přepnutí River: nic“ vedle „před spaním na ŽLUT“ (trvá z 26. 11., bod 1).
 6. ℹ Jen info: **Malá River** skončila na 54 %: prvních ~55 min nebrala a nabíjení skončilo, když byly velké plné.
 7. ℹ Jen info: Všech 162 běhů skončilo úspěšně, bez tracebacku. 9 zrušených běhů je jen fronta. **Počasí** selhalo v 24 bězích (SSL timeout). Body 2 a 4 z 26. 11. zatím nejsou opravené.
+
+=== 2026-11-28 19:39 ===
+Našel jsem 6 věcí – pro tebe: 2.
+1. 🔴 Udělej ty: **Dnes před spaním (do 23:00) přepni na ŽLUT** – hlídač nic neradí, protože počítá, že ČERV vydrží do 11:48. Jenže ČERV ubývá ~8 %/h (100 % v 17:35 → 84 % v 19:39), takže podle mě (domněnka) dojde kolem 6:00 a pod 15 % spadne asi ve 4:30, kdy tě vzbudí poplach. Postup: zapni ŽLUT (100 %), přepoj na ni přívod chaty a ČERV vypni.
+2. 🔴 Udělej ty: **Benzín** – podle hlídače je v kanystrech 0 l a v nádrži ~3,6 l, to stačí asi na 3 nabíjení. Dokup benzín do 1. 12. Kdyby v kanystrech ještě byl, zadej ho v Palivu.
+3. 🔧 Oprava v hlídači: **Výdrž River je nadsazená** (trvá z 27. 11., bod 3) – ve 23:10 vycházelo, že ŽLUT vydrží do 15:11, ale v 11:43 měla jen 15 % (~6,8 %/h). Dnes večer se to opakuje u ČERV. Návrh: při rychlejším změřeném úbytku % počítat z něj. Vliv: plán, rada před spaním, nabíjení, hodinky.
+4. 🔧 Oprava v hlídači: **Falešný 🚨 „bez spojení s EcoFlow“** – při startu z webu v 16:24 se 2 min počítaly už od povelu, ne od naběhnutí motoru. Poplach tak přišel 2× (souběžné běhy) a River se připojily do minuty. Stejně předčasně, bez dat z River, přišlo „Zapínám zásuvku 7“. Návrh: počítat od běžícího motoru a poslat jen 1×. Vliv: skutečný výpadek se ohlásí o ~1 min později.
+5. ℹ Jen info: Hláška „jen ~200 W“ v 16:29 přišla ještě před opravou 6.137. **Zásuvka (1)** neodpovídala 13:38–14:28, pak se chytila sama.
+6. ℹ Jen info: Všech 180 běhů skončilo úspěšně, bez tracebacku. 15 zrušených je jen fronta. **Počasí** selhalo 17× (SSL timeout, 3× HTTP 429), drží se poslední předpověď.
