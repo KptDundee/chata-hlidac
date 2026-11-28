@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.147 – 28. 11. 2026
+- Obrázek chaty: čísla pokoje a ložnice vlevo od teploměru (mimo chatu), venkovní teplota pod kanystrem, pod solární baterií její teplota (teploměr „Baterie“, jinak z regulátoru).
+
 ## 6.146 – 28. 11. 2026
 - Obrázek chaty: komín jako hranol (přední stěna, bok, víčko) a zadní svah střechy (vidět jeho okraj nad štítem).
 - Hlídač vypisuje do záznamu běhu „Chladnutí: pokoj … venku … za hodinu … k …“ – ověření, proč se (ne)kouří.
