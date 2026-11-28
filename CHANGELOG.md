@@ -3,6 +3,11 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.148 – 28. 11. 2026
+- Obrázek chaty: teploměry pokoje a ložnice vlevo vedle štítu, úplně mimo chatu; teploty jako „20,6°“.
+- Klepnutí na věc v obrázku otevře její podrobnosti: River → EcoFlow (vybraná ta River), solární baterie a její teplota → Solární baterie, panely → Počasí a výroba, generátor / dřevník / kanystr → Generátor, teploměr → Teploty (sjede na graf toho teploměru), komín → Teploty (pokoj). Okna, dveře a pásek terasy dál rozsvěcí; jinam = podrobnosti obrázku.
+- ⤢ vpravo nahoře (obrázek chaty i V chatě): obrázek přes celou obrazovku, na Androidu se zkusí otočit na šířku (jinak nápověda „otoč telefon“); klepání funguje i tam; zavře ✕ nebo Zpět.
+
 ## 6.147 – 28. 11. 2026
 - Obrázek chaty: čísla pokoje a ložnice vlevo od teploměru (mimo chatu), venkovní teplota pod kanystrem, pod solární baterií její teplota (teploměr „Baterie“, jinak z regulátoru).
 

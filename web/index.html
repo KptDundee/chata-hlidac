@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.147", FLIP_VER = "1.9.25";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.148", FLIP_VER = "1.9.25";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -243,7 +243,7 @@ details.sec>.in{margin-top:8px}
 @keyframes blink{to{visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.ht .bang{animation:none}}
 /* 6.106: živá chata */
-.sc .lray{animation:lray 2.6s ease-in-out infinite}@keyframes lray{50%{opacity:.35}}.sc .scfl{animation:scfl 1.5s linear infinite}@keyframes scfl{to{stroke-dashoffset:-30}}
+@media (orientation:landscape){#scfull .scrot{display:none}}.sc .lray{animation:lray 2.6s ease-in-out infinite}@keyframes lray{50%{opacity:.35}}.sc .scfl{animation:scfl 1.5s linear infinite}@keyframes scfl{to{stroke-dashoffset:-30}}
 .sc .sctw{animation:sctw 3s ease-in-out infinite}@keyframes sctw{50%{opacity:.25}}
 .sc .sccl{animation:sccl 60s ease-in-out infinite alternate}@keyframes sccl{from{transform:translateX(-30px)}to{transform:translateX(40px)}}
 .sc .scsn{animation:scsn 5s linear infinite}@keyframes scsn{to{transform:translate(12px,280px)}}
@@ -593,6 +593,40 @@ function ltPopUpd(){
   el.style.top = (LT_POP.y - h - 14 > 8 ? LT_POP.y - h - 14 : LT_POP.y + 18) + "px";
   if(sn && x && x.on === sn.on && !pd){ clearTimeout(LT_POP.tm); LT_POP.tm = setTimeout(ltPopClose, 2500); }
 }
+/* 6.148 (Petr): klepnutí na věc v obrázku → její podrobnosti; ⤢ = obrázek přes celou obrázovku (i na šířku) */
+let SCF = null, SCF_PEND = null;
+function scOpen(k){
+  if(SCF){ SCF_PEND = k; if(scfClose()) return; SCF_PEND = null; }   // podrobnosti až po návratu v historii (jinak by je Zpět hned zavřel)
+  const [a, b] = String(k).split(/:(.*)/s);
+  if(a === "river"){ RVSEL = b; try{ renderHome(DATA); }catch(_){} openDet("river"); return; }
+  if(a === "temps"){ try{ localStorage.setItem("tt_tab", "data"); }catch(_){} openDet("temps");
+    if(b){ const el = $("dt_" + String(b).replace(/[^a-z0-9]/gi, "_")); const c = el && (el.closest(".card") || el); if(c) setTimeout(()=>c.scrollIntoView({block:"start", behavior:"smooth"}), 60); }
+    return; }
+  openDet(a);
+}
+function scfSvg(){ if(!SCF || !DATA) return ""; const h = homeData(DATA);
+  try{ return SCF.k === "inside" ? insideSvg(insideData(DATA, h)) : sceneSvg(sceneState(DATA, h)); }catch(e){ console.log("scf", e); return ""; } }
+function scfOpen(k){
+  SCF = {k};
+  let el = $("scfull"); if(!el){ el = document.createElement("div"); el.id = "scfull"; document.body.appendChild(el); }
+  el.style.cssText = "position:fixed;inset:0;z-index:2500;background:#000;display:flex;align-items:center;justify-content:center";
+  el.innerHTML = `<div id="scfull_in" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center"></div><button type="button" data-scclose aria-label="Zavřít" style="position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:40px;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:22px">✕</button><div class="scrot" style="position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#bbb;font-size:14px">↻ otoč telefon na šířku – bude větší</div>`;
+  scfUpd(); document.body.style.overflow = "hidden";
+  try{ history.pushState({scf:1}, ""); }catch(_){}
+  try{ const r = el.requestFullscreen ? el.requestFullscreen() : null; if(r && r.then) r.then(()=>{ try{ screen.orientation.lock("landscape").catch(()=>{}); }catch(_){} }).catch(()=>{}); }catch(_){}
+}
+function scfUpd(){ const b = $("scfull_in"); if(!b || !SCF) return; b.innerHTML = scfSvg(); const v = b.querySelector("svg"); if(v){ v.style.width = "100%"; v.style.height = "100%"; v.style.maxHeight = "100vh"; v.style.borderRadius = "0"; } }
+function scfClose(fromPop){
+  if(!SCF) return; SCF = null; const el = $("scfull"); if(el){ el.style.display = "none"; el.innerHTML = ""; } document.body.style.overflow = "";
+  try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(_){} try{ screen.orientation.unlock(); }catch(_){}
+  if(!fromPop){ try{ if(history.state && history.state.scf){ history.back(); return true; } }catch(_){} }
+  return false;
+}
+window.addEventListener("popstate", () => { if(SCF) scfClose(true); else if(SCF_PEND){ const k = SCF_PEND; SCF_PEND = null; setTimeout(()=>scOpen(k), 0); } });
+document.addEventListener("click", e => {
+  const fb = e.target.closest("[data-scfull]"); if(fb){ e.stopPropagation(); e.preventDefault(); scfOpen(fb.dataset.scfull); return; }
+  if(e.target.closest("[data-scclose]")){ e.stopPropagation(); e.preventDefault(); scfClose(); return; }
+  const z = e.target.closest("[data-sc]"); if(z){ e.stopPropagation(); e.preventDefault(); if(LT_POP) ltPopClose(); scOpen(z.dataset.sc); return; } }, true);
 document.addEventListener("click", e => { const t = e.target.closest("[data-lt]");
   if(t){ e.stopPropagation(); e.preventDefault(); ltPopOpen(t.dataset.lt, e); return; }
   if(LT_POP && !e.target.closest("#ltpop")) ltPopClose(); }, true);
@@ -2285,7 +2319,7 @@ function sceneState(d, h){
   return {now, day, dusk, sf, snow, rain, cloud, overcast, cc, hourly: !!hw, code, txt:wf.txt||"", pv, stale:RS.stale, pct: d.hq ? d.hq.pct : null, rvOn:h.rvOn, cs:h.cs,
     lit, R, pn: d.wxo && d.wxo.pan ? d.wxo.pan.n : null, fuel: (((d.ef_gens||[]).find(g=>g.gd)||{}).gd||{}).fuel ?? (()=>{   // 6.116: vypnutý generátor nic nehlásí → poslední známý stav nádrže
       if(d.gen_tank && d.gen_tank.pct!=null) return d.gen_tank.pct;
-      const r = (d.fuel_runs||[]).filter(r=>r.tk && r.tk[1]!=null).sort((a,b)=>(a.t0||0)-(b.t0||0)).pop(); return r ? r.tk[1] : null; })(), gen:!!GP, genW: GP ? (GP.gw ?? GP.tot_in) : null, flows, smoke, tBat: tBat && tBat.t!=null ? tBat.t : ((d.last||{}).bat_t ?? null), tLoz: tLoz && tLoz.t!=null ? tLoz.t : null, lpk: ((d.fuel||{}).benzin||{}).lpk ?? null, tOut: tOut && tOut.t!=null ? tOut.t : null, tIn: tIn && tIn.t!=null ? tIn.t : null};
+      const r = (d.fuel_runs||[]).filter(r=>r.tk && r.tk[1]!=null).sort((a,b)=>(a.t0||0)-(b.t0||0)).pop(); return r ? r.tk[1] : null; })(), gen:!!GP, genW: GP ? (GP.gw ?? GP.tot_in) : null, flows, smoke, tInN: tIn ? tIn.n : null, tLozN: tLoz ? tLoz.n : null, tOutN: tOut ? tOut.n : null, tBat: tBat && tBat.t!=null ? tBat.t : ((d.last||{}).bat_t ?? null), tLoz: tLoz && tLoz.t!=null ? tLoz.t : null, lpk: ((d.fuel||{}).benzin||{}).lpk ?? null, tOut: tOut && tOut.t!=null ? tOut.t : null, tIn: tIn && tIn.t!=null ? tIn.t : null};
 }
 const norm0 = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 let SC_UID = 0;
@@ -2500,13 +2534,24 @@ function sceneSvg(s){
                   : `<line x1="${x}" y1="-10" x2="${+x-2}" y2="-2" stroke="${D ? "#5d7fa3" : "#8aa4c8"}" stroke-width="1.2" class="scrn" style="animation-delay:-${dl}s;animation-duration:${du}s"/>`; } }
   // 6.143 (Petr: „ať je to názorné“): teploměry tam, kde měří – venku pod kanystrem u generátoru, pokoj na štítové
   // stěně pod oknem ložnice (vedle okna kuchyně), ložnice na střeše vedle okna
-  const thm = (q, t, left) => { if(t==null) return ""; const x = q[0], y = q[1];
-    return `<g><rect x="${(x-2).toFixed(1)}" y="${(y-12).toFixed(1)}" width="4" height="11" rx="2" fill="#fff" stroke="#000" stroke-opacity=".55" stroke-width=".8"/><circle cx="${x.toFixed(1)}" cy="${(y+1).toFixed(1)}" r="3.4" fill="#e53935" stroke="#fff" stroke-width="1"/><rect x="${(x-0.9).toFixed(1)}" y="${(y-7).toFixed(1)}" width="1.8" height="7" fill="#e53935"/>
-      <text x="${(left ? x-6 : x+6).toFixed(1)}" y="${(y+1).toFixed(1)}" text-anchor="${left ? "end" : "start"}" font-size="11" font-weight="800" fill="#fff" style="paint-order:stroke" stroke="#000" stroke-width="3">${nf(t,1)} °C</text></g>`; };
+  const thm = (q, t, left, key) => { if(t==null) return ""; const x = q[0], y = q[1];
+    return `<g${key ? ` data-sc="${escH(key)}" style="cursor:pointer"` : ""}>${key ? `<rect x="${(left ? x-52 : x-8).toFixed(1)}" y="${(y-15).toFixed(1)}" width="60" height="22" fill="transparent"/>` : ""}<rect x="${(x-2).toFixed(1)}" y="${(y-12).toFixed(1)}" width="4" height="11" rx="2" fill="#fff" stroke="#000" stroke-opacity=".55" stroke-width=".8"/><circle cx="${x.toFixed(1)}" cy="${(y+1).toFixed(1)}" r="3.4" fill="#e53935" stroke="#fff" stroke-width="1"/><rect x="${(x-0.9).toFixed(1)}" y="${(y-7).toFixed(1)}" width="1.8" height="7" fill="#e53935"/>
+      <text x="${(left ? x-6 : x+6).toFixed(1)}" y="${(y+1).toFixed(1)}" text-anchor="${left ? "end" : "start"}" font-size="11" font-weight="800" fill="#fff" style="paint-order:stroke" stroke="#000" stroke-width="3">${nf(t,1)}°</text></g>`; };
   // 6.147 (Petr): čísla pokoje a ložnice vlevo od teploměru (mimo chatu), venku pod kanystrem, baterie pod solární baterií
-  { const kp = S(GX1+5, 0, GZ0-2); o += thm([Math.min(W-10, kp[0]+22), kp[1]+31], s.tOut, true); }
-  o += thm(S(0, 30, 56), s.tIn, true) + thm(rs(3, .74), s.tLoz, true);
-  o += thm([BX + (BW+4)/2 - 18, RY+BH+14], s.tBat);
+  // 6.148 (Petr: „pokoj a ložnice jsou pořád v chatě – víc vlevo“): teploměry vlevo vedle štítu, úplně mimo chatu
+  { const kp = S(GX1+5, 0, GZ0-2); o += thm([Math.min(W-10, kp[0]+22), kp[1]+31], s.tOut, true, s.tOutN ? "temps:"+s.tOutN : "temps"); }
+  { const ey = S(0, 30, DP)[1], ex = S(0, 30, DP)[0] - 8, ly = rs(0, .78)[1], lx = Math.max(52, Math.min(S(-6, HW-1, DP+6)[0], rs(-6, .78)[0]) + 12);
+    o += thm([ex, ey], s.tIn, true, s.tInN ? "temps:"+s.tInN : "temps") + thm([lx, ly], s.tLoz, true, s.tLozN ? "temps:"+s.tLozN : "temps"); }
+  o += thm([BX + (BW+4)/2 - 18, RY+BH+14], s.tBat, false, "bat");
+  // 6.148: klepací místa → podrobnosti (River, solární baterie, panely, generátor, komín)
+  { const zr = (k, x, y, w, h) => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="transparent" data-sc="${escH(k)}" style="cursor:pointer"/>`;
+    const zp = (k, P) => `<polygon points="${P.map(pt).join(" ")}" fill="transparent" data-sc="${escH(k)}" style="cursor:pointer"/>`;
+    s.R.forEach((r, i) => { o += zr("river:" + r.id, rx(i)-2, RY-6, BW+4, BH+8); });
+    o += zr("bat", BX-2, RY-4, BW+8, BH+6);
+    o += zp("wx", [rs(PX0,.12), rs(PX1,.12), rs(PX1,.5), rs(PX0,.5)]) + zp("wx", [TR(PX0,-14), TR(PX1,-14), TR(PX1,-42), TR(PX0,-42)]);
+    const gp = [S(GX0-2,0,GZ0-3), S(GX1+2,0,GZ0-3), S(GX1+2,GH,GZ0-3), S(GX1+2,GH,GZ1+2), S(GX0-2,GH,GZ1+2), S(GX0-2,0,GZ1+2)];
+    o += zp("gen", gp); { const kp = S(GX1+5, 0, GZ0-2); o += zr("gen", kp[0]-2, kp[1]-32, 30, 34); }
+    { const c = S(35, HR+6, 28); o += zr(s.tInN ? "temps:"+s.tInN : "temps", c[0]-9, c[1]-14, 18, 26); } }
   // 6.139: klepací místa světel – okno ložnice ve štítu, dveře chodby, okno pokoje, LED pásek terasy
   { const hit = (k, P) => s.lit[k] ? `<polygon points="${P.map(pt).join(" ")}" fill="transparent" data-lt="${k}" style="cursor:pointer"/>` : "";
     o += hit("loznice", [S(0,52,24), S(0,52,56), S(0,84,56), S(0,84,24)]) + hit("chodba", [S(44,0,0), S(68,0,0), S(68,38,0), S(44,38,0)])
@@ -2693,7 +2738,7 @@ function insideLine(I){
 }
 function insideCard(d, h){
   let I; try{ I = insideData(d, h); }catch(e){ console.log("inside", e); return ""; }
-  return `<div class="card scard" data-det="inside" role="button" style="padding:8px;cursor:pointer">${insideSvg(I)}<div class="sub" style="margin:6px 4px 0">${insideLine(I)}</div></div>`;
+  return `<div class="card scard" data-det="inside" role="button" style="padding:8px;cursor:pointer;position:relative">${insideSvg(I)}<button type="button" data-scfull="inside" aria-label="Na celou obrazovku" style="position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:19px;line-height:1;padding:0">⤢</button><div class="sub" style="margin:6px 4px 0">${insideLine(I)}</div></div>`;
 }
 function detInside(body){
   const d = DATA, h = homeData(d), I = insideData(d, h);
@@ -2715,7 +2760,7 @@ function sceneLine(s){
 }
 function sceneCard(d, h){
   let s; try{ s = sceneState(d, h); }catch(e){ console.log("scene", e); return ""; }
-  return `<div class="card scard" data-det="scene" role="button" style="padding:8px;cursor:pointer">${sceneSvg(s)}<div class="sub" style="margin:6px 4px 0">${sceneLine(s)}</div></div>`;
+  return `<div class="card scard" data-det="scene" role="button" style="padding:8px;cursor:pointer;position:relative">${sceneSvg(s)}<button type="button" data-scfull="scene" aria-label="Na celou obrazovku" style="position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:19px;line-height:1;padding:0">⤢</button><div class="sub" style="margin:6px 4px 0">${sceneLine(s)}</div></div>`;
 }
 function detScene(body){
   const d = DATA, h = homeData(d), s = sceneState(d, h);
@@ -4912,6 +4957,7 @@ function renderHome(d){
   // chata jede z River → River první (jde o chatu), po přepojení na solár zase solární baterie první
   $("h_scene").innerHTML = sceneCard(d, h);   // 6.106: živá chata (6.140: první – ať se překreslí, i kdyby dlaždice níž spadly)
   $("h_inside").innerHTML = insideCard(d, h);  // 6.132: co se děje v chatě
+  if(SCF) scfUpd();
   const SRC = h.rvOn ? [C_(tileRivers), C_(tileSolar)] : [C_(tileSolar), C_(tileRivers)];
   $("h_src").innerHTML = SRC.map(tileHtml).join("");
   // 5.15: sekce – Chata (teploty, lednice, Flip, spotřebiče), Energie dnes (výroba + spotřeba), Výhled, Uplynulé, Dlouhodobě
