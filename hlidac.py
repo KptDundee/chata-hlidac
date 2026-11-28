@@ -2148,7 +2148,7 @@ def main():
                          ("Mráz", lambda: frost_check(data, st, now, topic, cfg)),
                          ("Teploměry", lambda: thermo_check(data, st, now, topic, cfg)),
                          ("Data internetu", lambda: net_usage(data, st, now, cfg)),
-                         ("Chladnutí pokoje", lambda: chladnuti.update(data, st, now, cfg)),
+                         ("Chladnutí pokoje", lambda: (chladnuti.update(data, st, now, cfg), print("Chladnutí: pokoj {T_now} °C, venku {out_now} °C, za hodinu {trend} °C, k {k}".format(**{q: (data.get("cool") or {}).get(q) for q in ("T_now", "out_now", "trend", "k")})))),   # 6.146: kouř z komína – ověřit z běhu
                          ("Kdy zatopit", lambda: heat_plan(data, st, now, topic, cfg)),
                          ("Plné nabití", lambda: full_charge_check(data, st, now, topic, cfg)),
                          ("Plán dobití do plna", lambda: full_charge_plan(data, st, now, topic, cfg)),
