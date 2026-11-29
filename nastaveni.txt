@@ -3,8 +3,8 @@
 # Platí od dalšího běhu hlídače (do 10 minut).
 
 # --- Poloha chaty (pro východ a západ slunce) ---
-sirka = 50.08
-delka = 14.42
+sirka = 50.10
+delka = 14.52
 
 # --- Baterie nabitá na 100 % (regulátor přejde do Float) ---
 nabito = zapnuto

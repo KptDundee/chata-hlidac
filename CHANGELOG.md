@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.150 – 29. 11. 2026
+- Poloha chaty v nastavení podle Petra (místo přibližné): šířka 50.10, délka 14.52 – zaokrouhleno na ~1 km (repozitář je veřejný); pro počasí, východ/západ slunce a předpověď výroby to stačí.
+
 ## 6.149 – 29. 11. 2026 (Brána 1.9.26)
 - Poloha telefonu „víc napřímo“ (Petr): telefon (Automate) pošle jen jednu zprávu do ntfy `<topic>-geo` („prijezd“ / „odjezd“), bez GitHub tokenu. Brána ji hned zachytí (stejný odběr jako povely pro světla) a spustí hlídače; ten zprávu přečte a zařídí světlo na příchod, zprávu „🏠 Přijíždíš“ a zastavení zdání přítomnosti. Když Flip zrovna neběží, hlídač zprávu přečte sám při dalším běhu (do 10 min).
 
