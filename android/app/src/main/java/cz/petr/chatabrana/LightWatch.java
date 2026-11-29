@@ -46,9 +46,43 @@ final class LightWatch {
     private final Map<String, Long> down = new HashMap<>();
     private final Map<String, Integer> lastLt = new java.util.TreeMap<>();
     static final long DOWN_MS = 60_000L;
+    // 1.9.27 (ntfy: „daily message quota reached“): živě přes prostředníka na Cloudflare; ntfy jen záloha – jen změny světel, nejvýš NTFY_DAY zpráv denně
+    static final int NTFY_DAY = 60;
+    final RelayLink relay;
     static final double DW = 15.0;
 
-    LightWatch(Context c, BleListener b) { ctx = c.getApplicationContext(); ble = b; }
+    LightWatch(Context c, BleListener b) {
+        ctx = c.getApplicationContext(); ble = b;
+        relay = new RelayLink(ctx, new RelayLink.Handler() {
+            @Override public void command(String name, boolean on) { LightWatch.this.command(name, on); }
+            @Override public void watch(boolean on) {           // někdo otevřel web → hned čerstvý stav všeho
+                if (on) new Thread(() -> { try { poll(true); } catch (Exception ignored) {} }, "watch").start();
+            }
+        });
+    }
+
+    /** 1.9.27: Tapo vrací HTTP 403, když vyprší přihlášení – to není výpadek: přihlásit znovu a zkusit ještě jednou. */
+    private String call(String ip, String method, String params) throws Exception {
+        try {
+            return params == null ? klap(ip).call(method) : klap(ip).call(method, params);
+        } catch (Exception e) {
+            if (String.valueOf(e.getMessage()).contains("403")) {
+                tapo.remove(ip);
+                return params == null ? klap(ip).call(method) : klap(ip).call(method, params);
+            }
+            throw e;
+        }
+    }
+
+    /** 1.9.27: počítadlo zpráv přes ntfy za den (záloha, když prostředník neběží). */
+    private boolean ntfyBudget() {
+        String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date());
+        android.content.SharedPreferences P = Prefs.get(ctx);
+        int n = day.equals(P.getString("ntfy_day", "")) ? P.getInt("ntfy_n", 0) : 0;
+        if (n >= NTFY_DAY) return false;
+        P.edit().putString("ntfy_day", day).putInt("ntfy_n", n + 1).apply();
+        return true;
+    }
 
     /** Collector: zásuvka „jméno“ je na IP; meas = měří výkon. */
     static synchronized void rememberPlug(Context c, String name, String ip, boolean meas) {
@@ -72,6 +106,7 @@ final class LightWatch {
     }
 
     void start() {
+        relay.start();
         if (th != null && th.isAlive()) return;
         Thread t = new Thread(() -> {
             while (th == Thread.currentThread()) {
@@ -84,7 +119,7 @@ final class LightWatch {
         t.start();
     }
 
-    void stop() { Thread t = th; th = null; if (t != null) t.interrupt(); }
+    void stop() { relay.stop(); Thread t = th; th = null; if (t != null) t.interrupt(); }
 
     private TapoKlap klap(String ip) {
         TapoKlap t = tapo.get(ip);
@@ -110,7 +145,7 @@ final class LightWatch {
             Long dn = down.get(ip);
             if (dn != null && SystemClock.elapsedRealtime() < dn) continue;
             try {
-                JSONObject info = new JSONObject(klap(ip).call("get_device_info")).optJSONObject("result");
+                JSONObject info = new JSONObject(call(ip, "get_device_info", null)).optJSONObject("result");
                 if (info == null || !info.has("device_on")) continue;
                 boolean on = info.optBoolean("device_on");
                 lastLt.put(n, on ? 1 : 0); down.remove(ip);
@@ -139,7 +174,7 @@ final class LightWatch {
             if (dn != null && SystemClock.elapsedRealtime() < dn) continue;
             try {
                 JSONObject x = new JSONObject().put("n", n);
-                JSONObject info = new JSONObject(klap(ip).call("get_device_info")).optJSONObject("result");
+                JSONObject info = new JSONObject(call(ip, "get_device_info", null)).optJSONObject("result");
                 if (info != null && info.has("device_on")) {
                     boolean on = info.optBoolean("device_on");
                     x.put("on", on ? 1 : 0);
@@ -147,7 +182,7 @@ final class LightWatch {
                     reach.add(n);                                       // 1.9.23: odpověděla = má proud
                 }
                 if (v.length > 1 && "1".equals(v[1])) {
-                    JSONObject e = new JSONObject(klap(ip).call("get_energy_usage")).optJSONObject("result");
+                    JSONObject e = new JSONObject(call(ip, "get_energy_usage", null)).optJSONObject("result");
                     if (e != null && e.has("current_power")) {
                         double w = Math.round(e.getDouble("current_power") / 100.0) / 10.0;
                         x.put("w", w);
@@ -179,6 +214,10 @@ final class LightWatch {
             if (was == null || (d >= DW && d >= 0.2 * Math.max(Math.abs(was), Math.abs(e.getValue())))) { big = true; break; }
         }
         if (!force && s.equals(lastState) && !big) return;
+        // 1.9.27: bez diváka jen změny zap/vyp (prostředník), přes zálohu ntfy jen změny světel a nejvýš NTFY_DAY denně
+        boolean lightChg0 = !lightPart(s).equals(lightPart(lastState));
+        if (!force && relay.isOpen() && !relay.watching() && s.equals(lastState)) return;
+        if (!force && !relay.isOpen() && (!lightChg0 || !ntfyBudget())) return;
         // jen změna výkonu (nic se nezaplo / nevyplo) → nejvýš 1× za minutu (šetří data)
         if (!force && s.equals(lastState) && SystemClock.elapsedRealtime() - lastSend < 60_000) return;
         JSONObject o = new JSONObject().put("t", System.currentTimeMillis() / 1000).put("lt", arr);
@@ -303,13 +342,13 @@ final class LightWatch {
             JSONObject m = new JSONObject(Prefs.get(ctx).getString("lt_map", "{}"));
             String ip = m.optString(name);
             if (ip.isEmpty()) { Prefs.log(ctx, "Světlo z webu: „" + name + "“ neznám"); return; }
-            JSONObject r = new JSONObject(klap(ip).call("set_device_info", "{\"device_on\":" + on + "}"));
+            JSONObject r = new JSONObject(call(ip, "set_device_info", "{\"device_on\":" + on + "}"));
             if (r.optInt("error_code", -1) == 0) Prefs.log(ctx, "Světlo " + name + " " + (on ? "ROZSVÍCENO" : "ZHASNUTO") + " (z webu)");
             else Prefs.log(ctx, "Světlo " + name + " z webu: selhalo " + r);
             // 1.9.25 (Petr: „stačí hned zkontrolovat jen to jedno světlo, zbytek v normálních intervalech“):
             // přečíst jen tohle světlo a hned poslat stav světel (ostatní z posledního čtení)
             SystemClock.sleep(300);
-            JSONObject info = new JSONObject(klap(ip).call("get_device_info")).optJSONObject("result");
+            JSONObject info = new JSONObject(call(ip, "get_device_info", null)).optJSONObject("result");
             if (info != null && info.has("device_on")) lastLt.put(name, info.optBoolean("device_on") ? 1 : 0);
             JSONArray arr = new JSONArray();
             for (Map.Entry<String, Integer> e : lastLt.entrySet()) {
@@ -327,6 +366,7 @@ final class LightWatch {
 
     /** null = odesláno, jinak důvod chyby. */
     private String post(JSONObject o) {
+        if (relay.send(o.toString())) return null;         // 1.9.27: prostředník (bez limitu zpráv)
         String topic = Prefs.s(ctx, Prefs.NTFY_TOPIC).trim();
         if (topic.isEmpty()) return "chybí téma ntfy";
         HttpURLConnection c = null;

@@ -648,6 +648,8 @@ public final class Collector {
                 if ("message".equals(m.optString("event"))) try { last = new JSONObject(m.optString("message")); } catch (Exception ignored) {}
             }
             if (last != null && last.has("gp")) P.edit().putString("gp_id", last.optString("gp", "7")).apply();   // 1.9.23: zásuvka generátoru
+            if (last != null && last.has("rl") && !last.optString("rl").equals(P.getString("relay", "")))   // 1.9.27: prostředník Flip ⇄ web
+                P.edit().putString("relay", last.optString("rl")).apply();
             if (last != null && last.optJSONArray("rv") != null)                 // 1.9.22: zásuvky River → chata (hlídání 230 V)
                 P.edit().putString("rv_ids", "," + last.optJSONArray("rv").join(",").replace("\"", "") + ",").apply();
             if (last != null && last.optJSONArray("ack") != null)                // 1.9.19: hlídač potvrzuje přijaté zprávy

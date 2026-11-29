@@ -2,6 +2,7 @@
 """Hlídač chaty: čte Solar Guardian (EPEVER cloud) a posílá upozornění přes ntfy."""
 import base64
 import hashlib
+import hmac
 import json
 import os
 import sys
@@ -1939,6 +1940,11 @@ def main():
     _DATA = data
     st = data.setdefault("state", {})
     data["nt"] = topic.strip()         # 6.123: téma ntfy pro web (světla živě a jejich ovládání) – jen v zašifrovaných datech
+    rl_ = relay_cfg(st)                 # 6.156: prostředník Flip ⇄ web (Cloudflare) – adresa a klíč jen v zašifrovaných datech
+    if rl_:
+        data["rl"] = rl_
+    else:
+        data.pop("rl", None)
     now = datetime.now(TZ)
     cfg = load_config()
     global PLAN, QUIET
@@ -4916,6 +4922,29 @@ def fridge_check(data, st, now, topic, cfg):
                       "now_on": bool(cur and cur[0]) if cur else None, "since": cur[1] if cur else None}
 
 
+def relay_cfg(st):
+    """6.156 (Petr: „obejít ntfy“): prostředník Flip ⇄ web na Cloudflare (Worker chata-relay, nasazuje ho relay.yml).
+    Klíč = odvozený z DATA_KEY (stejně jako v relay.yml), adresa = podle subdomény workers.dev účtu (zjistí se jednou
+    přes Cloudflare API a pamatuje se). Bez tajemství Cloudflare → None (vše jede dál přes ntfy)."""
+    tok, acc = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip(), os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    if not tok or not acc:
+        return None
+    key = hmac.new(os.environ["DATA_KEY"].strip().encode(), b"chata-relay", hashlib.sha256).hexdigest()[:40]
+    url = st.get("relay_url")
+    if not url:
+        try:
+            r = json.loads(urllib.request.urlopen(urllib.request.Request(
+                f"https://api.cloudflare.com/client/v4/accounts/{acc}/workers/subdomain",
+                headers={"Authorization": f"Bearer {tok}"}), timeout=15).read())
+            sub = (r.get("result") or {}).get("subdomain")
+            if sub:
+                url = st["relay_url"] = f"https://chata-relay.{sub}.workers.dev"
+                print("Prostředník Flip ⇄ web:", url)
+        except Exception as e:
+            print("Prostředník (Cloudflare):", e)
+    return {"u": url, "k": key} if url else None
+
+
 def flip_charge_cmd(data, st, now, topic, cfg):
     """4.53: povolení nabíjení Flipu (zásuvka zasuvka_flip) – posílá se do ntfy <téma>-fc, Flip ho čte a zásuvku
     přepne sám (bezpečnost podle teploty a spodní hranici řeší Flip místně, i bez internetu).
@@ -4987,16 +5016,18 @@ def flip_charge_cmd(data, st, now, topic, cfg):
     stl = [i for i in ips(cfg.get("zasuvky_stale")) if i != mip_ or (str(inv.get("st") or "").upper() == "INVERTING" and not on_river)]
     ack = st.get("flip_ack") or []
     rvs = [str(x) for x in ips(cfg.get("zasuvky_river"))]          # 6.127: River → chata (Brána hlídá 230 V v chatě)
-    if fs.get("rv") != rvs or fs.get("ack") != ack or fs.get("stale") != stl or fs.get("allow") != allow or fs.get("full") != full or fs.get("ip") != pid or fs.get("rip") != rip or fs.get("rfree") != rfree \
+    rl = (data.get("rl") or {})
+    rls = f'{rl.get("u")}|{rl.get("k")}' if rl.get("u") else ""          # 6.156: prostředník pro Bránu
+    if fs.get("rl", "") != rls or fs.get("rv") != rvs or fs.get("ack") != ack or fs.get("stale") != stl or fs.get("allow") != allow or fs.get("full") != full or fs.get("ip") != pid or fs.get("rip") != rip or fs.get("rfree") != rfree \
             or fs.get("fmin") != int(cfg.get("flip_min_pct") or 30) or fs.get("rst") != str(cfg.get("brana_restart") or "") or abs((fs.get("ftgt") or 0) - (ftgt or 0)) >= 5 \
             or ts - fs.get("t", 0) >= 3600:
         body = json.dumps({"allow": allow, "full": full, "stale": stl, "ip": pid, "rip": rip, "rfree": rfree, "ftgt": ftgt or 0,
                            "fmin": int(cfg.get("flip_min_pct") or 30), "rst": str(cfg.get("brana_restart") or ""),
-                           "why": why, "id": int(ts), "ack": ack, "rv": rvs, "gp": str(cfg.get("zasuvka_generator") or "7")})
+                           "why": why, "id": int(ts), "ack": ack, "rv": rvs, "gp": str(cfg.get("zasuvka_generator") or "7"), "rl": rls})
         try:
             urllib.request.urlopen(urllib.request.Request(f"https://ntfy.sh/{topic}-fc", data=body.encode(),
                                                           headers={"Title": "fc", "Priority": "1"}, method="POST"), timeout=20).read()
-            fs.update(rv=rvs, ack=ack, stale=stl, allow=allow, full=full, ip=pid, rip=rip, rfree=rfree, ftgt=ftgt, fmin=int(cfg.get("flip_min_pct") or 30), rst=str(cfg.get("brana_restart") or ""), t=int(ts), why=why)
+            fs.update(rl=rls, rv=rvs, ack=ack, stale=stl, allow=allow, full=full, ip=pid, rip=rip, rfree=rfree, ftgt=ftgt, fmin=int(cfg.get("flip_min_pct") or 30), rst=str(cfg.get("brana_restart") or ""), t=int(ts), why=why)
         except Exception as e:
             print("Povolení nabíjení Flipu:", e)
     data["flip_chg"] = {"allow": allow, "why": why, "ip": pid, "fc": inv.get("fc"), "ftgt": fs.get("ftgt"), "f_until": f_until, "rate": rate}

@@ -10,8 +10,8 @@ android {
         applicationId 'cz.petr.chatabrana'
         minSdk 31
         targetSdk 34
-        versionCode 57
-        versionName '1.9.26'
+        versionCode 58
+        versionName '1.9.27'
     }
 
     buildTypes {
@@ -22,4 +22,8 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'   // 1.9.27: WebSocket na prostředníka (Cloudflare)
 }

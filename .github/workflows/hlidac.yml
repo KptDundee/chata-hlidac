@@ -54,6 +54,8 @@ jobs:
           SG_PASSWORD: ${{ secrets.SG_PASSWORD }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           DATA_KEY: ${{ secrets.DATA_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ECOFLOW_ACCESS_KEY: ${{ secrets.ECOFLOW_ACCESS_KEY }}
           ECOFLOW_SECRET_KEY: ${{ secrets.ECOFLOW_SECRET_KEY }}
           ECOFLOW_EMAIL: ${{ secrets.ECOFLOW_EMAIL }}
