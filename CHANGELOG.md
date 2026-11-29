@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.157 – 29. 11. 2026
+- Detail EcoFlow (Petr: „po klepnutí na River jsou nahoře texty – dej nahoru grafy jako u ostatních stránek“): záložky 📊 Grafy (jen grafy – nahoře „kolik má v baterii“, River, na kterou jsi klepl v obrázku, první; pak co se dělo, výstup do chaty, hodiny a kWh po dnech) / ⏱ Teď a čísla (kdo napájí chatu a jak dlouho vydrží, každá River, tabulka čísel, připojení EcoFlow, výklad) / 🔋 Kapacita. Klepnutí na River v obrázku otevře vždy Grafy.
+
 ## 6.156 – 29. 11. 2026 (Brána 1.9.27)
 - **Prostředník Flip ⇄ web na Cloudflare** (Petr: „obejít ntfy“ – ntfy hlásil „daily message quota reached“, živé hodnoty z Flipu vyčerpaly denní limit zpráv a pak nechodil stav světel ani upozornění z Flipu): Worker `chata-relay` (složka `relay`, nasazuje ho workflow „Prostředník Flip ⇄ web“ do Petrova Cloudflare účtu). Flip i web drží trvalé spojení (WebSocket); stav světel, zásuvek a živé hodnoty jdou Flip → web, povely web → Flip, bez denního limitu. Poslední stav si prostředník pamatuje – web ho má hned po otevření.
 - Živé hodnoty (výkony) Flip posílá jen, když je web otevřený (prostředník hlásí, že se někdo dívá; při otevření hned čerstvý stav všeho). Bez diváka jen zapnutí / vypnutí. Šetří data.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.156", FLIP_VER = "1.9.27";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.157", FLIP_VER = "1.9.27";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -638,7 +638,7 @@ let SCF = null, SCF_PEND = null;
 function scOpen(k){
   if(SCF){ SCF_PEND = k; if(scfClose()) return; SCF_PEND = null; }   // podrobnosti až po návratu v historii (jinak by je Zpět hned zavřel)
   const [a, b] = String(k).split(/:(.*)/s);
-  if(a === "river"){ RVSEL = b; try{ renderHome(DATA); }catch(_){} openDet("river"); return; }
+  if(a === "river"){ RVSEL = b; try{ localStorage.setItem("rv_tab", "data"); }catch(_){} try{ renderHome(DATA); }catch(_){} openDet("river"); return; }
   if(a === "temps"){ try{ localStorage.setItem("tt_tab", "data"); }catch(_){} openDet("temps");
     if(b){ const el = $("dt_" + String(b).replace(/[^a-z0-9]/gi, "_")); const c = el && (el.closest(".card") || el); if(c) setTimeout(()=>c.scrollIntoView({block:"start", behavior:"smooth"}), 60); }
     return; }
@@ -4904,22 +4904,25 @@ function detRiver(body){
   const rowR = x => { const Q = rvSoc(x), soc = Q.old ? null : Q.soc;
     return `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b style="color:${x.color}">${escH(x.name)}</b><br><span class="sub" style="font-size:13px">${rivState(x, h, MM)}</span></span><span style="font-size:22px;font-weight:700;white-space:nowrap">${soc!=null ? nf(soc)+'<small style="font-size:13px"> %</small>' : Q.old ? `<span style="color:var(--muted)">${nf(Q.soc)}<small style="font-size:13px"> %</small></span><div class="sub" style="font-size:11px;font-weight:500;text-align:right">${relDay(Q.t)} ${hmT(Q.t)}</div>` : "–"}</span></div>`; };
   const GP = genLive(d);
-  let html = `<div class="card"><h2 style="margin:0 0 6px">Teď</h2>${head}</div>`
+  // 6.157 (Petr: „po kliknutí na River jsou nahoře texty – dej nahoru grafy jako u ostatních stránek“): záložky
+  // 📊 Grafy (jen grafy, vybraná River první) / ⏱ Teď a čísla (stav, čísla, připojení, výklad) / 🔋 Skutečná kapacita
+  let now = `<div class="card"><h2 style="margin:0 0 6px">Teď</h2>${head}</div>`
     + `<div class="card">${R.map(rowR).join("")}<div style="display:flex;justify-content:space-between;padding:6px 0"><b style="color:${G.color}">Generátor</b><span>${GP ? `nabíjí · ${nf(GP.gw ?? GP.tot_in)} W` : "neběží"} · <a href="#" onclick="event.preventDefault();openDet('gen')">detail ›</a></span></div></div>`
   // 2) grafy
-    + segHtml()
-    + (long ? "" : chartCard("rv_tl", "Co se dělo", `plný pruh = napájí chatu · světlejší = napájí jen spotřebič (chata jela ze soláru) · <span style="color:var(--s7)">■</span> generátor běží`))
-    + (anyEF ? (d.rivers||[]).filter(r=>!r.gen).sort((a,b)=>(b.wh||768)-(a.wh||768)).map(r=>{ const k6 = String(r.sn||"").slice(-6);
+  ;
+  const selSn = (R.find(r=>String(r.id)===String(RVSEL)) || {}).sn;
+  let html = segHtml()
+    + (anyEF ? (d.rivers||[]).filter(r=>!r.gen).sort((a,b)=>((selSn && String(b.sn||"").slice(-6)===selSn) - (selSn && String(a.sn||"").slice(-6)===selSn)) || (b.wh||768)-(a.wh||768)).map(r=>{ const k6 = String(r.sn||"").slice(-6);
         const has = r.soc!=null || pts.some(p=>(p.rv||[]).some(q=>q.k===k6 && q.s!=null));   // 5.48: bez % od EcoFlow jen věta
         return (has ? chartCard("rv_soc_"+k6, `${escH(pn(r.name)||"River")} – kolik má v baterii`, "% nabití, jak ho ukazuje displej River a aplikace EcoFlow · 100 % = plná")
           : `<div class="card"><b>${escH(pn(r.name)||"River")} – kolik má v baterii</b><div class="sub" style="margin-top:4px">Nemáme – EcoFlow u této River nabití % neposílá${r.online===0 ? " (je offline – vypnutá nebo bez Wi‑Fi)" : ""}.</div></div>`)
           + ((r.wh||768) < 500 ? dc12Html(d, r) : ""); }).join("") : "")
+    + (long ? "" : chartCard("rv_tl", "Co se dělo", `plný pruh = napájí chatu · světlejší = napájí jen spotřebič (chata jela ze soláru) · <span style="color:var(--s7)">■</span> generátor běží`))
     + chartCard("rv_out", "Z River do chaty", long ? `kWh za den · ${RL.map(l=>`<span style="color:${l.color}">■</span> ${l.name}`).join(" · ")}` : "W · součet zásuvek na výstupu River")
   // 3) po dnech – která River kdy jela (střídání River přes zimu)
     + chartCard("rv_hd", "Kolik hodin která River napájela chatu", `po dnech · ${RL.map(l=>`<span style="color:${l.color}">■</span> ${l.name}`).join(" · ")}`)
     + chartCard("rv_kd", "Kolik která River dodala", `kWh za den (do chaty i spotřebičů) · ${RL.map(l=>`<span style="color:${l.color}">■</span> ${l.name}`).join(" · ")}`)
-    + srcStripHtml(d, h) + srcPiesHtml(d, h)
-    + "@@RVTAB@@";
+    + srcStripHtml(d, h) + srcPiesHtml(d, h);
   // 4) čísla
   const k2 = wh => wh==null ? "–" : nf(wh/1000, 2);
   const PER = {d:["včera",null], "48":["48 h",2], "168":["7 dní",7], y:["rok",365], all:["celkem",null]}[DETR] || ["včera",null];
@@ -4931,10 +4934,10 @@ function detRiver(body){
     <table class="ut"><thead><tr><th></th><th>dnes</th><th>${PER[0]}</th></tr></thead><tbody>
     ${R.map(x=>`<tr><td><b style="color:${x.color};font-weight:600">${x.name}</b></td><td>${k2(day(tk)[x.id])} · ${hmH(hTd(x.id))}</td><td>${k2(sum(x.id))} · ${hmH(hsum(x.id))}</td></tr>`).join("")}
     <tr class="tot"><td>River celkem</td><td>${k2(R.reduce((a,r)=>a+(day(tk)[r.id]||0),0))}</td><td>${k2(R.reduce((a,r)=>a+(sum(r.id)||0),0))}</td></tr></tbody></table></div>`;
-  html = html.replace("@@RVTAB@@", tab);
+  now += tab;
   // 5) EcoFlow – připojení (diagnostika, sbalená)
   { const es = d.eco_seen, ee = d.eco_err;
-    html += `<details class="card"><summary style="cursor:pointer"><b>EcoFlow – připojení</b> <span class="sub">${ee && (!es || ee.t > es.t) ? "chyba" : d.eco_app && d.eco_app.err ? "aplikace: chyba" : "v pořádku"}</span></summary><div style="font-size:13.5px;line-height:1.55;margin-top:6px">`
+    now += `<details class="card"><summary style="cursor:pointer"><b>EcoFlow – připojení</b> <span class="sub">${ee && (!es || ee.t > es.t) ? "chyba" : d.eco_app && d.eco_app.err ? "aplikace: chyba" : "v pořádku"}</span></summary><div style="font-size:13.5px;line-height:1.55;margin-top:6px">`
       + (d.eco_app ? `<div class="sub">Přihlášení aplikace: ${d.eco_app.err ? `<b style="color:var(--crit)">${escH(d.eco_app.err)}</b>` : "funguje"} · ${relDay(d.eco_app.t)} ${hmT(d.eco_app.t)}</div>` : "")
       + (ee ? `<div style="color:var(--crit)">Chyba ${relDay(ee.t)} ${hmT(ee.t)}: ${escH(ee.msg)}</div>` : "")
       + (es ? `<div class="sub">Naposledy přečteno ${relDay(es.t)} ${hmT(es.t)} (${es.host}) – zařízení na účtu:</div>` + (es.devs.length ? es.devs.map(x=>`<div>• <b>${escH(x.n||"?")}</b>${x.model?` <span class="sub">(${escH(x.model)}${x.wh?`, ${x.wh} Wh`:""})</span>`:""} · SN …${x.sn} · ${x.on ? "online" : "offline"}${x.soc!=null ? ` · ${nf(x.soc)} %` : ""}<div class="sub" style="font-size:11.5px;word-break:break-all">${x.src==="app" ? `přes aplikaci EcoFlow · údajů ${x.nq ?? "?"}` : x.qerr ? escH(x.qerr) : `údajů od EcoFlow: ${x.nq ?? "?"}`}${x.pw && Object.keys(x.pw).length ? ` · výkony: ${escH(Object.entries(x.pw).map(([k,v])=>k+"="+v).join(", "))}` : ""}</div></div>`).join("") : `<div>žádná zařízení</div>`)
@@ -4943,19 +4946,20 @@ function detRiver(body){
       + ((d.ef_gens||[]).filter(g=>g.q && Object.keys(g.q).length).map(g=>`<details style="margin-top:6px"><summary class="sub">Všechny údaje generátoru z aplikace (${Object.keys(g.q).length})</summary><div class="sub" style="font-size:11.5px;word-break:break-all">${escH(Object.entries(g.q).map(([k,v])=>k+"="+v).join(", "))}</div></details>`).join(""))
       + `</div></details>`; }
   // 6) výklad
-  html += `<div class="card"><h2 style="margin:0 0 6px">Výklad</h2><div class="sub" style="line-height:1.55">
+  now += `<div class="card"><h2 style="margin:0 0 6px">Výklad</h2><div class="sub" style="line-height:1.55">
     <b>Napájí chatu</b> = chata je přepojená na River (měnič nic nedává). <b>Napájí spotřebič</b> = chata jede ze soláru a River zároveň napájí něco samostatného (TV).<br>
     <b>Vydrží do</b> = nabití River nad rezervou ÷ odběr chaty za poslední hodiny (měří zásuvka na výstupu River).<br>
     Výstup River měří její zásuvka Tapo, nabití % a nabíjení posílá EcoFlow. Nabíjení z generátoru – detail Generátor.</div></div>`;
   // 5.82: záložky Data / Skutečná kapacita (jako u Flipu a Wi‑Fi)
   let rtab = "data"; try{ rtab = localStorage.getItem("rv_tab") || "data"; }catch(_){}
-  html = `<div class="seg" id="rv_seg" style="margin-bottom:12px"><button data-t="data" aria-pressed="${rtab==="data"}">📊 Data</button><button data-t="cap" aria-pressed="${rtab==="cap"}">🔋 Skutečná kapacita</button></div>`
-    + `<div id="rv_data" style="${rtab==="data"?"":"display:none"}">${html}</div><div id="rv_capt" style="${rtab==="cap"?"":"display:none"}">${rvCapCard(d)}</div>`;
+  if(!["data","now","cap"].includes(rtab)) rtab = "data";
+  html = `<div class="seg" id="rv_seg" style="margin-bottom:12px"><button data-t="data" aria-pressed="${rtab==="data"}">📊 Grafy</button><button data-t="now" aria-pressed="${rtab==="now"}">⏱ Teď a čísla</button><button data-t="cap" aria-pressed="${rtab==="cap"}">🔋 Kapacita</button></div>`
+    + `<div id="rv_data" style="${rtab==="data"?"":"display:none"}">${html}</div><div id="rv_now" style="${rtab==="now"?"":"display:none"}">${now}</div><div id="rv_capt" style="${rtab==="cap"?"":"display:none"}">${rvCapCard(d)}</div>`;
   body.insertAdjacentHTML("beforeend", html);
   $("rv_seg").onclick = e => { const bt = e.target.closest("button"); if(!bt) return; const t = bt.dataset.t;
     try{ localStorage.setItem("rv_tab", t); }catch(_){}
     for(const x of $("rv_seg").children) x.setAttribute("aria-pressed", x===bt);
-    $("rv_data").style.display = t==="data" ? "" : "none"; $("rv_capt").style.display = t==="cap" ? "" : "none"; };
+    $("rv_data").style.display = t==="data" ? "" : "none"; $("rv_now").style.display = t==="now" ? "" : "none"; $("rv_capt").style.display = t==="cap" ? "" : "none"; };
   if(long) stackBars($("rv_out"), Object.keys(d.days||{}).sort().filter(k=>k >= dkey(Date.now()/1000 - hrs*3600) && k >= USE_FROM).map(k=>({k, v:Object.fromEntries(R.map(r=>[r.id, day(k)[r.id]||0]))})), RL, {});
   else {
     timelineChart($("rv_tl"), pts, rowsT, hrs);
