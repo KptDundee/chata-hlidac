@@ -8161,7 +8161,13 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         # 1) nezávisle na tom, jestli běží „relace“ nabíjení (od 6.68 vzniká až když River berou – bez zásuvky nikdy);
         # 2) povel hned, jak hlídač vidí motor bez zátěže (motor běží už nějakou dobu, než to EcoFlow nahlásí);
         # 3) Flip povely čte jen při svém měření (bez zátěže co 10 min) → hned po povelu ho probudit (téma -wake)
-        if motor_on and (gw or 0) < 20 and not rv_take and not gs.get("fuel_stop") and any((soc_(r) if soc_(r) is not None else 0) < 99 for r in ctl):
+        # 6.168 (Petr 29. 11. 20:04: „zásuvka 7 se nezapnula – zase; ostatní River byly zapnuté, ale nenabíjely se a nic to
+        # nepoznalo“): generátor byl v EcoFlow offline → hlídač nevěděl, že motor běží, a zásuvku nezapnul. Teď i když
+        # generátor v EcoFlow nic nehlásí a nabíjení je zapnuté (tlačítko Start / relace), River ale nic neberou
+        gen_unk = gd.get("w") is None
+        # (jen na začátku relace, dokud se ještě nenabíjelo – po zastavení generátoru je offline normálně)
+        if (motor_on or (gen_unk and gs.get("active") and not gs.get("ever") and tnow - (gs.get("t_on") or tnow) < 30 * 60)) and (gw or 0) < 20 and not rv_take and rv_sum < 50 and not gs.get("fuel_stop") \
+                and any((soc_(r) if soc_(r) is not None else 0) < 99 for r in ctl):
             gs["p7_t"] = gs.get("p7_t") or tnow
             el_ = tnow - gs["p7_t"]
             print(f"Nabíjení z generátoru: generátor běží {el_} s bez zátěže – zásuvka {p7} vypnutá?")
@@ -8171,13 +8177,15 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 wake_flip(topic, 0)
                 if not gs.get("p7_sent"):
                     gs["p7_sent"] = 1
-                    ntfy(topic, f"🔌 Zapínám zásuvku {p7} – generátor běží bez zátěže",
-                         f"Generátor běží a River nic neberou – zásuvka {p7} je asi vypnutá. Zapínám ji přes Flip.", 3, "electric_plug")
+                    ntfy(topic, f"🔌 Zapínám zásuvku {p7} – River nic neberou",
+                         (f"Generátor běží a River nic neberou – zásuvka {p7} je asi vypnutá. Zapínám ji přes Flip." if not gen_unk else
+                          f"Nabíjení z generátoru je zapnuté, ale River nic neberou a generátor v EcoFlow nic nehlásí. Zapínám zásuvku {p7} přes Flip."),
+                         4, "electric_plug")
             if el_ >= 180 and tnow - (gs.get("p7_al") or 0) >= 60:
                 gs["p7_al"] = tnow
-                ntfy(topic, f"🚨 Generátor běží, ale nic nenabíjí – zapni zásuvku {p7}",
-                     f"Generátor běží {el_ // 60} min bez zátěže a zapnout zásuvku {p7} se nepovedlo. Zapni ji ručně "
-                     f"(a zkontroluj, že jsou River zapojené). Opakuju každou minutu.", 5, "rotating_light")
+                ntfy(topic, f"🚨 Nabíjení z generátoru neběží – River nic neberou",
+                     f"Už {el_ // 60} min River nic neberou. Zkontroluj: 1) běží generátor? 2) svítí zásuvka {p7}? (zapni ji ručně) "
+                     f"3) jsou River zapnuté? (vypnutá River se sama nezapne) 4) kabely. Opakuju každou minutu.", 5, "rotating_light")
         elif gs.get("p7_t"):
             if gs.get("p7_al") or gs.get("p7_sent"):
                 ntfy(topic, "✓ Nabíjení z generátoru běží", f"Zásuvka {p7} je zapnutá, River se nabíjejí.", 2, "white_check_mark")
@@ -8268,13 +8276,15 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         off_all = [pn_(r.get("name")) for r in off_rv] + ["generátor" for _ in off_g]
         # 6.91 (večerní kontrola 25. 11.: hned po startu generátoru 2× „🚨 ČERV, ŽLUT – bez spojení“ a do minuty „zase
         # spojení“ – River se teprve probouzely): poplach až po 2 min bez spojení během nabíjení
-        if off_all and gs.get("active"):
+        # 6.168: „bez spojení“ jen když se opravdu nabíjí – když nic neteče, vypnutá River offline je normální
+        # (sama se vypnula, nic ji nenabíjelo) a skutečný problém hlásí „Nabíjení z generátoru neběží“
+        if off_all and gs.get("active") and charging:
             gs["off_since"] = gs.get("off_since") or tnow
         else:
             gs.pop("off_since", None)
-        if off_all and gs.get("active") and tnow - gs["off_since"] < 120:
+        if off_all and gs.get("active") and charging and tnow - gs["off_since"] < 120:
             print(f"Nabíjení z generátoru: bez spojení {off_all} {tnow - gs['off_since']} s – poplach až po 2 min")
-        elif off_all and gs.get("active"):
+        elif off_all and gs.get("active") and charging:
             if tnow - (gs.get("off_note") or 0) >= 60:
                 gs["off_note"] = tnow
                 gs["off_names"] = off_all

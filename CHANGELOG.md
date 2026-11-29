@@ -3,6 +3,10 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.168 – 29. 11. 2026
+- Nabíjení z generátoru (Petr 20:04: „zásuvka 7 se nezapnula – zase; ostatní River byly zapnuté, ale nenabíjely se a nic to nepoznalo; přišlo jen, že Červená není online, ale ta byla vypnutá, protože ji nic nenabíjelo“): generátor byl v EcoFlow offline, hlídač proto nevěděl, že běží, a zásuvku 7 nezapnul. Teď i když generátor v EcoFlow nic nehlásí: po zapnutí nabíjení (než se poprvé začne nabíjet, nejvýš 30 min) a River nic neberou → hned zapnout zásuvku 7 (každou minutu znovu, zpráva „🔌 Zapínám zásuvku 7 – River nic neberou“), po 3 min naléhavě „🚨 Nabíjení z generátoru neběží“ s tím, co zkontrolovat (generátor, zásuvka 7, vypnutá River, kabely).
+- „Bez spojení s EcoFlow“ už jen když se opravdu nabíjí – vypnutá River, kterou nic nenabíjí, je offline normálně.
+
 ## 6.167 – 29. 11. 2026 (Brána 1.9.28)
 - Brána 1.9.28 (deník 19:35: „Povely: Tapo 192.168.0.110: HTTP 403“ – povel od hlídače se neprovedl; terasa na příjezd nesvítila): zásuvky a světla Tapo po pár minutách ruší přihlášení (HTTP 403). Teď se Brána při 403 hned přihlásí znovu a povel / čtení zopakuje – povely se provedou a z deníku zmizí opakované „HTTP 403“ a „zase dostupná“.
 
