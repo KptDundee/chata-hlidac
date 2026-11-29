@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.158", FLIP_VER = "1.9.27";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.159", FLIP_VER = "1.9.27";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2608,8 +2608,9 @@ function sceneSvg(s, wide){
       // 6.153 (Petr: „hodně realističtější, nohy ať odpovídají chůzi“): vousáč v kostkované flanelce, džínách a botách,
       // stínovaný; jde dolů (k nám – zepředu) a nahoru (od nás – zezadu), blíž = o kousek větší; krok: noha vpředu je
       // delší, druhá se zvedá v koleni, ruce se kývají proti nohám, tělo se při kroku zhoupne
-      const sk = D ? "#e2ab85" : "#8e6a55", skS = D ? "#c48a66" : "#6e5040", hair = D ? "#4a2f1c" : "#2c1c12", brd = D ? "#5c3a22" : "#38251a",
-        jk = D ? "#a5322a" : "#5a1d19", jkS = D ? "#7a2019" : "#3e1411", jn = D ? "#2f4467" : "#1c283d", jnS = D ? "#22324d" : "#141d2c", bt = D ? "#5b3a1f" : "#33210f", cap = D ? "#3c5a3a" : "#22341f";
+      // 6.159 (Petr: „v noci skoro není vidět“): barvy stejné jako ve dne a v noci kolem něj teplé světlo (jako by svítil čelovkou)
+      const sk = "#e2ab85", skS = "#c48a66", hair = "#4a2f1c", brd = "#5c3a22",
+        jk = "#b8382e", jkS = "#86241c", jn = "#3a5480", jnS = "#2a3d5e", bt = "#6b4524", cap = "#46683f";
       const leg = (sx, cls) => `<g class="${cls}"><path d="M${sx*0.6} -22 L${sx*6} -22 L${sx*5.3} -3.6 L${sx*1.3} -3.6 Z" fill="${url("mjn")}"/><path d="M${sx*3.6} -21 L${sx*3.4} -5" stroke="${jnS}" stroke-width=".5" opacity=".6"/>
           <path d="M${sx*0.9} -4.2 L${sx*5.6} -4.2 Q${sx*6.6} -1.6 ${sx*6.2} 0 L${sx*0.6} 0 Q${sx*0.4} -2 ${sx*0.9} -4.2Z" fill="${bt}"/><path d="M${sx*0.7} -0.6 L${sx*6.2} -0.6" stroke="#000" stroke-opacity=".45" stroke-width=".9"/></g>`;
       const arm = (sx, cls) => `<g class="${cls}"><path d="M${sx*7.2} -36.2 Q${sx*10.4} -35 ${sx*10.6} -29 L${sx*10.1} -23.4 L${sx*7.4} -23.6 L${sx*7.3} -30 Z" fill="${url("mjk")}"/>
@@ -2634,8 +2635,10 @@ function sceneSvg(s, wide){
           <pattern id="${id("mpl")}" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 1 H4 M1 0 V4" stroke="#1a0d0b" stroke-opacity=".38" stroke-width=".9"/></pattern>
           <linearGradient id="${id("mjn")}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${jnS}"/><stop offset=".5" stop-color="${jn}"/><stop offset="1" stop-color="${jnS}"/></linearGradient>
           <radialGradient id="${id("mfc")}" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="${sk}"/><stop offset="1" stop-color="${skS}"/></radialGradient>
-          <linearGradient id="${id("mbd")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${brd}"/><stop offset="1" stop-color="${hair}"/></linearGradient></defs>
+          <linearGradient id="${id("mbd")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${brd}"/><stop offset="1" stop-color="${hair}"/></linearGradient>
+          <radialGradient id="${id("mgl")}"><stop offset="0" stop-color="#ffe2a0" stop-opacity=".5"/><stop offset=".6" stop-color="#ffd27a" stop-opacity=".18"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>
         <g transform="translate(${mx} 0)"><g class="scman">
+          ${D ? "" : `<ellipse cx="0" cy="-22" rx="20" ry="30" fill="url(#${id("mgl")})"/><ellipse cx="0" cy="1" rx="14" ry="4" fill="#ffd98a" opacity=".22"/>`}
           <ellipse cx="0" cy=".4" rx="7.5" ry="1.8" fill="#000" opacity=".25"/>
           <g class="scmf">${leg(-1, "scleg1")}${leg(1, "scleg2")}${body(false)}</g>
           <g class="scmb">${leg(-1, "scleg1")}${leg(1, "scleg2")}${body(true)}</g></g></g>`; }

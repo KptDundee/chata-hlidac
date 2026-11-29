@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.159 – 29. 11. 2026
+- Vousáč v noci (Petr: „skoro není vidět“): stejné barvy jako ve dne a kolem něj teplé světlo, na zemi světlý kruh.
+
 ## 6.158 – 29. 11. 2026
 - Detail EcoFlow: první graf „kolik má v baterii“ je vždy té River, která je vybraná na dlaždici EcoFlow (ťuknutá, jinak ta, co napájí chatu, jinak ta, co něco dělá) – stejně jako po klepnutí na River v obrázku.
 
