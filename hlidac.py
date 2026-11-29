@@ -35,7 +35,7 @@ DEFAULTS = {
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True, "nabijeni_od_vychodu_min": 90,
     "kapacita_Ah": 200, "kapacita_odhad_Ah": 150, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
-    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "chladnuti_vyjimky": "",
+    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
@@ -2279,6 +2279,45 @@ def psim_verify(data):
             g[2] = bool(max(w_))
 
 
+def relay_light(data, name, on, timeout=25):
+    """6.165: světlo přes prostředníka (Cloudflare) – povel jde hned do Brány a Brána hned pošle skutečný stav světla.
+    Vrací True (stav potvrzen), False (Flip ohlásil jiný stav / nepotvrdil), None (prostředník není → použít ntfy)."""
+    rl = data.get("rl") or {}
+    if not rl.get("u"):
+        return None
+    try:
+        import websocket                      # balíček websocket-client
+    except ImportError:
+        return None
+    key = lambda x: str(x or "").replace(" (TP)", "").strip().lower()
+    try:
+        ws = websocket.create_connection(re.sub(r"^http", "ws", rl["u"]) + "/ws?role=web&k=" + urllib.parse.quote(rl["k"]), timeout=15)
+    except Exception as e:
+        print("Prostředník – spojení:", e)
+        return None
+    t0 = int(time.time())
+    try:
+        ws.send(json.dumps({"n": name, "on": bool(on), "t": t0}))
+        end = time.time() + timeout
+        while time.time() < end:
+            ws.settimeout(max(1, end - time.time()))
+            try:
+                m = json.loads(ws.recv())
+            except Exception:
+                break
+            if not isinstance(m, dict) or not m.get("lt") or int(m.get("t") or 0) < t0 - 2:
+                continue
+            for x in m["lt"]:
+                if key(x.get("n")) == key(name) and bool(x.get("on")) == bool(on):
+                    return True                # (starší uložený stav s jiným stavem se přeskočí – čeká se na potvrzení)
+        return False
+    finally:
+        try:
+            ws.close()
+        except Exception:
+            pass
+
+
 def psim_log(data, nm, ok, dur, t0=None, ip=None):
     L = data.setdefault("psim_log", [])
     L.append([int(t0 or time.time()), nm, ok, int(dur), ip])
@@ -2407,8 +2446,12 @@ def presence_sim(data, st, now, topic, cfg):
     geo_home = g_.get("ev") == "prijezd" and now.timestamp() - (g_.get("t") or 0) < 12 * 3600
     if geo_home and a_ is not None and (g_.get("t") or 0) < a_.timestamp():
         geo_home = False                       # 6.162: příjezd hlášený dřív, než podle plánu začal tenhle odjezd = starý
-    if a_ is not None and g_.get("ev") == "odjezd" and a_.timestamp() < (g_.get("t") or 0) < now.timestamp():
+    geo_odj = a_ is not None and g_.get("ev") == "odjezd" and a_.timestamp() - 6 * 3600 < (g_.get("t") or 0) < now.timestamp()
+    if geo_odj:
+        # 6.165 (Petr: „když odjedu – teď to víme reálně – prvních 15 min nic a pak spustit“): skutečný odjezd z telefonu
+        # (i o něco dřív, než říká plán) → simulace začne svetla_simulace_po_odjezdu_min po něm (bez polohy dál od_h po plánu)
         a_ = datetime.fromtimestamp(g_["t"], TZ)
+        od_ = float(cfg.get("svetla_simulace_po_odjezdu_min") or 15) / 60
     active = (a_ is not None and after_set and not geo_home and (now - a_).total_seconds() >= od_ * 3600
               and (now - b_).total_seconds() < -vit_ * 60)
     if ps.get("on_ip"):                       # pojistka: zhasnout, co jsme rozsvítili (kdyby předchozí běh nedoběhl)
@@ -2439,19 +2482,26 @@ def presence_sim(data, st, now, topic, cfg):
         print(f"Zdání přítomnosti: tahle čtvrthodina {'hotová' if ps.get('done') else 'rozsvítí ~' + datetime.fromtimestamp(ps['at'], TZ).strftime('%H:%M')}")
         return
     p = random.choice(lts)
-    ip, nm = str(p["ip"]), str(p.get("n") or p["ip"]).replace(" (TP)", "")
+    ip, nm, raw = str(p["ip"]), str(p.get("n") or p["ip"]).replace(" (TP)", ""), str(p.get("n") or "")
     ps.update(done=1, on_ip=ip)
     t0 = time.time()
-    send_cmd(topic, ip, True, "zdání přítomnosti")
-    wake_flip(topic, 0)                        # Flip po probuzení změří → stav světla přijde s daty (ověří další běh)
     dur_ = int(cfg.get("svetla_simulace_s") or 90)
+    # 6.165 (Petr: „červené křížky – nevím, co je pravda“): přes prostředníka povel hned a Brána hned potvrdí skutečný stav;
+    # bez prostředníka postaru (ntfy + probuzení Flipu, ověří se z dat dalšího běhu)
+    ok_on = relay_light(data, raw, True)
+    if ok_on is None:
+        send_cmd(topic, ip, True, "zdání přítomnosti")
+        wake_flip(topic, 0)
     time.sleep(max(0, dur_ - (time.time() - t0)))
-    send_cmd(topic, ip, False, "zdání přítomnosti – zhasnout")
-    wake_flip(topic, 0)
+    ok_off = relay_light(data, raw, False) if ok_on is not None else None
+    if ok_on is None or ok_off is False:
+        send_cmd(topic, ip, False, "zdání přítomnosti – zhasnout")
+        wake_flip(topic, 0)
     ps.pop("on_ip", None)
     ps["last"] = int(t0)
-    psim_log(data, nm, None, dur_, t0, ip)
-    print(f"Zdání přítomnosti: {nm} rozsvíceno v {datetime.fromtimestamp(t0, TZ).strftime('%H:%M:%S')} na {dur_} s")
+    psim_log(data, nm, ok_on, dur_, t0, ip)
+    print(f"Zdání přítomnosti: {nm} rozsvíceno v {datetime.fromtimestamp(t0, TZ).strftime('%H:%M:%S')} na {dur_} s"
+          + ("" if ok_on is None else " – Flip potvrdil ✓" if ok_on else " – Flip NEPOTVRDIL ✗") + ("" if ok_off is not False else " (zhasnutí nepotvrzeno – posláno i přes ntfy)"))
 
 
 def dur(sec):

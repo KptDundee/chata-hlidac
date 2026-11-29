@@ -3,6 +3,10 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.165 – 29. 11. 2026
+- Zdání přítomnosti po skutečném odjezdu (Petr: „když odjedu – teď to víme reálně – prvních 15 min nic a pak spustit“): když telefon nahlásí odjezd z okruhu, simulace začne 15 min po něm (`svetla_simulace_po_odjezdu_min`); bez polohy dál hodinu po odchodu podle plánu.
+- Zdání přítomnosti spolehlivě a ověřeně (Petr: „červené křížky – nevím, co je pravda“): povel jde přes prostředníka rovnou do Brány a Brána hned pošle skutečný stav světla → ✓ / ✗ podle něj (dřív povel přes ntfy, Flip si ho vyzvedl až při dalším měření – když mezitím přišel povel zhasnout, rozsvícení se vůbec neprovedlo; ověření se jen odhadovalo z pozdějších dat). Bez prostředníka postaru.
+
 ## 6.164 – 29. 11. 2026
 - Místo hlavy (pryč) létá dokola nad chatou dron (Petr): kvadrokoptéra s kamerou na závěsu, točí se vrtule, blikají světla (červené / zelené, bílý záblesk); v noci svítí a z kamery jde dolů kužel světla, jako by sledoval dění pod sebou. Na šířku létá po větším okruhu.
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.164", FLIP_VER = "1.9.27";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.165", FLIP_VER = "1.9.27";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -492,7 +492,7 @@ const cfgV = (key, txt) => `<span class="cfgv" data-cfg="${key}" role="button" t
 document.addEventListener("click", e => { const c = e.target.closest(".cfgv"); if(!c) return; e.preventDefault(); e.stopPropagation(); openSettings({focus: c.dataset.cfg}); }, true);
 /* nastavení, která ovlivňují jednotlivé detaily (řádek „⚙ Nastavení k této kartě“) */
 const DETCFG = {
-  svetla: ["svetla_simulace","svetla_simulace_svetla","svetla_simulace_s","svetla_simulace_od_h","svetla_vitani","svetla_vitani_svetlo","svetla_vitani_pred_min","svetla_vitani_po_min"],
+  svetla: ["svetla_simulace","svetla_simulace_svetla","svetla_simulace_s","svetla_simulace_od_h","svetla_simulace_po_odjezdu_min","svetla_vitani","svetla_vitani_svetlo","svetla_vitani_pred_min","svetla_vitani_po_min"],
   bat: ["baterie_slabne_V","baterie_kriticka_V","solar_den_od_pct","baterie_setrna_pct","odpojeni_V","noc_spotreba_W","menic_vlastni_W","kapacita_Ah","nutne_river_v","plne_nabiti_od_dni","plne_nabiti_dni","odber_hlidat","odber_z_baterie_A"],
   night: ["nutne_river_v","baterie_kriticka_V","noc_spotreba_W","menic_vlastni_W","ticho"],
   wx: ["pocasi","rezim","panely_pocet","sezona_upozornit"],
@@ -6032,7 +6032,8 @@ const SETTINGS = [
     ["svetla_simulace","Zdání přítomnosti","Když jsi pryč a je večer (západ – půlnoc), rozsvítí 4× za hodinu na chvíli jedno ze světel","","","sw"],
     ["svetla_simulace_svetla","Zdání přítomnosti – světla","Označení nebo část názvu z aplikace Tapo, čárkou: S1 pokoj, S2 ložnice, S3 chodba, S4 terasa","",0,"str"],
     ["svetla_simulace_s","Zdání přítomnosti – svítit","Jak dlouho jedno rozsvícení","s",10,"num"],
-    ["svetla_simulace_od_h","Zdání přítomnosti – od odchodu","Kolik hodin po odchodu začít (cesta – byl jsi tam)","h",0.5,"num"],
+    ["svetla_simulace_od_h","Zdání přítomnosti – od odchodu","Kolik hodin po odchodu podle plánu začít (cesta – byl jsi tam)","h",0.5,"num"],
+    ["svetla_simulace_po_odjezdu_min","Zdání přítomnosti – po skutečném odjezdu","Když telefon nahlásí odjezd z okruhu: začít tolik minut po něm","min",5,"num"],
     ["svetla_vitani","Světlo na příchod","Za tmy se před příchodem rozsvítí, abys viděl na cestu; když ho nezhasneš, zhasne samo","","","sw"],
     ["svetla_vitani_svetlo","Světlo na příchod – které","Část názvu z aplikace Tapo (např. terasa)","",0,"str"],
     ["svetla_vitani_pred_min","Světlo na příchod – předem","Kolik minut před příchodem rozsvítit (hlídač běží co ~10 min, takže ±5 min)","min",5,"num"],
