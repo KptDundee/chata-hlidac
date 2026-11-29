@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.153 – 29. 11. 2026
+- Vousáč v obrázku chaty (Petr: „hodně realističtější, nohy ať odpovídají chůzi“): stínovaný, kostkovaná flanelka, džíny, boty, čepice, plnovous; jde dolů k nám (zepředu) a nahoru od nás (zezadu), blíž je o kousek větší. Krok: noha vpředu delší, druhá se zvedá v koleni, ruce se kývají proti nohám, tělo se při každém kroku zhoupne.
+
 ## 6.152 – 29. 11. 2026
 - Obrázek chaty – kde jsi: doma = vousáč chodí vlevo nahoru a dolů; pryč = jen jeho hlava vlevo nahoře (z profilu, tlumeně, mrká), jako by na chatu dohlížel. Podle polohy telefonu (poslední příjezd / odjezd), bez ní podle plánu (kalendáře).
 - Celá obrazovka na šířku: obrázek se roztáhne na celý displej a prvky se rozestoupí (chata víc doprava, generátor dál, River s většími mezerami) – tvary a velikosti stejné; po otočení telefonu se překreslí.
