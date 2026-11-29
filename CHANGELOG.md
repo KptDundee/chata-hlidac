@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.164 – 29. 11. 2026
+- Místo hlavy (pryč) létá dokola nad chatou dron (Petr): kvadrokoptéra s kamerou na závěsu, točí se vrtule, blikají světla (červené / zelené, bílý záblesk); v noci svítí a z kamery jde dolů kužel světla, jako by sledoval dění pod sebou. Na šířku létá po větším okruhu.
+
 ## 6.163 – 29. 11. 2026
 - Hlava vlevo nahoře (pryč) nově (Petr: „strašná – tvář s vlasy a vousy, ne karikatura; v noci osvětlit“): profil vousáče hledícího doprava na chatu – vlasy, plnovous a knír, ucho, oko s obočím, stínovaná pleť, límec kostkované flanelky (stejný muž jako postava). Mírně se pohupuje a mrká; v noci kolem ní teplé světlo jako u postavy.
 
