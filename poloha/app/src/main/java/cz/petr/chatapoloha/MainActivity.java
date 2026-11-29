@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         L.addView(rad);
 
         L.addView(button("Uložit a zapnout hlídání", v -> saveAndStart()));
-        L.addView(button("Poslat test – „prijezd“", v -> test()));
+        L.addView(button("Poslat test (jen ověří spojení)", v -> test()));
         L.addView(button("Vypnout hlídání", v -> { Geo.unregister(this); refresh(); }));
 
         TextView lh = label("Deník");
@@ -129,8 +129,8 @@ public class MainActivity extends Activity {
     private void test() {
         status.setText("Posílám test…");
         new Thread(() -> {
-            String err = SendJob.send(this, "prijezd");
-            Prefs.log(this, err == null ? "TEST „prijezd“ odeslán" : "TEST se nepodařil: " + err);
+            String err = SendJob.send(this, "test");
+            Prefs.log(this, err == null ? "TEST odeslán" : "TEST se nepodařil: " + err);
             runOnUiThread(() -> { refresh(); status.setText(err == null ? "✓ Test odeslán – na Flipu by se měl do chvíle objevit v deníku Brány" : "⚠️ Test se nepodařil: " + err); });
         }).start();
     }

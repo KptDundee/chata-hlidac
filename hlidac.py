@@ -2348,6 +2348,8 @@ def geo_poll(data, st, now, topic, cfg):
             continue
         ev = "prijezd" if "prij" in str(m.get("message") or "").lower() else "odjezd" if "odj" in str(m.get("message") or "").lower() else None
         if not ev:
+            if "test" in str(m.get("message") or "").lower():     # 6.161: zkouška z aplikace Chata poloha – jen ověření spojení
+                print(f"Poloha telefonu: TEST v {datetime.fromtimestamp(int(m['time']), TZ).strftime('%H:%M')} (doma / pryč se nemění)")
             continue
         t = int(m["time"])
         g.update(ev=ev, t=t)
