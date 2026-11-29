@@ -42,3 +42,12 @@ Našel jsem 6 věcí – pro tebe: 2.
 4. 🔧 Oprava v hlídači: **Falešný 🚨 „bez spojení s EcoFlow“** – při startu z webu v 16:24 se 2 min počítaly už od povelu, ne od naběhnutí motoru. Poplach tak přišel 2× (souběžné běhy) a River se připojily do minuty. Stejně předčasně, bez dat z River, přišlo „Zapínám zásuvku 7“. Návrh: počítat od běžícího motoru a poslat jen 1×. Vliv: skutečný výpadek se ohlásí o ~1 min později.
 5. ℹ Jen info: Hláška „jen ~200 W“ v 16:29 přišla ještě před opravou 6.137. **Zásuvka (1)** neodpovídala 13:38–14:28, pak se chytila sama.
 6. ℹ Jen info: Všech 180 běhů skončilo úspěšně, bez tracebacku. 15 zrušených je jen fronta. **Počasí** selhalo 17× (SSL timeout, 3× HTTP 429), drží se poslední předpověď.
+
+=== 2026-11-29 19:40 ===
+Našel jsem 6 věcí – pro tebe: 2.
+1. 🔴 Udělej ty: **Dnes v noci ŽLUT nevydrží do rána** – hlídač píše „do 7:33“ a radí „nic“, ale ŽLUT ubývá ~6,5 %/h (78 % v 16:20 → 57 % v 19:33). Podle mě (domněnka) spadne pod 15 % kolem 2:00, ČERV má 4 %. Bez benzínu: přepoj teď chatu na malou River (58 %) a před spaním (do 23:30) zpátky na ŽLUT – vydrží pak asi do 6–7 h. Nebo dnes večer nabij ČERV generátorem (nabíjet ji stejně musíš, zítra bez slunce) a spi na ní.
+2. 🔴 Udělej ty: **Vyrovnávání AGM** – regulátor byl dnes 7:31–15:57 v Equalize a držel až 14,96–15,07 V. U AGM se to obvykle nedoporučuje (domněnka – ověř na štítku). V aplikaci Solar Guardian zkontroluj typ baterie a vyrovnávání (vypnout, nebo max ~14,6 V). Nespěchá – do dalšího cyklu.
+3. 🔧 Oprava v hlídači: **Výdrž River je nadsazená** (potřetí, z 27. a 28. 11.) – ČERV měla vydržet do 11:48, v 7:31 měla 6 %. Skutečný odběr je ~50 W z 768 Wh, hlídač počítá s výstupem ~16 W. Návrh: počítat z naměřeného úbytku %. Vliv: plán, Co teď udělat, hodinky.
+4. 🔧 Oprava v hlídači: **Rada zmizela při vybité River** – v 6:57 „ČERV má jen 9 % – přepoj“, ale 7:08–7:31 (8→6 %) už „nic“ (kalendář: nedostupný 0–9 h); plán chtěl „nabít ČERV do 7:16“ po termínu. Návrh: varování o docházející River kalendářem nepotlačovat. Vliv: ranní a noční rady.
+5. ℹ Jen info: **Benzín** – v kanystrech 0 l, nádrž ~3,6 l (trvá z 28. 11.); nabití ČERV vezme ~0,5 l.
+6. ℹ Jen info: Všech 162 běhů úspěšně, bez tracebacku a bez zrušených. **Počasí** selhalo ~20× (SSL, 3× HTTP 429), Solar Guardian 17× bez adresy serveru – obojí se obešlo. Poplach při startu generátoru (28. 11. bod 4) dnes nešel ověřit.
