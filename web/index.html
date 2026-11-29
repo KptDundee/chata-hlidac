@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.162", FLIP_VER = "1.9.27";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.163", FLIP_VER = "1.9.27";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2645,11 +2645,27 @@ function sceneSvg(s, wide){
           <ellipse cx="0" cy=".4" rx="7.5" ry="1.8" fill="#000" opacity=".25"/>
           <g class="scmf">${leg(-1, "scleg1")}${leg(1, "scleg2")}${body(false)}</g>
           <g class="scmb">${leg(-1, "scleg1")}${leg(1, "scleg2")}${body(true)}</g></g></g>`; }
-    else o += `<g transform="translate(${wide ? 30 : 26} 30)"><g class="schead" opacity="${D ? .55 : .5}">
-        <path d="M-14 -4 Q-15 -20 0 -21 Q13 -21 14 -8 L17 -2 L14 0 Q15 8 12 12 Q6 20 -2 19 Q-12 18 -14 8 Z" fill="${D ? "#c9a58a" : "#7d6a5c"}"/>
-        <path d="M-2 19 Q-8 30 -1 31 Q10 30 13 15 Q8 21 -2 19Z" fill="${D ? "#7a6250" : "#4d3f35"}"/>
-        <path d="M-14 -4 Q-17 -24 2 -23 Q14 -22 13 -12 Q4 -18 -6 -14 Q-10 -12 -14 -4Z" fill="${D ? "#6e5a4a" : "#463a30"}"/>
-        <g class="sceye"><ellipse cx="7" cy="-6" rx="1.7" ry="2" fill="#2a2a2a"/></g><path d="M4 -10 L10 -10" stroke="#3a3a3a" stroke-width="1.2" stroke-linecap="round"/></g></g>`; }
+    else { // 6.163 (Petr: „hlava je strašná – tvář s vlasy a vousy, ne karikatura; v noci osvětlit jako postavu“): profil
+      // vousáče hledícího doprava na chatu – stejné barvy jako postava, stínování; v noci teplé světlo kolem
+      const hx = wide ? 34 : 30, sk = "#e2ab85", skS = "#bf8662", hr = "#4a2f1c", hrL = "#6b4529", bd = "#5c3a22";
+      o += `<defs><radialGradient id="${id("hsk")}" cx=".62" cy=".42" r=".7"><stop offset="0" stop-color="#f0bf98"/><stop offset=".7" stop-color="${sk}"/><stop offset="1" stop-color="${skS}"/></radialGradient>
+          <linearGradient id="${id("hhr")}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hrL}"/><stop offset="1" stop-color="${hr}"/></linearGradient>
+          <linearGradient id="${id("hbd")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hrL}"/><stop offset="1" stop-color="${bd}"/></linearGradient>
+          <radialGradient id="${id("hgl")}"><stop offset="0" stop-color="#ffe2a0" stop-opacity=".55"/><stop offset=".6" stop-color="#ffd27a" stop-opacity=".18"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>
+        <g transform="translate(${hx} 32)">${D ? "" : `<ellipse cx="0" cy="0" rx="34" ry="34" fill="url(#${id("hgl")})"/>`}<g class="schead" opacity="${D ? .9 : 1}">
+          <path d="M-7 9 Q-8 18 -11 25 L7 25 Q4 18 4 11 Z" fill="${skS}"/>
+          <path d="M-12 25 Q-4 20 9 25 L10 27 L-13 27 Z" fill="#b8382e"/><path d="M-10 24 L-6 27 M-3 22 L1 27 M4 23 L7 27" stroke="#6e1c16" stroke-width=".8" opacity=".7"/>
+          <path d="M-13 -8 Q-12 -21 -1 -23 Q9 -24 11 -15 Q12 -11 11.6 -8 Q12 -6 13.4 -3.6 Q15.8 0 16.6 1.6 Q16.6 3 14.6 3.2 L13.6 3.4 Q14 5 13.2 6.4 Q12.6 10 10 12.6 Q5 15 -1 13.6 Q-8 12 -11 6 Q-14 0 -13 -8 Z" fill="url(#${id("hsk")})"/>
+          <path d="M13.4 -3.6 Q15.4 -0.6 15.8 1.4" stroke="${skS}" stroke-width=".9" fill="none"/><path d="M12.6 3.3 Q13.6 3.6 14.6 3.2" stroke="${skS}" stroke-width=".7" fill="none"/>
+          <path d="M-3.2 -4.6 Q-0.4 -6 0 -1.4 Q0.2 3 -2.6 3.4 Q-4.6 2 -4.4 -1.4 Q-4.4 -3.6 -3.2 -4.6 Z" fill="${skS}"/><path d="M-2.4 -3 Q-1 -2.6 -1.4 0 Q-1.6 1.6 -2.6 1.8" stroke="#9a6446" stroke-width=".7" fill="none"/>
+          <path d="M-14 -6 Q-15.6 -16 -9 -21.6 Q-2 -26.4 6 -23.6 Q11.6 -21.4 11.4 -15.4 Q8 -18.6 3.4 -17.2 Q0 -16.4 -2 -13 Q-4 -9.6 -4.6 -5.6 Q-6 -2 -6.6 3 Q-10 6 -12.4 8.6 Q-15 3 -14 -6 Z" fill="url(#${id("hhr")})"/>
+          <path d="M-11 -14 Q-6 -20 2 -21 M-12.6 -8 Q-9 -15 -2 -17.6 M-13 0 Q-11 -6 -7 -10" stroke="${hrL}" stroke-width=".7" fill="none" opacity=".8"/>
+          <path d="M-5.4 2 Q-6 7 -4 11 Q0 16 6 16.6 Q10.6 16.4 12.6 12.6 Q14 9 13.4 6.6 Q12.2 7.6 10.8 7.2 Q9.6 9 7.4 8.6 Q4.6 8.2 3 5.4 Q1 4 -0.6 2.6 Q-2 0 -3 -2.6 Q-4.8 -1 -5.4 2 Z" fill="url(#${id("hbd")})"/>
+          <path d="M-2 6 Q1 11 6 13 M1 4 Q4 9 9 10.6 M-4 9 Q0 14 5 15.4" stroke="${hr}" stroke-width=".6" fill="none" opacity=".7"/>
+          <path d="M8 5.6 Q11 4.2 14.2 5 Q13.6 6.8 11.4 6.8 Q9.4 7 8 5.6 Z" fill="${hr}"/><path d="M10.2 7.4 Q11.8 8 13 7.6" stroke="#8a4a3a" stroke-width=".7" fill="none"/>
+          <path d="M5.4 -11.2 Q8.4 -12.6 11.2 -11" stroke="${hr}" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          <g class="sceye"><path d="M6.6 -7.6 Q8.4 -8.8 10.4 -7.6 Q8.6 -6.6 6.6 -7.6 Z" fill="#f4efe8"/><circle cx="9.1" cy="-7.6" r=".95" fill="#3b2a1e"/><path d="M6.4 -7.8 Q8.4 -9.4 10.6 -7.8" stroke="#5a3a28" stroke-width=".6" fill="none"/></g>
+          <path d="M9.6 -2.6 Q10.8 -1 9.8 0.4" stroke="${skS}" stroke-width=".6" fill="none" opacity=".6"/></g></g>`; } }
   return `<svg class="sc" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;border-radius:12px" role="img" aria-label="Chata teď">${o}</svg>`;
 }
 /* 6.133 (Petr: „hrůza – chci obrázek, ne výkres; lednice ať vypadá jako lednice; stěny přesně podle náčrtu“):

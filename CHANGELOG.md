@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.163 – 29. 11. 2026
+- Hlava vlevo nahoře (pryč) nově (Petr: „strašná – tvář s vlasy a vousy, ne karikatura; v noci osvětlit“): profil vousáče hledícího doprava na chatu – vlasy, plnovous a knír, ucho, oko s obočím, stínovaná pleť, límec kostkované flanelky (stejný muž jako postava). Mírně se pohupuje a mrká; v noci kolem ní teplé světlo jako u postavy.
+
 ## 6.162 – 29. 11. 2026
 - Poloha telefonu: „příjezd“ nahlášený dřív, než podle plánu začal současný pobyt pryč, už neplatí (Petr ráno zkoušel, odpoledne podle plánu odjel – obrázek i zdání přítomnosti ho pořád braly jako doma).
 
