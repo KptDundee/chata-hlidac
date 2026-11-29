@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.154", FLIP_VER = "1.9.26";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.155", FLIP_VER = "1.9.26";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -577,9 +577,11 @@ const LT_NM = {pokoj:"Pokoj", loznice:"Ložnice", chodba:"Chodba", terasa:"Teras
 function ltPopFind(k){ const L = DATA ? lightsNow(DATA) : []; return L.find(x=>norm0(x.n).includes(k)); }
 function ltPopOpen(k, ev){
   LT_POP = {k, x: ev.clientX, y: ev.clientY, sent: null};
-  let el = $("ltpop"); if(!el){ el = document.createElement("div"); el.id = "ltpop"; document.body.appendChild(el);
+  let el = $("ltpop"); if(!el){ el = document.createElement("div"); el.id = "ltpop";
     el.addEventListener("click", e => { e.stopPropagation(); const b = e.target.closest("[data-ltgo]"); if(!b || !LT_POP) return;
       const x = ltPopFind(LT_POP.k); if(!x) return; const on = b.dataset.ltgo === "1"; LT_POP.sent = {on, t: Date.now()}; ltSet(x.raw||x.n, on); ltPopUpd(); }); }
+  // 6.155: v režimu celé obrazovky je vidět jen obsah #scfull → bublina musí být uvnitř něj
+  const host = (SCF && $("scfull")) || document.body; if(el.parentNode !== host) host.appendChild(el);
   ltPopUpd();
 }
 function ltPopClose(){ LT_POP = null; const el = $("ltpop"); if(el) el.style.display = "none"; }

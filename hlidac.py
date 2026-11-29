@@ -2004,6 +2004,7 @@ def main():
         print("Historie zásuvek:", e)
     check_gateway(inv, st, now, topic, cfg)
     flip_al = tuple(int(x) for x in re.findall(r"\d+", str((inv or {}).get("av") or "0"))[:3]) >= (1, 9, 22)
+    print("Brána na Flipu: verze", (inv or {}).get("av") or "?")   # 6.155: ať je v záznamu běhu vidět, která verze běží
     if inv and now.timestamp() - inv["t"] < 1200 and not flip_al:   # alarm měniče; 6.127: Brána 1.9.22+ ho hlásí sama hned
         al = inv.get("al") if inv.get("al") not in ("0", "NONE", "No alarm") else None
         alarm(st, topic, "inv_al", bool(al), f"⚠️ Měnič hlásí alarm: {al}",

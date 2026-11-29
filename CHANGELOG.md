@@ -3,6 +3,10 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.155 – 29. 11. 2026
+- Celá obrazovka: rozsvěcení klepnutím na okno / dveře / pásek terasy nefungovalo – bublina se kreslila mimo zobrazení na celou obrazovku (Android pak ukazuje jen obrázek). Teď je bublina uvnitř.
+- Hlídač vypisuje do záznamu běhu verzi Brány na Flipu.
+
 ## 6.154 – 29. 11. 2026
 - Kouř z komína i z generátoru kontrastní k obloze: ve dne tmavě šedý, v noci světlý.
 
