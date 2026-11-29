@@ -2318,6 +2318,17 @@ def relay_light(data, name, on, timeout=25):
             pass
 
 
+def light_cmd(data, topic, raw, ip, on, why):
+    """6.166 (Petr: terasa na příjezd se nerozsvítila): světlo přes prostředníka s potvrzením; když prostředník nepotvrdí,
+    i postaru přes ntfy (+ probuzení Flipu). Vrací True = Flip potvrdil, jinak None (nevíme)."""
+    ok = relay_light(data, raw, on) if raw else None
+    if ok:
+        return True
+    send_cmd(topic, ip, on, why)
+    wake_flip(topic, 0)
+    return None
+
+
 def psim_log(data, nm, ok, dur, t0=None, ip=None):
     L = data.setdefault("psim_log", [])
     L.append([int(t0 or time.time()), nm, ok, int(dur), ip])
@@ -2334,8 +2345,7 @@ def welcome_light(data, st, now, topic, cfg):
     vs = st.setdefault("vitani", {})
     ts = now.timestamp()
     if vs.get("off_at") and ts >= vs["off_at"]:
-        send_cmd(topic, vs["ip"], False, "vítání – zhasnout")
-        wake_flip(topic, 0)
+        light_cmd(data, topic, vs.get("raw"), vs["ip"], False, "vítání – zhasnout")
         print(f"Vítání: {vs.get('nm')} zhasnuto (po příchodu {int(cfg.get('svetla_vitani_po_min') or 20)} min)")
         vs.pop("off_at", None)
         return
@@ -2358,11 +2368,10 @@ def welcome_light(data, st, now, topic, cfg):
         return
     p = L[0]
     ip, nm = str(p["ip"]), str(p.get("n") or p["ip"]).replace(" (TP)", "")
-    send_cmd(topic, ip, True, "vítání – příchod")
-    wake_flip(topic, 0)
+    ok_ = light_cmd(data, topic, str(p.get("n") or ""), ip, True, "vítání – příchod")
     po = float(cfg.get("svetla_vitani_po_min") or 20)
-    vs.update(b=int(b_.timestamp()), ip=ip, nm=nm, off_at=int(b_.timestamp() + po * 60))
-    psim_log(data, nm, None, b_.timestamp() + po * 60 - ts, None, ip)
+    vs.update(b=int(b_.timestamp()), ip=ip, nm=nm, raw=str(p.get("n") or ""), off_at=int(b_.timestamp() + po * 60))
+    psim_log(data, nm, ok_, b_.timestamp() + po * 60 - ts, None, ip)
     print(f"Vítání: {nm} rozsvíceno, příchod {b_.strftime('%H:%M')}, zhasne {datetime.fromtimestamp(vs['off_at'], TZ).strftime('%H:%M')}")
 
 
@@ -2405,18 +2414,17 @@ def geo_poll(data, st, now, topic, cfg):
                 Lt = lights_by(data, str(cfg.get("svetla_vitani_svetlo") or "terasa").split(","))
                 if Lt:
                     ip, nm = str(Lt[0]["ip"]), str(Lt[0].get("n") or Lt[0]["ip"]).replace(" (TP)", "")
-                    send_cmd(topic, ip, True, "vítání – příjezd (poloha)")
-                    wake_flip(topic, 0)
+                    ok_ = light_cmd(data, topic, str(Lt[0].get("n") or ""), ip, True, "vítání – příjezd (poloha)")
                     vs = st.setdefault("vitani", {})
                     _, b_ = away_bounds(now)
                     po = float(cfg.get("svetla_vitani_po_min") or 20) + 5
-                    vs.update(ip=ip, nm=nm, off_at=int(time.time() + po * 60), b=int(b_.timestamp()) if b_ else vs.get("b"))
-                    psim_log(data, nm, None, po * 60, None, ip)
-                    print(f"Poloha telefonu: příjezd → {nm} rozsvíceno")
+                    vs.update(ip=ip, nm=nm, raw=str(Lt[0].get("n") or ""), off_at=int(time.time() + po * 60), b=int(b_.timestamp()) if b_ else vs.get("b"))
+                    psim_log(data, nm, ok_, po * 60, None, ip)
+                    print(f"Poloha telefonu: příjezd → {nm} rozsvíceno" + (" – Flip potvrdil ✓" if ok_ else " (bez potvrzení – i přes ntfy)"))
         # okamžitý pokyn: co teď udělat (z posledního výpočtu)
         T = (data.get("todo") or {}).get("list") or []
         todo = [x.get("txt") or "" for x in T if x.get("lvl") in ("warn", "crit")][:3] or [x.get("txt") or "" for x in T][:2]
-        ntfy(topic, "🏠 Přijíždíš na chatu", ("Co udělat:\n• " + "\n• ".join(t_ for t_ in todo if t_)) if any(todo) else "Nic naléhavého.", 3, "house")
+        ntfy(topic, "🏠 Přijíždíš na chatu", ("Co udělat:\n• " + "\n• ".join(t_ for t_ in todo if t_)) if any(todo) else "Nic naléhavého.", 4, "house")   # 6.166: vyšší priorita – dřív došla až po 5 min
 
 
 def presence_sim(data, st, now, topic, cfg):
@@ -2455,8 +2463,7 @@ def presence_sim(data, st, now, topic, cfg):
     active = (a_ is not None and after_set and not geo_home and (now - a_).total_seconds() >= od_ * 3600
               and (now - b_).total_seconds() < -vit_ * 60)
     if ps.get("on_ip"):                       # pojistka: zhasnout, co jsme rozsvítili (kdyby předchozí běh nedoběhl)
-        send_cmd(topic, ps["on_ip"], False, "zdání přítomnosti – zhasnout")
-        wake_flip(topic, 0)
+        light_cmd(data, topic, ps.get("on_raw"), ps["on_ip"], False, "zdání přítomnosti – zhasnout")
         ps.pop("on_ip", None)
     data["psim_st"] = {"t": int(now.timestamp()), "active": bool(active), "away": a_ is not None, "geo": g_ or None,
                        "from": int((a_ + timedelta(hours=od_)).timestamp()) if a_ is not None else None,
@@ -2483,7 +2490,7 @@ def presence_sim(data, st, now, topic, cfg):
         return
     p = random.choice(lts)
     ip, nm, raw = str(p["ip"]), str(p.get("n") or p["ip"]).replace(" (TP)", ""), str(p.get("n") or "")
-    ps.update(done=1, on_ip=ip)
+    ps.update(done=1, on_ip=ip, on_raw=raw)
     t0 = time.time()
     dur_ = int(cfg.get("svetla_simulace_s") or 90)
     # 6.165 (Petr: „červené křížky – nevím, co je pravda“): přes prostředníka povel hned a Brána hned potvrdí skutečný stav;
@@ -2497,7 +2504,7 @@ def presence_sim(data, st, now, topic, cfg):
     if ok_on is None or ok_off is False:
         send_cmd(topic, ip, False, "zdání přítomnosti – zhasnout")
         wake_flip(topic, 0)
-    ps.pop("on_ip", None)
+    ps.pop("on_ip", None); ps.pop("on_raw", None)
     ps["last"] = int(t0)
     psim_log(data, nm, ok_on, dur_, t0, ip)
     print(f"Zdání přítomnosti: {nm} rozsvíceno v {datetime.fromtimestamp(t0, TZ).strftime('%H:%M:%S')} na {dur_} s"

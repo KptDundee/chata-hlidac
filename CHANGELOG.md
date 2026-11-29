@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.166 – 29. 11. 2026
+- Světlo na příjezd / příchod (Petr: „terasa se při příjezdu nerozsvítila a nesvítí ani teď; upozornění přišlo až v 19:28, kdy jsem byl doma“): rozsvícení i zhasnutí terasy (příjezd podle polohy, vítání podle plánu) jde jako zdání přítomnosti přes prostředníka rovnou do Brány s potvrzením; když nepotvrdí, i postaru přes ntfy. Zpráva „🏠 Přijíždíš“ s vyšší prioritou (telefon ji nemá odkládat).
+
 ## 6.165 – 29. 11. 2026
 - Zdání přítomnosti po skutečném odjezdu (Petr: „když odjedu – teď to víme reálně – prvních 15 min nic a pak spustit“): když telefon nahlásí odjezd z okruhu, simulace začne 15 min po něm (`svetla_simulace_po_odjezdu_min`); bez polohy dál hodinu po odchodu podle plánu.
 - Zdání přítomnosti spolehlivě a ověřeně (Petr: „červené křížky – nevím, co je pravda“): povel jde přes prostředníka rovnou do Brány a Brána hned pošle skutečný stav světla → ✓ / ✗ podle něj (dřív povel přes ntfy, Flip si ho vyzvedl až při dalším měření – když mezitím přišel povel zhasnout, rozsvícení se vůbec neprovedlo; ověření se jen odhadovalo z pozdějších dat). Bez prostředníka postaru.
