@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.167 – 29. 11. 2026 (Brána 1.9.28)
+- Brána 1.9.28 (deník 19:35: „Povely: Tapo 192.168.0.110: HTTP 403“ – povel od hlídače se neprovedl; terasa na příjezd nesvítila): zásuvky a světla Tapo po pár minutách ruší přihlášení (HTTP 403). Teď se Brána při 403 hned přihlásí znovu a povel / čtení zopakuje – povely se provedou a z deníku zmizí opakované „HTTP 403“ a „zase dostupná“.
+
 ## 6.166 – 29. 11. 2026
 - Světlo na příjezd / příchod (Petr: „terasa se při příjezdu nerozsvítila a nesvítí ani teď; upozornění přišlo až v 19:28, kdy jsem byl doma“): rozsvícení i zhasnutí terasy (příjezd podle polohy, vítání podle plánu) jde jako zdání přítomnosti přes prostředníka rovnou do Brány s potvrzením; když nepotvrdí, i postaru přes ntfy. Zpráva „🏠 Přijíždíš“ s vyšší prioritou (telefon ji nemá odkládat).
 

@@ -51,6 +51,14 @@ public final class TapoKlap {
                 + ",\"request_time_milis\":" + System.currentTimeMillis() + "}";
         Session.Enc e = session.encrypt(req.getBytes(StandardCharsets.UTF_8));
         Resp r = post("/app/request?seq=" + e.seq, e.payload, cookie);
+        if (r.code == 403 || r.code == 401) {
+            // 1.9.28 (deník: „Povely: Tapo …: HTTP 403“ – rozsvícení terasy na příjezd se neprovedlo): zásuvka / světlo
+            // zrušilo relaci (po pár minutách běžně) → hned nové přihlášení a ještě jednou, bez chyby a bez „nedostupná“
+            session = null;
+            handshake();
+            e = session.encrypt(req.getBytes(StandardCharsets.UTF_8));
+            r = post("/app/request?seq=" + e.seq, e.payload, cookie);
+        }
         if (r.code != 200) { session = null; throw new Exception("Tapo " + host + ": HTTP " + r.code); }
         return new String(session.decrypt(r.body, e.seq), StandardCharsets.UTF_8);
     }
