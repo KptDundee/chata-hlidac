@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.157", FLIP_VER = "1.9.27";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.158", FLIP_VER = "1.9.27";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4705,6 +4705,14 @@ function genRows(d, h, sel){
   if(P.fin) rows.push(["vypnout", `${relDay(P.fin)} ~${hmT(P.fin)}`]);
   return rows;
 }
+/* 6.158: River vybraná na dlaždici EcoFlow (ťuknutá, jinak ta, co napájí chatu, jinak aktivní…) – stejná je první v detailu */
+function rivTileSel(d, h, MM){
+  const {R, G} = MM, all = [...R, G];
+  const act = x => x.gen ? (x.w||0) > 5 : (x.w||0) > 2 || (x.ef && ((x.ef.in_w||0) > 20 || (x.ef.out_w||0) > 20)) || /^nabíjí se/.test(rivState(x, h, MM));
+  const onX = x => x.gen ? (x.w||0) > 5 : x.ef && x.ef.online != null ? !!x.ef.online : !x.off && !x.miss;
+  const supSn = String((d.river_sup||{}).sn||"").slice(-6), sup = supSn ? R.find(x=>x.ef && String(x.ef.sn||"").slice(-6)===supSn) : (d.river_sup||{}).name ? R.find(x=>x.ef && x.ef.name===d.river_sup.name) : null;
+  return all.find(x=>x.id===RVSEL) || sup || all.find(act) || all.find(onX) || R[0];
+}
 function tileRivers(d, h){
   const t = {k:"river", icon:"🔋", label:"EcoFlow"};
   const MM = rivModel(d, h), {R, G} = MM, all = [...R, G];
@@ -4910,7 +4918,7 @@ function detRiver(body){
     + `<div class="card">${R.map(rowR).join("")}<div style="display:flex;justify-content:space-between;padding:6px 0"><b style="color:${G.color}">Generátor</b><span>${GP ? `nabíjí · ${nf(GP.gw ?? GP.tot_in)} W` : "neběží"} · <a href="#" onclick="event.preventDefault();openDet('gen')">detail ›</a></span></div></div>`
   // 2) grafy
   ;
-  const selSn = (R.find(r=>String(r.id)===String(RVSEL)) || {}).sn;
+  const selSn = ((rivTileSel(d, h, MM) || {}).sn) || "";   // 6.158: první je River z obrázku / aktivní na dlaždici
   let html = segHtml()
     + (anyEF ? (d.rivers||[]).filter(r=>!r.gen).sort((a,b)=>((selSn && String(b.sn||"").slice(-6)===selSn) - (selSn && String(a.sn||"").slice(-6)===selSn)) || (b.wh||768)-(a.wh||768)).map(r=>{ const k6 = String(r.sn||"").slice(-6);
         const has = r.soc!=null || pts.some(p=>(p.rv||[]).some(q=>q.k===k6 && q.s!=null));   // 5.48: bez % od EcoFlow jen věta

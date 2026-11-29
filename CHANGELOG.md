@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.158 – 29. 11. 2026
+- Detail EcoFlow: první graf „kolik má v baterii“ je vždy té River, která je vybraná na dlaždici EcoFlow (ťuknutá, jinak ta, co napájí chatu, jinak ta, co něco dělá) – stejně jako po klepnutí na River v obrázku.
+
 ## 6.157 – 29. 11. 2026
 - Detail EcoFlow (Petr: „po klepnutí na River jsou nahoře texty – dej nahoru grafy jako u ostatních stránek“): záložky 📊 Grafy (jen grafy – nahoře „kolik má v baterii“, River, na kterou jsi klepl v obrázku, první; pak co se dělo, výstup do chaty, hodiny a kWh po dnech) / ⏱ Teď a čísla (kdo napájí chatu a jak dlouho vydrží, každá River, tabulka čísel, připojení EcoFlow, výklad) / 🔋 Kapacita. Klepnutí na River v obrázku otevře vždy Grafy.
 
