@@ -2405,6 +2405,8 @@ def presence_sim(data, st, now, topic, cfg):
     # polohy (později než podle plánu) posune začátek
     g_ = st.get("geo") or {}
     geo_home = g_.get("ev") == "prijezd" and now.timestamp() - (g_.get("t") or 0) < 12 * 3600
+    if geo_home and a_ is not None and (g_.get("t") or 0) < a_.timestamp():
+        geo_home = False                       # 6.162: příjezd hlášený dřív, než podle plánu začal tenhle odjezd = starý
     if a_ is not None and g_.get("ev") == "odjezd" and a_.timestamp() < (g_.get("t") or 0) < now.timestamp():
         a_ = datetime.fromtimestamp(g_["t"], TZ)
     active = (a_ is not None and after_set and not geo_home and (now - a_).total_seconds() >= od_ * 3600
@@ -2415,6 +2417,7 @@ def presence_sim(data, st, now, topic, cfg):
         ps.pop("on_ip", None)
     data["psim_st"] = {"t": int(now.timestamp()), "active": bool(active), "away": a_ is not None, "geo": g_ or None,
                        "from": int((a_ + timedelta(hours=od_)).timestamp()) if a_ is not None else None,
+                       "a": int(a_.timestamp()) if a_ is not None else None,
                        "lights": [str(p.get("n") or "").replace(" (TP)", "") for p in lts]}
     if vit_ and b_ is not None:                # 6.101: kdy se rozsvítí světlo na příchod (za tmy)
         r2_, z2_ = sun_times(cfg["sirka"], cfg["delka"], b_.date())

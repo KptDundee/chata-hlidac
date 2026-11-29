@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.162 – 29. 11. 2026
+- Poloha telefonu: „příjezd“ nahlášený dřív, než podle plánu začal současný pobyt pryč, už neplatí (Petr ráno zkoušel, odpoledne podle plánu odjel – obrázek i zdání přítomnosti ho pořád braly jako doma).
+
 ## 6.161 – 29. 11. 2026 (Chata poloha 1.1)
 - Zkouška z aplikace Chata poloha (Petr: ranní test „prijezd“ pak v obrázku tvrdil, že je doma): tlačítko posílá „test“ – hlídač ho jen zapíše jako ověření spojení, doma / pryč nemění.
 
