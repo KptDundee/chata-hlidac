@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.168", FLIP_VER = "1.9.28";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.169", FLIP_VER = "1.9.28";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -248,6 +248,7 @@ details.sec>.in{margin-top:8px}
 .sc .scleg1,.sc .scleg2{transform-box:fill-box;transform-origin:50% 0;animation:scleg 1.1s ease-in-out infinite}.sc .scleg2{animation-delay:-.55s}@keyframes scleg{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.8) translateY(-1px)}}
 .sc .scarmL,.sc .scarmR{transform-box:fill-box;transform-origin:50% 0;animation:scarm 1.1s ease-in-out infinite}.sc .scarmL{animation-delay:-.55s}@keyframes scarm{0%,100%{transform:rotate(-7deg) scaleY(1.04)}50%{transform:rotate(7deg) scaleY(.94)}}
 .sc .scbob{animation:scbob .55s ease-in-out infinite}@keyframes scbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-.9px)}}
+.sc .sctask{animation:sctask 1.4s ease-in-out infinite}@keyframes sctask{50%{opacity:.25}}.sc .sctaskb{animation:sctaskb 1s ease-in-out infinite}@keyframes sctaskb{50%{opacity:.65}}
 .sc .scdrone{animation:scdrone 3.2s ease-in-out infinite}@keyframes scdrone{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-3px) rotate(2deg)}}
 .sc .scled{animation:scled 1.6s steps(1,end) infinite}@keyframes scled{0%{opacity:1}70%{opacity:.25}}.sc .scstrobe{animation:scstrobe 1.2s steps(1,end) infinite}@keyframes scstrobe{0%{opacity:1}12%{opacity:0}}
 .sc .sceye{transform-box:fill-box;transform-origin:center;animation:sceye 5s infinite}@keyframes sceye{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
@@ -2315,6 +2316,32 @@ function tileLights(d, h){
 /* 6.106 (Petr: „živá chata“ + „animované toky energie“): obrázek chaty podle skutečných dat – obloha (den/noc, slunce,
    hvězdy, mraky/déšť/sníh podle dnešní předpovědi), panely svítí podle výroby, okna podle světel Tapo, z generátoru jde kouř,
    když běží; tečky po čarách = kudy teče proud, čím víc W, tím rychleji. Jen zobrazení – nic nepočítá ani nepřepíná. */
+/* 6.169: úkol pro obrázek z „Co teď udělat“ (data.todo): k čemu jít (solární baterie / River / generátor), krátký text,
+   kam klepnutím; s časem („v 16:30…“, „při 50 #“) = přijde brzy → jen štítek */
+function sceneTask(d, h, R){
+  const T = d.todo; if(!T || h.now - T.t > 1800) return null;
+  const out = {};
+  for(const x of (T.list || [])){
+    if(x.lvl !== "warn" && x.lvl !== "crit") continue;
+    /* 6.169: závorka je jen doplněk („zpátky na River při 50 #“) – úkol a čas se berou z hlavní části */
+    const tx = String(x.txt || "").replace(/\([^)]*\)/g, " "), lo = norm0(tx);
+    const tm = (tx.match(/\b(\d{1,2}:\d{2})\b/) || [])[1], cond = /\bpri \d+ ?#/.test(lo);
+    /* jméno Riveru se v textu skloňuje (Žlutá / ŽLUT / Žlutou) – stačí shoda prvních 4 písmen; slova River/EcoFlow se přeskakují */
+    const key = r => (norm0(String(r.name || "")).split(/[^a-z0-9]+/).find(w => w.length >= 3 && !/^(river|ecoflow|ecflw|new|pro|max)$/.test(w)) || "").slice(0, 4);
+    const words = lo.split(/[^a-z0-9]+/);
+    const rv = R.find(r => key(r).length >= 3 && words.some(w => w.slice(0, 4) === key(r)));
+    let kind = null, short = "", det = "";
+    if(/generat|benzin|natank|dolij/.test(lo)){ kind = "gen"; short = /benzin|dolij|natank/.test(lo) ? "⛽ dolij benzín" : "⛽ generátor"; det = "gen"; }
+    else if(/solar/.test(lo) && /prepni|zapoj|na solar/.test(lo)){ kind = "sol"; short = "⇄ zapoj solár"; det = "bat"; }
+    else if(rv && /river|nabij|prepni|zapoj|zpatky/.test(lo)){ kind = "rv"; const nm = String(rv.name||"").split(/[\s.]+/).find(w => !/^river$/i.test(w)) || rv.name;
+      short = /nabij/.test(lo) ? `🔋 nabij ${nm}` : `⇄ zapoj ${nm}`; det = "river:" + rv.id; }
+    if(!kind) continue;
+    const it = {kind, rid: rv ? rv.id : null, lvl: x.lvl, short, det};
+    if(tm || cond){ if(!out.soon){ it.short = (tm ? "⏰ " + tm + " " : "⏰ ") + short.replace(/^\S+ /, ""); out.soon = it; } }
+    else if(!out.now) out.now = it;
+  }
+  return out.now || out.soon ? out : null;
+}
 function sceneState(d, h){
   const now = h.now, S = d.sun, tday = new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Prague"});
   const wf = (d.wxf||{})[tday] || {};
@@ -2361,7 +2388,7 @@ function sceneState(d, h){
   return {now, day, dusk, sf, snow, rain, cloud, overcast, cc, hourly: !!hw, code, txt:wf.txt||"", pv, stale:RS.stale, pct: d.hq ? d.hq.pct : null, rvOn:h.rvOn, cs:h.cs,
     lit, R, pn: d.wxo && d.wxo.pan ? d.wxo.pan.n : null, fuel: (((d.ef_gens||[]).find(g=>g.gd)||{}).gd||{}).fuel ?? (()=>{   // 6.116: vypnutý generátor nic nehlásí → poslední známý stav nádrže
       if(d.gen_tank && d.gen_tank.pct!=null) return d.gen_tank.pct;
-      const r = (d.fuel_runs||[]).filter(r=>r.tk && r.tk[1]!=null).sort((a,b)=>(a.t0||0)-(b.t0||0)).pop(); return r ? r.tk[1] : null; })(), gen:!!GP, genW: GP ? (GP.gw ?? GP.tot_in) : null, flows, smoke, home: (()=>{ const P = d.psim_st; if(!P) return null; const g = P.geo || {};
+      const r = (d.fuel_runs||[]).filter(r=>r.tk && r.tk[1]!=null).sort((a,b)=>(a.t0||0)-(b.t0||0)).pop(); return r ? r.tk[1] : null; })(), gen:!!GP, genW: GP ? (GP.gw ?? GP.tot_in) : null, flows, task: sceneTask(d, h, R), smoke, home: (()=>{ const P = d.psim_st; if(!P) return null; const g = P.geo || {};
       // 6.160: stejně jako hlídač (zdání přítomnosti) – „příjezd“ z telefonu platí 12 h, „odjezd“ (do 14 dní) = pryč, jinak plán z kalendáře
       if(g.ev === "prijezd" && g.t && h.now - g.t < 12*3600 && !(P.away && P.a && g.t < P.a)) return true;   // 6.162: příjezd starší než plánovaný odjezd neplatí
       if(g.ev === "odjezd" && g.t && h.now - g.t < 14*24*3600) return false;
@@ -2607,6 +2634,17 @@ function sceneSvg(s, wide){
       + hit("pokoj", [S(86,-2,0), S(140,-2,0), S(140,14,0), S(86,14,0)]); }   /* okno pokoje: jen část pod okrajem střechy terasy, ať se nepletou */
   if(s.gen && s.genW!=null){ const q = SG(GX1+6, GH+16, GZ0); o += `<text x="${q[0].toFixed(1)}" y="${q[1].toFixed(1)}" font-size="11.5" font-weight="800" text-anchor="middle" fill="#fff" style="paint-order:stroke" stroke="#000" stroke-width="3">⚡ ${nf(s.genW)} W</text>`; }   // 6.138: výkon generátoru (nad dřevníkem)
   // 6.152 (Petr): kde jsem – doma = vousáč chodí vlevo nahoru a dolů; pryč = jen hlava vlevo nahoře, tlumeně, dohlíží na chatu
+  // 6.169: kde v obrázku je zařízení, ke kterému úkol patří (solární baterie, River, generátor)
+  function scTarget(tk){
+    if(tk.kind === "sol") return {x: BX + (BW+4)/2, y: RY, w: BW + 4, h: BH};
+    if(tk.kind === "rv"){ const i = s.R.findIndex(r=>r.id===tk.rid); if(i < 0) return null; return {x: rcx(i), y: RY, w: BW, h: BH}; }
+    if(tk.kind === "gen"){ const a = SG(GX0, 0, GZ0), b = SG(GX1, GH, GZ0); return {x: (a[0]+b[0])/2, y: Math.min(a[1], b[1]) - 4, w: Math.abs(b[0]-a[0]) + 6, h: Math.abs(b[1]-a[1]) + 8}; }
+    return null;
+  }
+  if(s.home && s.task && s.task.soon && !(s.task.now)){ const tg = scTarget(s.task.soon);   // co přijde brzy – klidný štítek u zařízení
+    if(tg){ const t = s.task.soon.short, tw = 12 + t.length * 6, x = Math.max(4, Math.min(W - tw - 4, tg.x - tw/2)), y = tg.y - 20;
+      o += `<g data-sc="${escH(s.task.soon.det)}" style="cursor:pointer"><rect x="${x.toFixed(1)}" y="${y}" width="${tw.toFixed(1)}" height="16" rx="8" fill="${D ? "#eceff1" : "#37474f"}" opacity=".92" stroke="${D ? "#90a4ae" : "#78909c"}"/>
+        <text x="${(x + tw/2).toFixed(1)}" y="${y + 11.5}" text-anchor="middle" font-size="10" font-weight="700" fill="${D ? "#37474f" : "#eceff1"}">${escH(t)}</text></g>`; } }
   if(s.home!=null){ const sk = D ? "#e8b48a" : "#a77d62", hair = D ? "#5a3b22" : "#3a2616", beard = D ? "#6b4428" : "#45301c";
     if(s.home){ const mx = wide ? 46 : 19;
       // 6.153 (Petr: „hodně realističtější, nohy ať odpovídají chůzi“): vousáč v kostkované flanelce, džínách a botách,
@@ -2619,7 +2657,7 @@ function sceneSvg(s, wide){
           <path d="M${sx*0.9} -4.2 L${sx*5.6} -4.2 Q${sx*6.6} -1.6 ${sx*6.2} 0 L${sx*0.6} 0 Q${sx*0.4} -2 ${sx*0.9} -4.2Z" fill="${bt}"/><path d="M${sx*0.7} -0.6 L${sx*6.2} -0.6" stroke="#000" stroke-opacity=".45" stroke-width=".9"/></g>`;
       const arm = (sx, cls) => `<g class="${cls}"><path d="M${sx*7.2} -36.2 Q${sx*10.4} -35 ${sx*10.6} -29 L${sx*10.1} -23.4 L${sx*7.4} -23.6 L${sx*7.3} -30 Z" fill="${url("mjk")}"/>
           <path d="M${sx*7.4} -24.6 L${sx*10.2} -24.4" stroke="${jkS}" stroke-width="1.1"/><ellipse cx="${sx*8.8}" cy="-22" rx="1.7" ry="1.9" fill="${sk}"/></g>`;
-      const body = back => `<g class="scbob">${arm(-1, "scarmL")}${arm(1, "scarmR")}
+      const body = (back, still) => `<g class="${still ? "" : "scbob"}">${arm(-1, still ? "" : "scarmL")}${arm(1, still ? "" : "scarmR")}
           <path d="M-7.6 -36.6 Q0 -39.6 7.6 -36.6 L8.2 -21.2 Q0 -19.4 -8.2 -21.2 Z" fill="${url("mjk")}"/>
           <path d="M-7.6 -36.6 Q0 -39.6 7.6 -36.6 L8.2 -21.2 Q0 -19.4 -8.2 -21.2 Z" fill="${url("mpl")}"/>
           ${back ? "" : `<path d="M0 -37.8 L0 -21" stroke="${jkS}" stroke-width=".8"/><path d="M-3 -38.6 L0 -35.4 L3 -38.6" fill="none" stroke="${jkS}" stroke-width="1"/><circle cx="0" cy="-32" r=".45" fill="#1a1a1a"/><circle cx="0" cy="-27.5" r=".45" fill="#1a1a1a"/>`}
@@ -2641,11 +2679,20 @@ function sceneSvg(s, wide){
           <radialGradient id="${id("mfc")}" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="${sk}"/><stop offset="1" stop-color="${skS}"/></radialGradient>
           <linearGradient id="${id("mbd")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${brd}"/><stop offset="1" stop-color="${hair}"/></linearGradient>
           <radialGradient id="${id("mgl")}"><stop offset="0" stop-color="#ffe2a0" stop-opacity=".5"/><stop offset=".6" stop-color="#ffd27a" stop-opacity=".18"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>
-        <g transform="translate(${mx} 0)"><g class="scman">
-          ${D ? "" : `<ellipse cx="0" cy="-22" rx="20" ry="30" fill="url(#${id("mgl")})"/><ellipse cx="0" cy="1" rx="14" ry="4" fill="#ffd98a" opacity=".22"/>`}
+        ${(()=>{ const glow = D ? "" : `<ellipse cx="0" cy="-22" rx="20" ry="30" fill="url(#${id("mgl")})"/><ellipse cx="0" cy="1" rx="14" ry="4" fill="#ffd98a" opacity=".22"/>`;
+          const tk = s.task && s.task.now, tg = tk ? scTarget(tk) : null;
+          if(!tg) return `<g transform="translate(${mx} 0)"><g class="scman">${glow}
           <ellipse cx="0" cy=".4" rx="7.5" ry="1.8" fill="#000" opacity=".25"/>
           <g class="scmf">${leg(-1, "scleg1")}${leg(1, "scleg2")}${body(false)}</g>
-          <g class="scmb">${leg(-1, "scleg1")}${leg(1, "scleg2")}${body(true)}</g></g></g>`; }
+          <g class="scmb">${leg(-1, "scleg1")}${leg(1, "scleg2")}${body(true)}</g></g></g>`;
+          // 6.169 (Petr: „když je něco potřeba udělat, postava přijde k tomu, co se má zapojit – jednoduše, vždy“):
+          // vousáč stojí u zařízení, nad ním bublina (ikona + 2–3 slova), zařízení pulzuje; klepnutí → kde se to řeší
+          const crit = tk.lvl === "crit", col = crit ? "#e53935" : "#fb8c00", fx = Math.max(12, tg.x - tg.w/2 - 9), fy = Math.min(H - 4, tg.y + tg.h + 8);
+          const tw = 12 + tk.short.length * 6.4, bx = Math.max(4, Math.min(W - tw - 4, fx - tw/2 + 8)), by = fy - 58 - 20;
+          return `<rect x="${(tg.x - tg.w/2 - 3).toFixed(1)}" y="${(tg.y - 3).toFixed(1)}" width="${(tg.w + 6).toFixed(1)}" height="${(tg.h + 6).toFixed(1)}" rx="6" fill="none" stroke="${col}" stroke-width="2.4" class="sctask"/>
+            <g transform="translate(${fx.toFixed(1)} ${fy.toFixed(1)}) scale(1.1)">${glow}<ellipse cx="0" cy=".4" rx="7.5" ry="1.8" fill="#000" opacity=".25"/>${leg(-1, "")}${leg(1, "")}${body(false, true)}</g>
+            <g data-sc="${escH(tk.det)}" style="cursor:pointer"><path d="M${bx.toFixed(1)} ${by} h${tw.toFixed(1)} a5 5 0 0 1 5 5 v10 a5 5 0 0 1 -5 5 h${(-(tw - (fx - bx) - 2)).toFixed(1)} l-6 8 l-1 -8 h${(-(fx - bx - 9)).toFixed(1)} a5 5 0 0 1 -5 -5 v-10 a5 5 0 0 1 5 -5z" fill="${col}" stroke="#fff" stroke-width="1.4" class="${crit ? "sctaskb" : ""}"/>
+            <text x="${(bx + tw/2 + 2.5).toFixed(1)}" y="${by + 14}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${escH(tk.short)}</text></g>`; })()}`; }
     else { // 6.164 (Petr: „ať dokola chaty létá dron – kvadrokoptéra s kamerou, sleduje dění pod sebou, v noci osvětlený“):
       // let po elipse nad chatou (SMIL animateMotion), vrtule se točí, blikají světla; v noci kužel světla z kamery dolů
       const cx = wide ? 300 : 175, rx = wide ? 220 : 128, cy = 54, ry = 24;
