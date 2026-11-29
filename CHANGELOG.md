@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.160 – 29. 11. 2026
+- Vousáč / hlava v obrázku podle stejného pravidla jako zdání přítomnosti v hlídači: „příjezd“ z telefonu platí 12 h (dřív 14 dní), „odjezd“ = pryč, jinak plán z kalendáře.
+
 ## 6.159 – 29. 11. 2026
 - Vousáč v noci (Petr: „skoro není vidět“): stejné barvy jako ve dne a kolem něj teplé světlo, na zemi světlý kruh.
 

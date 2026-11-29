@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.159", FLIP_VER = "1.9.27";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.160", FLIP_VER = "1.9.27";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2360,8 +2360,11 @@ function sceneState(d, h){
   return {now, day, dusk, sf, snow, rain, cloud, overcast, cc, hourly: !!hw, code, txt:wf.txt||"", pv, stale:RS.stale, pct: d.hq ? d.hq.pct : null, rvOn:h.rvOn, cs:h.cs,
     lit, R, pn: d.wxo && d.wxo.pan ? d.wxo.pan.n : null, fuel: (((d.ef_gens||[]).find(g=>g.gd)||{}).gd||{}).fuel ?? (()=>{   // 6.116: vypnutý generátor nic nehlásí → poslední známý stav nádrže
       if(d.gen_tank && d.gen_tank.pct!=null) return d.gen_tank.pct;
-      const r = (d.fuel_runs||[]).filter(r=>r.tk && r.tk[1]!=null).sort((a,b)=>(a.t0||0)-(b.t0||0)).pop(); return r ? r.tk[1] : null; })(), gen:!!GP, genW: GP ? (GP.gw ?? GP.tot_in) : null, flows, smoke, home: (()=>{ const P = d.psim_st; if(!P) return null; const g = P.geo;   // 6.152: poloha telefonu má přednost, jinak plán (kalendář)
-      if(g && g.ev && g.t && h.now - g.t < 14*24*3600) return g.ev === "prijezd"; return !P.away; })(), tInN: tIn ? tIn.n : null, tLozN: tLoz ? tLoz.n : null, tOutN: tOut ? tOut.n : null, tBat: tBat && tBat.t!=null ? tBat.t : ((d.last||{}).bat_t ?? null), tLoz: tLoz && tLoz.t!=null ? tLoz.t : null, lpk: ((d.fuel||{}).benzin||{}).lpk ?? null, tOut: tOut && tOut.t!=null ? tOut.t : null, tIn: tIn && tIn.t!=null ? tIn.t : null};
+      const r = (d.fuel_runs||[]).filter(r=>r.tk && r.tk[1]!=null).sort((a,b)=>(a.t0||0)-(b.t0||0)).pop(); return r ? r.tk[1] : null; })(), gen:!!GP, genW: GP ? (GP.gw ?? GP.tot_in) : null, flows, smoke, home: (()=>{ const P = d.psim_st; if(!P) return null; const g = P.geo || {};
+      // 6.160: stejně jako hlídač (zdání přítomnosti) – „příjezd“ z telefonu platí 12 h, „odjezd“ (do 14 dní) = pryč, jinak plán z kalendáře
+      if(g.ev === "prijezd" && g.t && h.now - g.t < 12*3600) return true;
+      if(g.ev === "odjezd" && g.t && h.now - g.t < 14*24*3600) return false;
+      return !P.away; })(), tInN: tIn ? tIn.n : null, tLozN: tLoz ? tLoz.n : null, tOutN: tOut ? tOut.n : null, tBat: tBat && tBat.t!=null ? tBat.t : ((d.last||{}).bat_t ?? null), tLoz: tLoz && tLoz.t!=null ? tLoz.t : null, lpk: ((d.fuel||{}).benzin||{}).lpk ?? null, tOut: tOut && tOut.t!=null ? tOut.t : null, tIn: tIn && tIn.t!=null ? tIn.t : null};
 }
 const norm0 = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 let SC_UID = 0;
