@@ -23,6 +23,13 @@ public class GeoReceiver extends BroadcastReceiver {
         String msg = t == Geofence.GEOFENCE_TRANSITION_ENTER ? "prijezd" : t == Geofence.GEOFENCE_TRANSITION_EXIT ? "odjezd" : null;
         if (msg == null) return;
         Prefs.log(c, msg.equals("prijezd") ? "Vjezd do okruhu → posílám „prijezd“" : "Výjezd z okruhu → posílám „odjezd“");
-        SendJob.enqueue(c, msg);
+        // 1.1 (17:23 výjezd, odesláno až 17:38 – Android úlohu odložil): poslat hned; jen když to nevyjde, úloha systému (počká na signál)
+        final PendingResult pr = goAsync();
+        new Thread(() -> {
+            String err = SendJob.send(c, msg);
+            if (err == null) Prefs.log(c, "„" + msg + "“ odesláno");
+            else { Prefs.log(c, "„" + msg + "“ hned nešlo (" + err + ") – pošle se, až bude signál"); SendJob.enqueue(c, msg); }
+            pr.finish();
+        }, "geo-send").start();
     }
 }

@@ -33,8 +33,8 @@ public class SendJob extends JobService {
         if (topic.isEmpty()) return "chybí ntfy topic";
         try {
             HttpURLConnection h = (HttpURLConnection) new URL("https://ntfy.sh/" + topic + "-geo").openConnection();
-            h.setConnectTimeout(15_000);
-            h.setReadTimeout(15_000);
+            h.setConnectTimeout(8_000);
+            h.setReadTimeout(8_000);
             h.setRequestMethod("POST");
             h.setDoOutput(true);
             h.setRequestProperty("Content-Type", "text/plain; charset=utf-8");

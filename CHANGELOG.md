@@ -7,6 +7,7 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 - Poloha telefonu: „příjezd“ nahlášený dřív, než podle plánu začal současný pobyt pryč, už neplatí (Petr ráno zkoušel, odpoledne podle plánu odjel – obrázek i zdání přítomnosti ho pořád braly jako doma).
 
 ## 6.161 – 29. 11. 2026 (Chata poloha 1.1)
+- Chata poloha 1.1: při vjezdu / výjezdu pošle zprávu hned (dřív ji Android odložil – výjezd 17:23, odesláno až 17:38); úloha systému jen jako záloha, když není signál.
 - Zkouška z aplikace Chata poloha (Petr: ranní test „prijezd“ pak v obrázku tvrdil, že je doma): tlačítko posílá „test“ – hlídač ho jen zapíše jako ověření spojení, doma / pryč nemění.
 
 ## 6.160 – 29. 11. 2026
