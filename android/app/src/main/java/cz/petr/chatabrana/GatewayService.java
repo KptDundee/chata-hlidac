@@ -131,7 +131,7 @@ public class GatewayService extends Service {
                 if (topic.isEmpty()) { SystemClock.sleep(60_000); continue; }
                 java.net.HttpURLConnection c = null;
                 try {
-                    c = (java.net.HttpURLConnection) new java.net.URL("https://ntfy.sh/" + topic + "-wake," + topic + "-ltc/json").openConnection();   // 1.9.20: + povely pro světla z webu
+                    c = (java.net.HttpURLConnection) new java.net.URL("https://ntfy.sh/" + topic + "-wake," + topic + "-ltc," + topic + "-geo/json").openConnection();   // 1.9.20: + povely pro světla z webu
                     c.setConnectTimeout(20_000);
                     c.setReadTimeout(150_000);              // ntfy posílá „keepalive“ každých 45 s
                     java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8"));
@@ -145,6 +145,16 @@ public class GatewayService extends Service {
                                     org.json.JSONObject cmd = new org.json.JSONObject(m.optString("message"));
                                     final String n = cmd.optString("n"); final boolean on = cmd.optBoolean("on");
                                     new Thread(() -> lights.command(n, on), "light-cmd").start();
+                                }
+                                continue;
+                            }
+                            // 1.9.26 (Petr: poloha telefonu „víc napřímo“): telefon (Automate) pošle do <topic>-geo „prijezd“ / „odjezd“
+                            // → Flip hned změří a spustí hlídače, ten zprávu přečte a zařídí světlo na příchod / zprávu
+                            if (m.optString("topic").endsWith("-geo")) {
+                                if (System.currentTimeMillis() / 1000 - m.optLong("time") < 600) {
+                                    Prefs.log(this, "Poloha telefonu: " + m.optString("message") + " – spouštím hlídače");
+                                    lastWake = SystemClock.elapsedRealtime();
+                                    new Thread(() -> tick(true), "geo").start();
                                 }
                                 continue;
                             }

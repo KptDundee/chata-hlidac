@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.149 – 29. 11. 2026 (Brána 1.9.26)
+- Poloha telefonu „víc napřímo“ (Petr): telefon (Automate) pošle jen jednu zprávu do ntfy `<topic>-geo` („prijezd“ / „odjezd“), bez GitHub tokenu. Brána ji hned zachytí (stejný odběr jako povely pro světla) a spustí hlídače; ten zprávu přečte a zařídí světlo na příchod, zprávu „🏠 Přijíždíš“ a zastavení zdání přítomnosti. Když Flip zrovna neběží, hlídač zprávu přečte sám při dalším běhu (do 10 min).
+
 ## 6.148 – 28. 11. 2026
 - Obrázek chaty: teploměry pokoje a ložnice vlevo vedle štítu, úplně mimo chatu; teploty jako „20,6°“.
 - Klepnutí na věc v obrázku otevře její podrobnosti: River → EcoFlow (vybraná ta River), solární baterie a její teplota → Solární baterie, panely → Počasí a výroba, generátor / dřevník / kanystr → Generátor, teploměr → Teploty (sjede na graf toho teploměru), komín → Teploty (pokoj). Okna, dveře a pásek terasy dál rozsvěcí; jinam = podrobnosti obrázku.
