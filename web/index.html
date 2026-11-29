@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.151", FLIP_VER = "1.9.26";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.152", FLIP_VER = "1.9.26";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -243,7 +243,11 @@ details.sec>.in{margin-top:8px}
 @keyframes blink{to{visibility:hidden}}
 @media (prefers-reduced-motion:reduce){.ht .bang{animation:none}}
 /* 6.106: živá chata */
-@media (orientation:landscape){#scfull .scrot{display:none}}.sc .lray{animation:lray 2.6s ease-in-out infinite}@keyframes lray{50%{opacity:.35}}.sc .scfl{animation:scfl 1.5s linear infinite}@keyframes scfl{to{stroke-dashoffset:-30}}
+@media (orientation:landscape){#scfull .scrot{display:none}}.sc .scman{animation:scman 14s ease-in-out infinite alternate}@keyframes scman{from{transform:translateY(178px)}to{transform:translateY(262px)}}
+.sc .scleg1,.sc .scleg2{transform-box:fill-box;transform-origin:top center;animation:scleg .7s ease-in-out infinite alternate}.sc .scleg2{animation-direction:alternate-reverse}@keyframes scleg{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+.sc .schead{transform-box:fill-box;transform-origin:center;animation:schead 6s ease-in-out infinite alternate}@keyframes schead{from{transform:translate(0,0) rotate(-3deg)}to{transform:translate(0,3px) rotate(3deg)}}
+.sc .sceye{transform-box:fill-box;transform-origin:center;animation:sceye 5s infinite}@keyframes sceye{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.sc .lray{animation:lray 2.6s ease-in-out infinite}@keyframes lray{50%{opacity:.35}}.sc .scfl{animation:scfl 1.5s linear infinite}@keyframes scfl{to{stroke-dashoffset:-30}}
 .sc .sctw{animation:sctw 3s ease-in-out infinite}@keyframes sctw{50%{opacity:.25}}
 .sc .sccl{animation:sccl 60s ease-in-out infinite alternate}@keyframes sccl{from{transform:translateX(-30px)}to{transform:translateX(40px)}}
 .sc .scsn{animation:scsn 5s linear infinite}@keyframes scsn{to{transform:translate(12px,280px)}}
@@ -605,7 +609,8 @@ function scOpen(k){
   openDet(a);
 }
 function scfSvg(){ if(!SCF || !DATA) return ""; const h = homeData(DATA);
-  try{ return SCF.k === "inside" ? insideSvg(insideData(DATA, h)) : sceneSvg(sceneState(DATA, h)); }catch(e){ console.log("scf", e); return ""; } }
+  try{ return SCF.k === "inside" ? insideSvg(insideData(DATA, h)) : sceneSvg(sceneState(DATA, h), innerWidth > innerHeight); }catch(e){ console.log("scf", e); return ""; } }
+window.addEventListener("resize", () => { if(SCF) scfUpd(); });   // 6.152: otočení telefonu → na šířku širší obrázek
 function scfOpen(k){
   SCF = {k};
   let el = $("scfull"); if(!el){ el = document.createElement("div"); el.id = "scfull"; document.body.appendChild(el); }
@@ -2319,7 +2324,8 @@ function sceneState(d, h){
   return {now, day, dusk, sf, snow, rain, cloud, overcast, cc, hourly: !!hw, code, txt:wf.txt||"", pv, stale:RS.stale, pct: d.hq ? d.hq.pct : null, rvOn:h.rvOn, cs:h.cs,
     lit, R, pn: d.wxo && d.wxo.pan ? d.wxo.pan.n : null, fuel: (((d.ef_gens||[]).find(g=>g.gd)||{}).gd||{}).fuel ?? (()=>{   // 6.116: vypnutý generátor nic nehlásí → poslední známý stav nádrže
       if(d.gen_tank && d.gen_tank.pct!=null) return d.gen_tank.pct;
-      const r = (d.fuel_runs||[]).filter(r=>r.tk && r.tk[1]!=null).sort((a,b)=>(a.t0||0)-(b.t0||0)).pop(); return r ? r.tk[1] : null; })(), gen:!!GP, genW: GP ? (GP.gw ?? GP.tot_in) : null, flows, smoke, tInN: tIn ? tIn.n : null, tLozN: tLoz ? tLoz.n : null, tOutN: tOut ? tOut.n : null, tBat: tBat && tBat.t!=null ? tBat.t : ((d.last||{}).bat_t ?? null), tLoz: tLoz && tLoz.t!=null ? tLoz.t : null, lpk: ((d.fuel||{}).benzin||{}).lpk ?? null, tOut: tOut && tOut.t!=null ? tOut.t : null, tIn: tIn && tIn.t!=null ? tIn.t : null};
+      const r = (d.fuel_runs||[]).filter(r=>r.tk && r.tk[1]!=null).sort((a,b)=>(a.t0||0)-(b.t0||0)).pop(); return r ? r.tk[1] : null; })(), gen:!!GP, genW: GP ? (GP.gw ?? GP.tot_in) : null, flows, smoke, home: (()=>{ const P = d.psim_st; if(!P) return null; const g = P.geo;   // 6.152: poloha telefonu má přednost, jinak plán (kalendář)
+      if(g && g.ev && g.t && h.now - g.t < 14*24*3600) return g.ev === "prijezd"; return !P.away; })(), tInN: tIn ? tIn.n : null, tLozN: tLoz ? tLoz.n : null, tOutN: tOut ? tOut.n : null, tBat: tBat && tBat.t!=null ? tBat.t : ((d.last||{}).bat_t ?? null), tLoz: tLoz && tLoz.t!=null ? tLoz.t : null, lpk: ((d.fuel||{}).benzin||{}).lpk ?? null, tOut: tOut && tOut.t!=null ? tOut.t : null, tIn: tIn && tIn.t!=null ? tIn.t : null};
 }
 const norm0 = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 let SC_UID = 0;
@@ -2331,14 +2337,16 @@ function moonPath(cx, cy, r, p){
   return wax ? `M${T} A${r} ${r} 0 0 1 ${B} A${k.toFixed(2)} ${r} 0 0 ${cres ? 0 : 1} ${T} Z`
              : `M${T} A${r} ${r} 0 0 0 ${B} A${k.toFixed(2)} ${r} 0 0 ${cres ? 1 : 0} ${T} Z`;
 }
-function sceneSvg(s){
+function sceneSvg(s, wide){
   // 6.111/6.112 (Petr poslal fotku chaty): podle skutečnosti – lakované prkenné stěny, červenohnědý šindel, zelené okapy; pohled
   // zleva shora: vidět štít (ložnice v podkroví) i střechu s panelem; terasa vpředu pod téměř rovným pokračováním střechy
   // (druhý panel), uvnitř terasy okno pokoje a dveře (chodba), světlo terasy = pásek po obvodu; generátor vpravo v nízkém
   // „dřevníku“ s plochou střechou; River vlevo (malá stranou), solární baterie na terase
   const u = "sc" + (++SC_UID) + "_", id = n => u + n, url = n => `url(#${u}${n})`;
-  const W = 360, H = 284, Gh = 150, D = s.day;   // 6.142: +14 dole – W nabíjení pod vedením od generátoru
-  const O = [104, 192], S = (x, y, z) => [O[0] + 0.92*x - 0.66*z, O[1] - 0.16*x - y - 0.36*z];
+  // 6.152 (Petr: na šířku přes celý displej, větší mezery mezi prvky, poměry zachované): wide = chata posunutá doprava,
+  // generátor ještě dál, River s většími rozestupy; tvary a velikosti stejné
+  const W = wide ? 620 : 360, H = 284, Gh = 150, D = s.day, dxC = wide ? 120 : 0, dxG = wide ? 100 : 0;   // 6.142: +14 dole – W nabíjení pod vedením od generátoru
+  const O = [104 + dxC, 192], S = (x, y, z) => [O[0] + 0.92*x - 0.66*z, O[1] - 0.16*x - y - 0.36*z], SG = (x, y, z) => { const q = S(x, y, z); return [q[0] + dxG, q[1]]; };
   const pt = q => q.map(v=>v.toFixed(1)).join(","), poly = (P, f, ex="") => `<polygon points="${P.map(pt).join(" ")}" fill="${f}" ${ex}/>`;
   const ln = (a, b, c, w, ex="") => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c}" stroke-width="${w}" ${ex}/>`;
   const sky = D ? (s.overcast ? ["#8e99a6","#aab4bf","#c9d0d7"] : s.dusk ? ["#7d8fc4","#e9b98f","#f0a86c"] : s.cloud ? ["#6fa3d6","#a9cbea","#e0ecf6"] : ["#4b93dc","#9ccaf0","#e2f0fb"])
@@ -2365,8 +2373,8 @@ function sceneSvg(s){
     for(let i=0;i<36;i++){ const x = rnd()*W, y = rnd()*(Gh-60), a = (rnd()*3).toFixed(1);
       o += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${rnd() < .2 ? 1.3 : .8}" fill="#fff" class="sctw" style="animation-delay:-${a}s" opacity="${s.cloud ? .3 : .85}"/>`; }
     const mp = moonPhase(s.now);
-    o += `<circle cx="318" cy="30" r="22" fill="#f4f1de" opacity="${(0.12*Math.sin(Math.PI*mp)+0.04).toFixed(2)}" filter="${url("blur")}"/><circle cx="318" cy="30" r="11" fill="#f4f1de" opacity=".1"/>`
-      + (mp > 0.02 && mp < 0.98 ? `<path d="${moonPath(318, 30, 11, mp)}" fill="#f4f1de"/>` : "");
+    o += `<circle cx="${W-42}" cy="30" r="22" fill="#f4f1de" opacity="${(0.12*Math.sin(Math.PI*mp)+0.04).toFixed(2)}" filter="${url("blur")}"/><circle cx="${W-42}" cy="30" r="11" fill="#f4f1de" opacity=".1"/>`
+      + (mp > 0.02 && mp < 0.98 ? `<path d="${moonPath(W-42, 30, 11, mp)}" fill="#f4f1de"/>` : "");
   } else if(D && s.sf!=null && !s.overcast){ const x = 24 + s.sf*(W-48), y = 70 - Math.sin(Math.PI*s.sf)*50;
     o += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="30" fill="${url("glow")}"/><circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="11" fill="#ffd34d"/>`; }
   if(s.cloud || s.overcast){ const cl = (x, y, k, c) => `<g class="sccl" style="animation-duration:${k}s"><g transform="translate(${x} ${y})" fill="${c}"><ellipse cx="0" cy="0" rx="24" ry="10"/><ellipse cx="14" cy="-7" rx="15" ry="11"/><ellipse cx="-13" cy="-4" rx="12" ry="8"/></g></g>`;
@@ -2376,8 +2384,8 @@ function sceneSvg(s){
   { let r = 5; const rnd = () => (r = (r*9301 + 49297) % 233280)/233280;
     const fir = (x, b, h, c) => { let p = ""; for(let k=0;k<4;k++){ const y0 = b - h*k/4.2, w = h*0.34*(1 - k/5); p += `<path d="M${x} ${(y0 - h*0.42).toFixed(1)} L${(x+w).toFixed(1)} ${y0.toFixed(1)} L${(x-w).toFixed(1)} ${y0.toFixed(1)} Z" fill="${c}"/>`; } return p + (s.snow ? `<path d="M${x} ${(b-h*1.12).toFixed(1)} L${x+3} ${(b-h*0.98).toFixed(1)} L${x-3} ${(b-h*0.98).toFixed(1)} Z" fill="#fff" opacity=".85"/>` : ""); };
     const blob = (x, b, rr, c) => `<g fill="${c}"><circle cx="${x}" cy="${b-rr}" r="${rr}"/><circle cx="${x-rr*0.7}" cy="${b-rr*0.6}" r="${rr*0.75}"/><circle cx="${x+rr*0.75}" cy="${b-rr*0.55}" r="${rr*0.8}"/></g>`;
-    o += fir(70, Gh, 95, tree2) + fir(170, Gh-30, 70, tree2) + fir(300, Gh, 85, tree2);
-    o += (s.snow || !D && false ? "" : "") + blob(22, Gh+4, 30, tree) + blob(250, Gh-6, 34, tree) + blob(338, Gh+2, 30, tree) + blob(120, Gh-20, 22, tree2); }
+    o += fir(70, Gh, 95, tree2) + fir(170, Gh-30, 70, tree2) + fir(300, Gh, 85, tree2) + (wide ? fir(420, Gh-10, 80, tree2) + fir(540, Gh, 92, tree2) : "");
+    o += (s.snow || !D && false ? "" : "") + blob(22, Gh+4, 30, tree) + blob(250, Gh-6, 34, tree) + blob(338, Gh+2, 30, tree) + blob(120, Gh-20, 22, tree2) + (wide ? blob(470, Gh-4, 32, tree) + blob(600, Gh+2, 30, tree) : ""); }
   o += `<rect x="0" y="${Gh}" width="${W}" height="${H-Gh}" fill="${url("gnd")}"/>`;
   const on = x => x && x.on, wl = x => on(x) ? "#ffd27a" : winOff;
   const L = 150, DP = 80, HW = 44, ZR = 40, HR = 100;                 // chata: délka, hloubka, stěna, hřeben
@@ -2444,17 +2452,17 @@ function sceneSvg(s){
   const logs = (face) => { let r = 9, p = ""; const rnd = () => (r = (r*9301 + 49297) % 233280)/233280;
     for(let yy=3; yy<GH-2; yy+=4.2) for(let k=0; k<9; k++){ const q = face(k, yy, (yy%8.4>4.2) ? 0.5 : 0); if(!q) continue;
       p += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${(1.5+rnd()*.5).toFixed(1)}" fill="${D ? "#c9a26b" : "#5a4630"}" stroke="${D ? "#8a6a40" : "#3a2c1c"}" stroke-width=".5"/>`; } return p; };
-  o += poly([S(GX0,0,GZ0), S(GX0,0,GZ1), S(GX0,GH,GZ1), S(GX0,GH,GZ0)], D ? "#6a4529" : "#33241a")
-    + logs((k, yy, off) => { const z = GZ0 + 3 + (k+off)*4; return z < GZ1-2 ? S(GX0-0.3, yy, z) : null; });
-  o += poly([S(GX0,0,GZ0), S(GX1,0,GZ0), S(GX1,GH,GZ0), S(GX0,GH,GZ0)], D ? "#7a5232" : "#3d2a1a")
-    + logs((k, yy, off) => { const x = GX0 + 2.5 + (k+off)*3.6; return x < GX1-2 && !(x > 191 && x < 207 && yy > 4 && yy < 17) ? S(x, yy, GZ0-0.4) : null; });
-  o += poly([S(192,5,GZ0-0.5), S(206,5,GZ0-0.5), S(206,16,GZ0-0.5), S(192,16,GZ0-0.5)], gOn ? "#2a1a10" : "#161210", `stroke="${D ? "#4a3220" : "#22180f"}" stroke-width="1.2"`);
-  if(gOn){ const c = S(199,10,GZ0); o += `<circle cx="${c[0]}" cy="${c[1]}" r="16" fill="${url("glow")}" opacity=".6"/>`; }
-  o += poly([S(194,6,GZ0-0.6), S(204,6,GZ0-0.6), S(204,13,GZ0-0.6), S(194,13,GZ0-0.6)], gOn ? "#d0392b" : "#7a3b33");
-  const GRF = [S(GX0-2,GH,GZ0-3), S(GX1+2,GH,GZ0-3), S(GX1+2,GH,GZ1+2), S(GX0-2,GH,GZ1+2)];
+  o += poly([SG(GX0,0,GZ0), SG(GX0,0,GZ1), SG(GX0,GH,GZ1), SG(GX0,GH,GZ0)], D ? "#6a4529" : "#33241a")
+    + logs((k, yy, off) => { const z = GZ0 + 3 + (k+off)*4; return z < GZ1-2 ? SG(GX0-0.3, yy, z) : null; });
+  o += poly([SG(GX0,0,GZ0), SG(GX1,0,GZ0), SG(GX1,GH,GZ0), SG(GX0,GH,GZ0)], D ? "#7a5232" : "#3d2a1a")
+    + logs((k, yy, off) => { const x = GX0 + 2.5 + (k+off)*3.6; return x < GX1-2 && !(x > 191 && x < 207 && yy > 4 && yy < 17) ? SG(x, yy, GZ0-0.4) : null; });
+  o += poly([SG(192,5,GZ0-0.5), SG(206,5,GZ0-0.5), SG(206,16,GZ0-0.5), SG(192,16,GZ0-0.5)], gOn ? "#2a1a10" : "#161210", `stroke="${D ? "#4a3220" : "#22180f"}" stroke-width="1.2"`);
+  if(gOn){ const c = SG(199,10,GZ0); o += `<circle cx="${c[0]}" cy="${c[1]}" r="16" fill="${url("glow")}" opacity=".6"/>`; }
+  o += poly([SG(194,6,GZ0-0.6), SG(204,6,GZ0-0.6), SG(204,13,GZ0-0.6), SG(194,13,GZ0-0.6)], gOn ? "#d0392b" : "#7a3b33");
+  const GRF = [SG(GX0-2,GH,GZ0-3), SG(GX1+2,GH,GZ0-3), SG(GX1+2,GH,GZ1+2), SG(GX0-2,GH,GZ1+2)];
   o += poly(GRF, roofC) + poly(GRF, url("sh")) + (s.snow ? poly(GRF, "#fff", `opacity=".93"`) : "")       // 6.135 (Petr): střecha stejná jako na chatě
-    + poly([S(GX0-2,GH,GZ0-3), S(GX1+2,GH,GZ0-3), S(GX1+2,GH-2,GZ0-3), S(GX0-2,GH-2,GZ0-3)], roofT);
-  const ex0 = S(GX1-5,GH,GZ0+10), ex1 = S(GX1-5,GH+13,GZ0+10); o += ln(ex0, ex1, "#555", 2.5);
+    + poly([SG(GX0-2,GH,GZ0-3), SG(GX1+2,GH,GZ0-3), SG(GX1+2,GH-2,GZ0-3), SG(GX0-2,GH-2,GZ0-3)], roofT);
+  const ex0 = SG(GX1-5,GH,GZ0+10), ex1 = SG(GX1-5,GH+13,GZ0+10); o += ln(ex0, ex1, "#555", 2.5);
   if(gOn) for(let i=0;i<3;i++) o += `<circle cx="${ex1[0].toFixed(1)}" cy="${(ex1[1]-3).toFixed(1)}" r="5" fill="${D ? "#9a9a9a" : "#6d6d6d"}" class="scsm" style="animation-delay:${i*0.9}s"/>`;
   // terasa: sloupky, zábradlí s truhlíky, střecha (skoro vodorovná, končí s chatou), pásek světla po obvodu
   const TR = (x, z) => S(x, HW-1 - (z<-6 ? (-6-z)*0.04 : 0), z);
@@ -2476,7 +2484,7 @@ function sceneSvg(s){
     else o += `<path d="${pth}" fill="none" stroke="${D ? "#777" : "#444"}" stroke-width="1.2"/>`; }
   // řada dole: River (malá stranou), solární baterie (pod terasou, svisle pod svou polohou), kanystr = benzín v generátoru
   const RY = 226, BW = 38, BH = 30;          // 6.118: River dál od chaty – kabel je vidět
-  const XS = []; { let x = 38; s.R.forEach((r, i) => { if(r.small && i) x += 10; XS.push(x); x += 41; }); }
+  const XS = []; { let x = 38 + dxC - (wide ? 20 : 0); s.R.forEach((r, i) => { if(r.small && i) x += wide ? 16 : 10; XS.push(x); x += wide ? 50 : 41; }); }
   const rx = i => XS[i], rcx = i => rx(i) + BW/2;
   const wallY = x => x < O[0] ? O[1] - 0.36*Math.min(DP, (O[0]-x)/0.66) : O[1] - 0.16*Math.min(70, (x-O[0])/0.92);   // 6.117: kabel River rovně nahoru do stěny chaty
   const pill = (x, y, t, c) => `<rect x="${x}" y="${y}" width="44" height="14" rx="7" fill="${c}" stroke="#000" stroke-width=".8"/><text x="${x+22}" y="${y+10.5}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#000">${t}</text>`;
@@ -2487,20 +2495,20 @@ function sceneSvg(s){
   o += box(BX, RY, BW+4, BH, pc, pcol, pc!=null ? `${Math.round(pc)}#` : "–");
   // 6.116 (Petr): kanystr = symbol benzínu v nádrži generátoru (vypnutý generátor → poslední známý stav)
   { const fp = s.fuel!=null ? Math.max(0, Math.min(100, s.fuel)) : null, fc = fp==null ? "#888" : fp <= 5 ? "#e53935" : fp <= 20 ? "#fb8c00" : "#f0b400";
-    const kp = S(GX1+5, 0, GZ0-2), kw = 24, kh = 28, kx = kp[0], ky = kp[1] - kh;     // 6.119: kanystr vedle dřevníku s generátorem
+    const kp = SG(GX1+5, 0, GZ0-2), kw = 24, kh = 28, kx = kp[0], ky = kp[1] - kh;     // 6.119: kanystr vedle dřevníku s generátorem
     o += `<g transform="translate(${kx.toFixed(1)} ${ky})"><path d="M4 6 H${kw-2} Q${kw} 6 ${kw} 8 V${kh-2} Q${kw} ${kh} ${kw-2} ${kh} H2 Q0 ${kh} 0 ${kh-2} V10 Z" fill="#b71c1c" stroke="#5d0f0f" stroke-width="1.4"/>
       <path d="M8 6 V1.5 H18 V6" fill="none" stroke="#5d0f0f" stroke-width="2"/><path d="M${kw-6} 6 L${kw-1} 0" stroke="#444" stroke-width="2.6"/>
       <rect x="4" y="10" width="${kw-8}" height="${kh-14}" rx="2" fill="#1e2228"/>
       ${fp!=null ? `<rect x="5" y="${(11 + (kh-16)*(1-fp/100)).toFixed(1)}" width="${kw-10}" height="${((kh-16)*fp/100).toFixed(1)}" rx="1.5" fill="${fc}"/>` : ""}
       <text x="${kw/2}" y="${kh/2+8}" text-anchor="middle" font-size="${fp!=null && fp >= 100 ? 10 : 12}" font-weight="800" fill="#fff" style="paint-order:stroke" stroke="#000" stroke-width="3">${fp!=null ? `${Math.round(fp)}%` : "?"}</text></g>`; }
   // 6.143 (Petr): hadička nádrž → generátor; když běží, teče benzín (~l/h = naučená spotřeba l/kWh × výkon – odhad, průtok se neměří)
-  { const kp = S(GX1+5, 0, GZ0-2), a0 = [kp[0]+2, kp[1]-8], g0 = S(GX1-1, 6, GZ0-0.5), pth = `M${pt(a0)} Q${(a0[0]-4).toFixed(1)} ${(a0[1]+12).toFixed(1)} ${pt(g0)}`;
+  { const kp = SG(GX1+5, 0, GZ0-2), a0 = [kp[0]+2, kp[1]-8], g0 = SG(GX1-1, 6, GZ0-0.5), pth = `M${pt(a0)} Q${(a0[0]-4).toFixed(1)} ${(a0[1]+12).toFixed(1)} ${pt(g0)}`;
     o += `<path d="${pth}" fill="none" stroke="${D ? "#333" : "#111"}" stroke-width="3" stroke-linecap="round"/>`;
     if(gOn) o += `<path d="${pth}" fill="none" stroke="#ffb74d" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 5" class="scfl" style="animation-duration:1.2s"/>`;
-    if(gOn && s.lpk && s.genW) o += `<text x="352" y="${(kp[1]+13).toFixed(1)}" text-anchor="end" font-size="10.5" font-weight="700" fill="#ffe0b2" style="paint-order:stroke" stroke="#000" stroke-width="3">~${nf(s.lpk*s.genW/1000,2)} l/h</text>`; }
+    if(gOn && s.lpk && s.genW) o += `<text x="${W-8}" y="${(kp[1]+13).toFixed(1)}" text-anchor="end" font-size="10.5" font-weight="700" fill="#ffe0b2" style="paint-order:stroke" stroke="#000" stroke-width="3">~${nf(s.lpk*s.genW/1000,2)} l/h</text>`; }
   // kabely: stálé vedení (tence) + při toku zářící pulzy
   const BT = [BX + (BW+4)/2 + 6, RY], J = TR(151,-46);
-  const gy = H - 18, gb = S((GX0+GX1)/2,0,GZ0);
+  const gy = H - 18, gb = SG((GX0+GX1)/2,0,GZ0);
   const Pth = {pvR:`M${pt(rs(PX1,.12))} L${pt(TR(151,-6))} L${pt(J)}`, pvT:`M${pt(TR(PX0,-42))} L${pt(TR(PX0,-46))} L${pt(J)}`,   /* 6.135: kabel ze střechy z pravého dolního rohu, z terasy z levého dolního */ pv:`M${pt(J)} V${RY-12} H${BT[0]} V${RY}`,
     bh:`M${BX + 8} ${RY} V${(O[1] - 0.16*((BX + 8 - O[0] - 29)/0.92) + 15.8).toFixed(1)}`,   // 6.118: rovně nahoru na podlahu terasy
     rh: i => `M${rcx(i)} ${RY} V${wallY(rcx(i)).toFixed(1)}`,
@@ -2539,7 +2547,7 @@ function sceneSvg(s){
       <text x="${(left ? x-6 : x+6).toFixed(1)}" y="${(y+1).toFixed(1)}" text-anchor="${left ? "end" : "start"}" font-size="11" font-weight="800" fill="#fff" style="paint-order:stroke" stroke="#000" stroke-width="3">${nf(t,1)}°</text></g>`; };
   // 6.147 (Petr): čísla pokoje a ložnice vlevo od teploměru (mimo chatu), venku pod kanystrem, baterie pod solární baterií
   // 6.148 (Petr: „pokoj a ložnice jsou pořád v chatě – víc vlevo“): teploměry vlevo vedle štítu, úplně mimo chatu
-  { const kp = S(GX1+5, 0, GZ0-2); o += thm([Math.min(W-10, kp[0]+22), kp[1]+31], s.tOut, true, s.tOutN ? "temps:"+s.tOutN : "temps"); }
+  { const kp = SG(GX1+5, 0, GZ0-2); o += thm([Math.min(W-10, kp[0]+22), kp[1]+31], s.tOut, true, s.tOutN ? "temps:"+s.tOutN : "temps"); }
   { const ey = S(0, 30, DP)[1], ex = S(0, 30, DP)[0] - 8, ly = rs(0, .78)[1], lx = Math.max(52, Math.min(S(-6, HW-1, DP+6)[0], rs(-6, .78)[0]) + 12);
     o += thm([ex, ey], s.tIn, true, s.tInN ? "temps:"+s.tInN : "temps") + thm([lx, ly], s.tLoz, true, s.tLozN ? "temps:"+s.tLozN : "temps"); }
   o += thm([BX + (BW+4)/2 - 18, RY+BH+14], s.tBat, false, "bat");
@@ -2549,15 +2557,29 @@ function sceneSvg(s){
     s.R.forEach((r, i) => { o += zr("river:" + r.id, rx(i)-2, RY-6, BW+4, BH+8); });
     o += zr("bat", BX-2, RY-4, BW+8, BH+6);
     o += zp("wx", [rs(PX0,.12), rs(PX1,.12), rs(PX1,.5), rs(PX0,.5)]) + zp("wx", [TR(PX0,-14), TR(PX1,-14), TR(PX1,-42), TR(PX0,-42)]);
-    const gp = [S(GX0-2,0,GZ0-3), S(GX1+2,0,GZ0-3), S(GX1+2,GH,GZ0-3), S(GX1+2,GH,GZ1+2), S(GX0-2,GH,GZ1+2), S(GX0-2,0,GZ1+2)];
-    o += zp("gen", gp); { const kp = S(GX1+5, 0, GZ0-2); o += zr("gen", kp[0]-2, kp[1]-32, 30, 34); }
+    const gp = [SG(GX0-2,0,GZ0-3), SG(GX1+2,0,GZ0-3), SG(GX1+2,GH,GZ0-3), SG(GX1+2,GH,GZ1+2), SG(GX0-2,GH,GZ1+2), SG(GX0-2,0,GZ1+2)];
+    o += zp("gen", gp); { const kp = SG(GX1+5, 0, GZ0-2); o += zr("gen", kp[0]-2, kp[1]-32, 30, 34); }
     { const c = S(35, HR+6, 28); o += zr(s.tInN ? "temps:"+s.tInN : "temps", c[0]-9, c[1]-14, 18, 26); } }
   // 6.139: klepací místa světel – okno ložnice ve štítu, dveře chodby, okno pokoje, LED pásek terasy
   { const hit = (k, P) => s.lit[k] ? `<polygon points="${P.map(pt).join(" ")}" fill="transparent" data-lt="${k}" style="cursor:pointer"/>` : "";
     o += hit("loznice", [S(0,52,24), S(0,52,56), S(0,84,56), S(0,84,24)]) + hit("chodba", [S(44,0,0), S(68,0,0), S(68,38,0), S(44,38,0)])
       + (s.lit.terasa ? `<path d="M${pt(TR(64,-48))} L${pt(TR(L+6,-48))} L${pt(TR(L+6,-6))}" fill="none" stroke="transparent" stroke-width="10" data-lt="terasa" style="cursor:pointer;pointer-events:stroke"/>` : "")
       + hit("pokoj", [S(86,-2,0), S(140,-2,0), S(140,14,0), S(86,14,0)]); }   /* okno pokoje: jen část pod okrajem střechy terasy, ať se nepletou */
-  if(s.gen && s.genW!=null){ const q = S(GX1+6, GH+16, GZ0); o += `<text x="${q[0].toFixed(1)}" y="${q[1].toFixed(1)}" font-size="11.5" font-weight="800" text-anchor="middle" fill="#fff" style="paint-order:stroke" stroke="#000" stroke-width="3">⚡ ${nf(s.genW)} W</text>`; }   // 6.138: výkon generátoru (nad dřevníkem)
+  if(s.gen && s.genW!=null){ const q = SG(GX1+6, GH+16, GZ0); o += `<text x="${q[0].toFixed(1)}" y="${q[1].toFixed(1)}" font-size="11.5" font-weight="800" text-anchor="middle" fill="#fff" style="paint-order:stroke" stroke="#000" stroke-width="3">⚡ ${nf(s.genW)} W</text>`; }   // 6.138: výkon generátoru (nad dřevníkem)
+  // 6.152 (Petr): kde jsem – doma = vousáč chodí vlevo nahoru a dolů; pryč = jen hlava vlevo nahoře, tlumeně, dohlíží na chatu
+  if(s.home!=null){ const sk = D ? "#e8b48a" : "#a77d62", hair = D ? "#5a3b22" : "#3a2616", beard = D ? "#6b4428" : "#45301c";
+    if(s.home){ const mx = wide ? 46 : 18;
+      o += `<g class="scman"><g transform="translate(${mx} 0)">
+        <g class="scleg1"><path d="M-2 0 L-4 13" stroke="#2d3a55" stroke-width="3.4" stroke-linecap="round"/></g><g class="scleg2"><path d="M2 0 L4 13" stroke="#2d3a55" stroke-width="3.4" stroke-linecap="round"/></g>
+        <path d="M-6 -17 Q0 -20 6 -17 L5 1 L-5 1 Z" fill="#3f6fa8"/>
+        <path d="M-6 -15 L-9 -4 M6 -15 L9 -4" stroke="#3f6fa8" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="0" cy="-23" r="5.2" fill="${sk}"/><path d="M-5 -22 Q0 -12 5 -22 Q4 -16 0 -15 Q-4 -16 -5 -22Z" fill="${beard}"/>
+        <path d="M-5.4 -24 Q0 -31 5.4 -24 Q3 -27 0 -27 Q-3 -27 -5.4 -24Z" fill="${hair}"/></g></g>`; }
+    else o += `<g transform="translate(${wide ? 30 : 26} 30)"><g class="schead" opacity="${D ? .55 : .5}">
+        <path d="M-14 -4 Q-15 -20 0 -21 Q13 -21 14 -8 L17 -2 L14 0 Q15 8 12 12 Q6 20 -2 19 Q-12 18 -14 8 Z" fill="${D ? "#c9a58a" : "#7d6a5c"}"/>
+        <path d="M-2 19 Q-8 30 -1 31 Q10 30 13 15 Q8 21 -2 19Z" fill="${D ? "#7a6250" : "#4d3f35"}"/>
+        <path d="M-14 -4 Q-17 -24 2 -23 Q14 -22 13 -12 Q4 -18 -6 -14 Q-10 -12 -14 -4Z" fill="${D ? "#6e5a4a" : "#463a30"}"/>
+        <g class="sceye"><ellipse cx="7" cy="-6" rx="1.7" ry="2" fill="#2a2a2a"/></g><path d="M4 -10 L10 -10" stroke="#3a3a3a" stroke-width="1.2" stroke-linecap="round"/></g></g>`; }
   return `<svg class="sc" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;border-radius:12px" role="img" aria-label="Chata teď">${o}</svg>`;
 }
 /* 6.133 (Petr: „hrůza – chci obrázek, ne výkres; lednice ať vypadá jako lednice; stěny přesně podle náčrtu“):
