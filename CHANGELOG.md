@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.151 – 29. 11. 2026 (nová aplikace Chata poloha 1.0)
+- **Chata poloha** (složka `poloha`, Petr: Automate chtěl přístup ke všem souborům): vlastní malá aplikace do telefonu – systémové hlídání okruhu kolem chaty, při vjezdu pošle do ntfy `<topic>-geo` „prijezd“, při výjezdu „odjezd“ (bez signálu počká, až bude internet). Jen oprávnění internet + poloha „Povolit vždy“. Topic a poloha se zadávají v aplikaci (ne v kódu). Tlačítko „Poslat test“, deník. Po restartu telefonu se hlídání zapne samo. Wi‑Fi / hotspot dál dělá rutina Samsungu.
+
 ## 6.150 – 29. 11. 2026
 - Poloha chaty v nastavení podle Petra (místo přibližné): šířka 50.10, délka 14.52 – zaokrouhleno na ~1 km (repozitář je veřejný); pro počasí, východ/západ slunce a předpověď výroby to stačí.
 
