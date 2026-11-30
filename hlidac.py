@@ -2155,6 +2155,10 @@ def main():
                          ("Mráz", lambda: frost_check(data, st, now, topic, cfg)),
                          ("Teploměry", lambda: thermo_check(data, st, now, topic, cfg)),
                          ("Data internetu", lambda: net_usage(data, st, now, cfg)),
+                         ("Teplota baterie", lambda: print("Teplota baterie: regulátor (bat_t) " + ", ".join(
+                             f"{datetime.fromtimestamp(p_['t'], TZ).strftime('%d.%m. %H:%M')} {p_['bat_t']}" for p_ in [q_ for q_ in data.get("points", []) if q_.get("bat_t") is not None][-200::25])
+                             + " | teploměr " + str(cfg.get("teplomer_baterie") or "?") + ": " + ", ".join(
+                             f"{datetime.fromtimestamp(p_['t'], TZ).strftime('%d.%m. %H:%M')} {(p_.get('th') or {}).get(str(cfg.get('teplomer_baterie') or ''))}" for p_ in [q_ for q_ in data.get("points", []) if (q_.get("th") or {}).get(str(cfg.get("teplomer_baterie") or ""))][-200::25]))),   # diagnostika: měří regulátor teplotu baterie?
                          ("Chladnutí pokoje", lambda: (chladnuti.update(data, st, now, cfg), print("Chladnutí: pokoj {T_now} °C, venku {out_now} °C, za hodinu {trend} °C, k {k}".format(**{q: (data.get("cool") or {}).get(q) for q in ("T_now", "out_now", "trend", "k")})))),   # 6.146: kouř z komína – ověřit z běhu
                          ("Kdy zatopit", lambda: heat_plan(data, st, now, topic, cfg)),
                          ("Plné nabití", lambda: full_charge_check(data, st, now, topic, cfg)),
