@@ -46,7 +46,7 @@ ticho = 0:00-5:45              # noční klid: v tu dobu chodí jen ohrožení c
 nabijeni_od_vychodu_min = 90
 # kapacita solární baterie
 kapacita_Ah = 200
-kapacita_odhad_Ah = 150      # s čím počítat, dokud nejsou 2 testy kapacity z klidu (štítek snížený na stáří baterie)
+kapacita_odhad_Ah = 76       # 6.179: kapacita, se kterou počítá # a předpovědi (podle Zdraví baterie; testy ji samy nemění)
 # průměrná noční spotřeba na výstupu měniče (zásuvka Tapo: ~0,03 kWh/h = 30 W)
 noc_spotreba_W = 30
 # vlastní spotřeba měniče Victron 12/800 v režimu On

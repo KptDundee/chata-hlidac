@@ -34,7 +34,7 @@ DEFAULTS = {
     "odpojeni_V": 11.6, "odpojeni_reset_V": 12.8,
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True, "nabijeni_od_vychodu_min": 90,
-    "kapacita_Ah": 200, "kapacita_odhad_Ah": 150, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
+    "kapacita_Ah": 200, "kapacita_odhad_Ah": 76, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
     "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
@@ -1737,12 +1737,8 @@ def charge_capacity(data, now, cfg):
 def eff_cap(data, cfg):
     """Kapacita pro výpočty (#, předpovědi): 5.101 medián testů z klidu (v2 = 2, aspoň 2), jinak kapacita_odhad_Ah
     (štítek snížený na stáří baterie). Staré testy z ranního napětí (dávaly ~58 Ah) se nepoužívají."""
-    qc = sorted(d["qc"]["cap"] for k, d in sorted(data.get("days", {}).items())[-45:]
-                if (d.get("qc") or {}).get("ok") and d["qc"].get("v2") == 3)
-    if len(qc) >= 2:
-        m = qc[len(qc) // 2] if len(qc) % 2 else (qc[len(qc) // 2 - 1] + qc[len(qc) // 2]) / 2
-        return max(40, min(300, m))
-    return cfg.get("kapacita_odhad_Ah") or cfg["kapacita_Ah"] or 150
+    # 6.179 (Petr: zjednodušit): jedno pevné číslo z nastavení – testy kapacity jsou jen informace ve Zdraví baterie
+    return float(cfg.get("kapacita_odhad_Ah") or cfg.get("kapacita_Ah") or 150)
 
 
 def health_baseline(data):
@@ -4145,64 +4141,69 @@ def hash_soc(data, st, now, cfg):
         p.pop("_in", None)
         p.pop("_dg", None)
     print("Klid – body bez slunce za 9 h, které klid přerušily: " + (", ".join(_nq[-40:]) or "žádné"))
-    # 6.176 (Petr: „chci přesná čísla – kde se dvě hodnoty musí protínat“): # se počítá z ampérhodin; klidové napětí je
-    # nezávislá kontrola. Klid opraví #, jen když se od ampérhodin (od posledního přijatého klidu / Float) liší nejvýš
-    # o klid_tolerance_pct (8 %). Odlehlé měření se nebere – platí, až když ho potvrdí i další klid (pak byl chybný řetěz).
-    tol = float(cfg.get("klid_tolerance_pct") or 8)
-    ftimes0 = [f[1] for f in fulls]
-    qr_at0 = {p["t"]: p["qr"] for p in pts}
-    acc, pend, rinfo = [], None, []
-    for r in rests:
-        base = acc[-1] if acc else None
-        fb = [f for f in ftimes0 if f <= r[0] and r[0] - f <= 3 * 86400 and (not base or f > base[0])]
-        if fb:
-            base = (fb[-1], qr_at0.get(fb[-1], r[1]), 0.0)
-        if base is None:
-            acc.append(r); rinfo.append((None, 1)); continue
-        pred = min(0.0, base[2] + (r[1] - base[1]))
-        diff = (r[2] - pred) / cap0 * 100
-        if abs(diff) <= tol:
-            acc.append(r); pend = None; rinfo.append((pred, 1))
-        elif pend is not None and abs((r[2] - min(0.0, pend[2] + (r[1] - pend[1]))) / cap0 * 100) <= tol:
-            acc.extend([pend, r]); pend = None; rinfo.append((pred, 2))      # potvrzeno dalším klidem
-        else:
-            pend = r; rinfo.append((pred, 0))
-    acc.sort(key=lambda r: r[0])
-    data["rests"] = [{"t": r[0], "qr": r[1], "v": r[3], "soc": r[4], "h": r[5], "sc": r[6],
-                      "p": None if pi is None else round(100 + pi / cap0 * 100), "ok": ok}
-                     for r, (pi, ok) in zip(rests, rinfo)]   # 5.101: pro test kapacity; 6.176: p = # podle Ah, ok = přijato
-    print("Kontrola klidu (napětí × ampérhodiny): " + (", ".join(f"{datetime.fromtimestamp(r[0], TZ).strftime('%d.%m. %H:%M')} napětí {r[4]} % / Ah "
-          f"{'?' if pi is None else round(100 + pi / cap0 * 100)} % {'✓' if ok == 1 else 'potvrzeno' if ok == 2 else '✗ nebráno'}" for r, (pi, ok) in zip(rests[-6:], rinfo[-6:])) or "žádný klid"))
+    # 6.179 (Petr: „spirála podmínek – zjednodušit, jedno měření a nejvýš dvě kontroly“):
+    #   # = počítání ampérhodin (qr výše) s pevnou kapacitou (kapacita_odhad_Ah).
+    #   Kontrola 1: regulátor přejde do Float → 100 #.
+    #   Kontrola 2: ráno těsně před východem slunce, když baterie byla aspoň 6 h v klidu (chata na River) – klidové
+    #   napětí → % (tabulka AGM); liší-li se od # o víc než ranni_kontrola_pct (10 %), # se nastaví na ni.
+    data["rests"] = [{"t": r[0], "qr": r[1], "v": r[3], "soc": r[4], "h": r[5], "sc": r[6]} for r in rests]   # 5.101: jen pro test kapacity (Zdraví baterie)
     data["fulls"] = [f[1] for f in fulls]
-    rests = acc
-    rtimes = [r[0] for r in rests]
-    # kotva pro každý bod
+    tol = float(cfg.get("ranni_kontrola_pct") or 10)
+    lat, lon = cfg.get("sirka"), cfg.get("delka")
+    quiet0 = {}                                   # bod → začátek klidu, který v něm trvá
+    run0 = None
+    for a, b in zip(pts, pts[1:]):
+        q_ = a.get("_in") is not None and abs(a["_in"]) < 0.8 and (a.get("pv_w") or 0) < 5 and 0 < b["t"] - a["t"] <= 2400
+        run0 = (run0 or a["t"]) if q_ else None
+        if run0:
+            quiet0[b["t"]] = run0
+    mchk = []                                     # ranní kontroly: (t, qr, % z napětí, V)
+    if lat is not None and lon is not None:
+        d0 = datetime.fromtimestamp(pts[0]["t"], TZ).date()
+        for k in range((datetime.fromtimestamp(pts[-1]["t"], TZ).date() - d0).days + 1):
+            day = d0 + timedelta(days=k)
+            rise, _ = sun_times(lat, lon, day)
+            if not rise:
+                continue
+            rt = rise.timestamp()
+            c = [p for p in pts if rt - 3600 <= p["t"] <= rt and p["t"] in quiet0 and p["t"] - quiet0[p["t"]] >= 6 * 3600]
+            if c:
+                b = c[-1]
+                mchk.append((b["t"], b["qr"], ocv_soc(b["bat_v"]), b["bat_v"]))
     import bisect
     ftimes = [f[1] for f in fulls]
     qr_at = {p["t"]: p["qr"] for p in pts}
-    out, run_max, cur_f = [], None, None
-    for idx, p in enumerate(pts):
-        t = p["t"]
-        k = bisect.bisect_right(ftimes, t)
-        prev_f = ftimes[k - 1] if k else None
-        next_f = ftimes[k] if k < len(ftimes) else None
-        if prev_f and t - prev_f <= 3 * 86400:
-            if cur_f != prev_f:
-                cur_f, run_max = prev_f, qr_at[prev_f]
-            run_max = max(run_max, p["qr"])       # po plném nabití už „víc než plná“ být nemůže
-            h = p["qr"] - run_max
-        elif next_f and next_f - t <= 3 * 86400:
-            h = min(0.0, p["qr"] - qr_at[next_f])
-        else:
-            j = bisect.bisect_right(rtimes, t)
-            ra = rests[j - 1] if j and t - rtimes[j - 1] <= 4 * 86400 else (rests[j] if j < len(rests) and rtimes[j] - t <= 86400 else None)
-            if ra:                               # 5.62: od klidového napětí
-                h = ra[2] + (p["qr"] - ra[1])
-                p["_rk"] = ra
+    ev = sorted([(t, "F", 100.0, None) for t in ftimes] + [(t, "M", sv, v) for t, _, sv, v in mchk])
+    base = None                                   # (qr, Ah od plné) v okamžiku poslední kontroly
+    if ev:                                        # body před první kontrolou se dopočítají zpětně od ní
+        e0 = ev[0]
+        base = (qr_at[e0[0]], -(100 - e0[2]) / 100 * cap0)
+    else:
+        base = (max(p["qr"] for p in pts), 0.0)   # žádná kontrola v datech: nejvyšší stav = plná (jen záloha)
+    checks, ei, kind_t, kind = [], 0, None, "best"
+    for p in pts:
+        while ei < len(ev) and ev[ei][0] <= p["t"]:
+            t_, typ, sv, v = ev[ei]
+            hq_ = base[1] + (qr_at[t_] - base[0])
+            pred = 100 + min(0.0, hq_) / cap0 * 100
+            if typ == "F":
+                base, kind_t, kind = (qr_at[t_], 0.0), t_, "full"
+                checks.append({"t": t_, "k": "F", "p": round(pred)})
             else:
-                win = [x["qr"] for x in pts[max(0, idx - 300):idx + 1] if x["t"] >= t - 2 * 86400]
-                h = min(0.0, p["qr"] - max(win))
-        p["q"] = p["hq"] = round(min(0.0, h), 2)
+                fix = abs(sv - pred) > tol
+                if fix:
+                    base = (qr_at[t_], -(100 - sv) / 100 * cap0)
+                kind_t, kind = t_, "rest"
+                checks.append({"t": t_, "k": "M", "v": v, "soc": round(sv), "p": round(pred), "fix": 1 if fix else 0})
+            ei += 1
+        h = base[1] + (p["qr"] - base[0])
+        if h > 0:                                 # víc než plná být nemůže – plná zůstává plná
+            base, h = (p["qr"], 0.0), 0.0
+        p["q"] = p["hq"] = round(h, 2)
+    data["mchk"] = checks[-30:]
+    print("Kontroly #: " + (", ".join(f"{datetime.fromtimestamp(c['t'], TZ).strftime('%d.%m. %H:%M')} "
+          + (f"Float (# bylo {c['p']})" if c["k"] == "F" else f"ráno {c['v']} V = {c['soc']} % / # {c['p']}{' → opraveno' if c['fix'] else ' ✓'}")
+          for c in checks[-8:]) or "žádná"))
     full_t = ftimes[-1] if ftimes else 0
     st["hq_full_t"] = full_t
     cap = eff_cap(data, cfg)
@@ -4218,17 +4219,14 @@ def hash_soc(data, st, now, cfg):
         data["days"][k_]["hq_max"] = maxs[k_]
     last = pts[-1]
     ts = now.timestamp()
-    rka = last.get("_rk")
-    rk = rka[0] if rka else None
-    kind = "full" if full_t and ts - full_t <= 3 * 86400 else "rest" if rk else "best"
-    for p in pts:
-        p.pop("_rk", None)
+    rk = kind_t if kind == "rest" else None
+    rka = None
     nqc = sum(1 for d in data.get("days", {}).values() if (d.get("qc") or {}).get("ok") and d["qc"].get("v2") == 3)
-    capsrc = "testy z klidu" if nqc >= 2 else f"odhad {cfg.get('kapacita_odhad_Ah') or 150} Ah – zatím bez 2 testů z klidu"
+    capsrc = "nastavení"                          # 6.179: pevná kapacita z nastavení (testy jen informace ve Zdraví baterie)
     data["hq"] = {"capsrc": capsrc, "nqc": nqc, "ah": round(last["hq"], 1), "cap": round(cap), "kind": kind,
                   "ref_t": int(full_t if kind == "full" else rk if kind == "rest" else last["t"]), "pct": round(max(0, 100 + last["hq"] / cap * 100)),
                   "full_t": int(full_t) if full_t else None, "fl_since": int(fl_since) if fl_since else None,
-                  "rest": {"v": rka[3], "soc": rka[4], "h": rka[5], "ah": round(last["qr"] - rka[1], 1)} if kind == "rest" else None,
+                  "rest": (lambda c_: {"v": c_["v"], "soc": c_["soc"], "h": 6, "ah": round(last["qr"] - qr_at[c_["t"]], 1)} if c_ else None)(next((c_ for c_ in reversed(checks) if c_["k"] == "M"), None)) if kind == "rest" else None,
                   "vfull": round(VCAL["full"], 2), "vempty": VCAL["empty"]}
     print(f"Nabití #: {data['hq']['pct']} #, kapacita pro výpočet {cap:.0f} Ah ({capsrc}), kotva {kind}")
     for k_ in ("hq_t", "hq_q", "hq_fl"):
