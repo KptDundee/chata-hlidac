@@ -1939,6 +1939,7 @@ def main():
     rl_ = relay_cfg(st)                 # 6.156: prostředník Flip ⇄ web (Cloudflare) – adresa a klíč jen v zašifrovaných datech
     if rl_:
         data["rl"] = rl_
+        relay_probe(data)
     else:
         data.pop("rl", None)
     now = datetime.now(TZ)
@@ -2277,6 +2278,39 @@ def psim_verify(data):
         w_ = [c for a, b, c in S if b == g[4] and g[0] - 5 <= a <= g[0] + g[3] + 20]
         if w_:
             g[2] = bool(max(w_))
+
+
+def relay_probe(data):
+    """6.185 (Petr: „proč zase nesvítí automatická světla“ – povely nepotvrzené): je Flip připojený k prostředníkovi a kdy od
+    něj naposledy přišel stav? Výpis do běhu + data["rl_st"] = {flip, last}."""
+    try:
+        import websocket
+        rl = data.get("rl") or {}
+        ws = websocket.create_connection(re.sub(r"^http", "ws", rl["u"]) + "/ws?role=web&k=" + urllib.parse.quote(rl["k"]), timeout=10)
+    except Exception as e:
+        print("Prostředník – kontrola spojení:", e)
+        return
+    flip, last = None, None
+    try:
+        end = time.time() + 4
+        while time.time() < end and flip is None:
+            ws.settimeout(max(0.5, end - time.time()))
+            try:
+                m = json.loads(ws.recv())
+            except Exception:
+                break
+            if isinstance(m, dict) and m.get("relay"):
+                flip = bool(m.get("flip"))
+            elif isinstance(m, dict) and m.get("t"):
+                last = int(m["t"])
+    finally:
+        try:
+            ws.close()
+        except Exception:
+            pass
+    data["rl_st"] = {"flip": flip, "last": last, "t": int(time.time())}
+    print(f"Prostředník: Flip {'PŘIPOJEN' if flip else 'NENÍ připojený' if flip is False else '?'}, poslední stav od Flipu "
+          + (datetime.fromtimestamp(last, TZ).strftime('%d. %m. %H:%M') if last else "?"))
 
 
 def relay_light(data, name, on, timeout=25):
