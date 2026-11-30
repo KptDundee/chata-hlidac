@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.185 – 30. 11. 2026
+- „V chatě“ (Petr: kde je která zásuvka – „jiné nejsou“): zásuvka nabíjení River ze soláru (8) patří k River v chodbě (čára ze soláru do River, když nabíjí), takže dole už nezůstává řádek „nevím kde“. Výklad pod obrázkem říká, kde která zásuvka je. Hlídač navíc v každém běhu ověřuje, jestli je Flip připojený k prostředníkovi (výpis „Prostředník: Flip PŘIPOJEN …“).
+
 ## 6.184 – 30. 11. 2026
 - „V chatě“ (Petr: „solár značíme zeleně, ne oranžově“): solární baterie, její rámeček a toky ze soláru (do chaty i nabíjení River ze soláru) jsou zelené.
 

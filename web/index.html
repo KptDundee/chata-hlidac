@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.184", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.185", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2763,7 +2763,10 @@ function insideData(d, h){
   const T = re => { const x = th.find(q=>re.test(norm0(q.n))); return x && x.t!=null ? x.t : null; };
   const temps = {pokoj:T(/pokoj/), loznice:T(/loznic/), kuchyne:T(/kuchyn/), koupelna:T(/koupel/), lednice:T(/lednic/), baterie:T(/bater/), venku:T(/outdoor|venku/)};
   const cw = h.cs==="s" ? (inv && inv.mw!=null ? inv.mw : null) : h.cs==="r" ? (()=>{ const r = s.R.find(x=>x.sup); return r ? (r.outw || r.w || null) : null; })() : null;
-  const other = tp.filter(p=>!p.lt && !p.off && ![...rids, gid, mid, fid, rtid, flid].includes(String(p.ip)))
+  /* 6.185 (Petr): (1) 220 V na terase u solární baterie, lednice (4) v kuchyni, Wi‑Fi (5) a Flip (9) v pokoji, výstupy River,
+     nabíjení ze soláru (8) a z generátoru (7) v chodbě u River – jiné zásuvky nejsou */
+  const aid = String(cfg.river_auto_ip ?? "8");
+  const other = tp.filter(p=>!p.lt && !p.off && ![...rids, gid, mid, fid, rtid, flid, aid].includes(String(p.ip)))
     .map(p=>({n:String(p.n||p.ip).replace(/^\s*\(\d+\)\s*/,"").replace(" (TP)",""), id:String(p.ip), on:p.on, w:p.w}))
     .sort((a,b)=>(b.w||0)-(a.w||0)).slice(0, 6);
   const g = (inv || d.inverter || {}), ph = g.ph || {}, rt = g.rt || {};
@@ -2893,7 +2896,7 @@ function detInside(body){
       Pohyblivá čára = kudy teče proud: od zdroje, ze kterého chata teď jede, přes chodbu ke spotřebičům, které berou (lednice, Wi‑Fi a Flip, rozsvícená světla). Barva podle zdroje, čím víc W, tím silnější. Fialová čára vlevo = generátor nabíjí River (+W u River).<br>
       Rámeček kolem zdroje = z něj chata teď jede. Šedé číslo = River je vypnutá.<br>
       💡 Klepnutím na žárovku světlo zapneš / vypneš; klepnutím na zdroj, lednici nebo teplotu otevřeš jejich detail.<br>
-      Dole zásuvky, u kterých nevím, kde v chatě jsou.</div></div>`;
+      Zásuvky: (1) 220 V je na terase u solární baterie (⚡ přívod), lednice v kuchyni, Wi‑Fi a Flip v pokoji, výstupy River a nabíjení ze soláru (8) a z generátoru (7) v chodbě u River (čáry vlevo).</div></div>`;
 }
 function sceneLine(s){
   const rf = s.flows.find(f=>f.k==="rh"), r = rf ? s.R[rf.i] : null;
