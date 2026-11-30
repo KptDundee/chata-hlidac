@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.178 – 30. 11. 2026
+- Odběr chaty na webu (Petr: „chata 123 W, zásuvka v Tapo ukazuje nejvíc 106 W – čísla nesedí“): živé hodnoty z Flipu přepisovaly odběr chaty údajem z měniče Victron, který měří VA (zdánlivý výkon – u lednice asi o pětinu víc než skutečné W). Teď platí skutečné W ze zásuvky za měničem (1), stejně jako u hlídače; Victron jen jako záloha, když zásuvka mlčí. Tím sedí i „z baterie“ (chata ÷ 0,88 + vlastní spotřeba měniče). Výpočet # v hlídači bral W ze zásuvky už dřív – ten se nemění.
+
 ## 6.177 – 30. 11. 2026
 - Nabití # (kontrola přesnosti ukázala 27.–28. 11. rozdíl ampérhodin proti klidovému napětí): 27. 11. ráno chyběly v 16 bodech údaje z Flipu a chata přitom jela z River – hlídač za ně počítal běžný odběr chaty ze solární baterie (~36 W, asi 7 Ah, které neodtekly). Teď zdroj chaty z posledního známého bodu platí až 3 h (dřív 30 min), i když Flip hlásí „zdroj nevím“.
 

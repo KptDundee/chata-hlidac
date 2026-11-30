@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.177", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.178", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -542,8 +542,13 @@ function ltMerge1(d, LTL){
   for(const x of LTL.lt||[]){ const p = d.inverter.tp.find(q=>q.lt && (q.n===x.n || String(q.n||"").replace(" (TP)","")===x.n)); if(p){ p.on = x.on; p.lt_t = LTL.t; } }
   // 6.126 (Brána 1.9.22): i zásuvky (zap/vyp, W), Victron, teploty a baterie Flipu
   for(const x of LTL.tp||[]){ const p = d.inverter.tp.find(q=>!q.lt && q.n===x.n); if(p){ if(x.on!=null) p.on = x.on; if(x.w!=null) p.w = x.w; p.lt_t = LTL.t; } }
-  if(LTL.v){ if(LTL.v.w!=null){ d.inverter.w = LTL.v.w; d.inverter.lw = LTL.v.w; d.inverter.mw = LTL.v.w; delete d.inverter.age; } if(LTL.v.v!=null) d.inverter.v = LTL.v.v; }
-  else if(LTL.tp){ delete d.inverter.mw; delete d.inverter.st; d.inverter.w = -1; }            // měnič teď neslyšet (vypnutý) → zdroj podle zásuvek
+  /* 6.178 (Petr: „chata 123 W, zásuvka v Tapo ukazuje nejvíc 106 W“): Victron měří VA (zdánlivý výkon – u lednice o pětinu víc
+     než skutečné W). Odběr chaty = skutečné W ze zásuvky za měničem (jako hlídač), Victron jen záloha, když zásuvka mlčí. */
+  if(LTL.v){ if(LTL.v.w!=null){ const mp = (d.inverter.tp||[]).find(q=>!q.lt && String(q.ip)===String(menicId())), pw = mp && mp.w!=null ? mp.w : null;
+      d.inverter.va = LTL.v.w; d.inverter.lw = LTL.v.w; d.inverter.mw = pw ?? LTL.v.w; d.inverter.w = pw ?? LTL.v.w; delete d.inverter.age; } if(LTL.v.v!=null) d.inverter.v = LTL.v.v; }
+  else if(LTL.tp){ const mp = (d.inverter.tp||[]).find(q=>!q.lt && String(q.ip)===String(menicId()));
+    if(mp && mp.w!=null && mp.w > 3){ d.inverter.mw = mp.w; d.inverter.w = mp.w; }                 /* 6.178: zásuvka za měničem bere → měnič běží (jen Victron neslyšet) */
+    else { delete d.inverter.mw; delete d.inverter.st; d.inverter.w = -1; } }            // měnič teď neslyšet (vypnutý) → zdroj podle zásuvek
   for(const x of LTL.th||[]){ const p = (d.inverter.th||[]).find(q=>q.n===x.n); if(p){ if(x.t!=null) p.t = x.t; if(x.h!=null) p.h = x.h; p.tm = LTL.t; } }
   if(LTL.ph && d.inverter.ph && LTL.ph.b!=null){ d.inverter.ph.b = LTL.ph.b; if(LTL.ph.c!=null) d.inverter.ph.c = LTL.ph.c; }
   if(LTL.tp || LTL.v){ d.inverter.t = LTL.t; d.inverter.lt_live = 1; }   // celý stav z Flipu je čerstvý
