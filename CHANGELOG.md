@@ -3,6 +3,11 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.170 – 30. 11. 2026 (Brána 1.9.29)
+- Obrázek chaty i „V chatě“ (Petr: „jasnou barvou jen to, co je reálně zapnuté – je jedno, jestli dodávají“): River, která je vypnutá (v EcoFlow offline), má tlumenou barvu; zapnutá jasnou. Solární baterie je tlumená jen, když regulátor nemá čerstvá data.
+- Světla z webu (Petr 2:05: ložnice se nakonec rozsvítila, ale předtím naskočila červená hláška): po 30 s bez odpovědi už ne chyba, ale „⏳ Flip zatím neodpověděl, čekám…“; červená hláška až po 90 s.
+- Brána 1.9.29: povel z webu už nečeká, až Brána dočte všechna světla a zásuvky (nedostupná zásuvka – např. při přepojování na jinou Wi‑Fi – to čtení zdržovala o několik sekund na každý pokus). Čeká se jen, když Brána zrovna mluví s tím samým světlem.
+
 ## 6.169 – 29. 11. 2026
 - Obrázek chaty (Petr: „postava přijde k tomu, co se má zapojit – jednoduše, vždy“): když jsi doma a je potřeba něco zapojit nebo dolít, postava dojde k tomu zařízení (solární baterie, River, generátor), zastaví se u něj a nad hlavou má bublinu s krátkým úkolem („⇄ zapoj solár“, „🔋 nabij ŽLUT“, „⛽ dolij benzín“). Zařízení má pulzující rámeček – oranžový = brzy, červený = hned. Klepnutí na bublinu otevře kartu, kde se to dělá.
 - Úkol na později (s časem nebo „při 50 #“) se ukáže jen tlumeně u postavy, např. „⏰ 21:00 nabij ŽLUT“.

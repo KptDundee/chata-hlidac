@@ -32,7 +32,10 @@ final class LightWatch {
     static final long PERIOD_MS = 20_000L;
     private final Context ctx;
     private volatile Thread th;
-    private final Map<String, TapoKlap> tapo = new HashMap<>();
+    // 1.9.29 (Petr: povel z obrázku čekal >30 s): povel z webu už nečeká na pravidelné čtení všech zařízení –
+    // čeká se jen, když se zrovna mluví s tím samým světlem (zámek na zařízení). Proto souběžné mapy.
+    private final Map<String, TapoKlap> tapo = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Object cmdLock = new Object();
     private String lastState = "", lastErr = "";
     private long lastSend = 0;
     private long noPowerSince = 0;                                 // 1.9.22: chata bez 230 V od (elapsedRealtime)
@@ -43,8 +46,8 @@ final class LightWatch {
     private final Map<String, Double> sentW = new HashMap<>();   // naposledy poslané W (zásuvky, „~v“ = Victron)
     // 1.9.24 (Petr: „světlo se rozsvítí do 5 s, ale web stav nedostane“): nedostupné zařízení (jiná Wi‑Fi, bez proudu)
     // zdržovalo každé čtení o vypršení spojení → po chybě se 60 s přeskakuje; po povelu z webu jde stav světel hned.
-    private final Map<String, Long> down = new HashMap<>();
-    private final Map<String, Integer> lastLt = new java.util.TreeMap<>();
+    private final Map<String, Long> down = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, Integer> lastLt = new java.util.concurrent.ConcurrentSkipListMap<>();
     static final long DOWN_MS = 60_000L;
     // 1.9.27 (ntfy: „daily message quota reached“): živě přes prostředníka na Cloudflare; ntfy jen záloha – jen změny světel, nejvýš NTFY_DAY zpráv denně
     static final int NTFY_DAY = 60;
@@ -64,14 +67,19 @@ final class LightWatch {
     /** 1.9.27: Tapo vrací HTTP 403, když vyprší přihlášení – to není výpadek: přihlásit znovu a zkusit ještě jednou. */
     private String call(String ip, String method, String params) throws Exception {
         try {
-            return params == null ? klap(ip).call(method) : klap(ip).call(method, params);
+            return call1(klap(ip), method, params);
         } catch (Exception e) {
             if (String.valueOf(e.getMessage()).contains("403")) {
                 tapo.remove(ip);
-                return params == null ? klap(ip).call(method) : klap(ip).call(method, params);
+                return call1(klap(ip), method, params);
             }
             throw e;
         }
+    }
+
+    /** 1.9.29: s jedním zařízením mluví vždy jen jedno vlákno (čtení nebo povel). */
+    private static String call1(TapoKlap k, String method, String params) throws Exception {
+        synchronized (k) { return params == null ? k.call(method) : k.call(method, params); }
     }
 
     /** 1.9.27: počítadlo zpráv přes ntfy za den (záloha, když prostředník neběží). */
@@ -122,12 +130,7 @@ final class LightWatch {
     void stop() { relay.stop(); Thread t = th; th = null; if (t != null) t.interrupt(); }
 
     private TapoKlap klap(String ip) {
-        TapoKlap t = tapo.get(ip);
-        if (t == null) {
-            t = new TapoKlap(ip, Prefs.s(ctx, Prefs.TAPO_EMAIL), Prefs.s(ctx, Prefs.TAPO_PASSWORD));
-            tapo.put(ip, t);
-        }
-        return t;
+        return tapo.computeIfAbsent(ip, a -> new TapoKlap(a, Prefs.s(ctx, Prefs.TAPO_EMAIL), Prefs.s(ctx, Prefs.TAPO_PASSWORD)));
     }
 
     /** Přečte všechna světla; při změně (nebo force) pošle stav do ntfy. */
@@ -337,10 +340,12 @@ final class LightWatch {
     }
 
     /** Povel z webu: světlo podle jména zapnout / vypnout, pak hned poslat nový stav. */
-    synchronized void command(String name, boolean on) {
+    void command(String name, boolean on) {
+      synchronized (cmdLock) {                                      // 1.9.29: nečeká na poll() – jen na předchozí povel
+        String ip = "";
         try {
             JSONObject m = new JSONObject(Prefs.get(ctx).getString("lt_map", "{}"));
-            String ip = m.optString(name);
+            ip = m.optString(name);
             if (ip.isEmpty()) { Prefs.log(ctx, "Světlo z webu: „" + name + "“ neznám"); return; }
             JSONObject r = new JSONObject(call(ip, "set_device_info", "{\"device_on\":" + on + "}"));
             if (r.optInt("error_code", -1) == 0) Prefs.log(ctx, "Světlo " + name + " " + (on ? "ROZSVÍCENO" : "ZHASNUTO") + " (z webu)");
@@ -359,9 +364,10 @@ final class LightWatch {
             String pr = post(new JSONObject().put("t", System.currentTimeMillis() / 1000).put("lt", arr));
             if (pr != null) err("Světla → web (po povelu): nepovedlo se odeslat (" + pr + ")");
         } catch (Exception e) {
-            tapo.clear();
+            if (!ip.isEmpty()) tapo.remove(ip);
             Prefs.log(ctx, "Světlo z webu: " + e.getMessage());
         }
+      }
     }
 
     /** null = odesláno, jinak důvod chyby. */

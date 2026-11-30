@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.169", FLIP_VER = "1.9.28";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.170", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -595,7 +595,9 @@ async function ltSet(name, on){
   if(DATA.rl && DATA.rl.u && RL_WS && RL_WS.readyState === 1){   // 6.156: povel přes prostředníka
     ltDet();
     try{ RL_WS.send(JSON.stringify({n:name, on, t: Math.round(Date.now()/1000)})); }catch(e){ LT_PEND[name].err = "nepovedlo se odeslat"; ltDet(); }
-    setTimeout(()=>{ if(LT_PEND[name] && Date.now() - LT_PEND[name].t >= 29000){ LT_PEND[name].err = LT_ST.flip === false ? "Flip teď není připojený k prostředníkovi – podívej se, jestli Brána běží" : "Nový stav světla nepřišel – podívej se do Deníku Brány (řádky „Světla …“)"; ltDet(); } }, 30000);
+    /* 6.170: po 30 s jen „čekám“, chyba až po 90 s (Flip mohl zrovna čekat na nedostupné zařízení) */
+    setTimeout(()=>{ if(LT_PEND[name] && !LT_PEND[name].err && Date.now() - LT_PEND[name].t >= 29000){ LT_PEND[name].slow = 1; ltDet(); ltPopUpd(); } }, 30000);
+    setTimeout(()=>{ if(LT_PEND[name] && Date.now() - LT_PEND[name].t >= 89000){ LT_PEND[name].err = LT_ST.flip === false ? "Flip teď není připojený k prostředníkovi – podívej se, jestli Brána běží" : "Nový stav světla nepřišel – podívej se do Deníku Brány (řádky „Světla …“)"; ltDet(); } }, 90000);
     return; }
   if(!LT_ES || LT_ES.readyState !== 1 || Date.now() - (LT_ST.ka||0) > 100000) ltReconnect();   // 6.125: před povelem obnovit spojení
   ltDet();
@@ -624,7 +626,7 @@ function ltPopUpd(){
   let body;
   if(!x) body = `<div class="sub">Světlo „${escH(nm)}“ Flip nehlásí.</div>`;
   else if(!DATA.nt && !(DATA.rl && DATA.rl.u)) body = `<div class="sub">Ovládání světel tu zatím nejde (chybí živé spojení).</div>`;
-  else if(pd && !pd.err) body = `<div>⏳ ${pd.on ? "rozsvěcím" : "zhasínám"}…</div>`;
+  else if(pd && !pd.err) body = `<div>⏳ ${pd.on ? "rozsvěcím" : "zhasínám"}…</div>${pd.slow ? `<div class="sub" style="font-size:12px">Flip zatím neodpověděl, čekám…</div>` : ""}`;
   else if(pd && pd.err) body = `<div style="color:var(--crit)">${escH(pd.err)}</div>`;
   else if(sn && x.on === sn.on) body = `<div style="color:var(--good)">✓ ${x.on ? "svítí" : "zhasnuto"}</div>`;
   else body = `<div class="sub" style="margin-bottom:6px">${x.on ? "svítí" : x.on===0 || x.on===false ? "nesvítí" : "stav nevím"}</div><button type="button" data-ltgo="${x.on ? 0 : 1}" style="padding:6px 16px;font-weight:700">${x.on ? "Zhasnout" : "Rozsvítit"}</button>`;
@@ -2361,7 +2363,7 @@ function sceneState(d, h){
   const MM = rivModel(d, h), GP = genLive(d);
   const sup = d.river_sup || {}, supSn = String(sup.sn||"").slice(-6);
   const R = MM.R.slice(0, 3).map(x=>{ const q = rvSoc(x); return {...x, soc:q.soc, old:!!q.old, inw:(x.ef&&x.ef.in_w)||0, outw:(x.ef&&x.ef.out_w)||0,
-    sup: h.rvOn && (supSn ? x.sn===supSn : sup.name ? x.ef && x.ef.name===sup.name : false)}; });
+    on: !x.ef || !!x.ef.online, sup: h.rvOn && (supSn ? x.sn===supSn : sup.name ? x.ef && x.ef.name===sup.name : false)}; });
   // 6.110: co River napájí – 230 V (výstup měniče) / 12 V (zbytek výstupu: autozásuvka, USB); malá stojí stranou
   R.forEach(x=>{ const e = x.ef || {}, ac = e.online ? (e.ac_out_w||0) : 0, all = e.online ? (e.out_w||0) : 0;
     x.small = (e.wh||768) < 500 || /mal|small|mini/i.test(x.name); x.acw = ac; x.dcw = e.online && e.car_w!=null ? e.car_w : e.ac_out_w!=null ? Math.max(0, all - ac) : (small12(x) ? all : 0);   // 6.117: 12 V přímo z EcoFlow (autozásuvka), jinak výstup − 230 V
@@ -2486,8 +2488,9 @@ function sceneSvg(s, wide){
   o += poly([S(68,0,0), S(TX1,0,0), S(TX1,0,-44), S(68,0,-44)], flr);
   for(const [L_, x, z] of [[s.lit.chodba, 56, -8], [s.lit.pokoj, 112, -12]]) if(on(L_)){ const c = S(x,0,z); o += `<ellipse cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" rx="26" ry="8" fill="${url("glow")}" opacity=".7"/>`; }
   // krabičky – velká čísla
-  const box = (x, y, w, hh, fr, col, txt, edge) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="5" fill="#1e2228" stroke="${edge||"#9aa"}" stroke-width="1.8"/>`
-    + (fr!=null ? `<rect x="${x+2.5}" y="${(y+2.5+(hh-5)*(1-fr/100)).toFixed(1)}" width="${w-5}" height="${((hh-5)*fr/100).toFixed(1)}" rx="2.5" fill="${col}" opacity=".9"/>` : "")
+  /* 6.170 (Petr: „jasnou barvou jen to, co je reálně zapnuté“): vypnutá River / baterie bez dat = tlumená barva (dim) */
+  const box = (x, y, w, hh, fr, col, txt, edge, dim) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="5" fill="#1e2228" stroke="${edge||"#9aa"}" stroke-width="1.8"${dim ? ` stroke-opacity=".4"` : ""}/>`
+    + (fr!=null ? `<rect x="${x+2.5}" y="${(y+2.5+(hh-5)*(1-fr/100)).toFixed(1)}" width="${w-5}" height="${((hh-5)*fr/100).toFixed(1)}" rx="2.5" fill="${col}" opacity="${dim ? ".32" : ".9"}"/>` : "")
     + `<rect x="${x+2.5}" y="${y+2.5}" width="${w-5}" height="3" rx="1.5" fill="#fff" opacity=".12"/>`
     + `<text x="${x+w/2}" y="${y+hh/2+5}" text-anchor="middle" font-size="${String(txt).length > 3 ? 12 : 13.5}" font-weight="800" fill="#fff" style="paint-order:stroke" stroke="#000" stroke-width="3">${txt}</text>`;
   const pc = s.pct, pcol = pc==null ? "#888" : pc < 30 ? "var(--crit)" : pc < 50 ? "var(--warn)" : "var(--good)";
@@ -2555,11 +2558,11 @@ function sceneSvg(s, wide){
   const rx = i => XS[i], rcx = i => rx(i) + BW/2;
   const wallY = x => x < O[0] ? O[1] - 0.36*Math.min(DP, (O[0]-x)/0.66) : O[1] - 0.16*Math.min(70, (x-O[0])/0.92);   // 6.117: kabel River rovně nahoru do stěny chaty
   const pill = (x, y, t, c) => `<rect x="${x}" y="${y}" width="44" height="14" rx="7" fill="${c}" stroke="#000" stroke-width=".8"/><text x="${x+22}" y="${y+10.5}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#000">${t}</text>`;
-  s.R.forEach((r, i) => { o += box(rx(i), RY, BW, BH, r.soc, r.color, r.soc!=null ? `${Math.round(r.soc)}%` : "–", r.color)
+  s.R.forEach((r, i) => { o += box(rx(i), RY, BW, BH, r.soc, r.color, r.soc!=null ? `${Math.round(r.soc)}%` : "–", r.color, !r.on)
     ;
     [r.v12 ? ["12 V", "#ffe08a"] : null, r.v230 && !r.sup ? ["230 V", "#9fe0ff"] : null]   /* 6.120: River, ze které jede chata, štítek nepotřebuje – je vidět tok do chaty */.filter(Boolean).forEach((q, k) => { o += pill(rx(i)+BW+3, RY + 1 + k*15, q[0], q[1]); }); });
   const BX = S(140,0,-44)[0] - BW/2;
-  o += box(BX, RY, BW+4, BH, pc, pcol, pc!=null ? `${Math.round(pc)}#` : "–");
+  o += box(BX, RY, BW+4, BH, pc, pcol, pc!=null ? `${Math.round(pc)}#` : "–", null, s.stale);
   // 6.116 (Petr): kanystr = symbol benzínu v nádrži generátoru (vypnutý generátor → poslední známý stav)
   { const fp = s.fuel!=null ? Math.max(0, Math.min(100, s.fuel)) : null, fc = fp==null ? "#888" : fp <= 5 ? "#e53935" : fp <= 20 ? "#fb8c00" : "#f0b400";
     const kp = SG(GX1+5, 0, GZ0-2), kw = 24, kh = 28, kx = kp[0], ky = kp[1] - kh;     // 6.119: kanystr vedle dřevníku s generátorem
@@ -2812,8 +2815,8 @@ function insideSvg(I){
   const temp = (x, y, t, anchor="end") => t==null ? "" : tpill(x, y, t, "#fff", "#c0392b", anchor);
   const river = (x, y, w, h, r) => { const soc = r.soc, lv = soc==null ? 0 : Math.max(0, Math.min(100, soc));
     return `<g filter="${url("sh")}"><rect x="${x+3}" y="${y}" width="${w-6}" height="5" rx="2.5" fill="none" stroke="#333" stroke-width="2"/>
-      <rect x="${x}" y="${y+3}" width="${w}" height="${h-3}" rx="4" fill="#2b2f36" stroke="${r.color}" stroke-width="2.2"/>
-      <rect x="${x+2.5}" y="${(y+5.5+(h-8)*(1-lv/100)).toFixed(1)}" width="${w-5}" height="${((h-8)*lv/100).toFixed(1)}" rx="2" fill="${r.color}" opacity=".9"/></g>
+      <rect x="${x}" y="${y+3}" width="${w}" height="${h-3}" rx="4" fill="#2b2f36" stroke="${r.color}" stroke-width="2.2"${r.on===false ? ` stroke-opacity=".4"` : ""}/>
+      <rect x="${x+2.5}" y="${(y+5.5+(h-8)*(1-lv/100)).toFixed(1)}" width="${w-5}" height="${((h-8)*lv/100).toFixed(1)}" rx="2" fill="${r.color}" opacity="${r.on===false ? ".32" : ".9"}"/></g>
       <text x="${x+w/2}" y="${y+h/2+6}" text-anchor="middle" font-size="12" font-weight="900" fill="#fff" style="paint-order:stroke" stroke="#000" stroke-width="2.6">${soc!=null ? Math.round(soc) : "–"}%</text>`; };
   // lednice v rohu kuchyně – vypadá jako lednice (dvířka, mrazák, madla)
   const fw = I.fr ? I.fr.w : null, fOn = fw!=null && fw > 5, fx = 250, fy = 124, fwd = 28, fh = 40;
@@ -2966,7 +2969,7 @@ function detLights(body){
   const d = DATA, L = lightsNow(d), G = (d.psim_log||[]).slice().reverse(), P = d.psim_st;
   const byDay = {}; for(const g of G){ const k = relDay(g[0]); (byDay[k] = byDay[k] || []).push(g); }
   const btn = x => { const pd = LT_PEND[x.raw||x.n]; if(!d.nt) return "";
-    if(pd && !pd.err) return ` <span class="sub">⏳ ${pd.on ? "rozsvěcím" : "zhasínám"}…</span>`;
+    if(pd && !pd.err) return ` <span class="sub">⏳ ${pd.on ? "rozsvěcím" : "zhasínám"}…${pd.slow ? " Flip zatím neodpověděl, čekám…" : ""}</span>`;
     return ` <button type="button" style="margin-left:6px;padding:3px 10px" onclick='ltSet(${JSON.stringify(x.raw||x.n)}, ${!x.on})'>${x.on ? "Zhasnout" : "Rozsvítit"}</button>${pd && pd.err ? `<div class="sub" style="color:var(--crit)">${escH(pd.err)}</div>` : ""}`; };
   body.innerHTML = `<div class="card"><b>Teď</b>${L.some(x=>x.live) ? ` <span class="sub">🟢 živě</span>` : ""}${d.nt ? `<div class="sub" style="margin:2px 0 4px">Živé spojení: ${LT_ST.open ? "✓ napojeno" : "✗ nenapojeno"} · ${LT_ST.last ? `poslední stav od Flipu ${new Date(LT_ST.last).toLocaleTimeString("cs-CZ")}` : "od Flipu zatím nic"}</div>` : ""}${L.map(x=>rowI(escH(x.n), (x.on==null ? "–" : x.on ? `<b style="color:var(--good)">svítí</b>` : `<span class="sub">nesvítí</span>`) + btn(x))).join("") || `<div class="sub">Flip zatím žádná světla nehlásí.</div>`}</div>
     ${psimChart(d)}
