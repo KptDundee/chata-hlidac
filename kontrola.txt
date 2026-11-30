@@ -51,3 +51,13 @@ Našel jsem 6 věcí – pro tebe: 2.
 4. 🔧 Oprava v hlídači: **Rada zmizela při vybité River** – v 6:57 „ČERV má jen 9 % – přepoj“, ale 7:08–7:31 (8→6 %) už „nic“ (kalendář: nedostupný 0–9 h); plán chtěl „nabít ČERV do 7:16“ po termínu. Návrh: varování o docházející River kalendářem nepotlačovat. Vliv: ranní a noční rady.
 5. ℹ Jen info: **Benzín** – v kanystrech 0 l, nádrž ~3,6 l (trvá z 28. 11.); nabití ČERV vezme ~0,5 l.
 6. ℹ Jen info: Všech 162 běhů úspěšně, bez tracebacku a bez zrušených. **Počasí** selhalo ~20× (SSL, 3× HTTP 429), Solar Guardian 17× bez adresy serveru – obojí se obešlo. Poplach při startu generátoru (28. 11. bod 4) dnes nešel ověřit.
+
+=== 2026-11-30 19:39 ===
+Našel jsem 7 věcí – pro tebe: 1.
+1. 🔴 Udělej ty: **Benzín** – v kanystrech 0 l, v nádrži odhadem ~1,4 l (generátor po dnešku hlásil 39 %). Stačí asi na 1–2 nabíjení. Dokup ho zítra 1. 12. před dalším nabíjením. Po natankování do plna to zapiš v Palivu „do plna“ i s litry.
+2. 🔧 Oprava v hlídači: **Falešný 🚨 „malá – bez spojení“** – 30. 11. 12:45–12:57 přišel 9×, i když malá měla už ve 12:05 100 % a nic nebrala. Ve 12:28 se uspala a nabíjela se jen ŽLUT. Návrh: plnou nebo neberoucí River do poplachu nepočítat. Vliv: výpadek u plné River se neohlásí, což nevadí.
+3. 🔧 Oprava v hlídači: **Poplach při startu z webu** (trvá z 28. 11., bod 4) – 29. 11. ve 20:05 přišlo „🚨 ČERV – bez spojení“, ale ČERV byla vypnutá (4 %) a motor ještě nebyl hlášený. Ve 20:12 už brala 831 W. Návrh: 2 min počítat od běžícího motoru.
+4. 🔧 Oprava v hlídači: **Odjezd** (trvá z 26. 11., bod 2) – 30. 11. v 11:55 přišlo „🚗 … před odjezdem před odjezdem“ a v 12:05 navíc 🔌 „když nepřepneš, nic se nestane“.
+5. ℹ Jen info: **Výdrž River po 6.180 sedí** – ČERV 100 % (12:37) → 56 % (19:23), ~6,5 %/h, hlídač počítá s dojitím ~3:23. Plán: ve 22:00 na ŽLUT (vydrží do ~10:20), v 6:00 na solár. Domněnka: po návratu ti to připomene.
+6. ℹ Jen info: **Potvrzení světel** od Flipu chodí (12× ✓, bod 3 z 26. 11. vyřešen). Skok # z 93 na 65 v 11:55 je přechod na 6.179 a sedí s ranní kontrolou. Generátor byl 29. 11. 20:09–20:25 offline v EcoFlow, nabíjení přitom běželo.
+7. ℹ Jen info: 182 běhů úspěšně, bez tracebacku, 15 zrušených = fronta. **Počasí** selhalo ~23×, Solar Guardian 4× HTTP 500, vše obejito.
