@@ -3,6 +3,11 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.176 – 30. 11. 2026
+- Nabití # solární baterie (Petr: „chci přesná čísla – kde si porovnáním dvou čísel zkontroluju, že je vše ±ok“): # se počítá z ampérhodin (co do baterie přiteklo a odteklo). Klidové napětí je nezávislá kontrola: klid # opraví, jen když se od ampérhodin liší nejvýš o 8 % (nastavení klid_tolerance_pct). Odlehlé měření se nebere – platí, až když ho potvrdí i další klid. Dřív každý klid # přepsal (30. 11. ráno +13 % bez nabíjení → 98 #; 26. 11. +18 % za 4 h bez jediné Ah).
+- Solární baterie → 📊 Data, nahoře nový graf „Kontrola přesnosti“: čára = # podle ampérhodin, tečky = nabití podle klidového napětí (plná = přijato, prázdná = nebráno), ▼ = Float (má být ~100). Pod grafem poslední klidy s rozdílem („✓ sedí“ do ±5 %).
+- Obrázek chaty: vedle solární baterie značka kontroly – zelené ✓ = poslední klid sedí s ampérhodinami, oranžově rozdíl v %. Klepnutí otevře graf Kontrola přesnosti.
+
 ## 6.175 – 30. 11. 2026
 - Benzín v nádrži (Petr: „generátor píše stavy divně, nevěřím mu – řídit se naučenou spotřebou a po každém dolití kalibrovat“): stav nádrže už nebere čísla z generátoru. Počítá se od posledního tankování do plna (plná nádrž) − spálený benzín (energie z generátoru na benzín × spotřeba naučená z tankování do plna); částečné dolití s litry se přičte, bez litrů je stav neznámý až do příštího tankování do plna. Při tankování do plna se změřenými litry hlídač porovná odhad se skutečností (Generátor → Data → Čísla) a spotřeba se zpřesní. Dokud žádné tankování do plna není, záloha z generátoru (šedé číslo).
 - Zápis tankování: litry se už nepředvyplňují (dřív tam zůstávaly 4 l z minula) – jen změřené, jinak prázdné.

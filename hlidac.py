@@ -4123,8 +4123,36 @@ def hash_soc(data, st, now, cfg):
     for p in pts:
         p.pop("_in", None)
     print("Klid – body bez slunce za 9 h, které klid přerušily: " + (", ".join(_nq[-40:]) or "žádné"))
-    data["rests"] = [{"t": r[0], "qr": r[1], "v": r[3], "soc": r[4], "h": r[5], "sc": r[6]} for r in rests]   # 5.101: pro test kapacity
+    # 6.176 (Petr: „chci přesná čísla – kde se dvě hodnoty musí protínat“): # se počítá z ampérhodin; klidové napětí je
+    # nezávislá kontrola. Klid opraví #, jen když se od ampérhodin (od posledního přijatého klidu / Float) liší nejvýš
+    # o klid_tolerance_pct (8 %). Odlehlé měření se nebere – platí, až když ho potvrdí i další klid (pak byl chybný řetěz).
+    tol = float(cfg.get("klid_tolerance_pct") or 8)
+    ftimes0 = [f[1] for f in fulls]
+    qr_at0 = {p["t"]: p["qr"] for p in pts}
+    acc, pend, rinfo = [], None, []
+    for r in rests:
+        base = acc[-1] if acc else None
+        fb = [f for f in ftimes0 if f <= r[0] and r[0] - f <= 3 * 86400 and (not base or f > base[0])]
+        if fb:
+            base = (fb[-1], qr_at0.get(fb[-1], r[1]), 0.0)
+        if base is None:
+            acc.append(r); rinfo.append((None, 1)); continue
+        pred = min(0.0, base[2] + (r[1] - base[1]))
+        diff = (r[2] - pred) / cap0 * 100
+        if abs(diff) <= tol:
+            acc.append(r); pend = None; rinfo.append((pred, 1))
+        elif pend is not None and abs((r[2] - min(0.0, pend[2] + (r[1] - pend[1]))) / cap0 * 100) <= tol:
+            acc.extend([pend, r]); pend = None; rinfo.append((pred, 2))      # potvrzeno dalším klidem
+        else:
+            pend = r; rinfo.append((pred, 0))
+    acc.sort(key=lambda r: r[0])
+    data["rests"] = [{"t": r[0], "qr": r[1], "v": r[3], "soc": r[4], "h": r[5], "sc": r[6],
+                      "p": None if pi is None else round(100 + pi / cap0 * 100), "ok": ok}
+                     for r, (pi, ok) in zip(rests, rinfo)]   # 5.101: pro test kapacity; 6.176: p = # podle Ah, ok = přijato
+    print("Kontrola klidu (napětí × ampérhodiny): " + (", ".join(f"{datetime.fromtimestamp(r[0], TZ).strftime('%d.%m. %H:%M')} napětí {r[4]} % / Ah "
+          f"{'?' if pi is None else round(100 + pi / cap0 * 100)} % {'✓' if ok == 1 else 'potvrzeno' if ok == 2 else '✗ nebráno'}" for r, (pi, ok) in zip(rests[-6:], rinfo[-6:])) or "žádný klid"))
     data["fulls"] = [f[1] for f in fulls]
+    rests = acc
     rtimes = [r[0] for r in rests]
     # kotva pro každý bod
     import bisect
