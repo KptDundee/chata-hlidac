@@ -3,6 +3,10 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.174 – 30. 11. 2026
+- Benzín v nádrži generátoru (Petr: „kanystr ukazuje hodnotu, která je určitě špatně – dat nemáme, ale podle výkonu generátoru a předchozího stavu můžeme dopočítat přesnější údaj; až bude generátor online, opravit“): když generátor nádrž nehlásí, hlídač ji odhadne = poslední stav z EcoFlow − co od té doby spálil (energie z generátoru na benzín × naučená spotřeba l/kWh); dolití zapsané v Lahev a palivo se přičte. Jakmile generátor nádrž zase hlásí, platí jeho číslo.
+- Obrázek: kanystr s odhadem má šedé číslo s „~“ (stejně jako vypnutá River). Podrobnosti v Generátor → Data → Čísla („Benzín v nádrži“, odkud odhad je). Odhad používá i Zásoba paliva.
+
 ## 6.173 – 30. 11. 2026
 - Obrázek chaty i „V chatě“ (Petr: „barvy jsou hrozné, vrať je na původní; stačí šedé číslo“): River i solární baterie mají zase původní barvy; vypnutá River (a baterie bez dat) má jen šedé číslo.
 
