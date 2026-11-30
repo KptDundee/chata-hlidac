@@ -4180,6 +4180,7 @@ def hash_soc(data, st, now, cfg):
                   "full_t": int(full_t) if full_t else None, "fl_since": int(fl_since) if fl_since else None,
                   "rest": {"v": rka[3], "soc": rka[4], "h": rka[5], "ah": round(last["qr"] - rka[1], 1)} if kind == "rest" else None,
                   "vfull": round(VCAL["full"], 2), "vempty": VCAL["empty"]}
+    print(f"Nabití #: {data['hq']['pct']} #, kapacita pro výpočet {cap:.0f} Ah ({capsrc}), kotva {kind}")
     for k_ in ("hq_t", "hq_q", "hq_fl"):
         st.pop(k_, None)
 
