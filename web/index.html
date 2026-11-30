@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.183", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.184", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2801,8 +2801,9 @@ function insideSvg(I){
   const SRC = [];                       // {key, y, col, act}
   let y = 12;
   { const pc = s.pct, act = I.cs === "s";
-    o += box(y, pc, "#f0b400", pc!=null ? `${Math.round(pc)}#` : "–", "☀ solár", "bat", s.stale, act ? "#f0b400" : null);
-    SRC.push({k:"s", y: y + SH/2, col:"#f0b400", act}); y += SH + 8; }
+    const SOL = "#43a047";                                   /* 6.184 (Petr): solár značíme zeleně */
+    o += box(y, pc, SOL, pc!=null ? `${Math.round(pc)}#` : "–", "☀ solár", "bat", s.stale, act ? SOL : null);
+    SRC.push({k:"s", y: y + SH/2, col:SOL, act}); y += SH + 8; }
   const BG = I.big.slice(0, 2);
   const supR = I.cs === "r" ? (s.R.find(x=>x.sup) || s.R.filter(x=>!x.small).sort((a,b)=>(b.outw||0)-(a.outw||0))[0]) : null;   /* 6.183: kterou River chata bere */
   for(const r of [...BG, ...(I.small ? [I.small] : [])]){ const act = !!supR && r.id === supR.id;
@@ -2815,7 +2816,7 @@ function insideSvg(I){
   if(gOn && s.genW!=null) o += txt(SX+SW/2, gy+42, `${nf(s.genW)} W`, 11.5, "#8f7dff", "middle");
   /* nabíjení River: generátor (fialově) / solár (žlutě) → River */
   for(const f of s.flows.filter(f=>f.k==="gr" || f.k==="br")){ const r = s.R[f.i], t = r && SRC.find(q=>q.r && q.r.id===r.id); if(!t) continue;
-    const xL = SX - 4 + 0, fromY = f.k === "gr" ? gy + 14 : SRC[0].y, c = f.k === "gr" ? "#8f7dff" : "#f0b400";
+    const xL = SX - 4 + 0, fromY = f.k === "gr" ? gy + 14 : SRC[0].y, c = f.k === "gr" ? "#8f7dff" : "#43a047";
     o += fl(`M${SX+2} ${fromY} H${xL} V${t.y} H${SX+2}`, c, f.w); }
   /* ---- přívod chaty ---- */
   const NX = 116, NY = 104, act = SRC.find(q=>q.act), col = act ? act.col : "#9aa3b2", cw = I.cw;

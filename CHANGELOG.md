@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.184 – 30. 11. 2026
+- „V chatě“ (Petr: „solár značíme zeleně, ne oranžově“): solární baterie, její rámeček a toky ze soláru (do chaty i nabíjení River ze soláru) jsou zelené.
+
 ## 6.183 – 30. 11. 2026
 - „V chatě“ (Petr: „nevede trasa elektřiny k lednici, světlům…“): rozvod je nakreslený vždy – tenká šedá čára = kabel od přívodu chodbou ke každému světlu, lednici a k Wi‑Fi s Flipem; pohyblivá barevná čára jen tam, kudy teď teče proud. Aktivní River se pozná i tehdy, když EcoFlow neurčí, která chatu napájí (ta s největším výstupem).
 
