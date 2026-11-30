@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.171 – 30. 11. 2026
+- Obrázek chaty i „V chatě“ (Petr: „barvy nejsou tlumené, ale úplně jiné – červená je hnědá; mají být světlejší, ne jiné“): vypnutá River už není průhledná (tmavý podklad z ní dělal jinou barvu), ale má tutéž barvu zesvětlenou – smíchanou s bílou.
+
 ## 6.170 – 30. 11. 2026 (Brána 1.9.29)
 - Obrázek chaty i „V chatě“ (Petr: „jasnou barvou jen to, co je reálně zapnuté – je jedno, jestli dodávají“): River, která je vypnutá (v EcoFlow offline), má tlumenou barvu; zapnutá jasnou. Solární baterie je tlumená jen, když regulátor nemá čerstvá data.
 - Světla z webu (Petr 2:05: ložnice se nakonec rozsvítila, ale předtím naskočila červená hláška): po 30 s bez odpovědi už ne chyba, ale „⏳ Flip zatím neodpověděl, čekám…“; červená hláška až po 90 s.
