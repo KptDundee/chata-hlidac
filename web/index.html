@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.186", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.187", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2360,6 +2360,19 @@ function sceneTask(d, h, R){
   }
   return out.now || out.soon ? out : null;
 }
+/* 6.187 (Petr: „zatopení – nosit dřevo ke vchodu; večer jít k teploměru, bublina kolik °C má být v kolik“): když jsi doma,
+   nespíš a žádné zařízení nečeká: blíží se „zatop do“ → postava u dřevníku s náručí dřeva; večer před spaním → u teploměru
+   pokoje bublina „ve 0:00 mít 24 °C“ */
+function heatTask(d, s){
+  if(!s.home || (s.task && s.task.now)) return s;
+  const H = d.heat || {}, c = d.cool || {}, now = s.now;
+  let tk = null;
+  if(H.state === "below") tk = {kind:"heat", lvl:"crit", short:"🔥 zatop teď", det:"temps"};
+  else if(H.state === "cool" && H.warn && now >= H.warn - 3600) tk = {kind:"heat", lvl:"warn", short:`🔥 zatop do ${hmT(H.warn)}`, det:"temps"};
+  else if(c.need_bed != null && c.bed && now < c.bed && c.bed - now < 4*3600 && !s.day) tk = {kind:"temp", lvl:"warn", short:`🛏️ ve ${hmT(c.bed)} mít ${nf(c.need_bed,0)} °C`, det:"temps"};
+  if(tk) s.task = {...(s.task||{}), now: tk};
+  return s;
+}
 function sceneState(d, h){
   const now = h.now, S = d.sun, tday = new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Prague"});
   const wf = (d.wxf||{})[tday] || {};
@@ -2403,7 +2416,7 @@ function sceneState(d, h){
   if(GP) R.forEach((x,i)=>{ if(x.inw > 20 || (R.every(y=>y.inw <= 20) && i===0)) flows.push({k:"gr", i, w: x.inw || GP.gw || GP.tot_in || null}); });
   R.forEach((x,i)=>{ if(x.v12) flows.push({k:"v12", i, w:x.dcw}); if(x.v230 && !x.sup) flows.push({k:"v230", i, w:x.acw}); });   // 6.110
   if(MM.C.on && MM.C.tgt){ const i = R.findIndex(x=>x.id===MM.C.tgt.id); if(i >= 0) flows.push({k:"br", i, w:h.riverW}); }
-  return {now, day, dusk, sf, snow, rain, cloud, overcast, cc, hourly: !!hw, code, txt:wf.txt||"", pv, stale:RS.stale, pct: d.hq ? d.hq.pct : null, rvOn:h.rvOn, cs:h.cs,
+  return heatTask(d, {now, day, dusk, sf, snow, rain, cloud, overcast, cc, hourly: !!hw, code, txt:wf.txt||"", pv, stale:RS.stale, pct: d.hq ? d.hq.pct : null, rvOn:h.rvOn, cs:h.cs,
     lit, R, pn: d.wxo && d.wxo.pan ? d.wxo.pan.n : null, /* 6.175 (Petr: „generátoru nevěřím – řídit se naučenou spotřebou, kalibrovat při dolití“): platí odhad hlídače z tankování;
        jasné číslo = od tankování do plna, šedé = záloha z generátoru / stav neznámý */
     fuelLive: !!(d.gen_tank_est && d.gen_tank_est.src === "plna" && d.gen_tank_est.pct!=null),
@@ -2413,7 +2426,7 @@ function sceneState(d, h){
       // 6.160: stejně jako hlídač (zdání přítomnosti) – „příjezd“ z telefonu platí 12 h, „odjezd“ (do 14 dní) = pryč, jinak plán z kalendáře
       if(g.ev === "prijezd" && g.t && h.now - g.t < 12*3600 && !(P.away && P.a && g.t < P.a)) return true;   // 6.162: příjezd starší než plánovaný odjezd neplatí
       if(g.ev === "odjezd" && g.t && h.now - g.t < 14*24*3600) return false;
-      return !P.away; })(), tInN: tIn ? tIn.n : null, tLozN: tLoz ? tLoz.n : null, tOutN: tOut ? tOut.n : null, tBat: tBat && tBat.t!=null ? tBat.t : ((d.last||{}).bat_t ?? null), tLoz: tLoz && tLoz.t!=null ? tLoz.t : null, lpk: ((d.fuel||{}).benzin||{}).lpk ?? null, tOut: tOut && tOut.t!=null ? tOut.t : null, tIn: tIn && tIn.t!=null ? tIn.t : null};
+      return !P.away; })(), tInN: tIn ? tIn.n : null, tLozN: tLoz ? tLoz.n : null, tOutN: tOut ? tOut.n : null, tBat: tBat && tBat.t!=null ? tBat.t : ((d.last||{}).bat_t ?? null), tLoz: tLoz && tLoz.t!=null ? tLoz.t : null, lpk: ((d.fuel||{}).benzin||{}).lpk ?? null, tOut: tOut && tOut.t!=null ? tOut.t : null, tIn: tIn && tIn.t!=null ? tIn.t : null});
 }
 const norm0 = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 let SC_UID = 0;
@@ -2477,6 +2490,7 @@ function sceneSvg(s, wide){
   o += `<rect x="0" y="${Gh}" width="${W}" height="${H-Gh}" fill="${url("gnd")}"/>`;
   const on = x => x && x.on, wl = x => on(x) ? "#ffd27a" : winOff;
   const L = 150, DP = 80, HW = 44, ZR = 40, HR = 100;                 // chata: délka, hloubka, stěna, hřeben
+  const WS_ = S(0, 0, DP + 30), WSX = WS_[0] - 16, WSY = WS_[1];        // 6.187: dřevník vlevo za chatou
   // štít vlevo (x = 0): stěna + trojúhelník, okno ložnice v podkroví
   // 6.146 (Petr: „druhá strana střechy chybí“): zadní svah – vidět je jeho okraj nad štítem
   const RB = [S(-6,HR,ZR), S(L+6,HR,ZR), S(L+6,HW-1,DP+6), S(-6,HW-1,DP+6)];
@@ -2640,6 +2654,11 @@ function sceneSvg(s, wide){
   { const kp = SG(GX1+5, 0, GZ0-2); o += thm([Math.min(W-10, kp[0]+22), kp[1]+31], s.tOut, true, s.tOutN ? "temps:"+s.tOutN : "temps"); }
   /* 6.181 (Petr: „ať je vidět, že je to chata / pokoj“): pokoj na štítové stěně vedle okna kuchyně, ložnice u okna ložnice
      pod komínem – zpátky na chatě (6.148 je dal vlevo mimo chatu) */
+  /* 6.187 (Petr: „dřevník je vlevo za chatou“): hranice dřeva pod stříškou – sem chodí postava pro dřevo, když je potřeba zatopit */
+  { const g = WSX, y = WSY;
+    o += `<g><path d="M${g-2} ${y-20} L${g+32} ${y-24} L${g+33} ${y-20} L${g-1} ${y-16} Z" fill="${D ? "#6d4c33" : "#3b2a1c"}"/>
+      <rect x="${g}" y="${y-17}" width="30" height="17" fill="${D ? "#5b3f27" : "#2c1f14"}"/>`
+      + [0,1,2].map(r=>[0,1,2,3,4].map(k=>`<circle cx="${(g + 3.5 + k*5.8 + (r%2)*2.6).toFixed(1)}" cy="${(y - 3 - r*5).toFixed(1)}" r="2.6" fill="${D ? "#c99a63" : "#6e5236"}" stroke="${D ? "#8a5e33" : "#3e2c1a"}" stroke-width=".7"/>`).join("")).join("") + `</g>`; }
   { const pq = S(0, 26, 34), lq = S(0, 72, 22);
     o += thm([pq[0] - 2, pq[1]], s.tIn, true, s.tInN ? "temps:"+s.tInN : "temps") + thm([lq[0] + 3, lq[1]], s.tLoz, false, s.tLozN ? "temps:"+s.tLozN : "temps"); }
   o += thm([BX + (BW+4)/2 - 18, RY+BH+14], s.tBat, false, "bat");
@@ -2672,6 +2691,8 @@ function sceneSvg(s, wide){
     if(tk.kind === "sol") return {x: BX + (BW+4)/2, y: RY, w: BW + 4, h: BH};
     if(tk.kind === "rv"){ const i = s.R.findIndex(r=>r.id===tk.rid); if(i < 0) return null; return {x: rcx(i), y: RY, w: BW, h: BH}; }
     if(tk.kind === "gen"){ const a = SG(GX0, 0, GZ0), b = SG(GX1, GH, GZ0); return {x: (a[0]+b[0])/2, y: Math.min(a[1], b[1]) - 4, w: Math.abs(b[0]-a[0]) + 6, h: Math.abs(b[1]-a[1]) + 8}; }
+    if(tk.kind === "heat") return {x: WSX + 14, y: WSY - 22, w: 30, h: 24};            /* 6.187: dřevník vlevo za chatou */
+    if(tk.kind === "temp"){ const q = S(0, 26, 34); return {x: q[0] - 24, y: q[1] - 14, w: 50, h: 19}; }   /* teploměr pokoje i s číslem */
     return null;
   }
   if(s.home && s.task && s.task.soon && !(s.task.now)){ const tg = scTarget(s.task.soon);   // co přijde brzy – klidný štítek u zařízení
@@ -2723,7 +2744,7 @@ function sceneSvg(s, wide){
           const crit = tk.lvl === "crit", col = crit ? "#e53935" : "#fb8c00", fx = Math.max(12, tg.x - tg.w/2 - 9), fy = Math.min(H - 4, tg.y + tg.h + 8);
           const tw = 12 + tk.short.length * 6.4, bx = Math.max(4, Math.min(W - tw - 4, fx - tw/2 + 8)), by = fy - 58 - 20;
           return `<rect x="${(tg.x - tg.w/2 - 3).toFixed(1)}" y="${(tg.y - 3).toFixed(1)}" width="${(tg.w + 6).toFixed(1)}" height="${(tg.h + 6).toFixed(1)}" rx="6" fill="none" stroke="${col}" stroke-width="2.4" class="sctask"/>
-            <g transform="translate(${fx.toFixed(1)} ${fy.toFixed(1)}) scale(1.1)">${glow}<ellipse cx="0" cy=".4" rx="7.5" ry="1.8" fill="#000" opacity=".25"/>${leg(-1, "")}${leg(1, "")}${body(false, true)}</g>
+            <g transform="translate(${fx.toFixed(1)} ${fy.toFixed(1)}) scale(1.1)">${glow}<ellipse cx="0" cy=".4" rx="7.5" ry="1.8" fill="#000" opacity=".25"/>${leg(-1, "")}${leg(1, "")}${body(false, true)}${tk.kind === "heat" ? [0,1,2].map(k=>`<rect x="-8.5" y="${(-32 + k*3.6).toFixed(1)}" width="17" height="3.4" rx="1.7" fill="${["#8a5a2b","#a0693a","#7a4d24"][k]}" stroke="#4a2f17" stroke-width=".5"/>`).join("") : ""}</g>
             <g data-sc="${escH(tk.det)}" style="cursor:pointer"><path d="M${bx.toFixed(1)} ${by} h${tw.toFixed(1)} a5 5 0 0 1 5 5 v10 a5 5 0 0 1 -5 5 h${(-(tw - (fx - bx) - 2)).toFixed(1)} l-6 8 l-1 -8 h${(-(fx - bx - 9)).toFixed(1)} a5 5 0 0 1 -5 -5 v-10 a5 5 0 0 1 5 -5z" fill="${col}" stroke="#fff" stroke-width="1.4" class="${crit ? "sctaskb" : ""}"/>
             <text x="${(bx + tw/2 + 2.5).toFixed(1)}" y="${by + 14}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${escH(tk.short)}</text></g>`; })()}`; }
     else { // 6.164 (Petr: „ať dokola chaty létá dron – kvadrokoptéra s kamerou, sleduje dění pod sebou, v noci osvětlený“):
@@ -2920,6 +2941,11 @@ function planFrames(d){
   const nd = d.wplan && d.wplan.need;
   if(nd && nd.latest){ let j = F.findIndex(f=>f.t >= nd.latest); if(j < 0) j = F.length - 1; while(j > 0 && F[j].st !== "h") j--;
     F[j].act = {src:null, gen:true, txt:`⛽ nabij ${escH(String(nd.name||"River").split(/[\s.]+/)[0])} na ${nd.target} %`}; }
+  /* 6.187: zatopení a večerní „ve 0:00 mít X °C“ (jen doma a vzhůru; když je v tu chvíli jiná akce, o krok později) */
+  const put = (t, a) => { let j = F.findIndex(f=>f.t >= t); if(j < 0) return; while(j < F.length && (F[j].act || F[j].st !== "h")) j++; if(j < F.length) F[j].act = a; };
+  const H = d.heat || {}, c = d.cool || {};
+  if(H.state === "cool" && H.warn) put(H.warn - 1800, {kind:"heat", txt:`🔥 zatop do ${hmT(H.warn)}`});
+  if(c.need_bed != null && c.bed) put(c.bed - 5400, {kind:"temp", txt:`🛏️ ve ${hmT(c.bed)} mít ${nf(c.need_bed,0)} °C`});
   return F;
 }
 function frameState(d, h, f){
@@ -2934,7 +2960,7 @@ function frameState(d, h, f){
   s.home = f.st !== "a"; s.sleep = f.st === "s";
   s.task = null;
   if(f.act && s.home){ const r = f.act.src && f.act.src !== "s" ? s.R.find(x=>x.sn === f.act.src) : null;
-    s.task = {now:{kind: f.act.gen ? "gen" : f.act.src === "s" ? "sol" : "rv", rid: r ? r.id : null, lvl:"warn", short:f.act.txt, det:""}}; }
+    s.task = {now:{kind: f.act.kind || (f.act.gen ? "gen" : f.act.src === "s" ? "sol" : "rv"), rid: r ? r.id : null, lvl:"warn", short:f.act.txt, det:""}}; }
   return s;
 }
 function scPlayStop(){ if(!SCP) return; clearTimeout(SCP.tm); const c = SCP.card; SCP = null; try{ renderHome(DATA); }catch(_){} if(c && c.isConnected) c.querySelector(".scpo")?.remove(); }
@@ -2954,7 +2980,9 @@ function scPlay(card){
     ov.innerHTML = `<span style="background:rgba(0,0,0,.62);color:#fff;border-radius:10px;padding:4px 10px;font-weight:800;font-size:15px;white-space:nowrap">▶ ${relDay(f.t)} ${hmT(f.t)}${f.st === "a" ? " · pryč" : f.st === "s" ? " · spíš" : ""}</span><span style="flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:#fff"></span></span>`;
     SCP.i++;
     if(SCP.i >= F.length){ SCP.tm = setTimeout(scPlayStop, 2500); return; }
-    SCP.tm = setTimeout(step, f.act && f.st !== "a" ? 2600 : 140);
+    /* 6.187 (Petr: „u akce zpomalit, ať se to dá přečíst“): akce stojí 4,5 s, tři kroky před ní a po ní zpomalí */
+    const near = [1,2,3].some(k=>(F[SCP.i - 1 + k] && F[SCP.i - 1 + k].act) || (F[SCP.i - 1 - k] && F[SCP.i - 1 - k].act));
+    SCP.tm = setTimeout(step, f.act && f.st !== "a" ? 4500 : near ? 450 : 140);
   };
   step();
 }

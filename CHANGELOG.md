@@ -3,6 +3,10 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.187 – 30. 11. 2026
+- Obrázek chaty – topení (Petr): vlevo za chatou přibyl dřevník. Když jsi doma, nespíš a blíží se „zatop do …“ (hodinu předem, nebo už je pod hranicí), postava stojí u dřevníku s náručí dřeva a bublinou „🔥 zatop do 19:30“. Večer před spaním (do 4 h) stojí u teploměru pokoje s bublinou „🛏️ ve 0:00 mít 24 °C“. Úkoly u zařízení (zapoj, přepni, nabij) mají přednost.
+- ▶ plán: v přehrávání i zatopení a večerní teplota na noc. U každé akce se přehrávání zastaví na 4,5 s a tři kroky před ní a po ní zpomalí, aby se bublina dala přečíst.
+
 ## 6.186 – 30. 11. 2026
 - Obrázek chaty: tlačítko **▶ plán** (Petr: „přehraj plán do zítřka“). Přehraje plán hlídače po 10 minutách až do dalšího okna generátoru: slunce a noc, ze kterého zdroje chata jede, jak ubývá solární baterie (#) a River (%), kdy jsi pryč (dron) a kdy spíš (💤). Ve chvíli, kdy máš něco udělat, se přehrávání na chvíli zastaví a postava u zařízení ukáže co („22:00 přepni na ŽLUT“, „před odjezdem přepni na solár“, „⛽ nabij obě na 100 %“). Nahoře čas a průběh, ■ stop přehrávání ukončí. Hlídač k tomu posílá průběh plánu (data.wtl) – stejný výpočet, podle kterého plán radí.
 
