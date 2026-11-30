@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.190 – 30. 11. 2026
+- Kouř z komína zjednodušen (Petr: „kouř nesignalizuje oheň v kamnech, ale že se teplota drží nebo stoupá – nebo klesá výrazně pomaleji, než by měla; chata se jakoby otepluje“; „léto nemáme ošetřené“): kouř, když je pokoj aspoň o 4 °C tepleji než venku, venku je pod 15 °C a teplota za poslední hodinu neklesla, nebo klesla méně než o čtvrtinu toho, co by bez topení podle modelu chladnutí. Podmínka „jsi doma“ z 6.189 zrušena – kouř je teď ukazatel tepla, ne přítomnosti. V létě (venku od 15 °C) kouř nikdy.
+
 ## 6.189 – 30. 11. 2026
 - Kouř z komína (Petr 21:37: „v chatě 19,7 °C a prý se topí – jsem pryč, oheň může dohořívat hodinu, dvě, ale určitě se netopí; chata chladne podle harmonogramu“): kouř jen když jsi doma, nebo do 2 h po odjezdu. Navíc přísnější hranice: teplota za hodinu klesla méně než o čtvrtinu (dřív polovinu) toho, co by bez topení podle modelu – večer chata bez topení chladla −0,3 °C/h, model čekal −0,8 °C/h.
 
