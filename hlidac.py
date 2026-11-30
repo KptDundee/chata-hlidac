@@ -7720,7 +7720,7 @@ def river_runtimes(data, now, cfg):
         nx = next((g for g in ((data.get("wplan") or {}).get("segs") or []) if g.get("src") == r.get("sn") and g["a"] > ts_ + 300), None)
         if nx:
             plan_out[k6] = [int(nx["a"]), run_from(nx["a"])]
-        print(f"Výdrž River {r.get('name')}: {round(soc)} % → do {rel_day(out[k6], now)} {datetime.fromtimestamp(out[k6], TZ).strftime('%H:%M')}"
+        print(f"Výdrž River {r.get('name')}: {round(soc)} % (kapacita do chaty {use_wh:.0f} Wh, měření {rc_.get('n')}, úseky {[(x.get('s0'), x.get('s1'), x.get('wh'), x.get('cap'), round((x['t1'] - x['t0']) / 3600, 1)) for x in (rc_.get('ses') or [])[-4:]]}) → do {rel_day(out[k6], now)} {datetime.fromtimestamp(out[k6], TZ).strftime('%H:%M')}"
               + (f", podle plánu od {datetime.fromtimestamp(nx['a'], TZ).strftime('%H:%M')} do {rel_day(plan_out[k6][1], now)} {datetime.fromtimestamp(plan_out[k6][1], TZ).strftime('%H:%M')}" if nx else ""))
     data["rv_run"], data["rv_run_plan"] = out, plan_out
     try:   # 6.12: obvyklý odběr chaty po hodinách (pro kontrolu výdrže)
