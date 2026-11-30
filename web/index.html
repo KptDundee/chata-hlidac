@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.182", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.183", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2804,7 +2804,8 @@ function insideSvg(I){
     o += box(y, pc, "#f0b400", pc!=null ? `${Math.round(pc)}#` : "–", "☀ solár", "bat", s.stale, act ? "#f0b400" : null);
     SRC.push({k:"s", y: y + SH/2, col:"#f0b400", act}); y += SH + 8; }
   const BG = I.big.slice(0, 2);
-  for(const r of [...BG, ...(I.small ? [I.small] : [])]){ const act = I.cs === "r" && r.sup;
+  const supR = I.cs === "r" ? (s.R.find(x=>x.sup) || s.R.filter(x=>!x.small).sort((a,b)=>(b.outw||0)-(a.outw||0))[0]) : null;   /* 6.183: kterou River chata bere */
+  for(const r of [...BG, ...(I.small ? [I.small] : [])]){ const act = !!supR && r.id === supR.id;
     const gch = s.flows.find(f=>(f.k==="gr" || f.k==="br") && s.R[f.i] && s.R[f.i].id===r.id);
     o += box(y, r.soc, r.color, r.soc!=null ? `${Math.round(r.soc)}%` : "–", escH(String(r.short || r.name || "").split(/[\s.]+/).filter(w=>!/^river$/i.test(w))[0] || "River"), "river:" + r.id, r.on === false, act ? r.color : null, gch ? `+${nf(r.inw || gch.w || 0)} W` : "");
     SRC.push({k:"r", r, y: y + SH/2, col: r.color, act}); y += SH + 8; }
@@ -2841,15 +2842,18 @@ function insideSvg(I){
   const FX = 322, FY = 124;                                    // lednice v kuchyni
   const RX = 168, RY = 214;                                    // router + Flip v pokoji
   const L_ = {pok:[182, 140], cho:[BX, 140], ter:[196, 40], loz:[288, 40]};
+  /* 6.183 (Petr: „nevede trasa k lednici, světlům…“): rozvod je nakreslený vždy (tenká šedá čára = kabel), pohyblivá
+     barevná čára jen tam, kudy teď teče proud */
+  const WR = {main:`M${NX+9} ${NY} H${BX}`, rt:`M${BX} ${NY} V${RY+8} H${RX+30}`, fr:`M${BX} ${NY} V${KB-28} H${FX-14}`,
+    pok:`M${BX} ${NY} V${L_.pok[1]+9} H${L_.pok[0]+6}`, cho:`M${BX} ${NY} V${L_.cho[1]-6}`,
+    ter:`M${BX} ${NY} V${L_.ter[1]+9} H${L_.ter[0]+6}`, loz:`M${BX} ${NY} V${RT-4} H${CX1+3} V${L_.loz[1]+9} H${L_.loz[0]-6}`};
+  const cab = p => `<path d="${p}" fill="none" stroke="${day ? "#9aa5b1" : "#55627a"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+  o += Object.values(WR).map(cab).join("");
   if(act){
-    o += fl(`M${NX+9} ${NY} H${CX0+2} H${BX}`, col, cw);
-    o += fl(`M${BX} ${NY} V${RY+8} H${RX+30}`, col, (I.rtp && I.rtp.w) || 8);
-    if(fOn) o += fl(`M${BX} ${NY} V${KB-28} H${FX-14}`, col, fw);
-    if(lit.pok) o += fl(`M${BX} ${NY} V${L_.pok[1]+16} H${L_.pok[0]+10}`, col, 6);
-    if(lit.cho) o += fl(`M${BX} ${NY} V${L_.cho[1]+14}`, col, 6);
-    if(lit.ter) o += fl(`M${BX} ${RT} V${L_.ter[1]+14} H${L_.ter[0]+10}`, col, 6) + fl(`M${BX} ${NY} V${RT}`, col, 6);
-    if(lit.loz) o += fl(`M${BX} ${NY} V${RT-4} H${CX1+3} V${L_.loz[1]+12} H${L_.loz[0]-10}`, col, 6);
-  } else o += idle(`M${NX+9} ${NY} H${CX0}`);
+    o += fl(WR.main, col, cw) + fl(WR.rt, col, (I.rtp && I.rtp.w) || 8);
+    if(fOn) o += fl(WR.fr, col, fw);
+    for(const k of ["pok", "cho", "ter", "loz"]) if(lit[k]) o += fl(WR[k], col, 6);
+  }
   o += bulb(...L_.pok, lit.pok, "pokoj") + bulb(...L_.cho, lit.cho, "chodba") + bulb(...L_.ter, lit.ter, "terasa") + bulb(...L_.loz, lit.loz, "loznice");
   /* lednice */
   o += `<g data-sc="fridge" style="cursor:pointer"><rect x="${FX-13}" y="${FY-26}" width="26" height="44" rx="4" fill="${day ? "#fbfdff" : "#d9e3ee"}" stroke="#7d93a8" stroke-width="1.5" filter="${url("sh")}"/>
