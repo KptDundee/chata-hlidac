@@ -4079,6 +4079,7 @@ def hash_soc(data, st, now, cfg):
                 a["lu"] = 1                     # 5.101: odběr neznámý (test kapacity takový úsek nepoužije)
             i_net = a["bat_a"] - load / a["bat_v"]
             a["_in"] = i_net
+            a["_dg"] = (dt, a["bat_a"], load / a["bat_v"], cs_, 1 if a.get("lu") else 0, fa.get("mw"))   # diagnostika bilance
             qr += i_net * dt / 3600 * (eff if i_net > 0 else 1.0)
         b["qr"] = round(qr, 2)
         # plná = regulátor přešel do Float (jeho vlastní kritérium konce nabíjení) – i když ve Float vydrží jen chvíli
@@ -4120,8 +4121,27 @@ def hash_soc(data, st, now, cfg):
                     rests[-1] = item                 # konec klidu = nejpřesnější
         else:
             run0 = None
+    # diagnostika (Petr 30. 11.: ověřit, kde ampérhodiny nesedí s klidovým napětím): po 2 h za 4 dny – Ah z regulátoru,
+    # Ah do měniče, kolik bodů bez údaje o odběru (počítáno 30 W + vlastní), zdroj chaty
+    try:
+        agg = {}
+        for p in pts:
+            g = p.get("_dg")
+            if not g or p["t"] < now.timestamp() - 4 * 86400:
+                continue
+            k_ = datetime.fromtimestamp(p["t"], TZ).strftime("%d.%m. %H")
+            k_ = k_[:-2] + f"{int(k_[-2:]) // 2 * 2:02d}"
+            x = agg.setdefault(k_, [0.0, 0.0, 0, 0, set(), []])
+            x[0] += g[1] * g[0] / 3600; x[1] += g[2] * g[0] / 3600; x[2] += g[4]; x[3] += 1; x[4].add(g[3] or "-")
+            if g[5] is not None:
+                x[5].append(g[5])
+        print("Bilance Ah po 2 h (regulátor + / měnič − / bez odběru / zdroj / měnič W): " + " | ".join(
+            f"{k} +{v[0]:.1f} −{v[1]:.1f} ?{v[2]}/{v[3]} {''.join(sorted(v[4]))} {round(sum(v[5]) / len(v[5])) if v[5] else '-'}W" for k, v in agg.items()))
+    except Exception as e_:
+        print("Bilance Ah: chyba", e_)
     for p in pts:
         p.pop("_in", None)
+        p.pop("_dg", None)
     print("Klid – body bez slunce za 9 h, které klid přerušily: " + (", ".join(_nq[-40:]) or "žádné"))
     # 6.176 (Petr: „chci přesná čísla – kde se dvě hodnoty musí protínat“): # se počítá z ampérhodin; klidové napětí je
     # nezávislá kontrola. Klid opraví #, jen když se od ampérhodin (od posledního přijatého klidu / Float) liší nejvýš
