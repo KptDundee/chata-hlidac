@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.182 – 30. 11. 2026
+- Obrázek „V chatě“ přepracován na schéma (Petr: „nábytek a pokaždé jiná podlaha – nepřehledné; spíš co kam jde, světlo jako světlo, lednice jako lednice, důležité jsou toky a ovládání“): vlevo zdroje (solární baterie, Žlutá, Červená, malá, generátor), uprostřed ⚡ přívod chaty, vpravo jednoduché místnosti bez nábytku (Terasa, Ložnice v patře, Pokoj, Chodba, Kuchyně, Koupelna) s teplotami. Pohyblivé čáry ukazují toky: od zdroje, ze kterého chata jede, chodbou k lednici, Wi‑Fi a Flipu a k rozsvíceným světlům; generátor → nabíjené River (+W). Barva podle zdroje, tloušťka podle W, rámeček = aktivní zdroj, šedé číslo = vypnutá River. Klepnutí na žárovku přepne světlo, na zdroj, lednici nebo teplotu otevře detail.
+
 ## 6.181 – 30. 11. 2026
 - Obrázek chaty (Petr):
   - značka kontroly # je vlevo u solární baterie (vpravo vedla k vedení ke generátoru a vypadala, že patří k němu);
