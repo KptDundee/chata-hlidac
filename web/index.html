@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.180", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.181", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2590,7 +2590,7 @@ function sceneSvg(s, wide){
       <path d="M8 6 V1.5 H18 V6" fill="none" stroke="#5d0f0f" stroke-width="2"/><path d="M${kw-6} 6 L${kw-1} 0" stroke="#444" stroke-width="2.6"/>
       <rect x="4" y="10" width="${kw-8}" height="${kh-14}" rx="2" fill="#1e2228"/>
       ${fp!=null ? `<rect x="5" y="${(11 + (kh-16)*(1-fp/100)).toFixed(1)}" width="${kw-10}" height="${((kh-16)*fp/100).toFixed(1)}" rx="1.5" fill="${fc}"/>` : ""}
-      <text x="${kw/2}" y="${kh/2+8}" text-anchor="middle" font-size="10" font-weight="800" fill="${s.fuelLive ? "#fff" : DIS.txt}" style="paint-order:stroke" stroke="#000" stroke-width="3">${fp!=null ? `~${Math.round(fp)}%` : "?"}</text></g>`; }   /* 6.175: vždy odhad („~“); šedé = bez tankování do plna / neznámé */
+      <text x="${kw/2}" y="${kh/2+8}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${s.gen ? "#fff" : DIS.txt}" style="paint-order:stroke" stroke="#000" stroke-width="3">${fp!=null ? `~${Math.round(fp)}%` : "?"}</text></g>`; }   /* 6.175: vždy odhad („~“); šedé = bez tankování do plna / neznámé */
   // 6.143 (Petr): hadička nádrž → generátor; když běží, teče benzín (~l/h = naučená spotřeba l/kWh × výkon – odhad, průtok se neměří)
   { const kp = SG(GX1+5, 0, GZ0-2), a0 = [kp[0]+2, kp[1]-8], g0 = SG(GX1-1, 6, GZ0-0.5), pth = `M${pt(a0)} Q${(a0[0]-4).toFixed(1)} ${(a0[1]+12).toFixed(1)} ${pt(g0)}`;
     o += `<path d="${pth}" fill="none" stroke="${D ? "#333" : "#111"}" stroke-width="3" stroke-linecap="round"/>`;
@@ -2638,8 +2638,10 @@ function sceneSvg(s, wide){
   // 6.147 (Petr): čísla pokoje a ložnice vlevo od teploměru (mimo chatu), venku pod kanystrem, baterie pod solární baterií
   // 6.148 (Petr: „pokoj a ložnice jsou pořád v chatě – víc vlevo“): teploměry vlevo vedle štítu, úplně mimo chatu
   { const kp = SG(GX1+5, 0, GZ0-2); o += thm([Math.min(W-10, kp[0]+22), kp[1]+31], s.tOut, true, s.tOutN ? "temps:"+s.tOutN : "temps"); }
-  { const ey = S(0, 30, DP)[1], ex = S(0, 30, DP)[0] - 8, ly = rs(0, .78)[1], lx = Math.max(52, Math.min(S(-6, HW-1, DP+6)[0], rs(-6, .78)[0]) + 12);
-    o += thm([ex, ey], s.tIn, true, s.tInN ? "temps:"+s.tInN : "temps") + thm([lx, ly], s.tLoz, true, s.tLozN ? "temps:"+s.tLozN : "temps"); }
+  /* 6.181 (Petr: „ať je vidět, že je to chata / pokoj“): pokoj na štítové stěně vedle okna kuchyně, ložnice u okna ložnice
+     pod komínem – zpátky na chatě (6.148 je dal vlevo mimo chatu) */
+  { const pq = S(0, 26, 34), lq = S(0, 72, 22);
+    o += thm([pq[0] - 2, pq[1]], s.tIn, true, s.tInN ? "temps:"+s.tInN : "temps") + thm([lq[0] + 3, lq[1]], s.tLoz, false, s.tLozN ? "temps:"+s.tLozN : "temps"); }
   o += thm([BX + (BW+4)/2 - 18, RY+BH+14], s.tBat, false, "bat");
   // 6.148: klepací místa → podrobnosti (River, solární baterie, panely, generátor, komín)
   { const zr = (k, x, y, w, h) => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="transparent" data-sc="${escH(k)}" style="cursor:pointer"/>`;
@@ -2647,17 +2649,22 @@ function sceneSvg(s, wide){
     s.R.forEach((r, i) => { o += zr("river:" + r.id, rx(i)-2, RY-6, BW+4, BH+8); });
     o += zr("bat", BX-2, RY-4, BW+8, BH+6);
     /* 6.176: kontrola # – ✓ = klidové napětí sedí s ampérhodinami, jinak rozdíl; klepnutí → graf Kontrola přesnosti */
-    if(s.chk){ const c = s.chk, okk = !c.fix, tx = okk ? "✓" : `${c.diff > 0 ? "+" : "−"}${Math.abs(Math.round(c.diff))} %`, w = okk ? 16 : 10 + tx.length*6.4, x0 = BX + BW + 8, y0 = RY + 2;
-      o += `<g data-sc="batchk" style="cursor:pointer"><rect x="${x0}" y="${y0}" width="${w.toFixed(1)}" height="15" rx="7.5" fill="${okk ? "#2e7d32" : "#ef6c00"}" stroke="#000" stroke-width=".8"/><text x="${(x0 + w/2).toFixed(1)}" y="${y0 + 11}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">${tx}</text></g>`; }
+    if(s.chk){ const c = s.chk, okk = !c.fix, tx = okk ? "✓" : `${c.diff > 0 ? "+" : "−"}${Math.abs(Math.round(c.diff))}%`, w = okk ? 15 : 7 + tx.length*5.3, x0 = BX - w + 3, y0 = RY + BH/2 - 7;
+      /* 6.181 (Petr): vlevo vedle baterie, na jejím okraji – vpravo vedlo vedení ke generátoru */
+      o += `<g data-sc="batchk" style="cursor:pointer"><rect x="${x0.toFixed(1)}" y="${y0}" width="${w.toFixed(1)}" height="14" rx="7" fill="${okk ? "#2e7d32" : "#ef6c00"}" stroke="#000" stroke-width=".8"/><text x="${(x0 + w/2).toFixed(1)}" y="${y0 + 10.3}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">${tx}</text></g>`; }
     o += zp("wx", [rs(PX0,.12), rs(PX1,.12), rs(PX1,.5), rs(PX0,.5)]) + zp("wx", [TR(PX0,-14), TR(PX1,-14), TR(PX1,-42), TR(PX0,-42)]);
     const gp = [SG(GX0-2,0,GZ0-3), SG(GX1+2,0,GZ0-3), SG(GX1+2,GH,GZ0-3), SG(GX1+2,GH,GZ1+2), SG(GX0-2,GH,GZ1+2), SG(GX0-2,0,GZ1+2)];
     o += zp("gen", gp); { const kp = SG(GX1+5, 0, GZ0-2); o += zr("gen", kp[0]-2, kp[1]-32, 30, 34); }
     { const c = S(35, HR+6, 28); o += zr(s.tInN ? "temps:"+s.tInN : "temps", c[0]-9, c[1]-14, 18, 26); } }
   // 6.139: klepací místa světel – okno ložnice ve štítu, dveře chodby, okno pokoje, LED pásek terasy
   { const hit = (k, P) => s.lit[k] ? `<polygon points="${P.map(pt).join(" ")}" fill="transparent" data-lt="${k}" style="cursor:pointer"/>` : "";
-    o += hit("loznice", [S(0,52,24), S(0,52,56), S(0,84,56), S(0,84,24)]) + hit("chodba", [S(44,0,0), S(68,0,0), S(68,38,0), S(44,38,0)])
-      + (s.lit.terasa ? `<path d="M${pt(TR(64,-48))} L${pt(TR(L+6,-48))} L${pt(TR(L+6,-6))}" fill="none" stroke="transparent" stroke-width="10" data-lt="terasa" style="cursor:pointer;pointer-events:stroke"/>` : "")
-      + hit("pokoj", [S(86,-2,0), S(140,-2,0), S(140,14,0), S(86,14,0)]); }   /* okno pokoje: jen část pod okrajem střechy terasy, ať se nepletou */
+    o += hit("loznice", [S(0,52,24), S(0,52,56), S(0,84,56), S(0,84,24)])
+      /* 6.181 (Petr: „terasu rozsvěcet klepnutím kamkoli na terasu, ne jen na pásek; okno pokoje musí zůstat“): celá terasa
+         (střecha, přední otevřená strana, podlaha), okno pokoje leží navrchu a má přednost */
+      + hit("terasa", [TR(64,-6), TR(L+6,-6), TR(L+6,-48), TR(64,-48)]) + hit("terasa", [S(68,0,-44), S(TX1,0,-44), TR(L+6,-48), TR(64,-48)])
+      + hit("terasa", [S(68,0,0), S(TX1,0,0), S(TX1,0,-44), S(68,0,-44)])
+      + hit("pokoj", [S(86,0,0), S(140,0,0), S(140,29,0), S(86,29,0)]) + hit("chodba", [S(44,0,0), S(68,0,0), S(68,38,0), S(44,38,0)])
+      + `<polygon points="${[TR(PX0,-14), TR(PX1,-14), TR(PX1,-42), TR(PX0,-42)].map(pt).join(" ")}" fill="transparent" data-sc="wx" style="cursor:pointer"/>`; }   /* okno pokoje, dveře chodby a panel na střeše terasy – nad terasou */
   if(s.gen && s.genW!=null){ const q = SG(GX1+6, GH+16, GZ0); o += `<text x="${q[0].toFixed(1)}" y="${q[1].toFixed(1)}" font-size="11.5" font-weight="800" text-anchor="middle" fill="#fff" style="paint-order:stroke" stroke="#000" stroke-width="3">⚡ ${nf(s.genW)} W</text>`; }   // 6.138: výkon generátoru (nad dřevníkem)
   // 6.152 (Petr): kde jsem – doma = vousáč chodí vlevo nahoru a dolů; pryč = jen hlava vlevo nahoře, tlumeně, dohlíží na chatu
   // 6.169: kde v obrázku je zařízení, ke kterému úkol patří (solární baterie, River, generátor)

@@ -3,6 +3,13 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.181 – 30. 11. 2026
+- Obrázek chaty (Petr):
+  - značka kontroly # je vlevo u solární baterie (vpravo vedla k vedení ke generátoru a vypadala, že patří k němu);
+  - světlo terasy se rozsvítí klepnutím kamkoli na terasu (střecha, přední strana, podlaha), ne jen přesně na pásek; okno pokoje, dveře chodby a panel na střeše terasy mají dál přednost;
+  - benzín v kanystru: šedé číslo, když generátor neběží, bílé, když běží; číslo je větší;
+  - teplota pokoje je zpátky na chatě – na štítové stěně vedle okna kuchyně; teplota ložnice u okna ložnice pod komínem.
+
 ## 6.180 – 30. 11. 2026
 - Výdrž River (večerní kontrola 27., 28. a 29. 11.: „výdrž River je nadsazená“; 30. 11. Petr: ŽLUT v noci došla na ~0, plán počítal, že vydrží do 13:49): River skutečně ubývá ~6,8 %/h, hlídač počítal s obvyklým odběrem chaty ~17 W a kapacitou ~380 Wh (podle zásuvky na výstupu River) – tedy ~4,5 %/h, a podle zásuvky v posledních nocích jen ~7–12 W. Zásuvka na výstupu River ukazuje míň, než River ztrácí (vlastní spotřeba měniče River). Teď se pro výdrž, plán a rady bere kapacita tak, aby obvyklý odběr chaty vybíjel River přesně tak rychle, jak v posledních vybíjeních skutečně ubývala (medián posledních 8 vybíjení o ≥ 20 %). Tím se opraví i rada před spaním – ŽLUT by do rána nevydržela, takže plán poradí přepnout na ČERV.
 
