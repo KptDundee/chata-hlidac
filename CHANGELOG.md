@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.189 – 30. 11. 2026
+- Kouř z komína (Petr 21:37: „v chatě 19,7 °C a prý se topí – jsem pryč, oheň může dohořívat hodinu, dvě, ale určitě se netopí; chata chladne podle harmonogramu“): kouř jen když jsi doma, nebo do 2 h po odjezdu. Navíc přísnější hranice: teplota za hodinu klesla méně než o čtvrtinu (dřív polovinu) toho, co by bez topení podle modelu – večer chata bez topení chladla −0,3 °C/h, model čekal −0,8 °C/h.
+
 ## 6.188 – 30. 11. 2026
 - ▶ plán i na zvětšeném obrázku (Petr: „mělo by to celé fungovat i na zvětšeném obrázku“): na celé obrazovce je tlačítko ▶ plán vedle ✕, přehrávání běží v širokém obrázku (na šířku), ■ stop nebo ✕ ho ukončí. Během přehrávání se obrázek nepřepisuje novými daty.
 

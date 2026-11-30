@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.188", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.189", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2365,6 +2365,9 @@ function sceneTask(d, h, R){
    nespíš a žádné zařízení nečeká: blíží se „zatop do“ → postava u dřevníku s náručí dřeva; večer před spaním → u teploměru
    pokoje bublina „ve 0:00 mít 24 °C“ */
 function heatTask(d, s){
+  /* 6.189 (Petr: „jsem pryč a prý se topí – oheň může dohořívat hodinu, dvě, ale určitě se netopí“): kouř jen když jsi doma,
+     nebo do 2 h po odjezdu */
+  if(s.smoke && !s.home){ const P = d.psim_st || {}, g = P.geo || {}, lt = g.ev === "odjezd" && g.t ? g.t : P.a; if(!lt || s.now - lt > 7200) s.smoke = false; }
   if(!s.home || (s.task && s.task.now)) return s;
   const H = d.heat || {}, c = d.cool || {}, now = s.now;
   let tk = null;
@@ -2409,7 +2412,7 @@ function sceneState(d, h){
   // Bez modelu: jen když teplota neklesá. Jen obrázek – upozornění „Zatop“ se nemění.
   const smoke = (()=>{ const c = d.cool || {}, T = c.T_now, To = c.out_now, tr = c.trend;
     if(T==null || To==null || tr==null || T - To < 4) return false;
-    return c.k ? tr > -0.5 * c.k * (T - To) : tr >= 0; })();
+    return c.k ? tr > -0.25 * c.k * (T - To) : tr >= 0; })();   /* 6.189: čtvrtina (večer 30. 11. chladla bez topení jen −0,3 °C/h, model čekal −0,8) */
   const flows = [];
   if(pv!=null && pv > 3) flows.push({k:"pv", w:pv});
   if(!h.rvOn && h.loadB!=null && h.loadB > 3) flows.push({k:"bh", w:h.loadB});
