@@ -28,11 +28,14 @@ public class SendJob extends JobService {
     }
 
     /** Vrací null = odesláno, jinak popis chyby. Volat mimo hlavní vlákno. */
-    static String send(Context c, String msg) {
+    static String send(Context c, String msg) { return send(c, msg, "-geo"); }
+
+    /** 1.2: i do jiného tématu (-geohb = hlášení „žiju“ a „cesta“, které Flip neodebírá). */
+    static String send(Context c, String msg, String suffix) {
         String topic = Prefs.topic(c);
         if (topic.isEmpty()) return "chybí ntfy topic";
         try {
-            HttpURLConnection h = (HttpURLConnection) new URL("https://ntfy.sh/" + topic + "-geo").openConnection();
+            HttpURLConnection h = (HttpURLConnection) new URL("https://ntfy.sh/" + topic + suffix).openConnection();
             h.setConnectTimeout(8_000);
             h.setReadTimeout(8_000);
             h.setRequestMethod("POST");

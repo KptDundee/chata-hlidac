@@ -8,6 +8,7 @@ import android.content.Intent;
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
+        Prefs.get(c).edit().putLong("trip_t", 0).apply();          // 1.2: po restartu režim cesty neběží
         if (!Prefs.get(c).getBoolean("on", false)) return;
         String err = Geo.register(c);
         if (err != null) Prefs.log(c, "Po restartu nejde zapnout hlídání: " + err);

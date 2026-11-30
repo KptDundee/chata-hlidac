@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Chata poloha: hlídá okruh kolem chaty a při příjezdu / odjezdu pošle do ntfy <topic>-geo „prijezd“ / „odjezd“.
-     Jen tato oprávnění: internet, poloha (i na pozadí), znovuzapnutí po restartu telefonu. -->
+     Jen tato oprávnění: internet, poloha (i na pozadí), znovuzapnutí po restartu telefonu; 1.2: oznámení a služba v popředí pro režim cesty. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -8,6 +8,10 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 1.2: režim cesty (poloha každou minutu po dobu cesty, s oznámením v liště) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:label="Chata poloha"
@@ -27,5 +31,7 @@
             </intent-filter>
         </receiver>
         <service android:name=".SendJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+        <service android:name=".Beat" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+        <service android:name=".Trip" android:foregroundServiceType="location" android:exported="false" />
     </application>
 </manifest>

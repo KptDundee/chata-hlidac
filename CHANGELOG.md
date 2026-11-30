@@ -3,6 +3,10 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.192 – 1. 12. 2026 (Chata poloha 1.2)
+- Chata poloha 1.2 (Petr: „dá se na obrázku ukázat, jestli Chata poloha skutečně zjišťuje polohu?“ a „když se vracím, zapnu režim častější kontroly na dobu cesty“): jednou za hodinu hlášení „žiju“ (jak stará je poslední poloha telefonu) a tlačítko **🚗 Jedu na chatu** – poloha každou minutu, nejdéle 2 h, v okruhu pošle příjezd a skončí. Hlášení jdou do tématu -geohb, které Flip neodebírá (nebudí Bránu ani hlídače).
+- Obrázek chaty vlevo nahoře: 📍 poloha ✓ (zeleně – aplikace se ozvala do 90 min a poloha je čerstvá), 📍 poloha 3 h (oranžově – jak dlouho poloha chybí), 🚗 jedeš na chatu (režim cesty). Klepnutí otevře Světla (příjezdy a odjezdy).
+
 ## 6.191 – 1. 12. 2026
 - Plán (Petr 0:48: „podle plánu má chata od 0:00 jet ze soláru? solár je na polovině, solár měl být až ráno“): ve 22:00 radil plán přepnout na ŽLUT; rada se hodinu neplnila, a podle pravidla 6.75 s ní plán přestal počítat – jenže i pro poslední chvíli před spaním. ČERV (27 %) by v noci došla a pravidlo „aspoň hodinu na jednom zdroji“ nedovolilo přepnout až o půlnoci, takže zbyl jen solár na celou noc. Teď nesplněná rada neplatí poslední hodinu před spaním / odjezdem – plán pak zase smí poradit kteroukoli River (tady ŽLUT na noc, ráno solár).
 

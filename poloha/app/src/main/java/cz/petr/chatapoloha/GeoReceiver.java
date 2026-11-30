@@ -10,6 +10,14 @@ import com.google.android.gms.location.GeofencingEvent;
 
 /** Vjezd do okruhu = „prijezd“, výjezd = „odjezd“ → odeslání přes SendJob (počká na signál, když zrovna není). */
 public class GeoReceiver extends BroadcastReceiver {
+    /** 1.2: stejná událost (příjezd z režimu cesty i z hlídání okruhu) se pošle jen jednou za 30 min. */
+    static synchronized boolean claim(Context c, String ev) {
+        var p = Prefs.get(c);
+        if (ev.equals(p.getString("last_ev", "")) && System.currentTimeMillis() - p.getLong("last_ev_t", 0) < 30 * 60 * 1000L) return false;
+        p.edit().putString("last_ev", ev).putLong("last_ev_t", System.currentTimeMillis()).apply();
+        return true;
+    }
+
     @Override
     public void onReceive(Context c, Intent i) {
         GeofencingEvent ev = GeofencingEvent.fromIntent(i);
@@ -22,6 +30,8 @@ public class GeoReceiver extends BroadcastReceiver {
         int t = ev.getGeofenceTransition();
         String msg = t == Geofence.GEOFENCE_TRANSITION_ENTER ? "prijezd" : t == Geofence.GEOFENCE_TRANSITION_EXIT ? "odjezd" : null;
         if (msg == null) return;
+        if (msg.equals("prijezd")) Trip.stop(c, "jsi v okruhu");
+        if (!claim(c, msg)) { Prefs.log(c, "„" + msg + "“ už odeslané před chvílí – znovu ne"); return; }
         Prefs.log(c, msg.equals("prijezd") ? "Vjezd do okruhu → posílám „prijezd“" : "Výjezd z okruhu → posílám „odjezd“");
         // 1.1 (17:23 výjezd, odesláno až 17:38 – Android úlohu odložil): poslat hned; jen když to nevyjde, úloha systému (počká na signál)
         final PendingResult pr = goAsync();

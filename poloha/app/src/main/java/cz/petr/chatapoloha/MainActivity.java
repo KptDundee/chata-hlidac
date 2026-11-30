@@ -55,6 +55,8 @@ public class MainActivity extends Activity {
         L.addView(rad);
 
         L.addView(button("Uložit a zapnout hlídání", v -> saveAndStart()));
+        L.addView(button("🚗 Jedu na chatu (poloha každou minutu, nejdéle 2 h)", v -> trip()));
+        L.addView(button("Zastavit režim cesty", v -> { Trip.stop(this, "zastaveno"); refresh(); }));
         L.addView(button("Poslat test (jen ověří spojení)", v -> test()));
         L.addView(button("Vypnout hlídání", v -> { Geo.unregister(this); refresh(); }));
 
@@ -81,7 +83,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // po návratu z nastavení oprávnění / pro jistotu (Android hlídání občas zruší) zapnout znovu
-        if (Prefs.get(this).getBoolean("on", false) && Geo.perms(this)) Geo.register(this);
+        if (Prefs.get(this).getBoolean("on", false) && Geo.perms(this)) { Geo.register(this); Beat.beat(this, null); }
         else if (Prefs.get(this).getBoolean("want", false) && Geo.perms(this)) { Geo.register(this); Prefs.get(this).edit().putBoolean("want", false).apply(); }
         refresh();
     }
@@ -126,6 +128,17 @@ public class MainActivity extends Activity {
         else refresh();
     }
 
+    /** 1.2: režim cesty – oznámení potřebuje povolení (Android 13+), poloha „Povolit vždy“. */
+    private void trip() {
+        if (!Geo.perms(this)) { status.setText("⚠️ Nejdřív povol polohu „Povolit vždy“ – klepni na Uložit a zapnout"); return; }
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 3);
+        }
+        Trip.start(this);
+        status.setText("🚗 Režim cesty běží – příjezd se pozná do minuty");
+        status.postDelayed(this::refresh, 1500);
+    }
+
     private void test() {
         status.setText("Posílám test…");
         new Thread(() -> {
@@ -138,7 +151,10 @@ public class MainActivity extends Activity {
     private void refresh() {
         var p = Prefs.get(this);
         boolean on = p.getBoolean("on", false), perm = Geo.perms(this);
-        status.setText(on && perm ? "✓ Hlídání okruhu běží" : !perm && p.contains("lat") ? "⚠️ Chybí oprávnění k poloze „Povolit vždy“ – klepni na Uložit a zapnout" : "Hlídání je vypnuté");
+        long bt = p.getLong("beat_t", 0), ba = p.getLong("beat_age", -1);
+        String beat = bt == 0 ? "" : "\nPoslední hlášení „žiju“: před " + Math.max(0, (System.currentTimeMillis() - bt) / 60000) + " min · poloha byla stará " + (ba < 0 ? "?" : ba + " min");
+        status.setText((on && perm ? "✓ Hlídání okruhu běží" : !perm && p.contains("lat") ? "⚠️ Chybí oprávnění k poloze „Povolit vždy“ – klepni na Uložit a zapnout" : "Hlídání je vypnuté")
+                + (Trip.running(this) ? "\n🚗 Režim cesty běží" : "") + beat);
         log.setText(p.getString("log", ""));
     }
 

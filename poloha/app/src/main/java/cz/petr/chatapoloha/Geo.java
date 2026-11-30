@@ -46,7 +46,7 @@ final class Geo {
         GeofencingRequest req = new GeofencingRequest.Builder().setInitialTrigger(0).addGeofence(g).build();
         GeofencingClient gc = LocationServices.getGeofencingClient(c);
         gc.addGeofences(req, pi(c))
-          .addOnSuccessListener(v -> { p.edit().putBoolean("on", true).apply(); Prefs.log(c, "Hlídání okruhu zapnuto (" + Math.round(r) + " m)"); })
+          .addOnSuccessListener(v -> { p.edit().putBoolean("on", true).apply(); Prefs.log(c, "Hlídání okruhu zapnuto (" + Math.round(r) + " m)"); Beat.schedule(c); })
           .addOnFailureListener(e -> Prefs.log(c, "Hlídání se nepodařilo zapnout: " + e.getMessage()));
         return null;
     }
@@ -54,6 +54,7 @@ final class Geo {
     static void unregister(Context c) {
         LocationServices.getGeofencingClient(c).removeGeofences(pi(c));
         Prefs.get(c).edit().putBoolean("on", false).apply();
+        Beat.cancel(c);
         Prefs.log(c, "Hlídání okruhu vypnuto");
     }
 }

@@ -2421,6 +2421,30 @@ def geo_poll(data, st, now, topic, cfg):
         print("Poloha telefonu (ntfy):", e)
         return
     g = st.setdefault("geo", {})
+    # 6.192 (Chata poloha 1.2): hlášení „zije|stáří polohy min|hlídání|cesta“ (jednou za hodinu) a „cesta“ (režim cesty)
+    # v tématu -geohb (Flip ho neodebírá) → data["geo_hb"] pro značku 📍 v obrázku
+    try:
+        hb_ = urllib.request.urlopen(f"https://ntfy.sh/{topic}-geohb/json?poll=1&since=24h", timeout=15).read().decode().splitlines()
+        gh_ = dict(data.get("geo_hb") or {})
+        for ln in hb_:
+            try:
+                m = json.loads(ln)
+            except ValueError:
+                continue
+            if m.get("event") != "message":
+                continue
+            txt_, t_ = str(m.get("message") or ""), int(m.get("time") or 0)
+            if txt_.startswith("zije") and t_ >= int(gh_.get("t") or 0):
+                f_ = (txt_.split("|") + ["", "", "", ""])[1:4]
+                gh_.update(t=t_, age=int(f_[0]) if f_[0].lstrip("-").isdigit() else None, on=f_[1] == "1", trip=f_[2] == "1")
+            elif txt_.startswith("cesta") and t_ >= int(gh_.get("cesta") or 0):
+                gh_["cesta"] = t_
+        if gh_:
+            data["geo_hb"] = gh_
+            print(f"Chata poloha: hlášení {datetime.fromtimestamp(gh_['t'], TZ).strftime('%d. %m. %H:%M') if gh_.get('t') else '–'}, poloha stará {gh_.get('age')} min, hlídání {'ano' if gh_.get('on') else 'ne'}"
+                  + (f", režim cesty od {datetime.fromtimestamp(gh_['cesta'], TZ).strftime('%H:%M')}" if gh_.get("cesta") else ""))
+    except Exception as e:
+        print("Chata poloha – hlášení (ntfy):", e)
     for ln in lines:
         try:
             m = json.loads(ln)
