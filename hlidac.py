@@ -4138,7 +4138,6 @@ def hash_soc(data, st, now, cfg):
     except Exception as e_:
         print("Bilance Ah: chyba", e_)
     for p in pts:
-        p.pop("_in", None)
         p.pop("_dg", None)
     print("Klid – body bez slunce za 9 h, které klid přerušily: " + (", ".join(_nq[-40:]) or "žádné"))
     # 6.179 (Petr: „spirála podmínek – zjednodušit, jedno měření a nejvýš dvě kontroly“):
@@ -4167,9 +4166,15 @@ def hash_soc(data, st, now, cfg):
                 continue
             rt = rise.timestamp()
             c = [p for p in pts if rt - 3600 <= p["t"] <= rt and p["t"] in quiet0 and p["t"] - quiet0[p["t"]] >= 6 * 3600]
+            if day >= (datetime.fromtimestamp(pts[-1]["t"], TZ).date() - timedelta(days=4)):   # diagnostika ranní kontroly
+                near = [p for p in pts if rt - 3 * 3600 <= p["t"] <= rt + 1800]
+                print(f"Ráno {day}: východ {rise.strftime('%H:%M')}, body: " + ", ".join(
+                    f"{datetime.fromtimestamp(p['t'], TZ).strftime('%H:%M')} {p['bat_v']}V in={p.get('_in') if p.get('_in') is None else round(p['_in'], 2)} pv={p.get('pv_w')} klid={round((p['t'] - quiet0[p['t']]) / 3600, 1) if p['t'] in quiet0 else '-'}h" for p in near))
             if c:
                 b = c[-1]
                 mchk.append((b["t"], b["qr"], ocv_soc(b["bat_v"]), b["bat_v"]))
+    for p in pts:
+        p.pop("_in", None)
     import bisect
     ftimes = [f[1] for f in fulls]
     qr_at = {p["t"]: p["qr"] for p in pts}
