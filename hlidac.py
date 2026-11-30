@@ -4068,9 +4068,9 @@ def hash_soc(data, st, now, cfg):
             # zdroj z posledního bodu, kde byl známý (nejvýš 30 min starý).
             # 6.177 (kontrola přesnosti 30. 11.: 27. 11. ráno 16 bodů bez údajů z Flipu, chata přitom jela z River → počítáno
             # 36 W z baterie, ~7 Ah navíc): zdroj z posledního známého bodu platí až 3 h (dřív 30 min)
-            if cs_ is None and cs_last in ("r", "0") and a["t"] - cs_t <= 3 * 3600:
+            if cs_ in (None, "?") and cs_last in ("r", "0") and a["t"] - cs_t <= 3 * 3600:   # „?“ = zdroj nevíme – stejně jako bez údaje
                 cs_ = cs_last
-            elif cs_ is not None:
+            elif cs_ not in (None, "?"):
                 cs_last, cs_t = cs_, a["t"]
             if mw_last is not None and a["t"] - mw_t <= 1800 and not (fa.get("mw") is None and cs_ in ("r", "0")):
                 load = mw_last / 0.88 + idle
