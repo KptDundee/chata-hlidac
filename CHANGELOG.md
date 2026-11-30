@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.173 – 30. 11. 2026
+- Obrázek chaty i „V chatě“ (Petr: „barvy jsou hrozné, vrať je na původní; stačí šedé číslo“): River i solární baterie mají zase původní barvy; vypnutá River (a baterie bez dat) má jen šedé číslo.
+
 ## 6.172 – 30. 11. 2026
 - Obrázek chaty i „V chatě“ (Petr: „jako neaktivní tlačítko – aby bylo hned vidět, že není zapnutá“): vypnutá River je světle šedá, barva jen jemně naznačená, šedý text bez černého obrysu.
 

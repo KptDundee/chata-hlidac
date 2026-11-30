@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.172", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.173", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2489,11 +2489,11 @@ function sceneSvg(s, wide){
   for(const [L_, x, z] of [[s.lit.chodba, 56, -8], [s.lit.pokoj, 112, -12]]) if(on(L_)){ const c = S(x,0,z); o += `<ellipse cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" rx="26" ry="8" fill="${url("glow")}" opacity=".7"/>`; }
   // krabičky – velká čísla
   /* 6.170 (Petr: „jasnou barvou jen to, co je reálně zapnuté“): vypnutá River / baterie bez dat = tlumená barva (dim) */
-  /* 6.172 (Petr: „jako neaktivní tlačítko – aby to bylo hned vidět“): vypnuté = šedé pozadí, barva jen naznačená, šedý text bez obrysu */
-  const box = (x, y, w, hh, fr, col, txt, edge, dim) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="5" fill="${dim ? DIS.bg : "#1e2228"}" stroke="${dim ? DIS.edge : edge||"#9aa"}" stroke-width="1.8"/>`
-    + (fr!=null ? `<rect x="${x+2.5}" y="${(y+2.5+(hh-5)*(1-fr/100)).toFixed(1)}" width="${w-5}" height="${((hh-5)*fr/100).toFixed(1)}" rx="2.5" fill="${dim ? disCol(col) : col}" opacity="${dim ? "1" : ".9"}"/>` : "")
-    + (dim ? "" : `<rect x="${x+2.5}" y="${y+2.5}" width="${w-5}" height="3" rx="1.5" fill="#fff" opacity=".12"/>`)
-    + `<text x="${x+w/2}" y="${y+hh/2+5}" text-anchor="middle" font-size="${String(txt).length > 3 ? 12 : 13.5}" font-weight="800" ${dim ? `fill="${DIS.txt}"` : `fill="#fff" style="paint-order:stroke" stroke="#000" stroke-width="3"`}>${txt}</text>`;
+  /* 6.173 (Petr: „barvy vrať na původní, stačí šedé číslo“): vypnutá River / baterie bez dat = jen šedé číslo */
+  const box = (x, y, w, hh, fr, col, txt, edge, dim) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="5" fill="#1e2228" stroke="${edge||"#9aa"}" stroke-width="1.8"/>`
+    + (fr!=null ? `<rect x="${x+2.5}" y="${(y+2.5+(hh-5)*(1-fr/100)).toFixed(1)}" width="${w-5}" height="${((hh-5)*fr/100).toFixed(1)}" rx="2.5" fill="${col}" opacity=".9"/>` : "")
+    + `<rect x="${x+2.5}" y="${y+2.5}" width="${w-5}" height="3" rx="1.5" fill="#fff" opacity=".12"/>`
+    + `<text x="${x+w/2}" y="${y+hh/2+5}" text-anchor="middle" font-size="${String(txt).length > 3 ? 12 : 13.5}" font-weight="800" fill="${dim ? DIS.txt : "#fff"}" style="paint-order:stroke" stroke="#000" stroke-width="3">${txt}</text>`;
   const pc = s.pct, pcol = pc==null ? "#888" : pc < 30 ? "var(--crit)" : pc < 50 ? "var(--warn)" : "var(--good)";
   // hlavní střecha (přední svah) se šindelem; panel přímo nad panelem terasy
   const RF = [S(-6,HW-1,-6), S(L+6,HW-1,-6), S(L+6,HR,ZR), S(-6,HR,ZR)];
@@ -2816,9 +2816,9 @@ function insideSvg(I){
   const temp = (x, y, t, anchor="end") => t==null ? "" : tpill(x, y, t, "#fff", "#c0392b", anchor);
   const river = (x, y, w, h, r) => { const soc = r.soc, lv = soc==null ? 0 : Math.max(0, Math.min(100, soc));
     return `<g filter="${url("sh")}"><rect x="${x+3}" y="${y}" width="${w-6}" height="5" rx="2.5" fill="none" stroke="#333" stroke-width="2"/>
-      <rect x="${x}" y="${y+3}" width="${w}" height="${h-3}" rx="4" fill="${r.on===false ? DIS.bg : "#2b2f36"}" stroke="${r.on===false ? DIS.edge : r.color}" stroke-width="2.2"/>
-      <rect x="${x+2.5}" y="${(y+5.5+(h-8)*(1-lv/100)).toFixed(1)}" width="${w-5}" height="${((h-8)*lv/100).toFixed(1)}" rx="2" fill="${r.on===false ? disCol(r.color) : r.color}" opacity="${r.on===false ? "1" : ".9"}"/></g>
-      <text x="${x+w/2}" y="${y+h/2+6}" text-anchor="middle" font-size="12" font-weight="900" ${r.on===false ? `fill="${DIS.txt}"` : `fill="#fff" style="paint-order:stroke" stroke="#000" stroke-width="2.6"`}>${soc!=null ? Math.round(soc) : "–"}%</text>`; };
+      <rect x="${x}" y="${y+3}" width="${w}" height="${h-3}" rx="4" fill="#2b2f36" stroke="${r.color}" stroke-width="2.2"/>
+      <rect x="${x+2.5}" y="${(y+5.5+(h-8)*(1-lv/100)).toFixed(1)}" width="${w-5}" height="${((h-8)*lv/100).toFixed(1)}" rx="2" fill="${r.color}" opacity=".9"/></g>
+      <text x="${x+w/2}" y="${y+h/2+6}" text-anchor="middle" font-size="12" font-weight="900" fill="${r.on===false ? DIS.txt : "#fff"}" style="paint-order:stroke" stroke="#000" stroke-width="2.6">${soc!=null ? Math.round(soc) : "–"}%</text>`; };
   // lednice v rohu kuchyně – vypadá jako lednice (dvířka, mrazák, madla)
   const fw = I.fr ? I.fr.w : null, fOn = fw!=null && fw > 5, fx = 250, fy = 124, fwd = 28, fh = 40;
   o += `<g filter="${url("sh")}"><rect x="${fx}" y="${fy}" width="${fwd}" height="${fh}" rx="4" fill="#fbfdff" stroke="#8fa1b3" stroke-width="1.5"/></g>
@@ -4674,21 +4674,8 @@ function tileUseTotal(d, h){
 }
 /* ================= OKNO RIVER: 3 baterie + generátor – co se s nimi děje teď a dělo v historii (v3.65) ================= */
 /* barva River podle jména: žlutý = žlutá, červený = červená, malý = modrá (ostatní podle pořadí) */
-/* 6.171 (Petr: „mají být světlejší, ne jiné – průhlednost je ztmavuje podklad“): barva smíchaná s bílou, plně krycí */
-function liteCol(c, k = .55){
-  const t = String(c||"").trim(); let r, g, b, m;
-  if((m = t.match(/^#([0-9a-f]{3})$/i))) [r, g, b] = m[1].split("").map(x=>parseInt(x+x, 16));
-  else if((m = t.match(/^#([0-9a-f]{6})/i))) [r, g, b] = [0, 2, 4].map(i=>parseInt(m[1].slice(i, i+2), 16));
-  else if((m = t.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i))) [r, g, b] = [m[1], m[2], m[3]].map(Number);
-  else return t;
-  const f = v => Math.round(v + (255 - v)*k);
-  return `rgb(${f(r)},${f(g)},${f(b)})`;
-}
-/* 6.172: vzhled „neaktivní“ (jako vypnuté tlačítko) – světle šedé, barva jen jemně naznačená */
-const DIS = {bg:"#e4e6e9", edge:"#b9bec5", txt:"#8a9099"};
-function disCol(c){ const t = liteCol(c, .62), m = t.match(/rgb\((\d+),(\d+),(\d+)\)/); if(!m) return t;
-  const g = (+m[1] + +m[2] + +m[3])/3, k = .45;                     /* napůl k šedé = méně syté */
-  return `rgb(${[m[1], m[2], m[3]].map(v=>Math.round(+v + (g - v)*k)).join(",")})`; }
+/* 6.173: šedé číslo u vypnuté River (Petr: „stačí šedé číslo“) */
+const DIS = {txt:"#9aa0a8"};
 function rivColor(name, i){
   const n = String(name||"").toLowerCase();
   if(/žlut|zlut|yellow/.test(n)) return css("--rvy");          // opravdu žlutá (--s4 je na tmavém pozadí oranžová)
