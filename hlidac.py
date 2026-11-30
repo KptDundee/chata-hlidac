@@ -6363,6 +6363,16 @@ def pn_(n):
     return _re.sub(r"^\s*\(\d{1,3}\)\s*(\([^)]*\)\s*)?", "", str(n or "")).strip()
 
 
+def rv_use_wh(rc_, nom):
+    """6.180: s kolika Wh obvyklého odběru chaty River na 100 % počítat (výdrž, plán): podle skutečného úbytku % (capm),
+    jinak podle zásuvky na výstupu (cap), jinak štítek × 0,9."""
+    if rc_.get("capm"):
+        return float(rc_["capm"])
+    if rc_.get("cap") and (rc_.get("n") or 0) >= 2:
+        return float(rc_["cap"])
+    return nom * 0.9
+
+
 def river_models(data, cfg, now):
     """5.118: velké River (malá chatu nenapájí) pro plán: {konec SN: {name, soc, cap (Wh do chaty na 100 %), per100
     (Wh nabíjení na 100 %), chg_w (W při nabíjení), est (kapacita jen ze štítku)}}. % vypnuté River = poslední známé."""
@@ -6377,7 +6387,7 @@ def river_models(data, cfg, now):
         if soc is None:
             continue
         c = rc.get(k6) or {}
-        cap, est = (c["cap"], False) if c.get("cap") and (c.get("n") or 0) >= 2 else (nom * 0.9, True)
+        cap, est = rv_use_wh(c, nom), not (c.get("capm") or (c.get("cap") and (c.get("n") or 0) >= 2))
         ses = [x for x in (c.get("chg") or {}).get("ses") or [] if x.get("t1", 0) > x.get("t0", 0)]
         ws = sorted(x["wh"] / ((x["t1"] - x["t0"]) / 3600) for x in ses if x.get("wh"))
         out[k6] = {"name": r.get("name") or k6, "soc": float(soc), "cap": cap, "est": est,
@@ -7444,6 +7454,11 @@ def river_capacity(data, st, now, cfg):
     data["rv_cap"] = {}
     if not rivers:
         return
+    try:
+        M_cap = energy_model(data, cfg, now)
+    except Exception as e_:
+        M_cap = {}
+        print("Kapacita River: model odběru nejde", e_)
     if st.get("rv_ses_v") != 3:                       # 5.72: díry do 3 h, historie zásuvky; 5.89: dělení po stání → přepočítat
         st["rv_ses"], st["rv_ses_v"] = {}, 3
     names = data.get("plug_names") or {}
@@ -7589,8 +7604,22 @@ def river_capacity(data, st, now, cfg):
         if ser:
             st["rv_bins_t"][k6] = max(seen_t, ser[-1][0])
         out_chg["bins"] = {b_: round(v_[0] / v_[1], 1) for b_, v_ in bins.items() if v_[1] >= 5}
+        # 6.180 (večerní kontroly 27.–29. 11.: „výdrž River je nadsazená“ – ubývá ~6,8 %/h, hlídač počítal ~2,5 %/h): zásuvka
+        # na výstupu River ukazuje míň, než River skutečně ztrácí (vlastní spotřeba měniče River). Pro výdrž a plán se proto
+        # kapacita bere tak, aby obvyklý odběr chaty (load_w) vybíjel River přesně tak rychle, jak skutečně ubývala.
+        capm = []
+        try:
+            lw_ = M_cap["load_w"]
+            for x in last8:
+                if x["s0"] - x["s1"] >= 20 and x["t1"] > x["t0"]:
+                    wm_ = sum(lw_(t_) for t_ in range(int(x["t0"]), int(x["t1"]), 600)) * 600 / 3600
+                    capm.append(round(wm_ / ((x["s0"] - x["s1"]) / 100)))
+        except Exception as e_:
+            print("Kapacita River podle odběru:", e_)
+        capm.sort()
         out[k6] = {"name": r.get("name"), "nom": nom, "ses": last8, "bat": r.get("bat"), "chg": out_chg,
                    "cap": caps[len(caps) // 2] if caps else None, "n": len(caps),
+                   "capm": capm[len(capm) // 2] if len(capm) >= 2 else None, "capm_all": capm,
                    "drop_sum": sum(x["s0"] - x["s1"] for x in last8), "live": lv}
     data["rv_cap"] = out
 
@@ -7653,7 +7682,7 @@ def river_supply(data, st, now, topic, cfg, rise, set_):
     # 5.121 (V7): bez změřeného úbytku % podle změřené kapacity River (kolik Wh skutečně dodala do chaty na 100 %,
     # karta Skutečná kapacita), štítek × 0,9 jen když ještě není změřená
     rc_ = (data.get("rv_cap") or {}).get(str(r.get("sn", ""))[-6:]) or {}
-    use_wh = rc_["cap"] if rc_.get("cap") and (rc_.get("n") or 0) >= 2 else cap * 0.9
+    use_wh = rv_use_wh(rc_, cap)
     k6 = str(r.get("sn", ""))[-6:]
     # 5.123: výdrž = kolik musí River dodat do chaty: obvyklý odběr chaty z historie (den / noc, jako u soláru)
     # proti tomu, kolik Wh River skutečně dodá na 100 % (změřeno, karta Skutečná kapacita; jinak štítek × 0,9)
@@ -7708,7 +7737,7 @@ def river_runtimes(data, now, cfg):
         if soc is None:
             continue
         rc_ = rc.get(k6) or {}
-        use_wh = rc_["cap"] if rc_.get("cap") and (rc_.get("n") or 0) >= 2 else cap * 0.9
+        use_wh = rv_use_wh(rc_, cap)
         def run_from(t0):
             lvl, t_ = max(0.0, soc - res) / 100 * use_wh, t0
             while lvl > 0 and t_ - t0 < 7 * 86400:
@@ -7720,7 +7749,7 @@ def river_runtimes(data, now, cfg):
         nx = next((g for g in ((data.get("wplan") or {}).get("segs") or []) if g.get("src") == r.get("sn") and g["a"] > ts_ + 300), None)
         if nx:
             plan_out[k6] = [int(nx["a"]), run_from(nx["a"])]
-        print(f"Výdrž River {r.get('name')}: {round(soc)} % (kapacita do chaty {use_wh:.0f} Wh, měření {rc_.get('n')}, úseky {[(x.get('s0'), x.get('s1'), x.get('wh'), x.get('cap'), round((x['t1'] - x['t0']) / 3600, 1)) for x in (rc_.get('ses') or [])[-4:]]}) → do {rel_day(out[k6], now)} {datetime.fromtimestamp(out[k6], TZ).strftime('%H:%M')}"
+        print(f"Výdrž River {r.get('name')}: {round(soc)} % (počítá s {use_wh:.0f} Wh obvyklého odběru na 100 %, podle úbytku {rc_.get('capm_all')}, zásuvka {rc_.get('cap')} Wh) → do {rel_day(out[k6], now)} {datetime.fromtimestamp(out[k6], TZ).strftime('%H:%M')}"
               + (f", podle plánu od {datetime.fromtimestamp(nx['a'], TZ).strftime('%H:%M')} do {rel_day(plan_out[k6][1], now)} {datetime.fromtimestamp(plan_out[k6][1], TZ).strftime('%H:%M')}" if nx else ""))
     data["rv_run"], data["rv_run_plan"] = out, plan_out
     try:   # 6.12: obvyklý odběr chaty po hodinách (pro kontrolu výdrže)

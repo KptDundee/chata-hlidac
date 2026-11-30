@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.180 – 30. 11. 2026
+- Výdrž River (večerní kontrola 27., 28. a 29. 11.: „výdrž River je nadsazená“; 30. 11. Petr: ŽLUT v noci došla na ~0, plán počítal, že vydrží do 13:49): River skutečně ubývá ~6,8 %/h, hlídač počítal s obvyklým odběrem chaty ~17 W a kapacitou ~380 Wh (podle zásuvky na výstupu River) – tedy ~4,5 %/h, a podle zásuvky v posledních nocích jen ~7–12 W. Zásuvka na výstupu River ukazuje míň, než River ztrácí (vlastní spotřeba měniče River). Teď se pro výdrž, plán a rady bere kapacita tak, aby obvyklý odběr chaty vybíjel River přesně tak rychle, jak v posledních vybíjeních skutečně ubývala (medián posledních 8 vybíjení o ≥ 20 %). Tím se opraví i rada před spaním – ŽLUT by do rána nevydržela, takže plán poradí přepnout na ČERV.
+
 ## 6.179 – 30. 11. 2026
 - Nabití # zjednodušeno (Petr: „spirála podmínek a měření – zásadně zjednodušit, jedno měření a nejvýš dvě kontroly“): # = počítání ampérhodin (do baterie z regulátoru, z baterie zásuvka za měničem ÷ 0,88 + vlastní spotřeba) s pevnou kapacitou z nastavení (76 Ah). Kontroly jen dvě: ① regulátor přejde do Float → 100 #; ② ráno těsně před východem slunce, když chata v noci jela z River (baterie aspoň 6 h v klidu): klidové napětí → %, liší-li se od # o víc než 10 %, # se opraví. Pryč: klidová měření kdykoli přes den a jejich potvrzování, tolerance 8 %, „nejlepší stav za 2 dny“, okna 3–4 dny, automatické přepočítávání kapacity z testů (testy zůstávají jen jako informace ve Zdraví baterie). Pozdější ranní napětí (po rozednění) ujíždělo nahoru o 15–20 % – z nich bylo 95–100 #.
 - Graf Kontrola přesnosti a značka v obrázku ukazují jen tyto dvě kontroly (✓ = ranní kontrola seděla, oranžově = # se opravil).
