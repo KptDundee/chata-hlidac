@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.188 – 30. 11. 2026
+- ▶ plán i na zvětšeném obrázku (Petr: „mělo by to celé fungovat i na zvětšeném obrázku“): na celé obrazovce je tlačítko ▶ plán vedle ✕, přehrávání běží v širokém obrázku (na šířku), ■ stop nebo ✕ ho ukončí. Během přehrávání se obrázek nepřepisuje novými daty.
+
 ## 6.187 – 30. 11. 2026
 - Obrázek chaty – topení (Petr): vlevo za chatou přibyl dřevník. Když jsi doma, nespíš a blíží se „zatop do …“ (hodinu předem, nebo už je pod hranicí), postava stojí u dřevníku s náručí dřeva a bublinou „🔥 zatop do 19:30“. Večer před spaním (do 4 h) stojí u teploměru pokoje s bublinou „🛏️ ve 0:00 mít 24 °C“. Úkoly u zařízení (zapoj, přepni, nabij) mají přednost.
 - ▶ plán: v přehrávání i zatopení a večerní teplota na noc. U každé akce se přehrávání zastaví na 4,5 s a tři kroky před ní a po ní zpomalí, aby se bublina dala přečíst.

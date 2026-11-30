@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.187", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.188", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -667,13 +667,14 @@ function scfOpen(k){
   let el = $("scfull"); if(!el){ el = document.createElement("div"); el.id = "scfull"; document.body.appendChild(el); }
   el.style.cssText = "position:fixed;inset:0;z-index:2500;background:#000;display:flex;align-items:center;justify-content:center";
   el.innerHTML = `<div id="scfull_in" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center"></div><button type="button" data-scclose aria-label="Zavřít" style="position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:40px;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:22px">✕</button><div class="scrot" style="position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#bbb;font-size:14px">↻ otoč telefon na šířku – bude větší</div>`;
+  if(k === "scene" && DATA && DATA.wtl) el.insertAdjacentHTML("beforeend", `<button type="button" data-scplay="1" aria-label="Přehrát plán do zítřka" style="position:absolute;top:calc(10px + env(safe-area-inset-top));right:62px;height:40px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:14px;font-weight:800;padding:0 12px">▶ plán</button>`);   /* 6.188: přehrání plánu i na celé obrazovce */
   scfUpd(); document.body.style.overflow = "hidden";
   try{ history.pushState({scf:1}, ""); }catch(_){}
   try{ const r = el.requestFullscreen ? el.requestFullscreen() : null; if(r && r.then) r.then(()=>{ try{ screen.orientation.lock("landscape").catch(()=>{}); }catch(_){} }).catch(()=>{}); }catch(_){}
 }
-function scfUpd(){ const b = $("scfull_in"); if(!b || !SCF) return; b.innerHTML = scfSvg(); const v = b.querySelector("svg"); if(v){ v.style.width = "100%"; v.style.height = "100%"; v.style.maxHeight = "100vh"; v.style.borderRadius = "0"; } }
+function scfUpd(){ const b = $("scfull_in"); if(!b || !SCF || (SCP && SCP.card && SCP.card.id === "scfull")) return; b.innerHTML = scfSvg(); const v = b.querySelector("svg"); if(v){ v.style.width = "100%"; v.style.height = "100%"; v.style.maxHeight = "100vh"; v.style.borderRadius = "0"; } }
 function scfClose(fromPop){
-  if(!SCF) return; SCF = null; const el = $("scfull"); if(el){ el.style.display = "none"; el.innerHTML = ""; } document.body.style.overflow = "";
+  if(!SCF) return; if(SCP && SCP.card && SCP.card.id === "scfull"){ clearTimeout(SCP.tm); SCP = null; } SCF = null; const el = $("scfull"); if(el){ el.style.display = "none"; el.innerHTML = ""; } document.body.style.overflow = "";
   try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(_){} try{ screen.orientation.unlock(); }catch(_){}
   if(!fromPop){ try{ if(history.state && history.state.scf){ history.back(); return true; } }catch(_){} }
   return false;
@@ -2963,19 +2964,24 @@ function frameState(d, h, f){
     s.task = {now:{kind: f.act.kind || (f.act.gen ? "gen" : f.act.src === "s" ? "sol" : "rv"), rid: r ? r.id : null, lvl:"warn", short:f.act.txt, det:""}}; }
   return s;
 }
-function scPlayStop(){ if(!SCP) return; clearTimeout(SCP.tm); const c = SCP.card; SCP = null; try{ renderHome(DATA); }catch(_){} if(c && c.isConnected) c.querySelector(".scpo")?.remove(); }
+function scPlayStop(){ if(!SCP) return; clearTimeout(SCP.tm); const c = SCP.card; SCP = null;
+  if(c && c.id === "scfull"){ c.querySelector(".scpo")?.remove(); const pb = c.querySelector("[data-scplay]"); if(pb) pb.textContent = "▶ plán"; scfUpd(); try{ renderHome(DATA); }catch(_){} return; }
+  try{ renderHome(DATA); }catch(_){} if(c && c.isConnected) c.querySelector(".scpo")?.remove(); }
 function scPlay(card){
   if(SCP){ scPlayStop(); return; }
   const F = planFrames(DATA); if(!F){ alert("Plán teď není spočítaný."); return; }
   SCP = {card, i:0, F, tm:null};
   const ov = document.createElement("div"); ov.className = "scpo";
-  ov.style.cssText = "position:absolute;left:14px;right:136px;top:12px;display:flex;gap:8px;align-items:center;pointer-events:none";
+  ov.style.cssText = card.id === "scfull" ? "position:absolute;left:14px;right:170px;top:calc(14px + env(safe-area-inset-top));display:flex;gap:8px;align-items:center;pointer-events:none;z-index:2"
+    : "position:absolute;left:14px;right:136px;top:12px;display:flex;gap:8px;align-items:center;pointer-events:none";
   card.appendChild(ov);
   const pb = card.querySelector("[data-scplay]"); if(pb) pb.textContent = "■ stop";
   const step = () => {
     if(!SCP || !card.isConnected){ SCP = null; return; }
     const f = F[SCP.i], h = homeData(DATA);
-    const svg = card.querySelector("svg.sc"); if(svg) svg.outerHTML = sceneSvg(frameState(DATA, h, f), SCF ? innerWidth > innerHeight : false);
+    const fs = card.id === "scfull", svg = card.querySelector("svg.sc");
+    if(svg){ svg.outerHTML = sceneSvg(frameState(DATA, h, f), fs ? innerWidth > innerHeight : false);
+      if(fs){ const v = card.querySelector("svg.sc"); if(v){ v.style.width = "100%"; v.style.height = "100%"; v.style.maxHeight = "100vh"; v.style.borderRadius = "0"; } } }
     const pct = Math.round(SCP.i / (F.length - 1) * 100);
     ov.innerHTML = `<span style="background:rgba(0,0,0,.62);color:#fff;border-radius:10px;padding:4px 10px;font-weight:800;font-size:15px;white-space:nowrap">▶ ${relDay(f.t)} ${hmT(f.t)}${f.st === "a" ? " · pryč" : f.st === "s" ? " · spíš" : ""}</span><span style="flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:#fff"></span></span>`;
     SCP.i++;
@@ -2986,7 +2992,7 @@ function scPlay(card){
   };
   step();
 }
-document.addEventListener("click", e => { const b = e.target.closest("[data-scplay]"); if(!b) return; e.stopPropagation(); e.preventDefault(); scPlay(b.closest(".scard")); }, true);
+document.addEventListener("click", e => { const b = e.target.closest("[data-scplay]"); if(!b) return; e.stopPropagation(); e.preventDefault(); scPlay(b.closest(".scard, #scfull")); }, true);
 function sceneCard(d, h){
   let s; try{ s = sceneState(d, h); }catch(e){ console.log("scene", e); return ""; }
   return `<div class="card scard" data-det="scene" role="button" style="padding:8px;cursor:pointer;position:relative">${sceneSvg(s)}${d.wtl ? `<button type="button" data-scplay="1" aria-label="Přehrát plán do zítřka" style="position:absolute;top:12px;right:52px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:13px;font-weight:800;padding:0 10px">▶ plán</button>` : ""}<button type="button" data-scfull="scene" aria-label="Na celou obrazovku" style="position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:19px;line-height:1;padding:0">⤢</button><div class="sub" style="margin:6px 4px 0">${sceneLine(s)}</div></div>`;
