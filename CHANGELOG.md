@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.177 – 30. 11. 2026
+- Nabití # (kontrola přesnosti ukázala 27.–28. 11. rozdíl ampérhodin proti klidovému napětí): 27. 11. ráno chyběly v 16 bodech údaje z Flipu a chata přitom jela z River – hlídač za ně počítal běžný odběr chaty ze solární baterie (~36 W, asi 7 Ah, které neodtekly). Teď zdroj chaty z posledního známého bodu platí až 3 h (dřív 30 min).
+
 ## 6.176 – 30. 11. 2026
 - Nabití # solární baterie (Petr: „chci přesná čísla – kde si porovnáním dvou čísel zkontroluju, že je vše ±ok“): # se počítá z ampérhodin (co do baterie přiteklo a odteklo). Klidové napětí je nezávislá kontrola: klid # opraví, jen když se od ampérhodin liší nejvýš o 8 % (nastavení klid_tolerance_pct). Odlehlé měření se nebere – platí, až když ho potvrdí i další klid. Dřív každý klid # přepsal (30. 11. ráno +13 % bez nabíjení → 98 #; 26. 11. +18 % za 4 h bez jediné Ah).
 - Solární baterie → 📊 Data, nahoře nový graf „Kontrola přesnosti“: čára = # podle ampérhodin, tečky = nabití podle klidového napětí (plná = přijato, prázdná = nebráno), ▼ = Float (má být ~100). Pod grafem poslední klidy s rozdílem („✓ sedí“ do ±5 %).

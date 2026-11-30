@@ -4066,7 +4066,9 @@ def hash_soc(data, st, now, cfg):
             # 6.73 (Petr: „v noci jsem jel z River, solár nejel“): bod bez dat z Flipu (Victron spí) dřív počítal „běžnou chatu
             # 30 W ze solární baterie“ – v noci na River to přerušovalo klid (žádný test kapacity) a ubíralo #. Nově se vezme
             # zdroj z posledního bodu, kde byl známý (nejvýš 30 min starý).
-            if cs_ is None and cs_last in ("r", "0") and a["t"] - cs_t <= 1800:
+            # 6.177 (kontrola přesnosti 30. 11.: 27. 11. ráno 16 bodů bez údajů z Flipu, chata přitom jela z River → počítáno
+            # 36 W z baterie, ~7 Ah navíc): zdroj z posledního známého bodu platí až 3 h (dřív 30 min)
+            if cs_ is None and cs_last in ("r", "0") and a["t"] - cs_t <= 3 * 3600:
                 cs_ = cs_last
             elif cs_ is not None:
                 cs_last, cs_t = cs_, a["t"]
