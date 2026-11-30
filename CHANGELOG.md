@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.186 – 30. 11. 2026
+- Obrázek chaty: tlačítko **▶ plán** (Petr: „přehraj plán do zítřka“). Přehraje plán hlídače po 10 minutách až do dalšího okna generátoru: slunce a noc, ze kterého zdroje chata jede, jak ubývá solární baterie (#) a River (%), kdy jsi pryč (dron) a kdy spíš (💤). Ve chvíli, kdy máš něco udělat, se přehrávání na chvíli zastaví a postava u zařízení ukáže co („22:00 přepni na ŽLUT“, „před odjezdem přepni na solár“, „⛽ nabij obě na 100 %“). Nahoře čas a průběh, ■ stop přehrávání ukončí. Hlídač k tomu posílá průběh plánu (data.wtl) – stejný výpočet, podle kterého plán radí.
+
 ## 6.185 – 30. 11. 2026
 - „V chatě“ (Petr: kde je která zásuvka – „jiné nejsou“): zásuvka nabíjení River ze soláru (8) patří k River v chodbě (čára ze soláru do River, když nabíjí), takže dole už nezůstává řádek „nevím kde“. Výklad pod obrázkem říká, kde která zásuvka je. Hlídač navíc v každém běhu ověřuje, jestli je Flip připojený k prostředníkovi (výpis „Prostředník: Flip PŘIPOJEN …“).
 

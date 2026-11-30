@@ -6904,6 +6904,36 @@ def window_plan(data, st, now, topic, cfg):
                      "segs": wp_merge(segs, pl[1], home, nm) if pl else [],
                      "need": {k_: v_ for k_, v_ in (need or {}).items() if k_ != "plan"} or None,
                      "sur": round(sur_, 1)}   # 6.27: zítřejší přebytek Ah – web z něj říká, proč plán solár nebere
+    # 6.186 (Petr: „přehraj plán do zítřka“): průběh plánu po 10 min do dalšího okna generátoru – zdroj, # solární baterie,
+    # % každé River, kde jsem (h doma / s spím / a pryč), výroba panelů W. Stejný výpočet jako hledání plánu (steps).
+    try:
+        if pl and pl[1] and len(pl[1]) == len(segs):
+            L_, s_ = M["ah_now"], dict(soc0)
+            T_, C_, SOL_, ST_, PV_ = [], [], [], [], []
+            RVS_ = {k: [] for k in RV}
+            for i, (a_, b_) in enumerate(segs):
+                c_ = pl[1][i]
+                for j, (pr, la, ia, lw) in enumerate(steps[i]):
+                    t_ = a_ + j * 600
+                    if c_ == "s":
+                        L_ = min(L_ + pr, top) - la
+                    else:
+                        L_ = max(-1e9, min(L_ + pr, top) - ia)
+                        s_[c_] -= lw / max(1.0, RV[c_]["cap"]) * 100
+                    T_.append(int(t_)); C_.append(c_)
+                    SOL_.append(round(max(0.0, min(100.0, M["alarm_soc"] + L_ / M["cap"] * 100)), 1))
+                    ST_.append("s" if any(x <= t_ < y for x, y in SL) else "h" if home(t_) else "a")
+                    PV_.append(round(pr / (max(60, min(600, b_ - t_)) / 3600) * 12.4))
+                    for k_ in RV:
+                        RVS_[k_].append(round(max(0.0, s_[k_]), 1))
+            data["wtl"] = {"t": T_, "src": C_, "sol": SOL_, "st": ST_, "pv": PV_, "rv": RVS_,
+                           "nm": {k_: RV[k_]["name"] for k_ in RV}, "w1": int(w1)}
+            print(f"Průběh plánu: {len(T_)} kroků do {datetime.fromtimestamp(T_[-1], TZ).strftime('%d. %m. %H:%M')}, zdroje {''.join('s' if c == 's' else 'R' for c in C_[::6])}")
+        else:
+            data.pop("wtl", None)
+    except Exception as e_:
+        data.pop("wtl", None)
+        print("Průběh plánu (wtl):", e_)
     # 6.75: rada „přepni teď“ (doma, vzhůru) – od kdy platí; přes hodinu nesplněná → plán s ní dál nepočítá (wp_ign)
     adv_ = pl[1][0] if (pl and found and cur and home(ts) and pl[1] and pl[1][0] != cur) else None
     wa_ = st.get("wp_adv") or {}

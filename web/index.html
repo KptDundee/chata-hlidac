@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.185", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.186", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2748,6 +2748,7 @@ function sceneSvg(s, wide){
           ${D ? "" : `<circle cx="-12" cy="4.6" r="3.2" fill="#ff4b3a" opacity=".35" class="scled"/><circle cx="12" cy="4.6" r="3.2" fill="#3ddc6a" opacity=".35" class="scled"/><circle cx="0" cy="-5" r=".9" fill="#fff" class="scstrobe"/>`}
           ${rotor(-15, -6.4, 1)}${rotor(15, -6.4, 0)}${rotor(-12, 1.6, 0)}${rotor(12, 1.6, 1)}
         </g></g>`; } }
+  if(s.sleep) o += `<text x="${wide ? 70 : 42}" y="${RY - 34}" font-size="18">💤</text>`;   /* 6.186: přehrávání plánu – spíš */
   return `<svg class="sc" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;border-radius:12px" role="img" aria-label="Chata teď">${o}</svg>`;
 }
 /* 6.133 (Petr: „hrůza – chci obrázek, ne výkres; lednice ať vypadá jako lednice; stěny přesně podle náčrtu“):
@@ -2904,9 +2905,63 @@ function sceneLine(s){
   const pv = s.stale ? "regulátor bez dat" : s.pv!=null && s.pv > 3 ? `panely ${nf(s.pv)} W` : s.day ? "panely teď nevyrábí" : "";
   return [src, pv, s.gen ? `generátor běží${s.genW ? ` ${nf(s.genW)} W` : ""}` : ""].filter(Boolean).join(" · ");
 }
+/* 6.186 (Petr: „přehraj plán do zítřka“): ▶ přehraje plán hlídače (data.wtl, po 10 min do dalšího okna generátoru) –
+   slunce, zdroj chaty, # solární baterie, % River, kde jsi; ve chvíli, kdy máš něco udělat, se zastaví a postava ukáže co */
+let SCP = null;
+function planFrames(d){
+  const W_ = d.wtl; if(!W_ || !W_.t || W_.t.length < 2) return null;
+  const nm = k => k === "s" ? "solár" : String((W_.nm||{})[k] || "River").split(/[\s.]+/).filter(w=>!/^river$/i.test(w))[0];
+  const F = W_.t.map((t, i)=>({t, src:W_.src[i], sol:W_.sol[i], st:W_.st[i], pv:W_.pv ? W_.pv[i] : 0, rv:Object.fromEntries(Object.entries(W_.rv||{}).map(([k,a])=>[k, a[i]])), act:null}));
+  const cur = (d.cabin && d.cabin.cs === "s") ? "s" : ((d.river_sup||{}).sn ? String(d.river_sup.sn).slice(-6) : null);
+  if(cur && F[0].src !== cur) F[0].act = {src:F[0].src, txt:`⇄ teď přepni na ${nm(F[0].src)}`};
+  for(let i = 1; i < F.length; i++){ if(F[i].src === F[i-1].src) continue;
+    if(F[i].st === "h") F[i].act = {src:F[i].src, txt:`⇄ ${hmT(F[i].t)} přepni na ${nm(F[i].src)}`};
+    else { let j = i - 1; while(j > 0 && F[j].st !== "h") j--; if(F[j].st === "h" && !F[j].act) F[j].act = {src:F[i].src, txt:`⇄ ${F[j+1].st === "s" ? "před spaním" : "před odjezdem"} přepni na ${nm(F[i].src)}`}; } }
+  const nd = d.wplan && d.wplan.need;
+  if(nd && nd.latest){ let j = F.findIndex(f=>f.t >= nd.latest); if(j < 0) j = F.length - 1; while(j > 0 && F[j].st !== "h") j--;
+    F[j].act = {src:null, gen:true, txt:`⛽ nabij ${escH(String(nd.name||"River").split(/[\s.]+/)[0])} na ${nd.target} %`}; }
+  return F;
+}
+function frameState(d, h, f){
+  const s = sceneState(d, h), S = d.sun;
+  s.now = f.t;
+  if(S && S[0]){ const k = Math.round((f.t - S[0]) / 86400 - 0.3), r = S[0] + k*86400, z = S[1] + k*86400; s.day = f.t >= r && f.t < z; s.sf = s.day ? (f.t - r)/(z - r) : null; s.dusk = Math.abs(f.t - r) < 2400 || Math.abs(f.t - z) < 2400; }
+  s.pct = f.sol; s.rvOn = f.src !== "s"; s.cs = f.src === "s" ? "s" : "r"; s.stale = false;
+  s.R = s.R.map(r=>{ const v = f.rv[r.sn]; return {...r, soc: v!=null ? v : r.soc, sup: r.sn === f.src, inw:0, outw: r.sn === f.src ? (r.outw || 20) : 0, v12:false, v230:false}; });
+  s.pv = f.pv > 3 ? f.pv : null; s.flows = []; if(f.pv > 3) s.flows.push({k:"pv", w:f.pv});
+  if(f.src === "s") s.flows.push({k:"bh", w:null}); else { const i = s.R.findIndex(r=>r.sup); if(i >= 0) s.flows.push({k:"rh", i, w:null}); }
+  s.lit = {pokoj:null, loznice:null, chodba:null, terasa:null}; s.gen = false; s.genW = null; s.chk = null;
+  s.home = f.st !== "a"; s.sleep = f.st === "s";
+  s.task = null;
+  if(f.act && s.home){ const r = f.act.src && f.act.src !== "s" ? s.R.find(x=>x.sn === f.act.src) : null;
+    s.task = {now:{kind: f.act.gen ? "gen" : f.act.src === "s" ? "sol" : "rv", rid: r ? r.id : null, lvl:"warn", short:f.act.txt, det:""}}; }
+  return s;
+}
+function scPlayStop(){ if(!SCP) return; clearTimeout(SCP.tm); const c = SCP.card; SCP = null; try{ renderHome(DATA); }catch(_){} if(c && c.isConnected) c.querySelector(".scpo")?.remove(); }
+function scPlay(card){
+  if(SCP){ scPlayStop(); return; }
+  const F = planFrames(DATA); if(!F){ alert("Plán teď není spočítaný."); return; }
+  SCP = {card, i:0, F, tm:null};
+  const ov = document.createElement("div"); ov.className = "scpo";
+  ov.style.cssText = "position:absolute;left:14px;right:136px;top:12px;display:flex;gap:8px;align-items:center;pointer-events:none";
+  card.appendChild(ov);
+  const pb = card.querySelector("[data-scplay]"); if(pb) pb.textContent = "■ stop";
+  const step = () => {
+    if(!SCP || !card.isConnected){ SCP = null; return; }
+    const f = F[SCP.i], h = homeData(DATA);
+    const svg = card.querySelector("svg.sc"); if(svg) svg.outerHTML = sceneSvg(frameState(DATA, h, f), SCF ? innerWidth > innerHeight : false);
+    const pct = Math.round(SCP.i / (F.length - 1) * 100);
+    ov.innerHTML = `<span style="background:rgba(0,0,0,.62);color:#fff;border-radius:10px;padding:4px 10px;font-weight:800;font-size:15px;white-space:nowrap">▶ ${relDay(f.t)} ${hmT(f.t)}${f.st === "a" ? " · pryč" : f.st === "s" ? " · spíš" : ""}</span><span style="flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:#fff"></span></span>`;
+    SCP.i++;
+    if(SCP.i >= F.length){ SCP.tm = setTimeout(scPlayStop, 2500); return; }
+    SCP.tm = setTimeout(step, f.act && f.st !== "a" ? 2600 : 140);
+  };
+  step();
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-scplay]"); if(!b) return; e.stopPropagation(); e.preventDefault(); scPlay(b.closest(".scard")); }, true);
 function sceneCard(d, h){
   let s; try{ s = sceneState(d, h); }catch(e){ console.log("scene", e); return ""; }
-  return `<div class="card scard" data-det="scene" role="button" style="padding:8px;cursor:pointer;position:relative">${sceneSvg(s)}<button type="button" data-scfull="scene" aria-label="Na celou obrazovku" style="position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:19px;line-height:1;padding:0">⤢</button><div class="sub" style="margin:6px 4px 0">${sceneLine(s)}</div></div>`;
+  return `<div class="card scard" data-det="scene" role="button" style="padding:8px;cursor:pointer;position:relative">${sceneSvg(s)}${d.wtl ? `<button type="button" data-scplay="1" aria-label="Přehrát plán do zítřka" style="position:absolute;top:12px;right:52px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:13px;font-weight:800;padding:0 10px">▶ plán</button>` : ""}<button type="button" data-scfull="scene" aria-label="Na celou obrazovku" style="position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:19px;line-height:1;padding:0">⤢</button><div class="sub" style="margin:6px 4px 0">${sceneLine(s)}</div></div>`;
 }
 function detScene(body){
   const d = DATA, h = homeData(d), s = sceneState(d, h);
@@ -5125,7 +5180,7 @@ function renderHome(d){
   const h = homeData(d);
   const C_ = (f, ...x) => tileColor(f(d, h, ...x), d, h);         // 6.25: barva podle pravidla 6.24
   // chata jede z River → River první (jde o chatu), po přepojení na solár zase solární baterie první
-  $("h_scene").innerHTML = sceneCard(d, h);   // 6.106: živá chata (6.140: první – ať se překreslí, i kdyby dlaždice níž spadly)
+  if(!SCP) $("h_scene").innerHTML = sceneCard(d, h);   // 6.186: během přehrávání plánu obrázek nepřepisovat   // 6.106: živá chata (6.140: první – ať se překreslí, i kdyby dlaždice níž spadly)
   $("h_inside").innerHTML = insideCard(d, h);  // 6.132: co se děje v chatě
   if(SCF) scfUpd();
   const SRC = h.rvOn ? [C_(tileRivers), C_(tileSolar)] : [C_(tileSolar), C_(tileRivers)];
