@@ -3,6 +3,13 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.175 – 30. 11. 2026
+- Benzín v nádrži (Petr: „generátor píše stavy divně, nevěřím mu – řídit se naučenou spotřebou a po každém dolití kalibrovat“): stav nádrže už nebere čísla z generátoru. Počítá se od posledního tankování do plna (plná nádrž) − spálený benzín (energie z generátoru na benzín × spotřeba naučená z tankování do plna); částečné dolití s litry se přičte, bez litrů je stav neznámý až do příštího tankování do plna. Při tankování do plna se změřenými litry hlídač porovná odhad se skutečností (Generátor → Data → Čísla) a spotřeba se zpřesní. Dokud žádné tankování do plna není, záloha z generátoru (šedé číslo).
+- Zápis tankování: litry se už nepředvyplňují (dřív tam zůstávaly 4 l z minula) – jen změřené, jinak prázdné.
+- Obrázek: kanystr vždy „~“ (odhad), jasné číslo od tankování do plna, šedé = záloha / neznámé.
+- Zdroj chaty na obrázku (Petr: „5 min po přepnutí na solár pořád River“): zpráva Brány jen se světly (po povelu z webu) přepsala živé hodnoty měniče a zásuvek a web se vrátil k až 10–20 min starému výpočtu hlídače. Teď si web živé hodnoty pamatuje zvlášť. Jestli to byla jediná příčina, není jisté.
+- Pruh „K řešení“: klepnutí na upozornění otevře příslušnou kartu (dřív nedělalo nic) – rovnou na správné záložce: nabij River → Generátor ▶️ Start, přepni na River / River dochází → River ⏱ Teď (vybraná ta River), solární baterie → ⏱ Teď a čísla, Flip, Wi‑Fi, lednice…
+
 ## 6.174 – 30. 11. 2026
 - Benzín v nádrži generátoru (Petr: „kanystr ukazuje hodnotu, která je určitě špatně – dat nemáme, ale podle výkonu generátoru a předchozího stavu můžeme dopočítat přesnější údaj; až bude generátor online, opravit“): když generátor nádrž nehlásí, hlídač ji odhadne = poslední stav z EcoFlow − co od té doby spálil (energie z generátoru na benzín × naučená spotřeba l/kWh); dolití zapsané v Lahev a palivo se přičte. Jakmile generátor nádrž zase hlásí, platí jeho číslo.
 - Obrázek: kanystr s odhadem má šedé číslo s „~“ (stejně jako vypnutá River). Podrobnosti v Generátor → Data → Čísla („Benzín v nádrži“, odkud odhad je). Odhad používá i Zásoba paliva.

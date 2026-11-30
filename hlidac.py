@@ -4520,6 +4520,9 @@ def lpg_bottle(data, st, now, topic, cfg):
 
 
 def _gen_tank_pct(data):
+    ge_ = data.get("gen_tank_est") or {}            # 6.175: generátoru se nevěří – platí odhad z tankování a spotřeby
+    if ge_.get("pct") is not None:
+        return float(ge_["pct"])
     for g in data.get("ef_gens") or []:
         f_ = (g.get("gd") or {}).get("fuel")
         if f_ is not None:
@@ -4535,49 +4538,67 @@ def _gen_tank_pct(data):
 
 
 def gen_tank_est(data, st, now, cfg):
-    """6.174 (Petr: „dat nemáme, ale podle výkonu generátoru a předchozího stavu můžeme dopočítat přesnější údaj; až bude
-    generátor online, opravit“): když generátor nehlásí nádrž, odhad = poslední stav z EcoFlow − co od té doby spálil
-    (energie z generátoru na benzín × naučená spotřeba l/kWh); dolití zapsané v Lahev a palivo (do plna / litry) se přičte.
-    Jakmile generátor nádrž zase hlásí, platí jeho číslo. data["gen_tank_est"] = {pct, base, bt, used_l, kwh} / None."""
+    """6.175 (Petr: „generátor píše stavy nádrže divně, nevěřím mu – řídit se naučenou spotřebou a po každém dolití
+    kalibrovat“): benzín v nádrži = od posledního tankování do plna (plná nádrž = gen_nadrz_l) − spálený benzín
+    (energie z generátoru na benzín × naučená spotřeba l/kWh z tankování do plna); částečné dolití s litry se přičte,
+    bez litrů je stav do příštího tankování do plna neznámý. Při tankování do plna se změřenými litry se porovná odhad
+    se skutečností (data["gen_tank_cal"]). Bez jediného tankování do plna záloha: poslední stav z generátoru − spálené.
+    data["gen_tank_est"] = {pct, src, bt, base, used_l, kwh}."""
     data.pop("gen_tank_est", None)
-    if any((g.get("gd") or {}).get("fuel") is not None for g in data.get("ef_gens") or []):
-        return                                              # živá hodnota z generátoru
-    gt = data.get("gen_tank") or {}
     lpk = ((data.get("fuel") or {}).get("benzin") or {}).get("lpk")
-    if gt.get("pct") is None or not gt.get("t") or not lpk:
+    if not lpk:
         return
     V = float(cfg.get("gen_nadrz_l") or 4.0)
     fl = st.get("fuel_log") or []
     e_now = float((st.get("fuel_e") or {}).get("benzin", 0.0))
-    def e_at(t):                                            # počítadlo benzínu v čase t (poslední bod průběhu před t)
+    def e_at(t):                                            # počítadlo energie na benzín v čase t (poslední bod průběhu před t)
         v = None
         for x in fl:
             if x[0] <= t:
                 v = x[2]
             else:
                 break
+        if v is None and fl:                                # před začátkem průběhu (60 dní) – první známý stav
+            v = fl[0][2]
         return float(v) if v is not None else None
-    e0 = gt.get("e")
-    if e0 is None:
-        e0 = e_at(gt["t"])
+    hist = sorted([e for e in ((data.get("fuel") or {}).get("benzin") or {}).get("hist") or [] if e.get("t")], key=lambda e: e["t"])
+    lvl, e_last, base, used, kwh, cal = None, None, None, 0.0, 0.0, []
+    for e in hist:
+        ee = e_at(e["t"])
+        if lvl is not None and e_last is not None and ee is not None and ee > e_last:
+            d_ = (ee - e_last) / 1000
+            lvl -= d_ * lpk; used += d_ * lpk; kwh += d_
+        if e.get("full"):
+            if lvl is not None and e.get("l"):              # kalibrace: odhad těsně před tankováním × skutečnost (plná − dolito)
+                cal.append({"t": e["t"], "pred": round(max(0.0, lvl), 2), "real": round(max(0.0, V - float(e["l"])), 2), "l": float(e["l"]), "kwh": round(kwh, 2)})
+            lvl, base, used, kwh = V, e, 0.0, 0.0
+        elif lvl is not None:
+            lvl = min(V, max(0.0, lvl) + float(e["l"])) if e.get("l") else None
+            if lvl is None:
+                base = e
+        e_last = ee if ee is not None else e_last
+    data["gen_tank_cal"] = cal[-10:]
+    if base is not None:
+        if lvl is not None and e_last is not None and e_now > e_last:
+            d_ = (e_now - e_last) / 1000
+            lvl -= d_ * lpk; used += d_ * lpk; kwh += d_
+        pct = None if lvl is None else max(0.0, min(100.0, lvl / V * 100))
+        data["gen_tank_est"] = {"pct": None if pct is None else round(pct), "src": "plna" if base.get("full") else "nevim",
+                                "bt": base["t"], "base": 100 if base.get("full") else None, "used_l": round(used, 2), "kwh": round(kwh, 2)}
+        print(f"Nádrž generátoru: odhad {'?' if pct is None else f'{pct:.0f} %'} (od tankování {'do plna' if base.get('full') else 'bez litrů'} "
+              f"{datetime.fromtimestamp(base['t'], TZ).strftime('%d. %m. %H:%M')}: {kwh:.2f} kWh na benzín × {lpk} l/kWh = {used:.2f} l)"
+              + (f"; kalibrace: " + ", ".join(f"{datetime.fromtimestamp(c['t'], TZ).strftime('%d. %m.')} odhad {c['pred']} l / skutečně {c['real']} l" for c in cal[-3:]) if cal else ""))
+        return
+    gt = data.get("gen_tank") or {}                         # záloha: zatím žádné tankování do plna
+    if gt.get("pct") is None or not gt.get("t"):
+        return
+    e0 = gt.get("e") if gt.get("e") is not None else e_at(gt["t"])
     if e0 is None:
         return
-    pct, e_last, used, kwh = float(gt["pct"]), float(e0), 0.0, 0.0
-    hist = sorted([e for e in ((data.get("fuel") or {}).get("benzin") or {}).get("hist") or []
-                   if e.get("t") and e["t"] > gt["t"] and (e.get("full") or e.get("l"))], key=lambda e: e["t"])
-    for e in hist:                                          # dolití po posledním stavu z EcoFlow
-        ee = e_at(e["t"])
-        ee = e_last if ee is None else max(e_last, ee)
-        d_l = (ee - e_last) / 1000 * lpk
-        pct -= d_l / V * 100; used += d_l; kwh += (ee - e_last) / 1000; e_last = ee
-        pct = 100.0 if e.get("full") else min(100.0, max(0.0, pct) + float(e["l"]) / V * 100)
-    d_l = max(0.0, e_now - e_last) / 1000 * lpk
-    pct -= d_l / V * 100; used += d_l; kwh += max(0.0, e_now - e_last) / 1000
-    pct = max(0.0, min(100.0, pct))
-    data["gen_tank_est"] = {"pct": round(pct), "base": gt["pct"], "bt": gt["t"], "used_l": round(used, 2), "kwh": round(kwh, 2)}
-    print(f"Nádrž generátoru: odhad {pct:.0f} % (generátor nehlásí; poslední z EcoFlow {gt['pct']} % "
-          f"{datetime.fromtimestamp(gt['t'], TZ).strftime('%d. %m. %H:%M')}, od té doby {kwh:.2f} kWh na benzín × {lpk} l/kWh = "
-          f"{used:.2f} l{', dolito ' + str(len(hist)) + '×' if hist else ''})")
+    d_ = max(0.0, e_now - float(e0)) / 1000
+    pct = max(0.0, min(100.0, float(gt["pct"]) - d_ * lpk / V * 100))
+    data["gen_tank_est"] = {"pct": round(pct), "src": "gen", "bt": gt["t"], "base": gt["pct"], "used_l": round(d_ * lpk, 2), "kwh": round(d_, 2)}
+    print(f"Nádrž generátoru: odhad {pct:.0f} % (zatím bez tankování do plna – z generátoru {gt['pct']} % − {d_ * lpk:.2f} l)")
 
 
 def fuel_reserve(data, st, now, cfg):
