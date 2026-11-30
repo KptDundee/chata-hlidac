@@ -3,6 +3,9 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.191 – 1. 12. 2026
+- Plán (Petr 0:48: „podle plánu má chata od 0:00 jet ze soláru? solár je na polovině, solár měl být až ráno“): ve 22:00 radil plán přepnout na ŽLUT; rada se hodinu neplnila, a podle pravidla 6.75 s ní plán přestal počítat – jenže i pro poslední chvíli před spaním. ČERV (27 %) by v noci došla a pravidlo „aspoň hodinu na jednom zdroji“ nedovolilo přepnout až o půlnoci, takže zbyl jen solár na celou noc. Teď nesplněná rada neplatí poslední hodinu před spaním / odjezdem – plán pak zase smí poradit kteroukoli River (tady ŽLUT na noc, ráno solár).
+
 ## 6.190 – 30. 11. 2026
 - Kouř z komína zjednodušen (Petr: „kouř nesignalizuje oheň v kamnech, ale že se teplota drží nebo stoupá – nebo klesá výrazně pomaleji, než by měla; chata se jakoby otepluje“; „léto nemáme ošetřené“): kouř, když je pokoj aspoň o 4 °C tepleji než venku, venku je pod 15 °C a teplota za poslední hodinu neklesla, nebo klesla méně než o čtvrtinu toho, co by bez topení podle modelu chladnutí. Podmínka „jsi doma“ z 6.189 zrušena – kouř je teď ukazatel tepla, ne přítomnosti. V létě (venku od 15 °C) kouř nikdy.
 

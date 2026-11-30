@@ -6755,6 +6755,8 @@ def window_plan(data, st, now, topic, cfg):
     if excl_:
         print(f"Plán: rada přepnout na {'solár' if excl_ == 's' else pn_((RV.get(excl_) or {}).get('name', excl_))} se nesplnila – počítá se bez ní")
 
+    nxb_ = min((a for a, b in AWS if a > ts), default=float("inf"))     # 6.191: příští spaní / odjezd
+
     def search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True):
         cands, cmin = [], [float("inf")]
 
@@ -6800,7 +6802,10 @@ def window_plan(data, st, now, topic, cfg):
             on_s = (plan[-1] == "s") if plan else (cur == "s")
             if fc_end and not away_seg[i] and segs[i][0] < fc_end:
                 choices = [c_ for c_ in choices if c_ != "s"] or choices            # 6.77: den dobíjení do plna
-            if excl_ and not fixed[i]:
+            # 6.191 (Petr 0:48: „solár je na polovině a mám přepínat na solár?“ – rada „přepni na ŽLUT“ se hodinu neplnila,
+            # plán ji pak nesměl použít ani před spaním a zbyl jen solár): nesplněná rada neplatí poslední hodinu před
+            # spaním / odjezdem – tehdy plán zase smí radit kteroukoli River
+            if excl_ and not fixed[i] and segs[i][0] < nxb_ - 3600:
                 choices = [c_ for c_ in choices if c_ != excl_] or choices            # 6.75: nesplněná rada
             # 6.76 (Petr: „důležitější je úspora peněz při zachování zdraví baterie“): při odjezdu (úsek, kdy jsem pryč) 90 #
             # neplatí – na solár, kdykoli to vyjde levněji a baterie nespadne pod solar_pryc_pct
