@@ -6383,7 +6383,10 @@ def eve_plan(data, st, now, topic, cfg):
     # jen od západu slunce (dřív je člověk typicky ještě pryč) do rána, jen když chata jede ze soláru
     evening = set_t and now >= set_t or (rise_t and now < rise_t)
     # 5.223 (Petr): když podle plánu nastal čas přejít na River (šetření, solár by vydržel) – zpráva (ne alarm), jednou za den a River
-    if W and cs_ == "s" and W["cur"] != "s" and safe0 and not is_away(cfg, PLAN, now) and not in_quiet():
+    # 6.195 (večerní kontrola 30. 11.: 11:55 „🚗 Odjezd: přepni …“ a 12:05 navíc 🔌 „když nepřepneš, nic se nestane“):
+    # 70 min před odjezdem patří rada ke zprávě o odjezdu – 🔌 se neposílá
+    dep_soon = any(not f and 0 < a.timestamp() - now.timestamp() <= 70 * 60 for a, b, f in away_list(cfg, PLAN, now, days=1))
+    if W and cs_ == "s" and W["cur"] != "s" and safe0 and not is_away(cfg, PLAN, now) and not in_quiet() and not dep_soon:
         k_ = now.strftime("%Y-%m-%d") + ":" + str(W["cur"])
         if st.get("wp_sw") != k_:
             ntfy(topic, f"🔌 Přepni chatu na River {rv_short(W['cur_name'])}",
@@ -6546,7 +6549,9 @@ def dep_confirm(data, st, now, topic, cfg):
                 f"Podle plánu vydrží do návratu ({ret}). Nic dalšího není potřeba." if now_src else
                 f"Pak podle plánu vydrží do návratu ({ret}).")
     else:
-        title = f"🚗 Odjezd {hm(a)}: před odjezdem " + (todo[0] if todo else "zkontroluj plán")
+        # 6.195 (večerní kontrola 30. 11.: „před odjezdem před odjezdem“): rada sama začíná „před odjezdem (do …)“
+        t0_ = re.sub(r"^před odjezdem(\s*\(do [0-9:]+\))?\s*", "", todo[0]) if todo else ""
+        title = f"🚗 Odjezd {hm(a)}: před odjezdem " + (t0_ or "zkontroluj plán")
         body = ("Ještě: " + "; ".join(todo[1:]) + ". " if len(todo) > 1 else "") + \
                ("Podle plánu to bez toho do návratu (" + ret + ") nevyjde." if not W.get("ok") else f"Návrat {ret}.")
     ntfy(topic, title, body, 3, "car")
@@ -8587,7 +8592,24 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         # s ní jako s pevným odběrem.
         # 6.57 (Petr: „příště hned důrazné varování, opakovat klidně po minutě – musím to hned napravit“): během nabíjení
         # River nebo generátor bez spojení s EcoFlow → naléhavé upozornění každou minutu, dokud se nepřipojí.
-        off_rv = [r for r in rivers if not r.get("online") and (soc_(r) is None or soc_(r) < 99)]
+        # 6.195 (večerní kontrola 30. 11.: 9× „🚨 malá – bez spojení“, i když malá byla plná a nic nebrala – pak se uspala):
+        # do poplachu jen River, která se má nabíjet – ne ta, co byla při posledním spojení (během nabíjení) plná nebo
+        # aspoň 2 min nic nebrala. River, kterou hlídač během nabíjení ještě online neviděl, se počítá (má se probudit).
+        lo_ = gs.setdefault("last_on", {})
+        for r in rivers:
+            if r.get("online"):
+                e_ = lo_.get(r["sn"]) or {}
+                sc_ = soc_(r) if soc_(r) is not None else r.get("soc")
+                lo_[r["sn"]] = {"soc": sc_, "t": tnow, "in_t": tnow if acw(r) > 20 else e_.get("in_t")}
+
+        def should_chg(r):
+            e_ = lo_.get(r["sn"])
+            if not e_ or e_["t"] < (gs.get("t_on") or tnow):
+                return True
+            if e_.get("soc") is not None and e_["soc"] >= 99:
+                return False
+            return e_["t"] - max(e_.get("in_t") or 0, gs.get("t_on") or 0) < 120
+        off_rv = [r for r in rivers if not r.get("online") and (soc_(r) is None or soc_(r) < 99) and should_chg(r)]
         # 6.58: generátor má víc záznamů (jeden přes vývojářské rozhraní hlásí „nepovoleno“ → offline) – bez spojení jen,
         # když není online žádný záznam generátoru a jeho výkon neznáme
         off_g = [] if any(x.get("online") for x in gens) or gw is not None else [x for x in gens if x.get("online") is False][:1]

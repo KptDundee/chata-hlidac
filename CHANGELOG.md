@@ -4,6 +4,11 @@
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
 
+
+## 6.195 – 2. 12. 2026
+- Večerní kontrola 30. 11., bod 2: „🚨 … bez spojení“ při nabíjení z generátoru jen u River, která se má nabíjet. River, která byla při posledním spojení plná nebo aspoň 2 min nic nebrala (a pak se uspala), poplach nespustí.
+- Bod 4: zpráva o odjezdu už neříká „před odjezdem před odjezdem“. 70 min před odjezdem se neposílá 🔌 „Přepni na River – když nepřepneš, nic se nestane“ (rada patří ke zprávě o odjezdu).
+- Bod 3 (poplach při startu z webu 29. 11.) byl už opravený v 6.168 – v logu z 20:05 hlídač nabíjení ještě neviděl (0 W), dnes by poplach nešel.
 ## 6.194 – 2. 12. 2026
 - ▶ plán ukazuje příštích 24 hodin: do dalšího okna generátoru plán, dál odhad stejnými pravidly (v liště „· odhad“). Co plán radí (přepnout, nabít), bere jako udělané – nabíjení je vidět jako běžící generátor a rostoucí % River. Když to neuděláš, příští výpočet vychází ze skutečnosti.
 - Rada „před spaním přepni na …“ platí i po čase spaní, dokud nepřepneš nebo nevstaneš (dlaždice „Co teď udělat“ a postavička na obrázku, bez upozornění). Plán v tu dobu počítá s tím, že přepnout ještě jde.
