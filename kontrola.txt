@@ -61,3 +61,13 @@ Našel jsem 7 věcí – pro tebe: 1.
 5. ℹ Jen info: **Výdrž River po 6.180 sedí** – ČERV 100 % (12:37) → 56 % (19:23), ~6,5 %/h, hlídač počítá s dojitím ~3:23. Plán: ve 22:00 na ŽLUT (vydrží do ~10:20), v 6:00 na solár. Domněnka: po návratu ti to připomene.
 6. ℹ Jen info: **Potvrzení světel** od Flipu chodí (12× ✓, bod 3 z 26. 11. vyřešen). Skok # z 93 na 65 v 11:55 je přechod na 6.179 a sedí s ranní kontrolou. Generátor byl 29. 11. 20:09–20:25 offline v EcoFlow, nabíjení přitom běželo.
 7. ℹ Jen info: 182 běhů úspěšně, bez tracebacku, 15 zrušených = fronta. **Počasí** selhalo ~23×, Solar Guardian 4× HTTP 500, vše obejito.
+
+=== 2026-12-02 19:40 ===
+Našel jsem 7 věcí – pro tebe: 1.
+1. 🔴 Udělej ty: **Do pozítří to nevychází** – hlídač od 12:45 hlásí, že to ani s nabitím nevydrží do pozítří 9:00. Podle mě (domněnka) chybí hlavně solár zítra 6–22, kdy jsi pryč: ve 21:00 bude ~48 #, za 16 h ubyde ~40 #, tedy pod 25 #. Po návratu přepni na River (jak radí hlídač), před odjezdem v 6:00 vypni, co nemusí běžet (nabíječky, TV…), a v ▶ plán se podívej, kdy co dojde.
+2. 🔧 Oprava v hlídači: **Falešné poplachy při startu z webu** – 1. 12. ve 20:24 i dnes v 11:50 přišlo „🔌 Zapínám zásuvku 7“ hned po povelu, motor ještě neběžel. Dnes v 11:54 navíc „🚨 Nabíjení neběží – už 4 min“ a hned nato „✓ běží“. Návrh: počítat od běžícího motoru. Vliv: skutečná chyba se ohlásí o 1–2 min později.
+3. 🔧 Oprava v hlídači: **Falešný 🚨 „jen ~200 W“** – 1. 12. ve 21:00 přišel 2×, když už byl generátor vypnutý (ŽLUT 79 %). Hlídač bral starý výkon 1663 W od offline generátoru. Návrh: údaj offline generátoru nebrat a brát to jako konec nabíjení.
+4. 🔧 Oprava v hlídači: **Opakované zprávy** – „⚠️ Do pozítří… nevydrží“ přišlo dnes 6× za 70 min stejně. Ve 12:44 přišlo „Za ~5 min hotovo“ ve stejném běhu jako „Nabíjení skončilo“. Návrh: opakovat jen při změně, po konci nabíjení předběžnou zprávu neposílat.
+5. 🔧 Oprava v hlídači: **Rada na noc se měnila** – 1. 12. ve 21:00 „přepni na ČERV“, ve 22:00 „na solár“, 23:31–23:54 3× 🔁 „na noc na solár“. River přitom noc vydržely, ráno šel generátor a dnes se vyrobilo jen 0,13 kWh – proti pravidlu „v noci doma River“. Vliv: noční rady.
+6. ℹ Jen info: **Equalize** i dnes 8:18–15:43 (kvůli slabému slunci jen do 13,64 V) – bod 2 z 29. 11. trvá. Výdrž River (~6,7 %/h) teď sedí.
+7. ℹ Jen info: 159 běhů úspěšně, bez tracebacku, 11 zrušených = fronta. **Počasí** selhalo ~28× (SSL), „Živý balíček“ 2× nešel nahrát – obejito.
