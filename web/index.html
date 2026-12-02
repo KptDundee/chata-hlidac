@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.195", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.196", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2811,13 +2811,19 @@ function insideData(d, h){
     .sort((a,b)=>(b.w||0)-(a.w||0)).slice(0, 6);
   const g = (inv || d.inverter || {}), ph = g.ph || {}, rt = g.rt || {};
   const small = s.R.find(x=>x.small);
-  return {s, cs:h.cs, cw, fr:pl(fid), rtp:pl(rtid), flp:pl(flid), fb:ph.b, fc:ph.c, rb:rt.b, rc:rt.c, temps, other, small, big: s.R.filter(x=>!x.small)};
+  /* 6.196 (Petr: „chybí odběr, který neměříme – nabíječky, TV, PC…“): co chata bere celkem minus to, co měří zásuvky
+     (lednice, Wi‑Fi, Flip, ostatní; na soláru i nabíjení River ze soláru) a světla */
+  const mw_ = [pl(fid), pl(rtid), pl(flid), ...(h.cs === "s" ? [pl(aid)] : [])].reduce((a, p)=>a + (p && p.on !== 0 && p.w > 0 ? p.w : 0), 0)
+    + other.reduce((a, p)=>a + (p.on !== 0 && p.w > 0 ? p.w : 0), 0) + tp.filter(p=>p.lt && p.on && p.w > 0).reduce((a, p)=>a + p.w, 0);
+  const um = cw != null ? Math.max(0, cw - mw_) : null;
+  return {s, cs:h.cs, cw, um, fr:pl(fid), rtp:pl(rtid), flp:pl(flid), fb:ph.b, fc:ph.c, rb:rt.b, rc:rt.c, temps, other, small, big: s.R.filter(x=>!x.small)};
 }
 /* 6.182 (Petr: „nábytek a pokaždé jiná podlaha – nepřehledné; spíš schéma, co kam jde – světlo jako světlo, lednice jako
    lednice, důležité jsou toky a ovládání“): vlevo zdroje, uprostřed přívod chaty, vpravo schematické místnosti; pohyblivé
    čáry = toky (barva podle zdroje, tloušťka podle W), klepnutí na žárovku přepne světlo, na zdroj / lednici otevře detail. */
 function insideSvg(I){
-  const u = "in" + (++SC_UID) + "_", url = n => `url(#${u}${n})`, s = I.s, day = s.day, on = x => !!(x && x.on);
+  /* 6.196 (Petr: „bílá řve oči – dej tam něco tmavšího“): schéma vždy v tmavých barvách, přes den o něco světlejší pozadí */
+  const u = "in" + (++SC_UID) + "_", url = n => `url(#${u}${n})`, s = I.s, day = false, on = x => !!(x && x.on);
   const W = 360, ink = day ? "#2a2320" : "#eef1f6", sub = day ? "#6b625a" : "#9aa3b2";
   const roomF = day ? "#f7f4ee" : "#1c2433", roomS = day ? "#b9ab98" : "#4a5568", litF = day ? "#fff3c4" : "#5a4a1c";
   const PL = []; { let x = 12, row = 0;
@@ -2827,7 +2833,7 @@ function insideSvg(I){
   const H = 300 + (PL.length ? 26 : 0) + (PL.some(q=>q.row) ? 22 : 0);
   let o = `<defs><radialGradient id="${u}g"><stop offset="0" stop-color="#ffe08a" stop-opacity=".95"/><stop offset=".6" stop-color="#ffcf5a" stop-opacity=".35"/><stop offset="1" stop-color="#ffcf5a" stop-opacity="0"/></radialGradient>
     <filter id="${u}sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1" stdDeviation=".9" flood-opacity=".3"/></filter></defs>
-    <rect width="${W}" height="${H}" rx="12" fill="${day ? "#e9eef2" : "#0e1522"}"/>`;
+    <rect width="${W}" height="${H}" rx="12" fill="${s.day ? "#243041" : "#0e1522"}"/>`;
   const txt = (x, y, t, sz=12, c=ink, a="start", wgt=800) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${sz}" font-weight="${wgt}" fill="${c}">${t}</text>`;
   const pill = (x, y, t, bg, fg, a="middle") => { const w = 10 + String(t).replace(/<[^>]+>/g,"").length*6.6, x0 = a==="middle" ? x - w/2 : a==="end" ? x - w : x;
     return `<rect x="${x0.toFixed(1)}" y="${y-11.5}" width="${w.toFixed(1)}" height="16" rx="8" fill="${bg}" filter="${url("sh")}"/>${txt((x0+w/2).toFixed(1), y+1, t, 11.5, fg, "middle")}`; };
@@ -2888,7 +2894,9 @@ function insideSvg(I){
   const L_ = {pok:[182, 140], cho:[BX, 140], ter:[196, 40], loz:[288, 40]};
   /* 6.183 (Petr: „nevede trasa k lednici, světlům…“): rozvod je nakreslený vždy (tenká šedá čára = kabel), pohyblivá
      barevná čára jen tam, kudy teď teče proud */
-  const WR = {main:`M${NX+9} ${NY} H${BX}`, rt:`M${BX} ${NY} V${RY+8} H${RX+30}`, fr:`M${BX} ${NY} V${KB-28} H${FX-14}`,
+  const HX = 180, HY = 177;                                    // 🏠 neměřený odběr (nad Wi‑Fi v pokoji)
+  const umOn = I.um != null && I.um >= 5;
+  const WR = {main:`M${NX+9} ${NY} H${BX}`, um:`M${BX} ${NY} V${HY} H${HX+12}`, rt:`M${BX} ${NY} V${RY+8} H${RX+30}`, fr:`M${BX} ${NY} V${KB-28} H${FX-14}`,
     pok:`M${BX} ${NY} V${L_.pok[1]+9} H${L_.pok[0]+6}`, cho:`M${BX} ${NY} V${L_.cho[1]-6}`,
     ter:`M${BX} ${NY} V${L_.ter[1]+9} H${L_.ter[0]+6}`, loz:`M${BX} ${NY} V${RT-4} H${CX1+3} V${L_.loz[1]+9} H${L_.loz[0]-6}`};
   const cab = p => `<path d="${p}" fill="none" stroke="${day ? "#9aa5b1" : "#55627a"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -2896,6 +2904,7 @@ function insideSvg(I){
   if(act){
     o += fl(WR.main, col, cw) + fl(WR.rt, col, (I.rtp && I.rtp.w) || 8);
     if(fOn) o += fl(WR.fr, col, fw);
+    if(umOn) o += fl(WR.um, col, I.um);
     for(const k of ["pok", "cho", "ter", "loz"]) if(lit[k]) o += fl(WR[k], col, 6);
   }
   o += bulb(...L_.pok, lit.pok, "pokoj") + bulb(...L_.cho, lit.cho, "chodba") + bulb(...L_.ter, lit.ter, "terasa") + bulb(...L_.loz, lit.loz, "loznice");
@@ -2905,6 +2914,10 @@ function insideSvg(I){
     ${fOn ? txt(FX-2, FY+9, "❄", 12, "#2f8fe0", "middle") : ""}</g>`
     + pill(FX-16, FY+3, fw!=null ? `${nf(fw)} W` : "–", fOn ? "#e3f1ff" : (day ? "#fff" : "#1c2433"), fOn ? "#1565c0" : sub, "end")
     + (I.temps.lednice!=null ? pill(FX-16, FY-15, `${nf(I.temps.lednice,1)}°`, "#e3f1ff", "#1565c0", "end") : "");
+  /* 🏠 neměřené spotřebiče (nabíječky, TV, PC…) */
+  o += `<g><path d="M${HX-11} ${HY+1} L${HX} ${HY-10} L${HX+11} ${HY+1} M${HX-8} ${HY-1} V${HY+10} H${HX+8} V${HY-1}" fill="${umOn ? "#ffe9a8" : "none"}" stroke="${umOn ? "#ffcf5a" : sub}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    ${txt(HX, HY+8, "?", 9.5, umOn ? "#5a4300" : sub, "middle", 900)}</g>`
+    + txt(HX, HY+25, I.um != null ? `~${nf(I.um)} W` : "?", 10.5, umOn ? "#ffd84a" : sub, "middle", 800);
   /* router + Flip */
   o += `<rect x="${RX}" y="${RY}" width="22" height="13" rx="3" fill="#222"/><rect x="${RX+3}" y="${RY+3}" width="8" height="5" rx="1" fill="#62c6ff"/>
     <path d="M${RX+5} ${RY-3} q6 -6 12 0" fill="none" stroke="#2196f3" stroke-width="1.6" stroke-linecap="round"/>
@@ -2934,6 +2947,7 @@ function detInside(body){
     <div class="card"><b>Co je na obrázku</b><div class="sub" style="margin-top:6px;line-height:1.55">
       Schéma: vlevo zdroje (solární baterie, River, generátor), uprostřed ⚡ přívod chaty, vpravo místnosti.<br>
       Pohyblivá čára = kudy teče proud: od zdroje, ze kterého chata teď jede, přes chodbu ke spotřebičům, které berou (lednice, Wi‑Fi a Flip, rozsvícená světla). Barva podle zdroje, čím víc W, tím silnější. Fialová čára vlevo = generátor nabíjí River (+W u River).<br>
+      🏠 v pokoji nad Wi‑Fi = odběr, který žádná zásuvka neměří (nabíječky, TV, počítač…): kolik chata bere celkem, minus lednice, Wi‑Fi, Flip, světla a ostatní měřené zásuvky (na soláru i nabíjení River ze soláru). Je to odhad – patří do něj i ztráty v kabelech.<br>
       Rámeček kolem zdroje = z něj chata teď jede. Šedé číslo = River je vypnutá.<br>
       💡 Klepnutím na žárovku světlo zapneš / vypneš; klepnutím na zdroj, lednici nebo teplotu otevřeš jejich detail.<br>
       Zásuvky: (1) 220 V je na terase u solární baterie (⚡ přívod), lednice v kuchyni, Wi‑Fi a Flip v pokoji, výstupy River a nabíjení ze soláru (8) a z generátoru (7) v chodbě u River (čáry vlevo).</div></div>`;

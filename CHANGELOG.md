@@ -5,6 +5,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.196 – 2. 12. 2026
+- Obrázek „V chatě“: 🏠 v pokoji nad Wi‑Fi ukazuje odběr, který žádná zásuvka neměří (nabíječky, TV, počítač…) = kolik chata bere celkem minus lednice, Wi‑Fi, Flip, světla a ostatní měřené zásuvky. Když bere aspoň 5 W, vede k němu pohyblivá čára.
+- Obrázek „V chatě“ má vždy tmavé pozadí (přes den o něco světlejší) – bílá řvala do očí.
 ## 6.195 – 2. 12. 2026
 - Večerní kontrola 30. 11., bod 2: „🚨 … bez spojení“ při nabíjení z generátoru jen u River, která se má nabíjet. River, která byla při posledním spojení plná nebo aspoň 2 min nic nebrala (a pak se uspala), poplach nespustí.
 - Bod 4: zpráva o odjezdu už neříká „před odjezdem před odjezdem“. 70 min před odjezdem se neposílá 🔌 „Přepni na River – když nepřepneš, nic se nestane“ (rada patří ke zprávě o odjezdu).
