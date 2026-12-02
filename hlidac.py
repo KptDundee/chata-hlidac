@@ -5510,7 +5510,14 @@ def heat_plan(data, st, now, topic, cfg):
     wd_ = bed_dt.date() if bh_ < 12 else bed_dt.date() + timedelta(days=1)
     wh_, wm_ = wake_time(cfg, wd_)
     wake_dt = datetime(wd_.year, wd_.month, wd_.day, wh_, wm_, tzinfo=TZ)
-    h["bed"], h["wake"] = int(bed_dt.timestamp()), int(wake_dt.timestamp())
+    # 6.197: dopoledne (po vstávání) je „spaní“ to dnešní večerní – dřív zůstalo včerejší (už minulé) a stav vyšel „ok“
+    # (rada zatopit dopoledne nepřišla)
+    nbed = bed_dt
+    if now >= wake_dt:
+        e2_ = ev_d + timedelta(days=1)
+        b2h_, b2m_ = bed_time(cfg, e2_)
+        nbed = datetime(e2_.year, e2_.month, e2_.day, b2h_, b2m_, tzinfo=TZ) + (timedelta(days=1) if b2h_ < 12 else timedelta(0))
+    h["bed"], h["wake"] = int(nbed.timestamp()), int(wake_dt.timestamp())
     if is_away(cfg, PLAN, now):
         h["state"] = "away"
     elif bed_dt <= now < wake_dt:
@@ -5525,6 +5532,9 @@ def heat_plan(data, st, now, topic, cfg):
         h["state"] = "ok"
     else:
         h["state"] = "cool"
+    hm_ = lambda x: datetime.fromtimestamp(x, TZ).strftime("%H:%M") if x else "–"
+    print(f"Topení: stav {h['state']}, pokoj {c.get('T_now')} °C, trend {c.get('trend')} °C/h, {fmt(lim, 0)} °C by bylo v {hm_(h.get('hit'))} "
+          f"(kdyby se od teď netopilo), zatopit do {hm_(h.get('warn'))}, spaní {hm_(h['bed'])}")
     if h["state"] == "cool" and ts >= h["warn"] and not hs.get("sent"):
         mins = max(0, round((h["hit"] - ts) / 60))
         ntfy(topic, f"🔥 Zatop – v {datetime.fromtimestamp(h['hit'], TZ).strftime('%H:%M')} bude v pokoji {fmt(lim, 0)} °C",

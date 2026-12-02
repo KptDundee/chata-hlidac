@@ -6,6 +6,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.197 – 2. 12. 2026
+- ▶ plán ukazuje „🔥 zatop do …“ i ve chvíli, kdy se zrovna topí – podle křivky, kdy by bylo v pokoji pod hranicí, kdyby se od teď netopilo (jen když to padne před spaní).
+- Oprava: dopoledne (po vstávání) se počítalo s včerejším časem spaní – stav topení vyšel „v pořádku“ a rada zatopit dopoledne nepřišla. Teď se bere dnešní večerní spaní.
+- Log: řádek „Topení: stav …, zatopit do …“.
 ## 6.196 – 2. 12. 2026
 - Obrázek „V chatě“: 🏠 v pokoji nad Wi‑Fi ukazuje odběr, který žádná zásuvka neměří (nabíječky, TV, počítač…) = kolik chata bere celkem minus lednice, Wi‑Fi, Flip, světla a ostatní měřené zásuvky. Když bere aspoň 5 W, vede k němu pohyblivá čára.
 - Obrázek „V chatě“ má vždy tmavé pozadí (přes den o něco světlejší) – bílá řvala do očí.

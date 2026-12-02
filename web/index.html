@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.196", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.197", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2981,7 +2981,10 @@ function planFrames(d){
   /* 6.187: zatopení a večerní „ve 0:00 mít X °C“ (jen doma a vzhůru; když je v tu chvíli jiná akce, o krok později) */
   const put = (t, a) => { let j = F.findIndex(f=>f.t >= t); if(j < 0) return; while(j < F.length && (F[j].act || F[j].st !== "h")) j++; if(j < F.length) F[j].act = a; };
   const H = d.heat || {}, c = d.cool || {};
-  if(H.state === "cool" && H.warn) put(H.warn - 1800, {kind:"heat", txt:`🔥 zatop do ${hmT(H.warn)}`});
+  /* 6.197 (Petr: „v dnešním plánu nevidím zatopit“): i když se teď topí (stav „heat“) – křivka říká, kdy by bylo pod hranicí,
+     kdyby se od teď netopilo; rada jen když to padne před spaní */
+  if((H.state === "cool" || H.state === "heat") && H.warn && H.hit && (!H.bed || H.hit <= H.bed))
+    put(Math.max(F[0].t, H.warn - 1800), {kind:"heat", txt:`🔥 zatop do ${hmT(H.warn)}`});
   if(c.need_bed != null && c.bed) put(c.bed - 5400, {kind:"temp", txt:`🛏️ ve ${hmT(c.bed)} mít ${nf(c.need_bed,0)} °C`});
   return F;
 }
