@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.197", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.198", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2848,7 +2848,8 @@ function insideSvg(I){
       ${fr!=null ? `<rect x="${SX+4}" y="${y+SH-7}" width="${((SW-8)*Math.max(0,Math.min(100,fr))/100).toFixed(1)}" height="4" rx="2" fill="${col}"/>` : ""}<rect x="${SX+4}" y="${y+SH-7}" width="${SW-8}" height="4" rx="2" fill="none" stroke="${col}" stroke-opacity=".5" stroke-width=".8"/>
       ${txt(SX+6, y+12, small_, 9.5, dim ? DIS.txt : sub, "start", 700)}${chg ? txt(SX+SW-5, y+12, chg, 9.5, "#8f7dff", "end", 800) : ""}${txt(SX+SW-6, y+28, big, 15, dim ? DIS.txt : ink, "end", 900)}</g>`;
   const SRC = [];                       // {key, y, col, act}
-  let y = 12;
+  let y = 28;                           /* 6.198 (Petr): nad solárem teplota baterie */
+  if(s.tBat!=null) o += `<g data-sc="bat" style="cursor:pointer">${txt(SX+2, 20, `🌡 baterie ${nf(s.tBat,1)}°`, 11, "#ff8a80", "start", 800)}</g>`;
   { const pc = s.pct, act = I.cs === "s";
     const SOL = "#43a047";                                   /* 6.184 (Petr): solár značíme zeleně */
     o += box(y, pc, SOL, pc!=null ? `${Math.round(pc)}#` : "–", "☀ solár", "bat", s.stale, act ? SOL : null);
@@ -2862,7 +2863,11 @@ function insideSvg(I){
   const gy = y + 4, gOn = !!s.gen;
   o += `<g data-sc="gen" style="cursor:pointer"><rect x="${SX}" y="${gy}" width="${SW}" height="28" rx="7" fill="${day ? "#fff" : "#151d2b"}" stroke="${gOn ? "#8f7dff" : (day ? "#c9cfd6" : "#334")}" stroke-width="${gOn ? 2.4 : 1.2}" filter="${url("sh")}"/>
     ${txt(SX+7, gy+18, "⛽ generátor", 10.5, gOn ? ink : DIS.txt, "start", 700)}</g>`;
-  if(gOn && s.genW!=null) o += txt(SX+SW/2, gy+42, `${nf(s.genW)} W`, 11.5, "#8f7dff", "middle");
+  /* 6.198 (Petr): pod generátorem náplň nádrže (šedá, když neběží) a pod ní venkovní teplota */
+  { const fp = s.fuel!=null ? Math.max(0, Math.min(100, s.fuel)) : null;
+    o += `<g data-sc="gen" style="cursor:pointer">${txt(SX+2, gy+43, `⛽ nádrž ${fp!=null ? `~${Math.round(fp)} %` : "?"}`, 11, gOn ? ink : DIS.txt, "start", 800)}</g>`;
+    if(gOn && s.genW!=null) o += txt(SX+SW, gy+43, `${nf(s.genW)} W`, 11, "#8f7dff", "end");
+    if(I.temps.venku!=null) o += txt(SX+2, gy+60, `🌡 venku ${nf(I.temps.venku,1)}°`, 11, "#ff8a80", "start", 800); }
   /* nabíjení River: generátor (fialově) / solár (žlutě) → River */
   for(const f of s.flows.filter(f=>f.k==="gr" || f.k==="br")){ const r = s.R[f.i], t = r && SRC.find(q=>q.r && q.r.id===r.id); if(!t) continue;
     const xL = SX - 4 + 0, fromY = f.k === "gr" ? gy + 14 : SRC[0].y, c = f.k === "gr" ? "#8f7dff" : "#43a047";
@@ -2891,10 +2896,10 @@ function insideSvg(I){
   const fw = I.fr ? I.fr.w : null, fOn = fw!=null && fw > 5;
   const FX = 322, FY = 124;                                    // lednice v kuchyni
   const RX = 168, RY = 214;                                    // router + Flip v pokoji
-  const L_ = {pok:[182, 140], cho:[BX, 140], ter:[196, 40], loz:[288, 40]};
+  const L_ = {pok:[182, 124], cho:[BX, 140], ter:[196, 40], loz:[288, 40]};
   /* 6.183 (Petr: „nevede trasa k lednici, světlům…“): rozvod je nakreslený vždy (tenká šedá čára = kabel), pohyblivá
      barevná čára jen tam, kudy teď teče proud */
-  const HX = 180, HY = 177;                                    // 🏠 neměřený odběr (nad Wi‑Fi v pokoji)
+  const HX = 180, HY = 160;                                    // 🏠 neměřený odběr (nad Wi‑Fi v pokoji)
   const umOn = I.um != null && I.um >= 5;
   const WR = {main:`M${NX+9} ${NY} H${BX}`, um:`M${BX} ${NY} V${HY} H${HX+12}`, rt:`M${BX} ${NY} V${RY+8} H${RX+30}`, fr:`M${BX} ${NY} V${KB-28} H${FX-14}`,
     pok:`M${BX} ${NY} V${L_.pok[1]+9} H${L_.pok[0]+6}`, cho:`M${BX} ${NY} V${L_.cho[1]-6}`,
@@ -2919,9 +2924,10 @@ function insideSvg(I){
     ${txt(HX, HY+8, "?", 9.5, umOn ? "#5a4300" : sub, "middle", 900)}</g>`
     + txt(HX, HY+25, I.um != null ? `~${nf(I.um)} W` : "?", 10.5, umOn ? "#ffd84a" : sub, "middle", 800);
   /* router + Flip */
-  o += `<rect x="${RX}" y="${RY}" width="22" height="13" rx="3" fill="#222"/><rect x="${RX+3}" y="${RY+3}" width="8" height="5" rx="1" fill="#62c6ff"/>
-    <path d="M${RX+5} ${RY-3} q6 -6 12 0" fill="none" stroke="#2196f3" stroke-width="1.6" stroke-linecap="round"/>
-    <rect x="${RX+28}" y="${RY-2}" width="10" height="16" rx="2" fill="#333"/><rect x="${RX+29.5}" y="${RY}" width="7" height="9" rx="1" fill="${I.fb!=null && I.fb <= 20 ? "#ff7961" : "#9be7a0"}"/>`
+  /* 6.198 (Petr: „ikonky telefonu a Wi‑Fi jsou na tmavém pozadí neviditelné“): světlé */
+  o += `<rect x="${RX}" y="${RY}" width="22" height="13" rx="3" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${RX+3}" y="${RY+3}" width="8" height="5" rx="1" fill="#1e88e5"/>
+    <path d="M${RX+5} ${RY-3} q6 -6 12 0 M${RX+2} ${RY-6} q9 -8 18 0" fill="none" stroke="#64b5f6" stroke-width="1.6" stroke-linecap="round"/>
+    <rect x="${RX+28}" y="${RY-2}" width="10" height="16" rx="2" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${RX+29.5}" y="${RY}" width="7" height="9" rx="1" fill="${I.fb!=null && I.fb <= 20 ? "#ff7961" : "#9be7a0"}"/>`
     + txt(RX-3, RY+30, `Wi‑Fi${I.rb!=null ? ` ${nf(I.rb)}%` : ""}${I.rc ? "⚡" : ""}`, 10.5, ink, "start", 700)
     + txt(RX-3, RY+44, `Flip${I.fb!=null ? ` ${nf(I.fb)}%` : ""}${I.fc ? "⚡" : ""}`, 10.5, ink, "start", 700);
   /* 12 V z malé River */
@@ -2930,7 +2936,6 @@ function insideSvg(I){
   { const yy = 306;
     for(const {p, t, w, x, row} of PL){ const y2 = yy + row*22;
       o += `<rect x="${x}" y="${y2-12}" width="${w.toFixed(0)}" height="17" rx="8.5" fill="${p.on===0 ? (day ? "#e0e0e0" : "#2a3140") : (p.w||0) > 5 ? "#ffe9a8" : (day ? "#fff" : "#1c2433")}" filter="${url("sh")}"/>${txt((x+w/2).toFixed(1), y2+1, escH(t), 11, (p.w||0) > 5 ? "#222" : ink, "middle", 700)}`; } }
-  if(I.temps.venku!=null) o += temp(X1, RB + 13, I.temps.venku).replace("🌡", "venku 🌡");
   return `<svg class="sc" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;border-radius:12px" role="img" aria-label="V chatě teď">${o}</svg>`;
 }
 function insideLine(I){
@@ -3807,29 +3812,35 @@ function fuelAdd(f){
       <label style="padding:8px;border:1px solid var(--line);border-radius:10px"><input type="radio" name="when" value="now" ${stopOk?"":"checked"}> teď</label>
       <label style="padding:8px;border:1px solid var(--line);border-radius:10px"><input type="radio" name="when" value="at"> jindy: <input type="datetime-local" name="at" value="${loc(Date.now())}" style="${inp};width:auto;font-size:15px;padding:6px"></label>
     </div></div>
+    <label data-emp style="padding:8px;border:1px solid var(--line);border-radius:10px"><input type="checkbox" name="emp"> ⛽ nic jsem nedolil – nádrž <b>vyjela do prázdna</b> <span class="sub">(přesný stav 0 l, zpřesní spotřebu)</span></label>
     <div>Plná?${seg("full", [["1","✔ plná / do plna"],["0","jen částečně"]], "1")}<div class="sub" data-fnote style="margin-top:3px">Částečná se do průměru kWh na lahev nepočítá.</div></div>
     <button type="submit" style="font:inherit;font-weight:700;font-size:17px;padding:14px;border-radius:12px;border:0;background:var(--good);color:#fff;cursor:pointer">Zapsat</button>
     <div data-msg class="sub"></div></form>`;
   document.body.appendChild(d);
   const fm = d.querySelector("form"), upd = () => { const fv = fm.f.value, F = (DATA.fuel||{})[fv] || {}, last = (F.hist||[]).slice(-1)[0];
-    d.querySelector("[data-lit]").style.display = fv==="benzin" ? "" : "none";
+    const emp = fv==="benzin" && fm.emp.checked;   /* 6.198 */
+    d.querySelector("[data-emp]").style.display = fv==="benzin" ? "" : "none";
+    for(const q of ["[data-lit]", "[data-pl]"]) d.querySelector(q).closest("label").style.opacity = emp ? ".35" : "";
+    d.querySelector("[data-lit]").style.display = fv==="benzin" && !emp ? "" : "none";
     d.querySelector("[data-pl]").textContent = fv==="benzin" ? "Cena za litr (Kč/l, jak ukazuje stojan)" : "Cena lahve v Kč";   // 5.292
     d.querySelector("[data-kg]").style.display = fv==="lpg" && fm.full.value==="0" ? "" : "none";
     d.querySelector("[data-fnote]").textContent = fv==="benzin" ? "Do plna = známý stav nádrže. Se změřenými litry se zkontroluje odhad a zpřesní spotřeba." : "Částečná se do průměru kWh na lahev nepočítá.";
     if(!fm.price.dataset.touched) fm.price.value = last ? String(last.price) : "";
     /* 6.175 (Petr): litry se nepředvyplňují – jen skutečně změřené, jinak prázdné */ };
   fm.price.oninput = () => fm.price.dataset.touched = 1; fm.lit.oninput = () => fm.lit.dataset.touched = 1;
-  fm.querySelectorAll("input[name=f]").forEach(x => x.onchange = upd); fm.querySelectorAll("input[name=full]").forEach(x => x.onchange = upd); upd();
+  fm.emp.onchange = upd; fm.querySelectorAll("input[name=f]").forEach(x => x.onchange = upd); fm.querySelectorAll("input[name=full]").forEach(x => x.onchange = upd); upd();
   fm.at.onfocus = () => { fm.querySelector("input[name=when][value=at]").checked = true; };
   d.querySelector("[data-x]").onclick = () => d.remove();
   d.onclick = e => { if(e.target === d) d.remove(); };
   fm.onsubmit = async e => { e.preventDefault();
     const msg = d.querySelector("[data-msg]"), fv = fm.f.value, price = fm.price.value.replace(/[^0-9.,]/g,"");
-    if(!price) { msg.innerHTML = `<b style="color:var(--crit)">Zadej cenu.</b>`; return; }
+    const emp = fv==="benzin" && fm.emp.checked;
+    if(!price && !emp) { msg.innerHTML = `<b style="color:var(--crit)">Zadej cenu.</b>`; return; }
     let when = new Date(); const wv = fm.when.value;
     if(wv === "stop") when = new Date(GS.t*1000 + 1000);
     else if(wv === "at"){ when = new Date(fm.at.value); if(isNaN(when) || when > new Date(Date.now()+60000)) { msg.innerHTML = `<b style="color:var(--crit)">Čas nesedí.</b>`; return; } }
-    const line = `${when.getFullYear()}-${pad(when.getMonth()+1)}-${pad(when.getDate())} ${pad(when.getHours())}:${pad(when.getMinutes())} | ${fv} | ${price} | ${fm.full.value==="1" ? "plna" : "castecna"}${fv==="benzin" ? ` | ${fm.lit.value.replace(/[^0-9.,]/g,"")}` : fm.full.value==="0" ? ` | ${fm.kg.value.replace(/[^0-9.,]/g,"") || "10"}` : ""}`;
+    let line = `${when.getFullYear()}-${pad(when.getMonth()+1)}-${pad(when.getDate())} ${pad(when.getHours())}:${pad(when.getMinutes())} | ${fv} | ${price} | ${fm.full.value==="1" ? "plna" : "castecna"}${fv==="benzin" ? ` | ${fm.lit.value.replace(/[^0-9.,]/g,"")}` : fm.full.value==="0" ? ` | ${fm.kg.value.replace(/[^0-9.,]/g,"") || "10"}` : ""}`;
+    if(emp) line = `${when.getFullYear()}-${pad(when.getMonth()+1)}-${pad(when.getDate())} ${pad(when.getHours())}:${pad(when.getMinutes())} | benzin | 0 | prazdna`;
     msg.textContent = "Zapisuji…";
     try{
       const r = await fetch(GHF_()+"?ref=main",{headers:{Authorization:"Bearer "+tok,Accept:"application/vnd.github+json"},cache:"no-store"});
@@ -3838,7 +3849,7 @@ function fuelAdd(f){
       const w = await fetch(GHF_(),{method:"PUT",headers:{Authorization:"Bearer "+tok,Accept:"application/vnd.github+json"},
         body:JSON.stringify({message:`Palivo: ${line}`, content:utf8b64.enc(txt.replace(/\n?$/,"\n")+line+"\n"), ...(sha?{sha}:{}), branch:"main"})});
       if(!w.ok) throw new Error("GitHub odpověděl "+w.status);
-      fm.innerHTML = `<b style="font-size:18px">Zapsáno ✓</b><div>${fv==="lpg" ? "Nová lahev" : "Tankování"} od ${relDay(when/1000)} ${hmT(when/1000)} · ${price} Kč. Hlídač od toho času počítá energii na ${fv==="lpg" ? "tuhle lahev" : "tohle tankování"}.</div><button type="button" onclick="this.closest('#fuelDlg').remove()" style="font:inherit;font-weight:700;padding:12px;border-radius:12px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">Zavřít</button>`;
+      fm.innerHTML = `<b style="font-size:18px">Zapsáno ✓</b><div>${emp ? "Nádrž prázdná" : fv==="lpg" ? "Nová lahev" : "Tankování"} od ${relDay(when/1000)} ${hmT(when/1000)} · ${price} Kč. Hlídač od toho času počítá energii na ${fv==="lpg" ? "tuhle lahev" : "tohle tankování"}.</div><button type="button" onclick="this.closest('#fuelDlg').remove()" style="font:inherit;font-weight:700;padding:12px;border-radius:12px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">Zavřít</button>`;
     }catch(err){ msg.innerHTML = `<b style="color:var(--crit)">Nejde zapsat: ${escH(err.message)}</b>`; }
   };
 }
@@ -5790,7 +5801,8 @@ function detGen(body){
     + `<div class="card"><h2 style="margin:0 0 4px">Běhy generátoru</h2>${rows || '<span class="sub">Zatím žádný zaznamenaný běh generátoru.</span>'}</div>`
     + `<div class="card"><h2 style="margin:0 0 6px">Čísla</h2>
         ${(()=>{ const E = d.gen_tank_est, C = (d.gen_tank_cal||[]).slice(-3).reverse();   /* 6.175: odhad z tankování + kalibrace */
-          const cal = C.length ? `<div class="sub" style="font-size:13px;margin:-2px 0 6px">Kontrola při tankování do plna: ${C.map(c=>`${relDay(c.t)} odhad ${nf(c.pred,1)} l, skutečně ${nf(c.real,1)} l`).join(" · ")}</div>` : "";
+          const cal = C.length ? `<div class="sub" style="font-size:13px;margin:-2px 0 6px">Kontrola při tankování do plna / vyjetí do prázdna: ${C.map(c=>`${relDay(c.t)}${c.empty ? " (prázdná)" : ""} odhad ${nf(c.pred,1)} l, skutečně ${nf(c.real,1)} l`).join(" · ")}</div>` : "";
+          if(E && E.src === "prazdna") return rowI("Benzín v nádrži", `~${nf(E.pct)} % <span class="sub">(nádrž vyjela do prázdna ${relDay(E.bt)} ${hmT(E.bt)}${E.kwh > 0 ? `, od té doby ${nf(E.kwh,2)} kWh ≈ ${nf(E.used_l,2)} l` : ""})</span>`) + cal;
           if(E && E.src === "plna") return rowI("Benzín v nádrži", `~${nf(E.pct)} % <span class="sub">(od tankování do plna ${relDay(E.bt)} ${hmT(E.bt)}: ${nf(E.kwh,2)} kWh na benzín ≈ ${nf(E.used_l,2)} l)</span>`) + cal;
           if(E && E.src === "nevim") return rowI("Benzín v nádrži", `? <span class="sub">(dolito ${relDay(E.bt)} ${hmT(E.bt)} bez litrů – víc se ukáže po tankování do plna)</span>`) + cal;
           if(E && E.pct!=null) return rowI("Benzín v nádrži", `~${nf(E.pct)} % <span class="sub">(zatím bez tankování do plna – z generátoru ${relDay(E.bt)} ${hmT(E.bt)} ${nf(E.base)} % − ${nf(E.used_l,2)} l)</span>`) + cal;

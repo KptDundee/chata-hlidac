@@ -7,6 +7,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.198 – 2. 12. 2026
+- Benzín: nový záznam „nádrž vyjela do prázdna“ (v Palivu → Natankováno, zaškrtávátko; v palivo.txt „benzin | 0 | prazdna“). Je to přesný stav 0 l: odhad nádrže od něj počítá znovu a spotřeba l/kWh se zpřesní (od tankování do plna do vyjetí = celá nádrž). Zapsáno 1. 12. 21:15 (Petr: včerejší nabíjení vyčerpalo nádrž).
+- Obrázek „V chatě“: žárovka v pokoji výš, domeček s neměřeným odběrem výš; Wi‑Fi a Flip světlé (na tmavém pozadí byly neviditelné); nad solárem teplota baterie; pod generátorem náplň nádrže a pod ní venkovní teplota.
 ## 6.197 – 2. 12. 2026
 - ▶ plán ukazuje „🔥 zatop do …“ i ve chvíli, kdy se zrovna topí – podle křivky, kdy by bylo v pokoji pod hranicí, kdyby se od teď netopilo (jen když to padne před spaní).
 - Oprava: dopoledne (po vstávání) se počítalo s včerejším časem spaní – stav topení vyšel „v pořádku“ a rada zatopit dopoledne nepřišla. Teď se bere dnešní večerní spaní.

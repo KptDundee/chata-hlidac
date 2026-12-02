@@ -4673,14 +4673,20 @@ def gen_tank_est(data, st, now, cfg):
         if v is None and fl:                                # před začátkem průběhu (60 dní) – první známý stav
             v = fl[0][2]
         return float(v) if v is not None else None
-    hist = sorted([e for e in ((data.get("fuel") or {}).get("benzin") or {}).get("hist") or [] if e.get("t")], key=lambda e: e["t"])
+    FB_ = (data.get("fuel") or {}).get("benzin") or {}
+    hist = sorted([e for e in FB_.get("hist") or [] if e.get("t")] + [{"t": t, "empty": True} for t in FB_.get("ends") or []],
+                  key=lambda e: e["t"])      # 6.198: „nádrž vyjela do prázdna“ = známý stav 0 l
     lvl, e_last, base, used, kwh, cal = None, None, None, 0.0, 0.0, []
     for e in hist:
         ee = e_at(e["t"])
         if lvl is not None and e_last is not None and ee is not None and ee > e_last:
             d_ = (ee - e_last) / 1000
             lvl -= d_ * lpk; used += d_ * lpk; kwh += d_
-        if e.get("full"):
+        if e.get("empty"):
+            if lvl is not None:
+                cal.append({"t": e["t"], "pred": round(max(0.0, lvl), 2), "real": 0.0, "l": None, "kwh": round(kwh, 2), "empty": True})
+            lvl, base, used, kwh = 0.0, e, 0.0, 0.0
+        elif e.get("full"):
             if lvl is not None and e.get("l"):              # kalibrace: odhad těsně před tankováním × skutečnost (plná − dolito)
                 cal.append({"t": e["t"], "pred": round(max(0.0, lvl), 2), "real": round(max(0.0, V - float(e["l"])), 2), "l": float(e["l"]), "kwh": round(kwh, 2)})
             lvl, base, used, kwh = V, e, 0.0, 0.0
@@ -4695,9 +4701,9 @@ def gen_tank_est(data, st, now, cfg):
             d_ = (e_now - e_last) / 1000
             lvl -= d_ * lpk; used += d_ * lpk; kwh += d_
         pct = None if lvl is None else max(0.0, min(100.0, lvl / V * 100))
-        data["gen_tank_est"] = {"pct": None if pct is None else round(pct), "src": "plna" if base.get("full") else "nevim",
-                                "bt": base["t"], "base": 100 if base.get("full") else None, "used_l": round(used, 2), "kwh": round(kwh, 2)}
-        print(f"Nádrž generátoru: odhad {'?' if pct is None else f'{pct:.0f} %'} (od tankování {'do plna' if base.get('full') else 'bez litrů'} "
+        data["gen_tank_est"] = {"pct": None if pct is None else round(pct), "src": "plna" if base.get("full") else "prazdna" if base.get("empty") else "nevim",
+                                "bt": base["t"], "base": 100 if base.get("full") else 0 if base.get("empty") else None, "used_l": round(used, 2), "kwh": round(kwh, 2)}
+        print(f"Nádrž generátoru: odhad {'?' if pct is None else f'{pct:.0f} %'} (od {'tankování do plna' if base.get('full') else 'vyjetí nádrže' if base.get('empty') else 'tankování bez litrů'} "
               f"{datetime.fromtimestamp(base['t'], TZ).strftime('%d. %m. %H:%M')}: {kwh:.2f} kWh na benzín × {lpk} l/kWh = {used:.2f} l)"
               + (f"; kalibrace: " + ", ".join(f"{datetime.fromtimestamp(c['t'], TZ).strftime('%d. %m.')} odhad {c['pred']} l / skutečně {c['real']} l" for c in cal[-3:]) if cal else ""))
         return
@@ -4870,7 +4876,8 @@ def fuel_stats(data, st, now, cfg):
             closed = i + 1 < len(es)
             b = snap.get(f"{f}:{es[i + 1]['t']}", fe.get(f, 0.0)) if closed else fe.get(f, 0.0)
             hist.append({"t": e["t"], "t1": es[i + 1]["t"] if closed else None, "price": e["price"], "full": e["full"], "l": e["l"],
-                         "kg": e.get("kg"), "wh": round(max(0.0, b - a)), "closed": closed, "c0": a, "c1": b if closed else None})
+                         "kg": e.get("kg"), "wh": round(max(0.0, b - a)), "closed": closed, "c0": a, "c1": b if closed else None,
+                         "to_empty": bool(closed and es[i + 1].get("end"))})      # 6.198: benzín – nádrž pak vyjela do prázdna
         ok = [x for x in hist if x["closed"] and x["full"] and x["wh"] > 100]
         avg_kwh = sum(x["wh"] for x in ok) / len(ok) / 1000 if ok else None    # jen energie – ceny do průměru nevstupují
         # 5.135: každá lahev má vlastní cenu za kWh (Petr: cena plynu se mění, změna jedné lahve nesmí změnit ostatní).
@@ -4901,7 +4908,11 @@ def fuel_stats(data, st, now, cfg):
             # 6.8 (Petr: „do generátoru se opravdu vešlo 4 l“; ukazatel % po startu jednou skočil o 22 %): spolehlivější je
             # tankování do plna – litry dolité do plna ÷ kWh od předchozího tankování do plna. Jakmile je, platí to.
             hs_ = sorted(hist, key=lambda x: x["t"])
-            fl_ = [(y["l"], x["wh"]) for x, y in zip(hs_, hs_[1:]) if x.get("full") and y.get("full") and y.get("l") and x.get("wh", 0) > 500]
+            # 6.198 (Petr: „včerejší nabíjení vyčerpalo nádrž na 0 – přesný údaj, kalibruj tím spotřebu“): od tankování do plna
+            # do vyjetí do prázdna se spálila celá nádrž (gen_nadrz_l) – stejně dobrý údaj jako litry dolité do plna
+            V_ = float(cfg.get("gen_nadrz_l") or 4.0)
+            fl_ = [(V_, x["wh"]) if x.get("to_empty") else (y["l"], x["wh"]) for x, y in zip(hs_, hs_[1:] + [{}])
+                   if x.get("full") and x.get("wh", 0) > 500 and (x.get("to_empty") or (y.get("full") and y.get("l")))]
             if fl_:
                 lpk_fill = True
                 lpk = sum(a for a, _ in fl_) / (sum(b for _, b in fl_) / 1000)
@@ -4942,7 +4953,8 @@ def fuel_stats(data, st, now, cfg):
                   "g_kwh_n": round(fg[1] / 1000, 2) if gpk and fg else None,
                   "lpk": round(lpk, 3) if lpk else None, "lpk_src": ("plna" if lpk_fill else "nadrz") if lpk else None, "nadrz_l": float(cfg.get("gen_nadrz_l") or 4.0) if f == "benzin" else None,
                   "czk_kwh": now_c, "n": len(ok), "hist": hist[-12:], "e": round(fe.get(f, 0.0)),
-                  "last_t": max((e["t"] for e in es), default=None)}      # 5.256: poslední záznam (i „lahev došla“)
+                  "last_t": max((e["t"] for e in es), default=None),      # 5.256: poslední záznam (i „lahev došla“)
+                  "ends": [e["t"] for e in es if e.get("end")][-12:]}     # 6.198: nádrž / lahev došla
         fuel_hist_all[f] = hist
     data["fuel"] = out
     for r_ in [r_ for r_ in data.get("fuel_runs") or [] if (r_.get("wh_f") or {}).get("benzin", 0) > 50][-5:]:   # 5.292: kontrola benzínu
