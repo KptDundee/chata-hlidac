@@ -2409,6 +2409,40 @@ def welcome_light(data, st, now, topic, cfg):
     print(f"Vítání: {nm} rozsvíceno, příchod {b_.strftime('%H:%M')}, zhasne {datetime.fromtimestamp(vs['off_at'], TZ).strftime('%H:%M')}")
 
 
+def pi_poll(data, topic):
+    """6.199 (Raspberry na chatě, krok 1): hlášení „zije|verze|uptime s|dnes rx|dnes tx|období rx|období tx|období od|
+    teplota CPU|spuštění ok|spuštění chyba“ v ntfy <topic>-pihb (jednou za hodinu) → data["pi"] (+ data po dnech)."""
+    try:
+        ls_ = urllib.request.urlopen(f"https://ntfy.sh/{topic}-pihb/json?poll=1&since=48h", timeout=15).read().decode().splitlines()
+    except Exception as e:
+        print("Raspberry (ntfy):", e)
+        return
+    P = dict(data.get("pi") or {})
+    days = dict(P.get("days") or {})
+    for ln in ls_:
+        try:
+            m = json.loads(ln)
+        except ValueError:
+            continue
+        f = str(m.get("message") or "").split("|")
+        if m.get("event") != "message" or f[0] != "zije" or len(f) < 11 or int(m.get("time") or 0) < int(P.get("t") or 0):
+            continue
+        num = lambda x: float(x) if x.replace(".", "", 1).lstrip("-").isdigit() else None
+        t_ = int(m["time"])
+        P.update(t=t_, ver=f[1], up=num(f[2]), rx=num(f[3]), tx=num(f[4]), prx=num(f[5]), ptx=num(f[6]), pk=f[7],
+                 temp=num(f[8]), ok=num(f[9]), fail=num(f[10]))
+        days[datetime.fromtimestamp(t_, TZ).strftime("%Y-%m-%d")] = round(((P["rx"] or 0) + (P["tx"] or 0)) / 1e6, 2)
+    if not P.get("t"):
+        return
+    P["days"] = {k: days[k] for k in sorted(days)[-40:]}
+    data["pi"] = P
+    mb = lambda x: f"{(x or 0) / 1e6:.1f} MB"
+    print(f"Raspberry: hlášení {datetime.fromtimestamp(P['t'], TZ).strftime('%d. %m. %H:%M')}, verze {P.get('ver')}, "
+          f"běží {int((P.get('up') or 0) // 3600)} h, data dnes {mb((P.get('rx') or 0) + (P.get('tx') or 0))}, "
+          f"od {P.get('pk')} {mb((P.get('prx') or 0) + (P.get('ptx') or 0))}, CPU {P.get('temp')} °C, "
+          f"spuštění hlídače {int(P.get('ok') or 0)}× ok / {int(P.get('fail') or 0)}× chyba")
+
+
 def geo_poll(data, st, now, topic, cfg):
     """6.102 (Petr: poloha telefonu – „můžeme ji využít na potvrzení reálné nepřítomnosti; plán z ní dělat nemůžeme (když
     už budu pryč, je pozdě), ale při příjezdu můžu dostat okamžitý pokyn; stará pravidla nerušit, kdyby lokace chybovala“).
@@ -2445,6 +2479,7 @@ def geo_poll(data, st, now, topic, cfg):
                   + (f", režim cesty od {datetime.fromtimestamp(gh_['cesta'], TZ).strftime('%H:%M')}" if gh_.get("cesta") else ""))
     except Exception as e:
         print("Chata poloha – hlášení (ntfy):", e)
+    pi_poll(data, topic)
     for ln in lines:
         try:
             m = json.loads(ln)

@@ -8,6 +8,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.199 – 2. 12. 2026
+- Raspberry na chatě, krok 1 (pi/ – Chata Raspberry 0.1): spouští hlídač přesně každých 10 minut, měří svoje data (po dnech a od 12. v měsíci), hlásí se jednou za hodinu (ntfy -pihb → log „Raspberry: …“), samo se aktualizuje. Instalace jedním příkazem (pi/install.sh).
+- GitHub: plánovaný běh se přeskočí, když hlídač někdo spustil před méně než 15 min (Raspberry nebo web) – plán GitHubu zůstává jako záloha.
 ## 6.198 – 2. 12. 2026
 - Benzín: nový záznam „nádrž vyjela do prázdna“ (v Palivu → Natankováno, zaškrtávátko; v palivo.txt „benzin | 0 | prazdna“). Je to přesný stav 0 l: odhad nádrže od něj počítá znovu a spotřeba l/kWh se zpřesní (od tankování do plna do vyjetí = celá nádrž). Zapsáno 1. 12. 21:15 (Petr: včerejší nabíjení vyčerpalo nádrž).
 - Obrázek „V chatě“: žárovka v pokoji výš, domeček s neměřeným odběrem výš; Wi‑Fi a Flip světlé (na tmavém pozadí byly neviditelné); nad solárem teplota baterie; pod generátorem náplň nádrže a pod ní venkovní teplota.

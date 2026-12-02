@@ -41,14 +41,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
+      # 6.199: hodiny z Raspberry na chatě – když hlídač spustilo (nebo web) před méně než 15 min, plánovaný běh GitHubu
+      # se přeskočí (GitHub plánuje nepravidelně). Když Raspberry nespouští, plán GitHubu jede dál jako záloha.
+      - name: Hodiny (Raspberry)
+        id: clk
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          t=$(gh api "repos/${{ github.repository }}/actions/workflows/hlidac.yml/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].created_at' 2>/dev/null || true)
+          if [ -n "$t" ] && [ $(( $(date +%s) - $(date -d "$t" +%s) )) -lt 900 ]; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"; echo "Hlídač spuštěn ručně / z Raspberry v $t – plánovaný běh se přeskočí"
+          fi
+
       - uses: actions/checkout@v5
+        if: steps.clk.outputs.skip != '1'
 
       - name: Načíst historii
+        if: steps.clk.outputs.skip != '1'
         run: |
           git fetch -q origin gh-pages --depth 1 && git show origin/gh-pages:data.enc > data.enc || rm -f data.enc
           pip install -q cryptography paho-mqtt icalendar recurring_ical_events websocket-client
 
       - name: Kontrola baterie
+        if: steps.clk.outputs.skip != '1'
         env:
           SG_ACCOUNT: ${{ secrets.SG_ACCOUNT }}
           SG_PASSWORD: ${{ secrets.SG_PASSWORD }}
@@ -74,6 +91,7 @@ jobs:
 
       - name: Odblokovat zaseknuté nasazení stránky
         # GitHub Pages občas zůstane viset na jednom nasazení („in progress“) a další pak odmítá → zrušit ho
+        if: steps.clk.outputs.skip != '1'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,7 +105,7 @@ jobs:
           done
 
       - name: Zveřejnit web
-        if: always() && hashFiles('data.enc') != ''
+        if: always() && steps.clk.outputs.skip != '1' && hashFiles('data.enc') != ''
         run: |
           mkdir -p pub/docs && cp web/* data.enc pub/ && cp docs/*.md CHANGELOG.md pub/docs/ && touch pub/.nojekyll
           cd pub && git init -q -b gh-pages && git add -A
