@@ -9,6 +9,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.200 – 2. 12. 2026
+- „🚨 malá – bez spojení“ při nabíjení z generátoru jen tehdy, když se malá během tohoto nabíjení opravdu nabíjela (stojí v kuchyni a k generátoru se připojuje jen někdy). Velké River hlídá jako dřív.
 ## 6.199 – 2. 12. 2026
 - Raspberry na chatě, krok 1 (pi/ – Chata Raspberry 0.1): spouští hlídač přesně každých 10 minut, měří svoje data (po dnech a od 12. v měsíci), hlásí se jednou za hodinu (ntfy -pihb → log „Raspberry: …“), samo se aktualizuje. Instalace jedním příkazem (pi/install.sh).
 - GitHub: plánovaný běh se přeskočí, když hlídač někdo spustil před méně než 15 min (Raspberry nebo web) – plán GitHubu zůstává jako záloha.

@@ -8661,11 +8661,19 @@ def gen_charge_ctl(data, st, now, topic, cfg):
 
         def should_chg(r):
             e_ = lo_.get(r["sn"])
-            if not e_ or e_["t"] < (gs.get("t_on") or tnow):
+            t_on_ = gs.get("t_on") or tnow
+            # 6.200 (Petr 2. 12.: „řve, že malá není připojená – jasně že není“): malá stojí v kuchyni a k generátoru se
+            # připojuje jen někdy → do poplachu jen tehdy, když se během tohoto nabíjení opravdu nabíjela
+            if is_small(r):
+                return bool(e_ and (e_.get("in_t") or 0) >= t_on_ and should_chg_seen(e_, t_on_))
+            if not e_ or e_["t"] < t_on_:
                 return True
+            return should_chg_seen(e_, t_on_)
+
+        def should_chg_seen(e_, t_on_):
             if e_.get("soc") is not None and e_["soc"] >= 99:
                 return False
-            return e_["t"] - max(e_.get("in_t") or 0, gs.get("t_on") or 0) < 120
+            return e_["t"] - max(e_.get("in_t") or 0, t_on_) < 120
         off_rv = [r for r in rivers if not r.get("online") and (soc_(r) is None or soc_(r) < 99) and should_chg(r)]
         # 6.58: generátor má víc záznamů (jeden přes vývojářské rozhraní hlásí „nepovoleno“ → offline) – bez spojení jen,
         # když není online žádný záznam generátoru a jeho výkon neznáme
