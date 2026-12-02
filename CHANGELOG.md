@@ -3,6 +3,10 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+## 6.193 – 2. 12. 2026 (Chata poloha 1.3)
+- Režim cesty z webu (Petr: „jde to udělat tak, že to spustím v app Chata?“): když jsi pryč, je v obrázku chaty vlevo nahoře tlačítko **🚗 Jedu na chatu**. Otevře Chatu polohu odkazem chatapoloha://trip – aplikace se na okamžik ukáže, režim cesty zapne a vrátí tě zpátky do webu. Bez zpoždění, nic nemusí běžet na pozadí. Po zapnutí se hned ukáže „🚗 jedeš na chatu“.
+- Chata poloha 1.3: neviditelná obrazovka pro odkazy chatapoloha://trip a chatapoloha://stop.
+
 ## 6.192 – 1. 12. 2026 (Chata poloha 1.2)
 - Chata poloha 1.2 (Petr: „dá se na obrázku ukázat, jestli Chata poloha skutečně zjišťuje polohu?“ a „když se vracím, zapnu režim častější kontroly na dobu cesty“): jednou za hodinu hlášení „žiju“ (jak stará je poslední poloha telefonu) a tlačítko **🚗 Jedu na chatu** – poloha každou minutu, nejdéle 2 h, v okruhu pošle příjezd a skončí. Hlášení jdou do tématu -geohb, které Flip neodebírá (nebudí Bránu ani hlídače).
 - Obrázek chaty vlevo nahoře: 📍 poloha ✓ (zeleně – aplikace se ozvala do 90 min a poloha je čerstvá), 📍 poloha 3 h (oranžově – jak dlouho poloha chybí), 🚗 jedeš na chatu (režim cesty). Klepnutí otevře Světla (příjezdy a odjezdy).

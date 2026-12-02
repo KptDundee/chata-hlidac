@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.192", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.193", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2366,6 +2366,7 @@ function sceneTask(d, h, R){
    pokoje bublina „ve 0:00 mít 24 °C“ */
 function heatTask(d, s){
   s.geo = d.geo_hb || null; s.geoArr = ((d.geo_log||[]).filter(x=>x[1]==="prijezd").pop() || [])[0] || null;   /* 6.192 */
+  s.geoLast = (d.geo_log||[]).slice(-1)[0] || null;
   if(!s.home || (s.task && s.task.now)) return s;
   const H = d.heat || {}, c = d.cool || {}, now = s.now;
   let tk = null;
@@ -2777,10 +2778,16 @@ function sceneSvg(s, wide){
   if(s.sleep) o += `<text x="${wide ? 70 : 42}" y="${RY - 34}" font-size="18">💤</text>`;   /* 6.186: přehrávání plánu – spíš */
   /* 6.192 (Petr: „dá se na obrázku ukázat, jestli Chata poloha skutečně zjišťuje polohu?“): 📍 vlevo nahoře – zelená = aplikace
      se ozvala do 90 min a telefon zná polohu nejvýš 90 min starou; oranžová = jak dlouho poloha chybí; 🚗 = režim cesty */
-  if(s.geo && !s.play){ const g = s.geo, ago = g.t ? (s.now - g.t)/60 : null, old = ago==null ? null : ago + (g.age!=null && g.age >= 0 ? g.age : 0);
-    const trip = g.cesta && s.now - g.cesta < 2*3600 && !(s.geoArr && s.geoArr > g.cesta);
-    const ok = ago!=null && ago <= 90 && old <= 90, tx = trip ? "🚗 jedeš na chatu" : ok ? "📍 poloha ✓" : `📍 poloha ${old==null ? "?" : durTxt(old)}`, w = 14 + tx.length*6.2;
-    o += `<g data-sc="svetla" style="cursor:pointer"><rect x="8" y="8" width="${w.toFixed(0)}" height="17" rx="8.5" fill="${trip ? "#1565c0" : ok ? "#2e7d32" : "#ef6c00"}" opacity=".92" stroke="#000" stroke-width=".6"/><text x="${(8 + w/2).toFixed(1)}" y="20.5" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${tx}</text></g>`; }
+  if(!s.play){ const g = s.geo || {}, ago = g.t ? (s.now - g.t)/60 : null, old = ago==null ? null : ago + (g.age!=null && g.age >= 0 ? g.age : 0);
+    let tl = 0; try{ tl = +localStorage.getItem("trip_t") || 0; }catch(_){}                       /* 6.193: zapnuto z webu teď */
+    const tst = Math.max(g.cesta || 0, tl), trip = tst && s.now - tst < 2*3600 && !(s.geoArr && s.geoArr > tst);
+    const ok = ago!=null && ago <= 90 && old <= 90, tx = trip ? "🚗 jedeš na chatu" : !g.t ? "" : ok ? "📍 poloha ✓" : `📍 poloha ${old==null ? "?" : durTxt(old)}`, w = 14 + tx.length*6.2;
+    if(tx) o += `<g data-sc="svetla" style="cursor:pointer"><rect x="8" y="8" width="${w.toFixed(0)}" height="17" rx="8.5" fill="${trip ? "#1565c0" : ok ? "#2e7d32" : "#ef6c00"}" opacity=".92" stroke="#000" stroke-width=".6"/><text x="${(8 + w/2).toFixed(1)}" y="20.5" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${tx}</text></g>`;
+    /* 6.193 (Petr: „režim cesty spustit v aplikaci Chata“): když jsi pryč, tlačítko 🚗 Jedu na chatu – otevře Chatu polohu
+       (odkaz chatapoloha://trip), ta režim zapne a vrátí tě sem */
+    const lastEv = ((s.geoLast || [])[1]) || null;
+    if(!trip && (s.home === false || lastEv === "odjezd")){ const x0 = tx ? 8 + w + 6 : 8, bt = "🚗 Jedu na chatu", bw = 14 + bt.length*6.2;
+      o += `<g data-trip="trip" style="cursor:pointer"><rect x="${x0.toFixed(0)}" y="8" width="${bw.toFixed(0)}" height="17" rx="8.5" fill="#1565c0" opacity=".92" stroke="#fff" stroke-width=".8"/><text x="${(x0 + bw/2).toFixed(1)}" y="20.5" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${bt}</text></g>`; } }
   return `<svg class="sc" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;border-radius:12px" role="img" aria-label="Chata teď">${o}</svg>`;
 }
 /* 6.133 (Petr: „hrůza – chci obrázek, ne výkres; lednice ať vypadá jako lednice; stěny přesně podle náčrtu“):
@@ -3002,6 +3009,11 @@ function scPlay(card){
   };
   step();
 }
+/* 6.193: 🚗 Jedu na chatu → Chata poloha (Android) zapne režim cesty */
+document.addEventListener("click", e => { const b = e.target.closest("[data-trip]"); if(!b) return; e.stopPropagation(); e.preventDefault();
+  try{ localStorage.setItem("trip_t", String(Math.round(Date.now()/1000))); }catch(_){}
+  location.href = `intent://${b.dataset.trip}#Intent;scheme=chatapoloha;package=cz.petr.chatapoloha;end`;
+  setTimeout(()=>{ try{ renderHome(DATA); }catch(_){} if(SCF) scfUpd(); }, 800); }, true);
 document.addEventListener("click", e => { const b = e.target.closest("[data-scplay]"); if(!b) return; e.stopPropagation(); e.preventDefault(); scPlay(b.closest(".scard, #scfull")); }, true);
 function sceneCard(d, h){
   let s; try{ s = sceneState(d, h); }catch(e){ console.log("scene", e); return ""; }

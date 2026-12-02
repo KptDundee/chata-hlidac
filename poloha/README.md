@@ -12,3 +12,6 @@ Malá aplikace do telefonu: hlídá okruh kolem chaty (systémové hlídání po
 - **Hlášení „žiju“** jednou za hodinu do `<topic>-geohb` (Flip ho neodebírá): jak stará je poslední poloha, kterou telefon zná. Novou polohu nezjišťuje, baterii skoro nestojí. Hlídač to ukáže v obrázku chaty vlevo nahoře: 📍 poloha ✓ (zeleně) nebo 📍 poloha 3 h (oranžově, když ji Android uspal).
 - **🚗 Jedu na chatu**: režim cesty – poloha každou minutu (úsporně, bez GPS), nejdéle 2 h; v okruhu pošle „prijezd“ a sám skončí. Během cesty je v liště oznámení s tlačítkem Zastavit. V obrázku chaty „🚗 jedeš na chatu“.
 - Příjezd se pošle jen jednou, i když ho pozná režim cesty i hlídání okruhu.
+
+## 1.3
+- Režim cesty jde zapnout a vypnout přímo z webu hlídače (tlačítko 🚗 v obrázku chaty): web otevře odkaz `chatapoloha://trip` / `chatapoloha://stop`, aplikace se na okamžik ukáže, režim zapne / vypne a vrátí tě zpátky.
