@@ -6780,6 +6780,11 @@ def window_plan(data, st, now, topic, cfg):
         print(f"Plán: rada přepnout na {'solár' if excl_ == 's' else pn_((RV.get(excl_) or {}).get('name', excl_))} se nesplnila – počítá se bez ní")
 
     nxb_ = min((a for a, b in AWS if a > ts), default=float("inf"))     # 6.191: příští spaní / odjezd
+    # 6.194 (Petr: „nejdu spát vždy v 0:00 – když mám přepnout River a jdu spát později, ať rada platí dál“): rada „před
+    # spaním přepni na X“ platí, dokud nepřepnu nebo nevstanu; plán v tu dobu bere přepnutí na X jako možné hned
+    sa_ = st.get("sleep_adv") or {}
+    late_to = sa_.get("to") if (sa_ and sa_.get("a", 0) <= ts < sa_.get("b", 0) and cur in srcs
+                                and sa_.get("to") in srcs and sa_.get("to") != cur) else None
 
     def search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True):
         cands, cmin = [], [float("inf")]
@@ -6823,6 +6828,8 @@ def window_plan(data, st, now, topic, cfg):
             # 6.37: „teď“ (i == 0) přepnout jde, jen když jsem doma a vzhůru – pryč / ve spánku jede chata dál z toho, z čeho jede
             choices = srcs if home(segs[i][0]) or home(segs[i][0] - 60) or (i == 0 and cur not in srcs) else \
                 [plan[-1]] if plan else [cur]   # při odjezdu ještě přepnout jde
+            if i == 0 and late_to and not home(segs[0][0]):
+                choices = [cur, late_to]                                         # 6.194: přepnutí po čase spaní
             on_s = (plan[-1] == "s") if plan else (cur == "s")
             if fc_end and not away_seg[i] and segs[i][0] < fc_end:
                 choices = [c_ for c_ in choices if c_ != "s"] or choices            # 6.77: den dobíjení do plna
@@ -6935,29 +6942,98 @@ def window_plan(data, st, now, topic, cfg):
                      "sur": round(sur_, 1)}   # 6.27: zítřejší přebytek Ah – web z něj říká, proč plán solár nebere
     # 6.186 (Petr: „přehraj plán do zítřka“): průběh plánu po 10 min do dalšího okna generátoru – zdroj, # solární baterie,
     # % každé River, kde jsem (h doma / s spím / a pryč), výroba panelů W. Stejný výpočet jako hledání plánu (steps).
+    # 6.194 (Petr: „ukazuj příštích 24 h; co závisí na mně, ber jako udělané“): plán do okna generátoru, pak odhad stejnými
+    # pravidly (doma a vzhůru: přes den solár od solar_den_od_pct, jinak River s nejvíc %, před spaním / odjezdem River,
+    # která vydrží; v okně generátoru se River pod 50 % nabijí do plna). Nabíjení, které plán radí (need) nebo které už
+    # běží, se počítá jako rozběhnuté hned. "est" = od kterého kroku je to odhad, "g" = které River se nabíjejí.
     try:
         if pl and pl[1] and len(pl[1]) == len(segs):
             L_, s_ = M["ah_now"], dict(soc0)
-            T_, C_, SOL_, ST_, PV_ = [], [], [], [], []
+            T_, C_, SOL_, ST_, PV_, G_ = [], [], [], [], [], []
             RVS_ = {k: [] for k in RV}
+            chg_ = set()
+            for r_ in data.get("rivers") or []:
+                k6_ = str(r_.get("sn") or "")[-6:]
+                if k6_ in RV and r_.get("online") and not r_.get("gen") and \
+                        ((r_.get("ac_in_w") if r_.get("ac_in_w") is not None else r_.get("in_w")) or 0) > 20:
+                    chg_.add(k6_)
+            if need and not found and in_win:
+                chg_ |= set(RV) if need["k"] == "all" else {need["k"]}
+                s_ = dict(soc0)                       # plán počítal s nabitím – průběh ho ukáže postupně
+            stv = lambda t: "s" if any(x <= t < y for x, y in SL) else "h" if home(t) else "a"
+
+            def charge(t, ch, end_ok):
+                for k_ in list(ch):
+                    if not end_ok(t) or s_[k_] >= 100:
+                        ch.discard(k_)
+                        continue
+                    s_[k_] = min(100.0, s_[k_] + RV[k_]["chg_w"] / 6 / max(1.0, RV[k_]["per100"]) * 100)
+
+            def put(t_, c_, pr, la, ia, lw, dt=600):
+                nonlocal L_
+                if c_ == "s":
+                    L_ = min(L_ + pr, top) - la
+                else:
+                    L_ = max(-1e9, min(L_ + pr, top) - ia)
+                    s_[c_] -= lw / max(1.0, RV[c_]["cap"]) * 100
+                T_.append(int(t_)); C_.append(c_); G_.append(",".join(sorted(chg_)))
+                SOL_.append(round(max(0.0, min(100.0, M["alarm_soc"] + L_ / M["cap"] * 100)), 1))
+                ST_.append(stv(t_))
+                PV_.append(round(pr / (max(60, dt) / 3600) * 12.4))
+                for k_ in RV:
+                    RVS_[k_].append(round(max(0.0, min(100.0, s_[k_])), 1))
             for i, (a_, b_) in enumerate(segs):
                 c_ = pl[1][i]
                 for j, (pr, la, ia, lw) in enumerate(steps[i]):
                     t_ = a_ + j * 600
-                    if c_ == "s":
-                        L_ = min(L_ + pr, top) - la
+                    charge(t_, chg_, lambda t: t < w0_end and in_win)
+                    put(t_, c_, pr, la, ia, lw, min(600, b_ - t_))
+            est_ = len(T_)
+            # odhad dál až do 24 h od teď
+            den_ = float(cfg.get("solar_den_od_pct") or 70)
+            set_ = float(cfg.get("baterie_setrna_pct") or 50)
+            c_ = C_[-1] if C_ else (cur or "s")
+            lsw_, chd_ = T_[-1] if T_ else ts, set()
+            t_ = (T_[-1] + 600) if T_ else ts
+            while t_ < ts + 24 * 3600:
+                pr = M["prod_ah"](t_, 600)
+                la, ia, lw = M["load_a"](t_) / 6, M["idle_a"] / 6, M["load_w"](t_) / 6
+                sv_ = stv(t_)
+                if sv_ == "h":
+                    if RV and gen_ok(t_) and not chg_ and datetime.fromtimestamp(t_, TZ).strftime("%d") not in chd_ \
+                            and any(s_[k] < 50 for k in RV):
+                        chg_ = {k for k in RV if s_[k] < 95}
+                        chd_.add(datetime.fromtimestamp(t_, TZ).strftime("%d"))
+                    solp = M["alarm_soc"] + L_ / M["cap"] * 100
+                    day_ = pr >= 0.5 * la
+                    rvb = max(RV, key=lambda k: s_[k]) if RV else None
+                    if day_ and (solp >= den_ or (c_ == "s" and solp > set_)):
+                        want = "s"
+                    elif c_ != "s" and s_.get(c_, 0) > 15:
+                        want = c_
                     else:
-                        L_ = max(-1e9, min(L_ + pr, top) - ia)
-                        s_[c_] -= lw / max(1.0, RV[c_]["cap"]) * 100
-                    T_.append(int(t_)); C_.append(c_)
-                    SOL_.append(round(max(0.0, min(100.0, M["alarm_soc"] + L_ / M["cap"] * 100)), 1))
-                    ST_.append("s" if any(x <= t_ < y for x, y in SL) else "h" if home(t_) else "a")
-                    PV_.append(round(pr / (max(60, min(600, b_ - t_)) / 3600) * 12.4))
-                    for k_ in RV:
-                        RVS_[k_].append(round(max(0.0, s_[k_]), 1))
-            data["wtl"] = {"t": T_, "src": C_, "sol": SOL_, "st": ST_, "pv": PV_, "rv": RVS_,
+                        want = rvb if rvb and s_[rvb] > res + 3 else "s"
+                    nx2 = next(((a, b) for a, b in AWS if a > t_), None)
+                    last_ = nx2 and nx2[0] - t_ <= 600               # poslední chvíle před spaním / odjezdem
+                    if last_ and RV:
+                        nd_ = sum(M["load_w"](x) for x in range(int(nx2[0]), int(nx2[1]), 1800)) / 2
+                        okr = [k for k in RV if s_[k] - nd_ / max(1.0, RV[k]["cap"]) * 100 >= res]
+                        sol_ok = M["alarm_soc"] + (L_ - sum(M["load_a"](x) for x in range(int(nx2[0]), int(nx2[1]), 1800)) / 2
+                                                   + sum(M["prod_ah"](x, 1800) for x in range(int(nx2[0]), int(nx2[1]), 1800))) / M["cap"] * 100 >= set_
+                        if want == "s" and not sol_ok:
+                            want = c_ if c_ in okr else (max(okr, key=lambda k: s_[k]) if okr else rvb)
+                        elif want != "s" and want not in okr and okr:
+                            want = max(okr, key=lambda k: s_[k])
+                    if want != c_ and (last_ or t_ - lsw_ >= 3600):
+                        c_, lsw_ = want, t_
+                charge(t_, chg_, lambda t: stv(t) == "h" and gen_ok(t))
+                put(t_, c_, pr, la, ia, lw)
+                t_ += 600
+            data["wtl"] = {"t": T_, "src": C_, "sol": SOL_, "st": ST_, "pv": PV_, "rv": RVS_, "g": G_, "est": est_,
                            "nm": {k_: RV[k_]["name"] for k_ in RV}, "w1": int(w1)}
-            print(f"Průběh plánu: {len(T_)} kroků do {datetime.fromtimestamp(T_[-1], TZ).strftime('%d. %m. %H:%M')}, zdroje {''.join('s' if c == 's' else 'R' for c in C_[::6])}")
+            print(f"Průběh plánu: {len(T_)} kroků do {datetime.fromtimestamp(T_[-1], TZ).strftime('%d. %m. %H:%M')} (plán do "
+                  f"{datetime.fromtimestamp(T_[max(0, est_ - 1)], TZ).strftime('%H:%M')}, dál odhad), zdroje "
+                  f"{''.join('s' if c == 's' else 'R' for c in C_[::6])}, nabíjení {sum(1 for g in G_ if g)} kroků")
         else:
             data.pop("wtl", None)
     except Exception as e_:
@@ -7091,6 +7167,23 @@ def window_plan(data, st, now, topic, cfg):
     alarm(st, topic, "wp_sw2", sw2_, f"🔁 {when2[:1].upper() + when2[1:]} přepni chatu na {to_}",
           (f"Podle plánu má chata od {hm(nb_[0])} jet z {'soláru' if to_ == 'solár' else to_} – {'spíš' if sl2_ else 'budeš pryč'} "
            f"do {rd(nb_[1])} {hm(nb_[1])} a přepnout pak nepůjde." if plan_sw else ""), 3, "arrows_counterclockwise", ok_title=False, cat=2)
+    # 6.194: rada před spaním platí i po čase spaní, dokud nepřepnu / nevstanu (bez upozornění – jen dlaždice a obrázek)
+    if plan_sw and sl2_:
+        st["sleep_adv"] = {"to": tgt_["src"], "name": to_, "a": int(nb_[0]), "b": int(nb_[1])}
+    elif need_sw and is_sleep:
+        st["sleep_adv"] = {"to": seg0["src"], "name": f"River {rv_short(seg0['name'])}", "a": int(cut_[0]), "b": int(cut_[1])}
+    sa_ = st.get("sleep_adv") or {}
+    if sa_:
+        if ts >= sa_.get("b", 0) or (ts < sa_.get("a", 0) and not ((plan_sw and sl2_) or (need_sw and is_sleep))):
+            st.pop("sleep_adv", None)
+        elif ts >= sa_["a"]:
+            if cur_w == sa_["to"]:
+                print(f"Rada před spaním: přepnuto na {sa_['name']} – hotovo")
+                st.pop("sleep_adv", None)
+            else:
+                print(f"Rada před spaním: měl jsi přepnout na {sa_['name']} do {hm(sa_['a'])} – platí dál do {hm(sa_['b'])}")
+                todo_add(data, 8, f"přepni na {sa_['name']} – mělo být před spaním ({hm(sa_['a'])})", "warn",
+                         "sol" if sa_["to"] == "s" or cur_w == "s" else "rv")
     print(f"Plán okna: okno {'ano' if in_win else 'ne'} do {hm(w0_end)}, další {rd(w1)} {hm(w1)}, zítra přebytek ~{sur_:.0f} Ah → bez slunce nejníž "
           f"na ~{M['alarm_soc'] + floor_x / max(1.0, M['cap']) * 100:.0f} #, přes den {M['alarm_soc'] + floor_s / max(1.0, M['cap']) * 100:.0f} #, "
           f"pryč {M['alarm_soc'] + floor_aw / max(1.0, M['cap']) * 100:.0f} #, "

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.193", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.194", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -667,7 +667,7 @@ function scfOpen(k){
   let el = $("scfull"); if(!el){ el = document.createElement("div"); el.id = "scfull"; document.body.appendChild(el); }
   el.style.cssText = "position:fixed;inset:0;z-index:2500;background:#000;display:flex;align-items:center;justify-content:center";
   el.innerHTML = `<div id="scfull_in" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center"></div><button type="button" data-scclose aria-label="Zavřít" style="position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:40px;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:22px">✕</button><div class="scrot" style="position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#bbb;font-size:14px">↻ otoč telefon na šířku – bude větší</div>`;
-  if(k === "scene" && DATA && DATA.wtl) el.insertAdjacentHTML("beforeend", `<button type="button" data-scplay="1" aria-label="Přehrát plán do zítřka" style="position:absolute;top:calc(10px + env(safe-area-inset-top));right:62px;height:40px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:14px;font-weight:800;padding:0 12px">▶ plán</button>`);   /* 6.188: přehrání plánu i na celé obrazovce */
+  if(k === "scene" && DATA && DATA.wtl) el.insertAdjacentHTML("beforeend", `<button type="button" data-scplay="1" aria-label="Přehrát plán na 24 hodin" style="position:absolute;top:calc(10px + env(safe-area-inset-top));right:62px;height:40px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:14px;font-weight:800;padding:0 12px">▶ plán</button>`);   /* 6.188: přehrání plánu i na celé obrazovce */
   scfUpd(); document.body.style.overflow = "hidden";
   try{ history.pushState({scf:1}, ""); }catch(_){}
   try{ const r = el.requestFullscreen ? el.requestFullscreen() : null; if(r && r.then) r.then(()=>{ try{ screen.orientation.lock("landscape").catch(()=>{}); }catch(_){} }).catch(()=>{}); }catch(_){}
@@ -2950,14 +2950,19 @@ let SCP = null;
 function planFrames(d){
   const W_ = d.wtl; if(!W_ || !W_.t || W_.t.length < 2) return null;
   const nm = k => k === "s" ? "solár" : String((W_.nm||{})[k] || "River").split(/[\s.]+/).filter(w=>!/^river$/i.test(w))[0];
-  const F = W_.t.map((t, i)=>({t, src:W_.src[i], sol:W_.sol[i], st:W_.st[i], pv:W_.pv ? W_.pv[i] : 0, rv:Object.fromEntries(Object.entries(W_.rv||{}).map(([k,a])=>[k, a[i]])), act:null}));
+  const F = W_.t.map((t, i)=>({t, src:W_.src[i], sol:W_.sol[i], st:W_.st[i], pv:W_.pv ? W_.pv[i] : 0, rv:Object.fromEntries(Object.entries(W_.rv||{}).map(([k,a])=>[k, a[i]])), act:null,
+    g: W_.g && W_.g[i] ? String(W_.g[i]).split(",").filter(Boolean) : [], est: W_.est != null && i >= W_.est}));   /* 6.194: g = nabíjené River, est = odhad po okně generátoru */
   const cur = (d.cabin && d.cabin.cs === "s") ? "s" : ((d.river_sup||{}).sn ? String(d.river_sup.sn).slice(-6) : null);
   if(cur && F[0].src !== cur) F[0].act = {src:F[0].src, txt:`⇄ teď přepni na ${nm(F[0].src)}`};
   for(let i = 1; i < F.length; i++){ if(F[i].src === F[i-1].src) continue;
     if(F[i].st === "h") F[i].act = {src:F[i].src, txt:`⇄ ${hmT(F[i].t)} přepni na ${nm(F[i].src)}`};
     else { let j = i - 1; while(j > 0 && F[j].st !== "h") j--; if(F[j].st === "h" && !F[j].act) F[j].act = {src:F[i].src, txt:`⇄ ${F[j+1].st === "s" ? "před spaním" : "před odjezdem"} přepni na ${nm(F[i].src)}`}; } }
   const nd = d.wplan && d.wplan.need;
-  if(nd && nd.latest){ let j = F.findIndex(f=>f.t >= nd.latest); if(j < 0) j = F.length - 1; while(j > 0 && F[j].st !== "h") j--;
+  /* 6.194: nabíjení z průběhu (g) – akce v prvním kroku, kdy se začne nabíjet */
+  if(W_.g) for(let i = 0; i < F.length; i++){ if(!F[i].g.length || (i > 0 && F[i-1].g.length) || F[i].st !== "h") continue;
+    const nn = F[i].g.map(k=>nm(k)).join(" + "); const a = {src:null, gen:true, txt:`⛽ ${i === 0 && !F[i].est ? "teď " : hmT(F[i].t) + " "}nabij ${escH(nn)}${nd && !F[i].est && i === 0 ? ` (aspoň ${nd.target} %, když to jde do plna)` : " do plna"}`};
+    if(F[i].act){ let j = i + 1; while(j < F.length && (F[j].act || F[j].st !== "h")) j++; if(j < F.length) F[j].act = a; } else F[i].act = a; }
+  else if(nd && nd.latest){ let j = F.findIndex(f=>f.t >= nd.latest); if(j < 0) j = F.length - 1; while(j > 0 && F[j].st !== "h") j--;
     F[j].act = {src:null, gen:true, txt:`⛽ nabij ${escH(String(nd.name||"River").split(/[\s.]+/)[0])} na ${nd.target} %`}; }
   /* 6.187: zatopení a večerní „ve 0:00 mít X °C“ (jen doma a vzhůru; když je v tu chvíli jiná akce, o krok později) */
   const put = (t, a) => { let j = F.findIndex(f=>f.t >= t); if(j < 0) return; while(j < F.length && (F[j].act || F[j].st !== "h")) j++; if(j < F.length) F[j].act = a; };
@@ -2975,6 +2980,7 @@ function frameState(d, h, f){
   s.pv = f.pv > 3 ? f.pv : null; s.flows = []; if(f.pv > 3) s.flows.push({k:"pv", w:f.pv});
   if(f.src === "s") s.flows.push({k:"bh", w:null}); else { const i = s.R.findIndex(r=>r.sup); if(i >= 0) s.flows.push({k:"rh", i, w:null}); }
   s.lit = {pokoj:null, loznice:null, chodba:null, terasa:null}; s.gen = false; s.genW = null; s.chk = null;
+  if(f.g && f.g.length){ s.gen = true; f.g.forEach(k=>{ const i = s.R.findIndex(r=>r.sn === k); if(i >= 0){ s.R[i] = {...s.R[i], inw: 1}; s.flows.push({k:"gr", i, w:null}); } }); }
   s.home = f.st !== "a"; s.sleep = f.st === "s"; s.play = true;
   s.task = null;
   if(f.act && s.home){ const r = f.act.src && f.act.src !== "s" ? s.R.find(x=>x.sn === f.act.src) : null;
@@ -3000,7 +3006,7 @@ function scPlay(card){
     if(svg){ svg.outerHTML = sceneSvg(frameState(DATA, h, f), fs ? innerWidth > innerHeight : false);
       if(fs){ const v = card.querySelector("svg.sc"); if(v){ v.style.width = "100%"; v.style.height = "100%"; v.style.maxHeight = "100vh"; v.style.borderRadius = "0"; } } }
     const pct = Math.round(SCP.i / (F.length - 1) * 100);
-    ov.innerHTML = `<span style="background:rgba(0,0,0,.62);color:#fff;border-radius:10px;padding:4px 10px;font-weight:800;font-size:15px;white-space:nowrap">▶ ${relDay(f.t)} ${hmT(f.t)}${f.st === "a" ? " · pryč" : f.st === "s" ? " · spíš" : ""}</span><span style="flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:#fff"></span></span>`;
+    ov.innerHTML = `<span style="background:rgba(0,0,0,.62);color:#fff;border-radius:10px;padding:4px 10px;font-weight:800;font-size:15px;white-space:nowrap">▶ ${relDay(f.t)} ${hmT(f.t)}${f.st === "a" ? " · pryč" : f.st === "s" ? " · spíš" : ""}${f.est ? " · odhad" : ""}</span><span style="flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:#fff"></span></span>`;
     SCP.i++;
     if(SCP.i >= F.length){ SCP.tm = setTimeout(scPlayStop, 2500); return; }
     /* 6.187 (Petr: „u akce zpomalit, ať se to dá přečíst“): akce stojí 4,5 s, tři kroky před ní a po ní zpomalí */
@@ -3017,7 +3023,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-trip
 document.addEventListener("click", e => { const b = e.target.closest("[data-scplay]"); if(!b) return; e.stopPropagation(); e.preventDefault(); scPlay(b.closest(".scard, #scfull")); }, true);
 function sceneCard(d, h){
   let s; try{ s = sceneState(d, h); }catch(e){ console.log("scene", e); return ""; }
-  return `<div class="card scard" data-det="scene" role="button" style="padding:8px;cursor:pointer;position:relative">${sceneSvg(s)}${d.wtl ? `<button type="button" data-scplay="1" aria-label="Přehrát plán do zítřka" style="position:absolute;top:12px;right:52px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:13px;font-weight:800;padding:0 10px">▶ plán</button>` : ""}<button type="button" data-scfull="scene" aria-label="Na celou obrazovku" style="position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:19px;line-height:1;padding:0">⤢</button><div class="sub" style="margin:6px 4px 0">${sceneLine(s)}</div></div>`;
+  return `<div class="card scard" data-det="scene" role="button" style="padding:8px;cursor:pointer;position:relative">${sceneSvg(s)}${d.wtl ? `<button type="button" data-scplay="1" aria-label="Přehrát plán na 24 hodin" style="position:absolute;top:12px;right:52px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:13px;font-weight:800;padding:0 10px">▶ plán</button>` : ""}<button type="button" data-scfull="scene" aria-label="Na celou obrazovku" style="position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:19px;line-height:1;padding:0">⤢</button><div class="sub" style="margin:6px 4px 0">${sceneLine(s)}</div></div>`;
 }
 function detScene(body){
   const d = DATA, h = homeData(d), s = sceneState(d, h);

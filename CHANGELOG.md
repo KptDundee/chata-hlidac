@@ -3,6 +3,10 @@
 Číslo verze: soubor `VERSION` (hlídač), `WEB_VER` / `FLIP_VER` ve `web/index.html`, `versionName` v `android/app/build.gradle`.
 Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mění její kód (FLIP_VER pak ukazuje, co je nejnovější).
 
+
+## 6.194 – 2. 12. 2026
+- ▶ plán ukazuje příštích 24 hodin: do dalšího okna generátoru plán, dál odhad stejnými pravidly (v liště „· odhad“). Co plán radí (přepnout, nabít), bere jako udělané – nabíjení je vidět jako běžící generátor a rostoucí % River. Když to neuděláš, příští výpočet vychází ze skutečnosti.
+- Rada „před spaním přepni na …“ platí i po čase spaní, dokud nepřepneš nebo nevstaneš (dlaždice „Co teď udělat“ a postavička na obrázku, bez upozornění). Plán v tu dobu počítá s tím, že přepnout ještě jde.
 ## 6.193 – 2. 12. 2026 (Chata poloha 1.3)
 - Režim cesty z webu (Petr: „jde to udělat tak, že to spustím v app Chata?“): když jsi pryč, je v obrázku chaty vlevo nahoře tlačítko **🚗 Jedu na chatu**. Otevře Chatu polohu odkazem chatapoloha://trip – aplikace se na okamžik ukáže, režim cesty zapne a vrátí tě zpátky do webu. Bez zpoždění, nic nemusí běžet na pozadí. Po zapnutí se hned ukáže „🚗 jedeš na chatu“.
 - Chata poloha 1.3: neviditelná obrazovka pro odkazy chatapoloha://trip a chatapoloha://stop.
