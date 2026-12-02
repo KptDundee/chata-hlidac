@@ -11,6 +11,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.202 – 2. 12. 2026
+- ▶ plán je na obrázku vždy. Když plán nevychází (ani s nabitím – např. zítra celý den pryč a generátor až pozítří), přehraje se odhad stejnými pravidly a hned na začátku je „⚠ plán nevychází – ukazuju, co se stane“: je vidět, kdy a co dojde. Dřív tlačítko zmizelo.
 ## 6.201 – 2. 12. 2026
 - Obrázky: když generátor nabíjí, je u něj vidět, do kdy poběží a jak dlouho ještě („do ~13:37 · 1 h 10 min“) – na obrázku chaty nad výkonem generátoru, v „V chatě“ v krabičce generátoru. Stejný odhad jako pruh ⛽ nahoře.
 ## 6.200 – 2. 12. 2026

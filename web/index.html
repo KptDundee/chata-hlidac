@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.201", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.202", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2701,6 +2701,7 @@ function sceneSvg(s, wide){
     if(tk.kind === "sol") return {x: BX + (BW+4)/2, y: RY, w: BW + 4, h: BH};
     if(tk.kind === "rv"){ const i = s.R.findIndex(r=>r.id===tk.rid); if(i < 0) return null; return {x: rcx(i), y: RY, w: BW, h: BH}; }
     if(tk.kind === "gen"){ const a = SG(GX0, 0, GZ0), b = SG(GX1, GH, GZ0); return {x: (a[0]+b[0])/2, y: Math.min(a[1], b[1]) - 4, w: Math.abs(b[0]-a[0]) + 6, h: Math.abs(b[1]-a[1]) + 8}; }
+    if(tk.kind === "warn") return {x: BX - 70, y: RY + BH/2, w: 0, h: 0};   /* 6.202: obecné upozornění (plán nevychází) – mezi bateriemi */
     if(tk.kind === "heat") return {x: WSX + 14, y: WSY - 22, w: 30, h: 24};            /* 6.187: dřevník vlevo za chatou */
     if(tk.kind === "temp"){ const q = S(0, 26, 34); return {x: q[0] - 24, y: q[1] - 14, w: 50, h: 19}; }   /* teploměr pokoje i s číslem */
     return null;
@@ -2983,6 +2984,8 @@ function planFrames(d){
   for(let i = 1; i < F.length; i++){ if(F[i].src === F[i-1].src) continue;
     if(F[i].st === "h") F[i].act = {src:F[i].src, txt:`⇄ ${hmT(F[i].t)} přepni na ${nm(F[i].src)}`};
     else { let j = i - 1; while(j > 0 && F[j].st !== "h") j--; if(F[j].st === "h" && !F[j].act) F[j].act = {src:F[i].src, txt:`⇄ ${F[j+1].st === "s" ? "před spaním" : "před odjezdem"} přepni na ${nm(F[i].src)}`}; } }
+  /* 6.202: plán nevychází → celý průběh je odhad; řekni to hned na začátku */
+  if(W_.nok && !F[0].act) F[0].act = {src:null, kind:"warn", txt:"⚠ plán nevychází – ukazuju, co se stane"};
   const nd = d.wplan && d.wplan.need;
   /* 6.194: nabíjení z průběhu (g) – akce v prvním kroku, kdy se začne nabíjet */
   if(W_.g) for(let i = 0; i < F.length; i++){ if(!F[i].g.length || (i > 0 && F[i-1].g.length) || F[i].st !== "h") continue;

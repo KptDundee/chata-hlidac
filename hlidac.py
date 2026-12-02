@@ -7009,7 +7009,10 @@ def window_plan(data, st, now, topic, cfg):
     # která vydrží; v okně generátoru se River pod 50 % nabijí do plna). Nabíjení, které plán radí (need) nebo které už
     # běží, se počítá jako rozběhnuté hned. "est" = od kterého kroku je to odhad, "g" = které River se nabíjejí.
     try:
-        if pl and pl[1] and len(pl[1]) == len(segs):
+        # 6.202 (Petr: „proč z obrázku zmizel plán?“ – plán nevycházel ani s nabitím): průběh se ukáže vždy; když plán
+        # nevychází, je celý odhadem stejnými pravidly (est = 0, nok) – je vidět, kde to dojde
+        ok_ = bool(pl and pl[1] and len(pl[1]) == len(segs))
+        if segs and steps:
             L_, s_ = M["ah_now"], dict(soc0)
             T_, C_, SOL_, ST_, PV_, G_ = [], [], [], [], [], []
             RVS_ = {k: [] for k in RV}
@@ -7044,7 +7047,7 @@ def window_plan(data, st, now, topic, cfg):
                 PV_.append(round(pr / (max(60, dt) / 3600) * 12.4))
                 for k_ in RV:
                     RVS_[k_].append(round(max(0.0, min(100.0, s_[k_])), 1))
-            for i, (a_, b_) in enumerate(segs):
+            for i, (a_, b_) in enumerate(segs if ok_ else []):
                 c_ = pl[1][i]
                 for j, (pr, la, ia, lw) in enumerate(steps[i]):
                     t_ = a_ + j * 600
@@ -7054,7 +7057,7 @@ def window_plan(data, st, now, topic, cfg):
             # odhad dál až do 24 h od teď
             den_ = float(cfg.get("solar_den_od_pct") or 70)
             set_ = float(cfg.get("baterie_setrna_pct") or 50)
-            c_ = C_[-1] if C_ else (cur or "s")
+            c_ = C_[-1] if C_ else (cur if cur == "s" or cur in RV else "s")
             lsw_, chd_ = T_[-1] if T_ else ts, set()
             t_ = (T_[-1] + 600) if T_ else ts
             while t_ < ts + 24 * 3600:
@@ -7092,9 +7095,9 @@ def window_plan(data, st, now, topic, cfg):
                 put(t_, c_, pr, la, ia, lw)
                 t_ += 600
             data["wtl"] = {"t": T_, "src": C_, "sol": SOL_, "st": ST_, "pv": PV_, "rv": RVS_, "g": G_, "est": est_,
-                           "nm": {k_: RV[k_]["name"] for k_ in RV}, "w1": int(w1)}
+                           "nok": not ok_, "nm": {k_: RV[k_]["name"] for k_ in RV}, "w1": int(w1)}
             print(f"Průběh plánu: {len(T_)} kroků do {datetime.fromtimestamp(T_[-1], TZ).strftime('%d. %m. %H:%M')} (plán do "
-                  f"{datetime.fromtimestamp(T_[max(0, est_ - 1)], TZ).strftime('%H:%M')}, dál odhad), zdroje "
+                  f"{datetime.fromtimestamp(T_[max(0, est_ - 1)], TZ).strftime('%H:%M') if ok_ else 'nevychází – celé odhad'}, dál odhad), zdroje "
                   f"{''.join('s' if c == 's' else 'R' for c in C_[::6])}, nabíjení {sum(1 for g in G_ if g)} kroků")
         else:
             data.pop("wtl", None)
