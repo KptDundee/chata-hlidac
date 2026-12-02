@@ -10,6 +10,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.201 – 2. 12. 2026
+- Obrázky: když generátor nabíjí, je u něj vidět, do kdy poběží a jak dlouho ještě („do ~13:37 · 1 h 10 min“) – na obrázku chaty nad výkonem generátoru, v „V chatě“ v krabičce generátoru. Stejný odhad jako pruh ⛽ nahoře.
 ## 6.200 – 2. 12. 2026
 - „🚨 malá – bez spojení“ při nabíjení z generátoru jen tehdy, když se malá během tohoto nabíjení opravdu nabíjela (stojí v kuchyni a k generátoru se připojuje jen někdy). Velké River hlídá jako dřív.
 ## 6.199 – 2. 12. 2026
