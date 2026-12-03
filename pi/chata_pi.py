@@ -12,6 +12,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.5: nová verze se hledá každou hodinu (dřív 6 h – GitHub navíc pár minut po změně vrací starou); po spuštění hlídače
+    se stav hned uloží (po restartu ho nespustí podruhé)
   - 0.4: hlášení a záznamy světel přes prostředníka (ntfy má denní limit zpráv na adresu – sdílí ho s Flipem);
     ntfy jen záloha (nejvýš 1× za hodinu); nepovedené spuštění hlídače se v tu minutu neopakuje
   - 0.3 (Petr: „světla se mají rozsvítit podle příjezdu, ne podle času“): vítání podle polohy telefonu – zpráva „prijezd“
@@ -38,7 +40,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.4"
+VER = "0.5"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -711,7 +713,7 @@ def main():
         threading.Thread(target=relay.run, daemon=True).start()
         threading.Thread(target=orders.run, daemon=True).start()
     last_save = 0
-    last_upd = time.time() - 6 * 3600 + 120          # první kontrola aktualizace 2 min po startu
+    last_upd = time.time() - 3600 + 120              # první kontrola aktualizace 2 min po startu, pak každou hodinu
     last_fc = 0
     hb_conn = 0
     first = True
@@ -723,6 +725,7 @@ def main():
         # hodiny: :03, :13, … (stejně jako plán GitHubu), nejvýš jednou za 9 min
         if now.minute % 10 == 3 and ts - st.get("disp_last", 0) > 540:
             dispatch(c, st)
+            save(st)
         if HAVE_CRYPTO and c.get("TAPO_EMAIL"):
             if ts - last_fc > 3600:                    # adresa prostředníka (mění se zřídka)
                 last_fc = ts
@@ -738,7 +741,7 @@ def main():
         if first or (now.minute % 15 == 0 and ts - st.get("hb_last", 0) > 600) or (relay.open and relay.nconn != hb_conn):
             hb_conn = relay.nconn if relay.open else hb_conn
             heartbeat(c, st, now, tapo, relay)
-        if ts - last_upd > 6 * 3600:
+        if ts - last_upd > 3600:
             last_upd = ts
             if update(st):
                 save(st)
