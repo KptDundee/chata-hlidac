@@ -2548,9 +2548,9 @@ def pi_sched(data, st, now, topic, cfg):
             r_, z_ = sun_times(cfg["sirka"], cfg["delka"], d_)
             mid = datetime(d_.year, d_.month, d_.day, tzinfo=TZ) + timedelta(days=1)
             if z_:
-                s0 = max(a2 + timedelta(hours=od2), z_, now)
+                s0 = max(a2 + timedelta(hours=od2), z_)     # 6.213: bez „teď“ – rozvrh se jinak měnil každý běh
                 s1 = min(b - timedelta(minutes=vit_), mid)
-                if s1 - s0 >= timedelta(minutes=5):
+                if s1 - s0 >= timedelta(minutes=5) and s1 > now:
                     win.append([int(s0.timestamp()), int(s1.timestamp())])
             d_ += timedelta(days=1)
     # 6.205 (Petr: „světla se mají rozsvítit podle příjezdu, ne podle času“): Raspberry poslouchá polohu telefonu (ntfy -geo)
@@ -2564,7 +2564,10 @@ def pi_sched(data, st, now, topic, cfg):
             dark.append([int(z_.timestamp()), int(r1_.timestamp())])
     L = lights_by(data, str(cfg.get("svetla_vitani_svetlo") or "terasa").split(",")) if vit_on else []
     if L:
-        vit = {"light": str(L[0].get("n") or ""), "po": int(po), "dark": dark}
+        # 6.213 (Petr 3. 12.: „jsem doma, ale terasa nic“ – telefon ohlásil příjezd 21:28, terasa svítila do 21:48, Petr dorazil
+        # ~21:54): zhasnout až 20 min po pozdějším z (příjezd podle telefonu, plánovaný příchod), nejdéle 60 min po příjezdu
+        arr_ = [int(b.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=1) if a <= now + timedelta(hours=12) and b > now - timedelta(hours=2)]
+        vit = {"light": str(L[0].get("n") or ""), "po": int(po), "dark": dark, "arr": arr_[:3]}
     S = {"sim": {"win": win if sim_on else [], "lights": lts, "dur": int(cfg.get("svetla_simulace_s") or 90)}, "vit": vit or None}
     h_ = hashlib.sha1(json.dumps(S, sort_keys=True).encode()).hexdigest()[:12]
     ps = st.setdefault("pis", {})
@@ -2686,7 +2689,8 @@ def geo_poll(data, st, now, topic, cfg):
                     vs = st.setdefault("vitani", {})
                     _, b_ = away_bounds(now)
                     po = float(cfg.get("svetla_vitani_po_min") or 20) + 5
-                    vs.update(ip=ip, nm=nm, raw=str(Lt[0].get("n") or ""), off_at=int(time.time() + po * 60), b=int(b_.timestamp()) if b_ else vs.get("b"))
+                    off_ = min(time.time() + 3600, max(time.time() + po * 60, (b_.timestamp() if b_ else 0) + po * 60))   # 6.213
+                    vs.update(ip=ip, nm=nm, raw=str(Lt[0].get("n") or ""), off_at=int(off_), b=int(b_.timestamp()) if b_ else vs.get("b"))
                     psim_log(data, nm, ok_, po * 60, None, ip)
                     print(f"Poloha telefonu: příjezd → {nm} rozsvíceno" + (" – Flip potvrdil ✓" if ok_ else " (bez potvrzení – i přes ntfy)"))
         # okamžitý pokyn: co teď udělat (z posledního výpočtu)

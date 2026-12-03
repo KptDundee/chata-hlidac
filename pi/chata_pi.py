@@ -12,6 +12,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.7 (Petr: „jsem doma, ale terasa nic“ – telefon hlásí příjezd i 25 min předem): vítání zhasne až 20 min po pozdějším
+    z (příjezd podle telefonu, plánovaný příchod z rozpisu), nejdéle 60 min po příjezdu
   - 0.6 (Petr: „graficky pro každou činnost, jestli ji udělalo nebo ne“): každá činnost (spuštění hlídače, povel z webu,
     zásuvka od hlídače, zdání přítomnosti, vítání, prostředník, hledání Tapo, aktualizace) jde jako záznam přes prostředníka
     („druh|čas|jméno|1/0|s“); když prostředník nejede, záznamy čekají ve frontě (max. 300)
@@ -43,7 +45,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.6"
+VER = "0.7"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -635,8 +637,11 @@ class Lights:
         ok = self.tapo.set(v["light"], True, "vítání – příjezd (poloha)")
         self.relay.send_lights()
         po = int(v.get("po") or 20) * 60
-        self.event("vit", v["light"], ok == 1 if ok is not None else None, po)
-        self.vit_off = (now + po, v["light"])
+        plan_b = max([b for b in v.get("arr") or [] if now - 2 * 3600 < b < now + 2 * 3600], default=0)
+        off_t = min(now + 3600, max(now + po, plan_b + po))
+        self.event("vit", v["light"], ok == 1 if ok is not None else None, off_t - now)
+        self.vit_off = (off_t, v["light"])
+        log("Vítání: zhasne v " + datetime.fromtimestamp(off_t).strftime("%H:%M"))
 
     def event(self, kind, name, ok, dur):
         ev(kind, ok, name, dur)

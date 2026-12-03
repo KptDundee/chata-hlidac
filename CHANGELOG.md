@@ -22,6 +22,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.213 – 3. 12. 2026
+- Vítání (Petr: „jsem doma, ale terasa nic“ – telefon ohlásil příjezd ve 21:28, terasa svítila do 21:48, Petr dorazil ~21:54): terasa zhasne až 20 min po pozdějším z (příjezd podle telefonu, plánovaný příchod z rozpisu), nejdéle hodinu po příjezdu. Raspberry 0.7 i záloha v hlídači.
+- Rozvrh světel pro Raspberry se už neposílá každý běh (začátek okna zdání byl „teď“ a měnil se) – jen při skutečné změně nebo jednou za 2 h.
 ## 6.212 – 3. 12. 2026
 - Graf „Co Raspberry dělalo“: názvy činností jdou rozkliknout (ⓘ) – co činnost dělá, co znamená zelený a červený čtvereček, kolikrát se za 7 dní povedla / nepovedla a posledních 6 výsledků s časem. Každá nová činnost dostane popis.
 ## 6.211 – 3. 12. 2026
