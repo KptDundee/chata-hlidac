@@ -4,26 +4,57 @@
 Krok 1 (0.1):
   - hodiny: spouští hlídač na GitHubu přesně každých 10 minut (v :03, :13, …) – plánovač GitHubu je nepravidelný
   - měří data, která Raspberry spotřebuje (Wi‑Fi), po dnech a od 12. dne v měsíci (obnova tarifu M7000)
-  - jednou za hodinu pošle hlášení „zije|…“ do ntfy <téma>-pihb (hlídač ho čte → log a web)
+  - hlášení „zije|…“ do ntfy <téma>-pihb (hlídač ho čte → log a web)
   - samo se aktualizuje z repozitáře (pi/VERSION), když je nová verze
+Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
+  - najde zásuvky a světla Tapo (číslo / značka v první závorce jména: „(7) …“, „(S4) terasa“)
+  - povely z webu a od hlídače přes prostředníka (Cloudflare, role „pi“) → hned provede a pošle skutečný stav
+  - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
+  - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) a vítání
+    (terasa před příjezdem) – přesně na čas, nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
 
-Nastavení: /etc/chata-pi/conf (KEY=VALUE, práva 600): GH_TOKEN, NTFY_TOPIC. Zadává je Petr při instalaci.
+Nastavení: /etc/chata-pi/conf (KEY=VALUE, práva 600): GH_TOKEN, NTFY_TOPIC, TAPO_EMAIL, TAPO_PASSWORD.
+Adresu a klíč prostředníka posílá hlídač (ntfy <téma>-fc „rl“) – nic se nezadává.
 Stav: /var/lib/chata-pi/state.json (ukládá se jen jednou za 10 min – šetří SD kartu).
 """
+import base64
+import hashlib
 import json
 import os
+import random
+import re
+import socket
+import struct
 import sys
+import threading
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.1"
+VER = "0.2"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
 STATE = "/var/lib/chata-pi/state.json"
 SELF = os.path.abspath(__file__)
 IFACES = ("wlan0", "eth0", "usb0")
+
+try:                                                    # krok 2 potřebuje dva balíčky (instaluje install.sh)
+    from cryptography.hazmat.primitives import padding as _pad
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    HAVE_CRYPTO = True
+except ImportError:
+    HAVE_CRYPTO = False
+try:
+    import websocket                                    # balíček websocket-client
+    HAVE_WS = True
+except ImportError:
+    HAVE_WS = False
+
+LOCK = threading.RLock()                                 # stav (st) sdílí víc vláken
 
 
 def log(*a):
@@ -53,8 +84,10 @@ def save(st):
     try:
         os.makedirs(os.path.dirname(STATE), exist_ok=True)
         tmp = STATE + ".tmp"
+        with LOCK:
+            txt = json.dumps(st)
         with open(tmp, "w") as f:
-            json.dump(st, f)
+            f.write(txt)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, STATE)
@@ -66,6 +99,15 @@ def http(url, data=None, headers=None, timeout=20):
     req = urllib.request.Request(url, data=data, headers=headers or {}, method="POST" if data is not None else "GET")
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.status, r.read()
+
+
+def ntfy_post(topic, msg, title="pi"):
+    try:
+        http(f"https://ntfy.sh/{topic}", msg.encode(), {"Title": title, "Priority": "1", "Tags": "pi"})
+        return True
+    except Exception as e:
+        log("ntfy", topic.rsplit("-", 1)[-1], type(e).__name__, str(e)[:100])
+        return False
 
 
 # ---------- data ----------
@@ -95,22 +137,23 @@ def period_key(now):
 
 def count_data(st, now):
     rx, tx = net_bytes()
-    d = st.setdefault("net", {})
-    lrx, ltx = d.get("lrx"), d.get("ltx")
-    drx = rx - lrx if lrx is not None and rx >= lrx else (rx if lrx is not None else 0)   # po restartu počítadla od nuly
-    dtx = tx - ltx if ltx is not None and tx >= ltx else (tx if ltx is not None else 0)
-    d["lrx"], d["ltx"] = rx, tx
-    dk, pk = now.strftime("%Y-%m-%d"), period_key(now)
-    days = d.setdefault("days", {})
-    day = days.setdefault(dk, [0, 0])
-    day[0] += drx
-    day[1] += dtx
-    for k in sorted(days)[:-40]:
-        days.pop(k, None)
-    if d.get("pk") != pk:
-        d["pk"], d["prx"], d["ptx"] = pk, 0, 0
-    d["prx"] = d.get("prx", 0) + drx
-    d["ptx"] = d.get("ptx", 0) + dtx
+    with LOCK:
+        d = st.setdefault("net", {})
+        lrx, ltx = d.get("lrx"), d.get("ltx")
+        drx = rx - lrx if lrx is not None and rx >= lrx else (rx if lrx is not None else 0)   # po restartu od nuly
+        dtx = tx - ltx if ltx is not None and tx >= ltx else (tx if ltx is not None else 0)
+        d["lrx"], d["ltx"] = rx, tx
+        dk, pk = now.strftime("%Y-%m-%d"), period_key(now)
+        days = d.setdefault("days", {})
+        day = days.setdefault(dk, [0, 0])
+        day[0] += drx
+        day[1] += dtx
+        for k in sorted(days)[:-40]:
+            days.pop(k, None)
+        if d.get("pk") != pk:
+            d["pk"], d["prx"], d["ptx"] = pk, 0, 0
+        d["prx"] = d.get("prx", 0) + drx
+        d["ptx"] = d.get("ptx", 0) + dtx
 
 
 # ---------- hodiny ----------
@@ -131,6 +174,449 @@ def dispatch(c, st):
         log("Spuštění hlídače se nepovedlo:", type(e).__name__, str(e)[:120])
 
 
+# ---------- Tapo (protokol KLAP, jako Brána na Flipu) ----------
+def _sha256(b):
+    return hashlib.sha256(b).digest()
+
+
+def _sha1(b):
+    return hashlib.sha1(b).digest()
+
+
+def auth_hash(user, pw):
+    return _sha256(_sha1(user.encode()) + _sha1(pw.encode()))
+
+
+class Klap:
+    def __init__(self, host, email, pw):
+        self.host = host
+        self.hashes = [auth_hash(email, pw), auth_hash("", ""), auth_hash("test@tp-link.net", "test"),
+                       auth_hash("kasa@tp-link.net", "kasaSetup")]
+        self.cookie = None
+        self.sess = None
+        self.lock = threading.Lock()                    # s jedním zařízením mluví vždy jen jedno vlákno
+
+    def _post(self, path, body, cookie=None, timeout=8):
+        h = {"Content-Type": "application/octet-stream"}
+        if cookie:
+            h["Cookie"] = cookie
+        req = urllib.request.Request(f"http://{self.host}{path}", data=body, headers=h, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                code, data, sc = r.status, r.read(), r.headers.get_all("Set-Cookie") or []
+        except urllib.error.HTTPError as e:
+            code, data, sc = e.code, e.read(), e.headers.get_all("Set-Cookie") or []
+        ck = next((v.split(";", 1)[0] for v in sc if "TP_SESSIONID" in v), None)
+        return code, data, ck or cookie
+
+    def _handshake(self):
+        local = os.urandom(16)
+        code, body, ck = self._post("/app/handshake1", local, timeout=5)
+        if code != 200 or len(body) < 48:
+            raise IOError(f"handshake1 HTTP {code}")
+        self.cookie = ck
+        remote, server_hash = body[:16], body[16:48]
+        auth = next((a for a in self.hashes if _sha256(local + remote + a) == server_hash), None)
+        if auth is None:
+            raise IOError("špatný e-mail nebo heslo k účtu Tapo")
+        code, _, _ = self._post("/app/handshake2", _sha256(remote + local + auth), self.cookie)
+        if code != 200:
+            raise IOError(f"handshake2 HTTP {code}")
+        full = _sha256(b"iv" + local + remote + auth)
+        self.sess = {"key": _sha256(b"lsk" + local + remote + auth)[:16], "iv": full[:12],
+                     "seq": struct.unpack(">i", full[28:32])[0], "sig": _sha256(b"ldk" + local + remote + auth)[:28]}
+
+    def _enc(self, msg):
+        s = self.sess
+        s["seq"] = (s["seq"] + 1 + 2 ** 31) % 2 ** 32 - 2 ** 31
+        sq = struct.pack(">i", s["seq"])
+        p = _pad.PKCS7(128).padder()
+        data = p.update(msg) + p.finalize()
+        e = Cipher(algorithms.AES(s["key"]), modes.CBC(s["iv"] + sq)).encryptor()
+        ct = e.update(data) + e.finalize()
+        return _sha256(s["sig"] + sq + ct) + ct, s["seq"]
+
+    def _dec(self, msg, seq):
+        s = self.sess
+        d = Cipher(algorithms.AES(s["key"]), modes.CBC(s["iv"] + struct.pack(">i", seq))).decryptor()
+        data = d.update(msg[32:]) + d.finalize()
+        u = _pad.PKCS7(128).unpadder()
+        return u.update(data) + u.finalize()
+
+    def call(self, method, params=None):
+        with self.lock:
+            for attempt in (0, 1):
+                if self.sess is None:
+                    self._handshake()
+                req = {"method": method, "request_time_milis": int(time.time() * 1000)}
+                if params is not None:
+                    req["params"] = params
+                payload, seq = self._enc(json.dumps(req).encode())
+                code, body, _ = self._post(f"/app/request?seq={seq}", payload, self.cookie)
+                if code in (401, 403) and attempt == 0:       # relace vypršela → nové přihlášení a ještě jednou
+                    self.sess = None
+                    continue
+                if code != 200:
+                    self.sess = None
+                    raise IOError(f"HTTP {code}")
+                return json.loads(self._dec(body, seq))
+
+
+ID_RE = re.compile(r"^\s*\((\w{1,4})\)")
+
+
+def dev_key(name):
+    """Klíč zařízení z jména: značka v první závorce („(S4) terasa“ → „s4“, „(7) …“ → „7“), jinak celé jméno."""
+    n = str(name or "").replace(" (TP)", "").strip()
+    m = ID_RE.match(n)
+    if not m:
+        return n.lower()
+    return m.group(1).lower().lstrip("0") or "0"
+
+
+class Tapo:
+    """Zařízení Tapo v síti chaty: klíč → {ip, name, model, lt, on}."""
+
+    def __init__(self, st):
+        self.st = st
+        self.dev = dict(st.get("tapo") or {})
+        self.klap = {}
+        self.scan_t = 0
+        self.lock = threading.Lock()
+
+    def creds(self):
+        c = conf()
+        return c.get("TAPO_EMAIL", ""), c.get("TAPO_PASSWORD", "")
+
+    def k(self, ip):
+        e, p = self.creds()
+        kl = self.klap.get(ip)
+        if kl is None:
+            kl = self.klap[ip] = Klap(ip, e, p)
+        return kl
+
+    @staticmethod
+    def subnet():
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(("192.168.0.1", 80))                 # žádný paket se neposílá – jen zjistí vlastní adresu
+            ip = s.getsockname()[0]
+            s.close()
+            return ip.rsplit(".", 1)[0] + "."
+        except OSError:
+            return "192.168.0."
+
+    def probe(self, ip):
+        try:
+            with socket.create_connection((ip, 80), timeout=1.2):
+                pass
+        except OSError:
+            return None
+        try:
+            r = self.k(ip).call("get_device_info").get("result") or {}
+        except Exception:
+            self.klap.pop(ip, None)
+            return None
+        nick = r.get("nickname") or ""
+        try:
+            nick = base64.b64decode(nick).decode()
+        except Exception:
+            pass
+        if not nick:
+            return None
+        model = str(r.get("model") or "")
+        return {"ip": ip, "name": nick, "model": model, "lt": model.upper().startswith("L"),
+                "on": 1 if r.get("device_on") else 0 if "device_on" in r else None}
+
+    def scan(self, why=""):
+        """Projde síť chaty (port 80 → přihlášení → jméno). Trvá ~20 s, data mobilní sítě nestojí."""
+        if not HAVE_CRYPTO or not self.creds()[0]:
+            return
+        with self.lock:
+            pre = self.subnet()
+            found = {}
+            with ThreadPoolExecutor(32) as ex:
+                for r in ex.map(self.probe, [pre + str(i) for i in range(2, 255)]):
+                    if r:
+                        found[dev_key(r["name"])] = r
+            self.scan_t = time.time()
+            if found:
+                ch = sorted(k for k in found if (self.dev.get(k) or {}).get("ip") != found[k]["ip"])
+                self.dev = found
+                with LOCK:
+                    self.st["tapo"] = found
+                log(f"Tapo{(' (' + why + ')') if why else ''}: {len(found)} zařízení"
+                    + (f", nové / jiná adresa: {', '.join(ch)}" if ch else ""))
+            else:
+                log("Tapo: v síti", pre + "*", "nic nenalezeno")
+
+    def find(self, name_or_id):
+        k = dev_key(name_or_id)
+        d = self.dev.get(k)
+        if d is None and str(name_or_id).isdigit():         # starší povel: konec IP adresy („157“)
+            d = next((x for x in self.dev.values() if x["ip"].endswith("." + str(name_or_id))), None)
+        return d
+
+    def set(self, name_or_id, on, why=""):
+        """Zapne / vypne zařízení a vrátí skutečný stav (1/0) nebo None (nejde)."""
+        d = self.find(name_or_id)
+        if d is None and time.time() - self.scan_t > 60:
+            self.scan("neznám " + str(name_or_id))
+            d = self.find(name_or_id)
+        if d is None:
+            log(f"Tapo: „{name_or_id}“ neznám")
+            return None
+        for attempt in (0, 1):
+            try:
+                kl = self.k(d["ip"])
+                r = kl.call("set_device_info", {"device_on": bool(on)})
+                if r.get("error_code") != 0:
+                    raise IOError(str(r)[:80])
+                time.sleep(0.3)
+                inf = kl.call("get_device_info").get("result") or {}
+                d["on"] = 1 if inf.get("device_on") else 0
+                log(f"{d['name']}: {'ZAPNUTO' if d['on'] else 'VYPNUTO'}" + (f" ({why})" if why else ""))
+                return d["on"]
+            except Exception as e:
+                self.klap.pop(d["ip"], None)
+                if attempt == 0 and time.time() - self.scan_t > 60:   # adresa se mohla změnit
+                    self.scan("nejde " + d["name"])
+                    d = self.find(name_or_id) or d
+                    continue
+                log(f"{d['name']}: povel nejde ({type(e).__name__} {str(e)[:80]})")
+                return None
+
+    def lights(self):
+        return [{"n": d["name"], "ip": d["ip"].rsplit(".", 1)[-1], "on": d["on"]}
+                for d in sorted(self.dev.values(), key=lambda x: x["name"]) if d.get("lt") and d.get("on") is not None]
+
+
+# ---------- prostředník (Cloudflare) ----------
+class Relay:
+    def __init__(self, tapo):
+        self.tapo = tapo
+        self.cfg = ""                                       # „url|klíč“ od hlídače (ntfy -fc „rl“)
+        self.ws = None
+        self.open = False
+        self.wlock = threading.Lock()
+
+    def send(self, obj):
+        try:
+            with self.wlock:
+                if self.open and self.ws:
+                    self.ws.send(json.dumps(obj))
+                    return True
+        except Exception:
+            self.open = False
+        return False
+
+    def send_lights(self):
+        return self.send({"t": int(time.time()), "lt": self.tapo.lights(), "src": "pi"})
+
+    def command(self, m):
+        n, on = m.get("n"), bool(m.get("on"))
+        if time.time() - float(m.get("t") or 0) > 120:      # starý povel neplatí
+            return
+        self.tapo.set(n, on, "z webu")
+        self.send_lights()
+
+    def run(self):
+        backoff = 5
+        while True:
+            cfg = self.cfg
+            if not HAVE_WS or "|" not in cfg:
+                time.sleep(30)
+                continue
+            u, k = cfg.split("|", 1)
+            url = re.sub(r"^http", "ws", u) + "/ws?role=pi&k=" + urllib.parse.quote(k)
+            try:
+                ws = websocket.create_connection(url, timeout=20)
+                ws.settimeout(70)
+                with self.wlock:
+                    self.ws, self.open = ws, True
+                log("Prostředník: připojeno")
+                backoff = 5
+                last_ping = time.time()
+                while self.cfg == cfg:
+                    if time.time() - last_ping > 55:
+                        with self.wlock:
+                            ws.send("ping")
+                        last_ping = time.time()
+                    try:
+                        ws.settimeout(max(1, 56 - (time.time() - last_ping)))
+                        txt = ws.recv()
+                    except websocket.WebSocketTimeoutException:
+                        continue
+                    if not txt:
+                        raise IOError("spojení zavřeno")
+                    if txt == "pong":
+                        continue
+                    try:
+                        m = json.loads(txt)
+                    except ValueError:
+                        continue
+                    if isinstance(m, dict) and "n" in m:
+                        threading.Thread(target=self.command, args=(m,), daemon=True).start()
+            except Exception as e:
+                if self.open:
+                    log("Prostředník: spojení spadlo", type(e).__name__, str(e)[:80])
+            with self.wlock:
+                self.open = False
+                try:
+                    if self.ws:
+                        self.ws.close()
+                except Exception:
+                    pass
+                self.ws = None
+            time.sleep(backoff)
+            backoff = min(backoff * 2, 300)
+
+
+# ---------- povely a rozvrh od hlídače (ntfy) ----------
+class Orders:
+    """ntfy <téma>-cmd (zásuvky) a <téma>-pis (rozvrh světel) – jedno trvalé spojení (pár bajtů za minutu)."""
+
+    def __init__(self, st, tapo, relay):
+        self.st, self.tapo, self.relay = st, tapo, relay
+
+    def topic(self):
+        return conf().get("NTFY_TOPIC", "")
+
+    def poll_latest(self, suffix):
+        t = self.topic()
+        if not t:
+            return None
+        try:
+            _, b = http(f"https://ntfy.sh/{t}-{suffix}/json?poll=1&since=latest", timeout=20)
+            last = None
+            for ln in b.decode().splitlines():
+                m = json.loads(ln)
+                if m.get("event") == "message":
+                    last = m
+            return last
+        except Exception as e:
+            log("ntfy", suffix, type(e).__name__, str(e)[:80])
+            return None
+
+    def fc(self):
+        """Adresa a klíč prostředníka od hlídače (stejná zpráva jako pro Flip)."""
+        m = self.poll_latest("fc")
+        try:
+            rl = json.loads(m["message"]).get("rl") if m else None
+        except (ValueError, KeyError):
+            rl = None
+        if rl and rl != self.relay.cfg:
+            self.relay.cfg = rl
+            log("Prostředník: adresa od hlídače")
+
+    def handle(self, topic, msg):
+        try:
+            o = json.loads(msg)
+        except ValueError:
+            return
+        if topic.endswith("-cmd"):
+            oid = int(o.get("id") or 0)
+            with LOCK:
+                if oid <= self.st.get("cmd_done", 0) or time.time() - oid > 3 * 3600:
+                    return
+                self.st["cmd_done"] = oid
+            self.tapo.set(str(o.get("ip") or ""), bool(o.get("on")), o.get("why") or "povel hlídače")
+            self.relay.send_lights()
+        elif topic.endswith("-pis"):
+            with LOCK:
+                if int(o.get("t") or 0) >= int((self.st.get("sched") or {}).get("t") or 0):
+                    self.st["sched"] = o
+
+    def run(self):
+        m = self.poll_latest("pis")
+        if m:
+            self.handle(m.get("topic", "-pis"), m.get("message", ""))
+        since = None
+        while True:
+            t = self.topic()
+            if not t:
+                time.sleep(60)
+                continue
+            try:
+                req = urllib.request.Request(f"https://ntfy.sh/{t}-cmd,{t}-pis/json" + (f"?since={since}" if since else ""))
+                with urllib.request.urlopen(req, timeout=120) as r:
+                    for ln in r:
+                        m = json.loads(ln)
+                        since = m.get("id") or since
+                        if m.get("event") == "message":
+                            self.handle(m.get("topic", ""), m.get("message", ""))
+            except Exception as e:
+                if "timed out" not in str(e):
+                    log("ntfy povely:", type(e).__name__, str(e)[:80])
+                time.sleep(10)
+
+
+# ---------- světla podle rozvrhu ----------
+class Lights:
+    """Rozvrh od hlídače: {"t", "sim": {"win": [[od, do]…], "lights": [jména], "dur": s},
+    "vit": [{"on": t, "off": t, "light": jméno, "b": příjezd}]}."""
+
+    def __init__(self, st, tapo, relay):
+        self.st, self.tapo, self.relay = st, tapo, relay
+        self.q = None
+        self.at = None
+        self.last = 0
+
+    def event(self, kind, name, ok, dur):
+        t = conf().get("NTFY_TOPIC", "")
+        if t:
+            ntfy_post(f"{t}-pie", f"{kind}|{int(time.time())}|{name}|{'' if ok is None else int(bool(ok))}|{int(dur)}")
+
+    def flash(self, name, dur):
+        ok = self.tapo.set(name, True, "zdání přítomnosti")
+        self.relay.send_lights()
+        self.event("sim", name, ok == 1 if ok is not None else None, dur)
+        time.sleep(dur)
+        self.tapo.set(name, False, "zdání přítomnosti – zhasnout")
+        self.relay.send_lights()
+
+    def tick(self):
+        now = time.time()
+        with LOCK:
+            S = dict(self.st.get("sched") or {})
+        if not S or now - float(S.get("t") or 0) > 6 * 3600:         # rozvrh starší než 6 h neplatí
+            return
+        sim = S.get("sim") or {}
+        L = [x for x in sim.get("lights") or [] if x]
+        win = next(((a, b) for a, b in sim.get("win") or [] if a <= now < b), None)
+        if win and L:
+            q = int(now // 900 * 900)
+            if q != self.q:
+                lo = max(q, self.last + 300, win[0])
+                hi = min(q + 900 - 150, win[1] - 120)
+                self.q, self.at = q, (random.randint(int(lo), int(hi)) if hi > lo else None)
+                if self.at:
+                    log("Zdání přítomnosti: tahle čtvrthodina ~" + datetime.fromtimestamp(self.at).strftime("%H:%M:%S"))
+            if self.at and now >= self.at:
+                self.at, self.last = None, now
+                threading.Thread(target=self.flash, args=(random.choice(L), int(sim.get("dur") or 90)), daemon=True).start()
+        for v in S.get("vit") or []:
+            key = str(v.get("b"))
+            with LOCK:
+                done = self.st.setdefault("vit_done", {})
+                stv = done.get(key, "")
+            if v.get("on") and v["on"] <= now < v.get("off", 0) and "on" not in stv:
+                ok = self.tapo.set(v["light"], True, "vítání – příjezd")
+                self.relay.send_lights()
+                self.event("vit", v["light"], ok == 1 if ok is not None else None, v["off"] - now)
+                with LOCK:
+                    done[key] = stv + "on"
+            elif v.get("off") and now >= v["off"] and "on" in stv and "off" not in stv:
+                self.tapo.set(v["light"], False, "vítání – zhasnout")
+                self.relay.send_lights()
+                with LOCK:
+                    done[key] = stv + "off"
+        with LOCK:
+            vd = self.st.get("vit_done") or {}
+            for k in [k for k in vd if k.isdigit() and int(k) < now - 2 * 86400]:
+                vd.pop(k, None)
+
+
 # ---------- hlášení ----------
 def cpu_temp():
     try:
@@ -139,21 +625,23 @@ def cpu_temp():
         return None
 
 
-def heartbeat(c, st, now):
+def heartbeat(c, st, now, tapo=None, relay=None):
     top = c.get("NTFY_TOPIC")
     if not top:
         return
-    d = st.get("net", {})
-    day = d.get("days", {}).get(now.strftime("%Y-%m-%d"), [0, 0])
+    with LOCK:
+        d = dict(st.get("net", {}))
+        S = st.get("sched") or {}
+    day = (d.get("days") or {}).get(now.strftime("%Y-%m-%d"), [0, 0])
     up = int(float(open("/proc/uptime").read().split()[0]))
+    miss = ("c" if not HAVE_CRYPTO else "") + ("w" if not HAVE_WS else "") + ("t" if not c.get("TAPO_EMAIL") else "")
     msg = "|".join(str(x) for x in ("zije", VER, up, day[0], day[1], d.get("prx", 0), d.get("ptx", 0), d.get("pk", ""),
-                                     cpu_temp(), st.get("disp_ok", 0), st.get("disp_fail", 0)))
-    try:
-        http(f"https://ntfy.sh/{top}-pihb", msg.encode(), {"Title": "pi", "Priority": "1", "Tags": "pi"})
+                                     cpu_temp(), st.get("disp_ok", 0), st.get("disp_fail", 0),
+                                     len(tapo.dev) if tapo else 0, 1 if relay and relay.open else 0,
+                                     int(S.get("t") or 0), miss))
+    if ntfy_post(f"{top}-pihb", msg):
         st["hb_last"] = int(time.time())
         log("Hlášení odesláno:", msg)
-    except Exception as e:
-        log("Hlášení se nepovedlo:", type(e).__name__, str(e)[:120])
 
 
 # ---------- aktualizace ----------
@@ -180,9 +668,20 @@ def update(st):
 
 def main():
     st = load()
-    log(f"Chata Raspberry {VER} start")
+    log(f"Chata Raspberry {VER} start" + ("" if HAVE_CRYPTO and HAVE_WS else
+                                         f" – chybí balíčky ({'cryptography ' if not HAVE_CRYPTO else ''}"
+                                         f"{'websocket-client' if not HAVE_WS else ''}) → spusť znovu instalaci"))
+    tapo = Tapo(st)
+    relay = Relay(tapo)
+    orders = Orders(st, tapo, relay)
+    lights = Lights(st, tapo, relay)
+    if HAVE_CRYPTO and conf().get("TAPO_EMAIL"):
+        threading.Thread(target=tapo.scan, args=("start",), daemon=True).start()
+        threading.Thread(target=relay.run, daemon=True).start()
+        threading.Thread(target=orders.run, daemon=True).start()
     last_save = 0
     last_upd = time.time() - 6 * 3600 + 120          # první kontrola aktualizace 2 min po startu
+    last_fc = 0
     first = True
     while True:
         now = datetime.now()
@@ -192,10 +691,20 @@ def main():
         # hodiny: :03, :13, … (stejně jako plán GitHubu), nejvýš jednou za 9 min
         if now.minute % 10 == 3 and ts - st.get("disp_last", 0) > 540:
             dispatch(c, st)
-        # hlášení: hned po startu a pak každou celou hodinu
-        if first or (now.minute == 0 and ts - st.get("hb_last", 0) > 3000):
-            heartbeat(c, st, now)
-        # aktualizace: 2 min po startu a pak každých 6 h
+        if HAVE_CRYPTO and c.get("TAPO_EMAIL"):
+            if ts - last_fc > 3600:                    # adresa prostředníka (mění se zřídka)
+                last_fc = ts
+                threading.Thread(target=orders.fc, daemon=True).start()
+            if ts - tapo.scan_t > 1800:                # zásuvky mění adresy – projít síť každou půlhodinu
+                tapo.scan_t = ts
+                threading.Thread(target=tapo.scan, daemon=True).start()
+            try:
+                lights.tick()
+            except Exception as e:
+                log("Světla:", type(e).__name__, str(e)[:100])
+        # hlášení: hned po startu a pak každých 15 min (hlídač podle něj ví, že Raspberry světla obstará)
+        if first or (now.minute % 15 == 0 and ts - st.get("hb_last", 0) > 600):
+            heartbeat(c, st, now, tapo, relay)
         if ts - last_upd > 6 * 3600:
             last_upd = ts
             if update(st):
@@ -205,7 +714,7 @@ def main():
             save(st)
             last_save = ts
         first = False
-        time.sleep(20)
+        time.sleep(5)
 
 
 if __name__ == "__main__":

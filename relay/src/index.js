@@ -1,22 +1,26 @@
 // Chata relay (6.156, Petr: „obejít ntfy“): Flip a web se připojí přes WebSocket do jedné „místnosti“ (Durable Object).
 // Flip → web: stav světel, zásuvek, živé hodnoty (poslední stav se pamatuje – web ho dostane hned po připojení).
 // Web → Flip: povely pro světla. Flip dostává {"watch": počet otevřených webů} – živé hodnoty posílá jen, když se někdo dívá.
+// 6.204 (Raspberry na chatě, krok 2): role „pi“ – povely z webu jdou Raspberry (když je připojené), jinak Flipu; stav od
+// Raspberry jde webu stejně jako od Flipu. Web dostane {"relay":1, "flip": brána připojená, "pi": Raspberry připojené}.
 // Vstup jen se správným klíčem (KEY = tajemství Workeru, odvozené z hesla dat hlídače).
 import { DurableObject } from "cloudflare:workers";
 
 export class Room extends DurableObject {
   async fetch(req) {
-    const role = new URL(req.url).searchParams.get("role") === "flip" ? "flip" : "web";
+    const r0 = new URL(req.url).searchParams.get("role");
+    const role = r0 === "flip" || r0 === "pi" ? r0 : "web";
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server, [role]);
-    if (role === "flip") {
-      for (const old of this.ctx.getWebSockets("flip")) if (old !== server) try { old.close(1000, "nové spojení"); } catch (_) {}
+    if (role !== "web") {
+      for (const old of this.ctx.getWebSockets(role)) if (old !== server) try { old.close(1000, "nové spojení"); } catch (_) {}
       server.send(JSON.stringify({ watch: this.ctx.getWebSockets("web").length }));
+      this.status();
     } else {
       const last = await this.ctx.storage.get("last");
       if (last) server.send(last);
-      server.send(JSON.stringify({ relay: 1, flip: this.ctx.getWebSockets("flip").length > 0 }));
+      server.send(JSON.stringify(this.st()));
       this.watch();
     }
     return new Response(null, { status: 101, webSocket: client });
@@ -26,13 +30,14 @@ export class Room extends DurableObject {
     if (typeof msg !== "string" || msg.length > 30000) return;
     if (msg === "ping") { try { ws.send("pong"); } catch (_) {} return; }
     const role = this.ctx.getTags(ws)[0];
-    if (role === "flip") {
+    if (role !== "web") {
       if (msg.includes('"lt"')) await this.ctx.storage.put("last", msg);
       for (const w of this.ctx.getWebSockets("web")) try { w.send(msg); } catch (_) {}
     } else {
-      const flips = this.ctx.getWebSockets("flip");
-      for (const f of flips) try { f.send(msg); } catch (_) {}
-      if (!flips.length) try { ws.send(JSON.stringify({ relay: 1, flip: false })); } catch (_) {}
+      const pis = this.ctx.getWebSockets("pi");
+      const to = pis.length ? pis : this.ctx.getWebSockets("flip");     // Raspberry má přednost
+      for (const f of to) try { f.send(msg); } catch (_) {}
+      if (!to.length) try { ws.send(JSON.stringify(this.st())); } catch (_) {}
     }
   }
 
@@ -40,14 +45,24 @@ export class Room extends DurableObject {
     try { ws.close(); } catch (_) {}
     const role = this.ctx.getTags(ws)[0];
     if (role === "web") this.watch(ws);
-    else for (const w of this.ctx.getWebSockets("web")) try { w.send(JSON.stringify({ relay: 1, flip: this.ctx.getWebSockets("flip").some(f => f !== ws) })); } catch (_) {}
+    else this.status(ws);
+  }
+
+  st(gone) {
+    const f = this.ctx.getWebSockets("flip").some(x => x !== gone), p = this.ctx.getWebSockets("pi").some(x => x !== gone);
+    return { relay: 1, flip: f || p, pi: p };
+  }
+
+  status(gone) {
+    const m = JSON.stringify(this.st(gone));
+    for (const w of this.ctx.getWebSockets("web")) try { w.send(m); } catch (_) {}
   }
 
   async webSocketError(ws) { return this.webSocketClose(ws); }
 
   watch(gone) {
     const n = this.ctx.getWebSockets("web").filter(w => w !== gone).length;
-    for (const f of this.ctx.getWebSockets("flip")) try { f.send(JSON.stringify({ watch: n })); } catch (_) {}
+    for (const f of [...this.ctx.getWebSockets("flip"), ...this.ctx.getWebSockets("pi")]) try { f.send(JSON.stringify({ watch: n })); } catch (_) {}
   }
 }
 

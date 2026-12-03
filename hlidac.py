@@ -2182,6 +2182,7 @@ def main():
                          ("Voda – připomínky", lambda: water_remind(data, st, now, topic)),
                          ("Světlo na příchod", lambda: welcome_light(data, st, now, topic, cfg)),
                          ("Zdání přítomnosti", lambda: presence_sim(data, st, now, topic, cfg)),
+                         ("Raspberry – rozvrh světel", lambda: pi_sched(data, st, now, topic, cfg)),
                          ("Venku po dnech", lambda: tout_days(data, st, now, cfg)),
                          ("Zásuvky vidět", lambda: plug_watch(data, st, now, topic, cfg)),
                          ("Večerní souhrn", lambda: daily_summary(data, v, st, now, topic, cfg, rise, set_)),
@@ -2290,7 +2291,7 @@ def relay_probe(data):
     except Exception as e:
         print("Prostředník – kontrola spojení:", e)
         return
-    flip, last = None, None
+    flip, last, pi_ = None, None, None
     try:
         end = time.time() + 4
         while time.time() < end and flip is None:
@@ -2301,6 +2302,7 @@ def relay_probe(data):
                 break
             if isinstance(m, dict) and m.get("relay"):
                 flip = bool(m.get("flip"))
+                pi_ = m.get("pi")
             elif isinstance(m, dict) and m.get("t"):
                 last = int(m["t"])
     finally:
@@ -2308,8 +2310,9 @@ def relay_probe(data):
             ws.close()
         except Exception:
             pass
-    data["rl_st"] = {"flip": flip, "last": last, "t": int(time.time())}
-    print(f"Prostředník: Flip {'PŘIPOJEN' if flip else 'NENÍ připojený' if flip is False else '?'}, poslední stav od Flipu "
+    data["rl_st"] = {"flip": flip, "pi": pi_, "last": last, "t": int(time.time())}
+    print(f"Prostředník: Raspberry {'PŘIPOJENO' if pi_ else 'ne' if pi_ is False else '?'}, "
+          f"brána {'PŘIPOJENA' if flip else 'NENÍ připojená' if flip is False else '?'}, poslední stav světel "
           + (datetime.fromtimestamp(last, TZ).strftime('%d. %m. %H:%M') if last else "?"))
 
 
@@ -2376,6 +2379,9 @@ def welcome_light(data, st, now, topic, cfg):
     když ho Petr zhasl sám, nic se nestane)."""
     if str(cfg.get("svetla_vitani") or "").strip().lower() not in ("zapnuto", "ano", "1", "on"):
         return
+    if pi_active(data):
+        print("Vítání: obstará Raspberry na chatě (rozvrh od hlídače)")
+        return
     vs = st.setdefault("vitani", {})
     ts = now.timestamp()
     if vs.get("off_at") and ts >= vs["off_at"]:
@@ -2409,6 +2415,108 @@ def welcome_light(data, st, now, topic, cfg):
     print(f"Vítání: {nm} rozsvíceno, příchod {b_.strftime('%H:%M')}, zhasne {datetime.fromtimestamp(vs['off_at'], TZ).strftime('%H:%M')}")
 
 
+_PI_SEEN = False
+
+
+def pi_active(data, now_ts=None):
+    """6.204: Raspberry na chatě obstarává světla podle rozvrhu (verze ≥ 0.2, vidí zásuvky Tapo, hlásilo se do 40 min)."""
+    P = data.get("pi") or {}
+    try:
+        v_ok = tuple(int(x) for x in str(P.get("ver") or "0").split(".")[:2]) >= (0, 2)
+    except ValueError:
+        v_ok = False
+    return bool(v_ok and (P.get("ntapo") or 0) > 0 and not P.get("miss")
+                and (now_ts or time.time()) - (P.get("t") or 0) < 40 * 60)
+
+
+def pie_poll(data, topic):
+    """6.204: co Raspberry se světly udělalo („sim|t|jméno|ok|s“, „vit|…“) → psim_log (web: ✓ / ✗)."""
+    try:
+        ls_ = urllib.request.urlopen(f"https://ntfy.sh/{topic}-pie/json?poll=1&since=24h", timeout=15).read().decode().splitlines()
+    except Exception as e:
+        print("Raspberry – světla (ntfy):", e)
+        return
+    L = data.setdefault("psim_log", [])
+    have = {(int(g[0]), str(g[1])) for g in L if len(g) >= 2}
+    n = 0
+    for ln in ls_:
+        try:
+            m = json.loads(ln)
+        except ValueError:
+            continue
+        f = str(m.get("message") or "").split("|")
+        if m.get("event") != "message" or len(f) < 5 or f[0] not in ("sim", "vit") or not f[1].isdigit():
+            continue
+        nm = f[2].replace(" (TP)", "")
+        if (int(f[1]), nm) in have:
+            continue
+        L.append([int(f[1]), nm, None if f[3] == "" else f[3] == "1", int(f[4]) if f[4].isdigit() else 0, "pi"])
+        n += 1
+    if n:
+        data["psim_log"] = sorted(L)[-60:]
+        print(f"Raspberry – světla: {n} nových záznamů")
+
+
+def pi_sched(data, st, now, topic, cfg):
+    """6.204 (Raspberry krok 2): rozvrh světel na 24 h pro Raspberry (ntfy <topic>-pis) – Raspberry je zapíná přesně na čas.
+    sim.win = okna zdání přítomnosti (pryč, po západu do půlnoci, od od_h po odjezdu, ne posledních ~15 min před příchodem,
+    ne když poloha hlásí příjezd); vit = vítání (světlo před příchodem za tmy, zhasnout po příchodu)."""
+    on_ = lambda k: str(cfg.get(k) or "").strip().lower() in ("zapnuto", "ano", "1", "on")
+    ts = now.timestamp()
+    sim_on, vit_on = on_("svetla_simulace"), on_("svetla_vitani")
+    names = [x.strip().lower() for x in str(cfg.get("svetla_simulace_svetla") or "pokoj").split(",") if x.strip()]
+    lts = [str(p.get("n") or "") for p in lights_by(data, names)]
+    od_ = float(cfg.get("svetla_simulace_od_h") or 1)
+    pred = float(cfg.get("svetla_vitani_pred_min") or 10)
+    po = float(cfg.get("svetla_vitani_po_min") or 20)
+    vit_ = pred + 5 if vit_on else 0
+    g_ = st.get("geo") or {}
+    win, vit = [], []
+    for a, b, f in away_list(cfg, PLAN, now, days=2):
+        if b <= now or a > now + timedelta(hours=24):
+            continue
+        a2, od2 = a, od_
+        cur_ = a <= now < b
+        if cur_ and g_.get("ev") == "prijezd" and (g_.get("t") or 0) > a.timestamp() and ts - (g_.get("t") or 0) < 12 * 3600:
+            continue                                   # poloha: už jsi přijel
+        if cur_ and g_.get("ev") == "odjezd" and a.timestamp() - 6 * 3600 < (g_.get("t") or 0) < ts:
+            a2, od2 = datetime.fromtimestamp(g_["t"], TZ), float(cfg.get("svetla_simulace_po_odjezdu_min") or 15) / 60
+        d_ = a2.date()
+        while d_ <= b.date():
+            r_, z_ = sun_times(cfg["sirka"], cfg["delka"], d_)
+            mid = datetime(d_.year, d_.month, d_.day, tzinfo=TZ) + timedelta(days=1)
+            if z_:
+                s0 = max(a2 + timedelta(hours=od2), z_, now)
+                s1 = min(b - timedelta(minutes=vit_), mid)
+                if s1 - s0 >= timedelta(minutes=5):
+                    win.append([int(s0.timestamp()), int(s1.timestamp())])
+            d_ += timedelta(days=1)
+        if vit_on and b > now:
+            r2_, z2_ = sun_times(cfg["sirka"], cfg["delka"], b.date())
+            if z2_ and b >= z2_ or r2_ and b < r2_:
+                L = lights_by(data, str(cfg.get("svetla_vitani_svetlo") or "terasa").split(","))
+                if L:
+                    vit.append({"b": int(b.timestamp()), "on": int(b.timestamp() - pred * 60), "off": int(b.timestamp() + po * 60),
+                                "light": str(L[0].get("n") or "")})
+    S = {"sim": {"win": win if sim_on else [], "lights": lts, "dur": int(cfg.get("svetla_simulace_s") or 90)}, "vit": vit}
+    h_ = hashlib.sha1(json.dumps(S, sort_keys=True).encode()).hexdigest()[:12]
+    ps = st.setdefault("pis", {})
+    if h_ != ps.get("h") or ts - (ps.get("t") or 0) > 2 * 3600:
+        S["t"] = int(ts)
+        try:
+            urllib.request.urlopen(urllib.request.Request(f"https://ntfy.sh/{topic}-pis", data=json.dumps(S).encode(),
+                                                          headers={"Title": "pis", "Priority": "1"}, method="POST"), timeout=20).read()
+            ps.update(h=h_, t=int(ts))
+        except Exception as e:
+            print("Raspberry – rozvrh světel neodešel:", e)
+            return
+    hm_ = lambda x: datetime.fromtimestamp(x, TZ).strftime("%d. %m. %H:%M")
+    print("Raspberry – rozvrh světel: zdání " + (", ".join(f"{hm_(a)}–{datetime.fromtimestamp(b, TZ).strftime('%H:%M')}" for a, b in win) or "nic")
+          + f" ({', '.join(x.replace(' (TP)', '') for x in lts) or 'žádné světlo'}); vítání "
+          + (", ".join(f"{v['light'].replace(' (TP)', '')} {hm_(v['on'])}" for v in vit) or "nic")
+          + ("" if pi_active(data) else " · Raspberry světla zatím neobstarává – dělá to hlídač"))
+
+
 def pi_poll(data, topic):
     """6.199 (Raspberry na chatě, krok 1): hlášení „zije|verze|uptime s|dnes rx|dnes tx|období rx|období tx|období od|
     teplota CPU|spuštění ok|spuštění chyba“ v ntfy <topic>-pihb (jednou za hodinu) → data["pi"] (+ data po dnech)."""
@@ -2430,14 +2538,23 @@ def pi_poll(data, topic):
         num = lambda x: float(x) if x.replace(".", "", 1).lstrip("-").isdigit() else None
         t_ = int(m["time"])
         P.update(t=t_, ver=f[1], up=num(f[2]), rx=num(f[3]), tx=num(f[4]), prx=num(f[5]), ptx=num(f[6]), pk=f[7],
-                 temp=num(f[8]), ok=num(f[9]), fail=num(f[10]))
+                 temp=num(f[8]), ok=num(f[9]), fail=num(f[10]),
+                 ntapo=num(f[11]) if len(f) > 11 else None, rl=num(f[12]) if len(f) > 12 else None,
+                 sched=num(f[13]) if len(f) > 13 else None, miss=f[14] if len(f) > 14 else "")
         days[datetime.fromtimestamp(t_, TZ).strftime("%Y-%m-%d")] = round(((P["rx"] or 0) + (P["tx"] or 0)) / 1e6, 2)
     if not P.get("t"):
         return
     P["days"] = {k: days[k] for k in sorted(days)[-40:]}
     data["pi"] = P
+    global _PI_SEEN
+    if _PI_SEEN:                                    # 6.204: v jednom běhu (smyčka generátoru) vypsat jen jednou
+        return
+    _PI_SEEN = True
     mb = lambda x: f"{(x or 0) / 1e6:.1f} MB"
+    pie_poll(data, topic)
     print(f"Raspberry: hlášení {datetime.fromtimestamp(P['t'], TZ).strftime('%d. %m. %H:%M')}, verze {P.get('ver')}, "
+          f"Tapo {int(P.get('ntapo') or 0)}, prostředník {'ano' if P.get('rl') else 'ne'}, "
+          f"{'světla obstarává ✓' if pi_active(data) else 'světla zatím ne'}{', chybí ' + P['miss'] if P.get('miss') else ''}, "
           f"běží {int((P.get('up') or 0) // 3600)} h, data dnes {mb((P.get('rx') or 0) + (P.get('tx') or 0))}, "
           f"od {P.get('pk')} {mb((P.get('prx') or 0) + (P.get('ptx') or 0))}, CPU {P.get('temp')} °C, "
           f"spuštění hlídače {int(P.get('ok') or 0)}× ok / {int(P.get('fail') or 0)}× chyba")
@@ -2566,6 +2683,11 @@ def presence_sim(data, st, now, topic, cfg):
         r2_, z2_ = sun_times(cfg["sirka"], cfg["delka"], b_.date())
         if z2_ and b_ >= z2_ or r2_ and b_ < r2_:
             data["psim_st"]["vit"] = int(b_.timestamp() - (vit_ - 5) * 60)
+    if pi_active(data):
+        # 6.204: světla zapíná Raspberry přesně na čas podle rozvrhu (pi_sched); tady jen stav pro web
+        if active:
+            print("Zdání přítomnosti: obstará Raspberry na chatě")
+        return
     if not active or not lts:
         if is_away(cfg, PLAN, now) and after_set and not lts:
             print(f"Zdání přítomnosti: žádné světlo z „{', '.join(names)}“ v datech Flipu")

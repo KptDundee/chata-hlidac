@@ -13,6 +13,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.204 – 3. 12. 2026
+- Raspberry krok 2 (Chata Raspberry 0.2): zásuvky a světla Tapo přímo v síti chaty. Najde je samo (podle značky v závorce jména), povely z webu a od hlídače provede hned (přes prostředníka má přednost před Flipem; povely zásuvek z ntfy -cmd, např. zásuvka 7 u generátoru). Zdání přítomnosti a vítání zapíná přesně na čas podle rozvrhu od hlídače (ntfy -pis), co udělalo, hlásí zpět (-pie → záznam světel na webu).
+- Hlídač: rozvrh světel na 24 h pro Raspberry; dokud Raspberry hlásí, že světla obstará (verze ≥ 0.2, vidí Tapo, hlášení do 40 min), hlídač je sám nezapíná – jinak jako dřív (záloha).
+- Prostředník: role „pi“; povely z webu jdou Raspberry, když je připojené, jinak Flipu.
+- Instalace Raspberry: doinstaluje dva balíčky (jednorázově ~20 MB) a zeptá se na účet Tapo.
 ## 6.203 – 3. 12. 2026
 - Oprava: okno generátoru se našlo, jen když jsi doma déle než hodinu – přesně hodina (dnes doma 13:00–14:00) se nepočítala, a plán tak nenabízel v poledne nabít a počítal s oknem až zítra. Teď stačí být doma celou hodinu.
 ## 6.202 – 2. 12. 2026
