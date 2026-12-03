@@ -6736,7 +6736,9 @@ def window_plan(data, st, now, topic, cfg):
     # začátek příštího okna (aspoň hodinu doma a 6–22)
     t, w1 = w0_end, None
     while t < ts + 72 * 3600:
-        if home(t) and gen_ok(t) and all(home(t + x) and gen_ok(t + x) for x in (1800, 3600)):
+        # 6.203 (Petr 3. 12.: „proč nenabízí v poledne oba nabít?“ – doma 13:00–14:00 = přesně hodina a test „doma i v 14:00“
+        # ji vyřadil): stačí být doma celou hodinu (poslední minuta hodiny, ne první minuta po ní)
+        if home(t) and gen_ok(t) and all(home(t + x) and gen_ok(t + x) for x in (1800, 3540)):
             w1 = t
             break
         t += 600

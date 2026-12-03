@@ -12,6 +12,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.203 – 3. 12. 2026
+- Oprava: okno generátoru se našlo, jen když jsi doma déle než hodinu – přesně hodina (dnes doma 13:00–14:00) se nepočítala, a plán tak nenabízel v poledne nabít a počítal s oknem až zítra. Teď stačí být doma celou hodinu.
 ## 6.202 – 2. 12. 2026
 - ▶ plán je na obrázku vždy. Když plán nevychází (ani s nabitím – např. zítra celý den pryč a generátor až pozítří), přehraje se odhad stejnými pravidly a hned na začátku je „⚠ plán nevychází – ukazuju, co se stane“: je vidět, kdy a co dojde. Dřív tlačítko zmizelo.
 ## 6.201 – 2. 12. 2026
