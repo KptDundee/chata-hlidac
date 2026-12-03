@@ -6734,14 +6734,15 @@ def window_plan(data, st, now, topic, cfg):
     t22 = now.replace(hour=22, minute=0, second=0, microsecond=0).timestamp()
     w0_end = min([t22] + [a for a, b in AWS if a > ts]) if in_win else ts
     # začátek příštího okna (aspoň hodinu doma a 6–22)
-    t, w1 = w0_end, None
-    while t < ts + 72 * 3600:
-        # 6.203 (Petr 3. 12.: „proč nenabízí v poledne oba nabít?“ – doma 13:00–14:00 = přesně hodina a test „doma i v 14:00“
-        # ji vyřadil): stačí být doma celou hodinu (poslední minuta hodiny, ne první minuta po ní)
+    # 6.203 (Petr 3. 12.: „proč nenabízí v poledne oba nabít?“ – doma přesně 13:00–14:00): stačí být doma celou hodinu;
+    # zkouší se i přesné časy návratů (krok po 10 min od teď by návrat ve 13:00 minul)
+    w1 = None
+    cand_ = sorted({w0_end + k * 600 for k in range(int(72 * 3600 / 600))} |
+                   {b for a, b in AWS if w0_end <= b < ts + 72 * 3600})
+    for t in cand_:
         if home(t) and gen_ok(t) and all(home(t + x) and gen_ok(t + x) for x in (1800, 3540)):
             w1 = t
             break
-        t += 600
     if w1 is None:
         w1 = ts + 72 * 3600
     # 5.216: první hodinu výroba aspoň taková, jaká teď opravdu je (proud z regulátoru za 30 min) – předpověď bývá opatrnější
