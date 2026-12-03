@@ -17,6 +17,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.208 – 3. 12. 2026
+- Obrázek chaty: zadní stěna terasy dřevěná (prkna jako zbytek chaty, dřív béžová), podlaha terasy tmavší s prkny.
 ## 6.207 – 3. 12. 2026
 - Web: dlaždice „Brána na chatě a Wi‑Fi“ má záložku 🍓 Raspberry – běží / ticho, kdy se ozvalo, kolik vidí zařízení Tapo, prostředník, data od 12.; v detailu graf dat po dnech, verze, teplota, kdo obstarává automatická světla.
 - Upozornění „🍓 Raspberry na chatě se neozývá“ (doporučení, ne v nočním klidu), když se přes hodinu neozve; světla pak obstará hlídač přes Flip.

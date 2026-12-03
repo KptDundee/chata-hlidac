@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.207", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.208", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2465,8 +2465,8 @@ function sceneSvg(s, wide){
   const tree = s.snow ? (D ? "#5f7f69" : "#162418") : (D ? "#3f7a2c" : "#0f1f10"), tree2 = s.snow ? (D ? "#7c9a86" : "#1d2d20") : (D ? "#2f6a3a" : "#0b170c");
   const cab = D && !s.snow ? "rgba(30,30,30,.55)" : "rgba(220,225,235,.45)", ink = "#000";
   // barvy chaty (fotka): lakované dřevo, šindel, zelené okapy; noc tmavší
-  const wF = D ? "#dc9a2c" : "#6a4a1c", wG = D ? "#b97a1d" : "#523915", wIn = D ? "#efe5cf" : "#4a4436", roofC = D ? "#8c2e22" : "#3e1813", roofT = D ? "#7a3326" : "#361612",
-    trim = D ? "#b8741a" : "#4a3210", gut = D ? "#1f6b3f" : "#123a24", winOff = D ? url("glass") : "#26324a", flr = D ? "#cdbf9f" : "#4a4436";
+  const wF = D ? "#dc9a2c" : "#6a4a1c", wG = D ? "#b97a1d" : "#523915", wIn = D ? "#c98c3a" : "#5a3f1a", roofC = D ? "#8c2e22" : "#3e1813", roofT = D ? "#7a3326" : "#361612",
+    trim = D ? "#b8741a" : "#4a3210", gut = D ? "#1f6b3f" : "#123a24", winOff = D ? url("glass") : "#26324a", flr = D ? "#7a5230" : "#33261a";   /* 6.208 (Petr): stěna terasy dřevěná, podlaha tmavší */
   let o = `<defs>
     <linearGradient id="${id("sky")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset=".6" stop-color="${sky[1]}"/><stop offset="1" stop-color="${sky[2]}"/></linearGradient>
     <linearGradient id="${id("gnd")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g0}"/><stop offset="1" stop-color="${g1}"/></linearGradient>
@@ -2518,7 +2518,7 @@ function sceneSvg(s, wide){
   o += poly([S(0,0,0), S(70,0,0), S(70,HW,0), S(0,HW,0)], wF) + poly([S(0,0,0), S(70,0,0), S(70,HW,0), S(0,HW,0)], url("vb"));
   o += kwin([S(12,14,0), S(34,14,0), S(34,36,0), S(12,36,0)], [S(14,16,0), S(32,16,0), S(32,34,0), S(14,34,0)],
     [20,26].map(x=>ln(S(x,16,0), S(x,34,0), "#f5f5f0", 1)).join("") + [22,28].map(y=>ln(S(14,y,0), S(32,y,0), "#f5f5f0", 1)).join(""));
-  o += poly([S(70,0,0), S(L,0,0), S(L,HW,0), S(70,HW,0)], wIn);
+  o += poly([S(70,0,0), S(L,0,0), S(L,HW,0), S(70,HW,0)], wIn) + poly([S(70,0,0), S(L,0,0), S(L,HW,0), S(70,HW,0)], url("vb"));   /* 6.208: prkna */
   // 6.122 (Petr): dveře do chodby hned vlevo vedle terasy (prosklené – svítí, když svítí chodba); na terase větší okno pokoje
   for(const [L_, c] of [[s.lit.chodba, S(56,18,0)], [s.lit.pokoj, S(112,14,0)]]) if(on(L_)) o += `<circle cx="${c[0]}" cy="${c[1]}" r="24" fill="${url("glow")}" opacity=".85"/>`;
   o += poly([S(45,0,0), S(67,0,0), S(67,38,0), S(45,38,0)], D ? "#f5f5f0" : "#3a3a36") + poly([S(47,0,0), S(65,0,0), S(65,36,0), S(47,36,0)], D ? "#8a5a2b" : "#3d2a16")
@@ -2527,7 +2527,8 @@ function sceneSvg(s, wide){
     + poly([S(88,2,0), S(138,2,0), S(138,27,0), S(88,27,0)], "#f5f5f0") + poly([S(90,4,0), S(136,4,0), S(136,25,0), S(90,25,0)], wl(s.lit.pokoj))
     + ln(S(113,4,0), S(113,25,0), "#f5f5f0", 1.4) + ln(S(90,14.5,0), S(136,14.5,0), "#f5f5f0", 1.1);
   const TX1 = L + 4;                                                        // terasa končí s chatou (střecha nepřesahuje)
-  o += poly([S(68,0,0), S(TX1,0,0), S(TX1,0,-44), S(68,0,-44)], flr);
+  o += poly([S(68,0,0), S(TX1,0,0), S(TX1,0,-44), S(68,0,-44)], flr)
+    + [-7,-14,-21,-28,-35].map(z=>ln(S(68,0,z), S(TX1,0,z), "#000", .6, `stroke-opacity=".28"`)).join("");   /* 6.208: prkna podlahy */
   for(const [L_, x, z] of [[s.lit.chodba, 56, -8], [s.lit.pokoj, 112, -12]]) if(on(L_)){ const c = S(x,0,z); o += `<ellipse cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" rx="26" ry="8" fill="${url("glow")}" opacity=".7"/>`; }
   // krabičky – velká čísla
   /* 6.170 (Petr: „jasnou barvou jen to, co je reálně zapnuté“): vypnutá River / baterie bez dat = tlumená barva (dim) */
