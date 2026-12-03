@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.208", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.209", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3002,6 +3002,16 @@ function planFrames(d){
   if((H.state === "cool" || H.state === "heat") && H.warn && H.hit && (!H.bed || H.hit <= H.bed))
     put(Math.max(F[0].t, H.warn - 1800), {kind:"heat", txt:`🔥 zatop do ${hmT(H.warn)}`});
   if(c.need_bed != null && c.bed) put(c.bed - 5400, {kind:"temp", txt:`🛏️ ve ${hmT(c.bed)} mít ${nf(c.need_bed,0)} °C`});
+  /* 6.209 (Petr: „v plánu na obrázku pořád není zatop“ – byl pryč, rada platila jen pro „teď“): při každém příjezdu
+     odpoledne / večer, kdy podle křivky chladnutí (bez topení) bude v pokoji pod hranicí, „🔥 po příjezdu zatop“ */
+  const pAt_ = (cv, t) => { if(!cv || !cv.length || t < cv[0][0]) return null;
+    for(let i = 1; i < cv.length; i++) if(cv[i][0] >= t){ const [a, va] = cv[i-1], [b, vb] = cv[i]; return va + (vb - va)*(t - a)/((b - a) || 1); } return null; };
+  if(H.lim != null && (H.curve||[]).length) for(let i = 1; i < F.length; i++){
+    if(F[i].st !== "h" || F[i-1].st !== "a") continue;
+    const hr = new Date(F[i].t*1000).getHours(); if(hr >= 4 && hr < 12) continue;              /* ráno se netopí */
+    const T = pAt_(H.curve, F[i].t);
+    if(T != null && T < H.lim) put(F[i].t, {kind:"heat", txt:`🔥 po příjezdu zatop (v pokoji bude ~${nf(T,0)} °C)`});
+  }
   return F;
 }
 function frameState(d, h, f){

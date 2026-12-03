@@ -18,6 +18,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.209 – 3. 12. 2026
+- ▶ plán: při každém příjezdu odpoledne / večer (ne ráno), kdy podle křivky chladnutí bude v pokoji pod hranicí, ukáže „🔥 po příjezdu zatop (v pokoji bude ~X °C)“. Dřív se rada zatopit ukazovala jen pro „teď“ – když jsi byl pryč, v plánu chyběla.
 ## 6.208 – 3. 12. 2026
 - Obrázek chaty: zadní stěna terasy dřevěná (prkna jako zbytek chaty, dřív béžová), podlaha terasy tmavší s prkny.
 ## 6.207 – 3. 12. 2026
