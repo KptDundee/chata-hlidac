@@ -10,8 +10,10 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - najde zásuvky a světla Tapo (číslo / značka v první závorce jména: „(7) …“, „(S4) terasa“)
   - povely z webu a od hlídače přes prostředníka (Cloudflare, role „pi“) → hned provede a pošle skutečný stav
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
-  - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) a vítání
-    (terasa před příjezdem) – přesně na čas, nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
+    nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.3 (Petr: „světla se mají rozsvítit podle příjezdu, ne podle času“): vítání podle polohy telefonu – zpráva „prijezd“
+    z aplikace Chata poloha (ntfy <téma>-geo) za tmy hned rozsvítí terasu, po N min zhasne; po příjezdu konec zdání
 
 Nastavení: /etc/chata-pi/conf (KEY=VALUE, práva 600): GH_TOKEN, NTFY_TOPIC, TAPO_EMAIL, TAPO_PASSWORD.
 Adresu a klíč prostředníka posílá hlídač (ntfy <téma>-fc „rl“) – nic se nezadává.
@@ -34,7 +36,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.2"
+VER = "0.3"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -474,10 +476,11 @@ class Relay:
 
 # ---------- povely a rozvrh od hlídače (ntfy) ----------
 class Orders:
-    """ntfy <téma>-cmd (zásuvky) a <téma>-pis (rozvrh světel) – jedno trvalé spojení (pár bajtů za minutu)."""
+    """ntfy <téma>-cmd (zásuvky), <téma>-pis (rozvrh světel), <téma>-geo (poloha telefonu) – jedno trvalé spojení."""
 
     def __init__(self, st, tapo, relay):
         self.st, self.tapo, self.relay = st, tapo, relay
+        self.lights = None                                  # Lights – příjezd podle polohy
 
     def topic(self):
         return conf().get("NTFY_TOPIC", "")
@@ -509,7 +512,16 @@ class Orders:
             self.relay.cfg = rl
             log("Prostředník: adresa od hlídače")
 
-    def handle(self, topic, msg):
+    def handle(self, topic, msg, t=None):
+        if topic.endswith("-geo"):
+            m = str(msg or "").lower()
+            if self.lights and time.time() - float(t or time.time()) < 10 * 60:
+                if "prij" in m:
+                    self.lights.arrive()
+                elif "odj" in m:
+                    with LOCK:
+                        self.st["home_t"] = 0
+            return
         try:
             o = json.loads(msg)
         except ValueError:
@@ -538,13 +550,13 @@ class Orders:
                 time.sleep(60)
                 continue
             try:
-                req = urllib.request.Request(f"https://ntfy.sh/{t}-cmd,{t}-pis/json" + (f"?since={since}" if since else ""))
+                req = urllib.request.Request(f"https://ntfy.sh/{t}-cmd,{t}-pis,{t}-geo/json" + (f"?since={since}" if since else ""))
                 with urllib.request.urlopen(req, timeout=120) as r:
                     for ln in r:
                         m = json.loads(ln)
                         since = m.get("id") or since
                         if m.get("event") == "message":
-                            self.handle(m.get("topic", ""), m.get("message", ""))
+                            self.handle(m.get("topic", ""), m.get("message", ""), m.get("time"))
             except Exception as e:
                 if "timed out" not in str(e):
                     log("ntfy povely:", type(e).__name__, str(e)[:80])
@@ -554,13 +566,33 @@ class Orders:
 # ---------- světla podle rozvrhu ----------
 class Lights:
     """Rozvrh od hlídače: {"t", "sim": {"win": [[od, do]…], "lights": [jména], "dur": s},
-    "vit": [{"on": t, "off": t, "light": jméno, "b": příjezd}]}."""
+    "vit": {"light": jméno, "po": min, "dark": [[západ, východ]…]}}."""
 
     def __init__(self, st, tapo, relay):
         self.st, self.tapo, self.relay = st, tapo, relay
         self.q = None
         self.at = None
         self.last = 0
+        self.vit_off = None                                 # (čas, světlo) – zhasnout po příjezdu
+
+    def arrive(self):
+        """Příjezd podle polohy telefonu: konec zdání přítomnosti; za tmy rozsvítit světlo na příjezd."""
+        now = time.time()
+        with LOCK:
+            self.st["home_t"] = now
+            S = dict(self.st.get("sched") or {})
+        v = S.get("vit") if isinstance(S.get("vit"), dict) else None
+        log("Příjezd (poloha telefonu)")
+        if not v or not v.get("light"):
+            return
+        if not any(a <= now < b for a, b in v.get("dark") or []):
+            log("Příjezd za světla – světlo netřeba")
+            return
+        ok = self.tapo.set(v["light"], True, "vítání – příjezd (poloha)")
+        self.relay.send_lights()
+        po = int(v.get("po") or 20) * 60
+        self.event("vit", v["light"], ok == 1 if ok is not None else None, po)
+        self.vit_off = (now + po, v["light"])
 
     def event(self, kind, name, ok, dur):
         t = conf().get("NTFY_TOPIC", "")
@@ -577,13 +609,19 @@ class Lights:
 
     def tick(self):
         now = time.time()
+        if self.vit_off and now >= self.vit_off[0]:
+            self.tapo.set(self.vit_off[1], False, "vítání – zhasnout")
+            self.relay.send_lights()
+            self.vit_off = None
         with LOCK:
             S = dict(self.st.get("sched") or {})
         if not S or now - float(S.get("t") or 0) > 6 * 3600:         # rozvrh starší než 6 h neplatí
             return
+        with LOCK:
+            home = now - float(self.st.get("home_t") or 0) < 12 * 3600     # po příjezdu (poloha) žádné zdání
         sim = S.get("sim") or {}
         L = [x for x in sim.get("lights") or [] if x]
-        win = next(((a, b) for a, b in sim.get("win") or [] if a <= now < b), None)
+        win = None if home else next(((a, b) for a, b in sim.get("win") or [] if a <= now < b), None)
         if win and L:
             q = int(now // 900 * 900)
             if q != self.q:
@@ -595,26 +633,6 @@ class Lights:
             if self.at and now >= self.at:
                 self.at, self.last = None, now
                 threading.Thread(target=self.flash, args=(random.choice(L), int(sim.get("dur") or 90)), daemon=True).start()
-        for v in S.get("vit") or []:
-            key = str(v.get("b"))
-            with LOCK:
-                done = self.st.setdefault("vit_done", {})
-                stv = done.get(key, "")
-            if v.get("on") and v["on"] <= now < v.get("off", 0) and "on" not in stv:
-                ok = self.tapo.set(v["light"], True, "vítání – příjezd")
-                self.relay.send_lights()
-                self.event("vit", v["light"], ok == 1 if ok is not None else None, v["off"] - now)
-                with LOCK:
-                    done[key] = stv + "on"
-            elif v.get("off") and now >= v["off"] and "on" in stv and "off" not in stv:
-                self.tapo.set(v["light"], False, "vítání – zhasnout")
-                self.relay.send_lights()
-                with LOCK:
-                    done[key] = stv + "off"
-        with LOCK:
-            vd = self.st.get("vit_done") or {}
-            for k in [k for k in vd if k.isdigit() and int(k) < now - 2 * 86400]:
-                vd.pop(k, None)
 
 
 # ---------- hlášení ----------
@@ -675,6 +693,7 @@ def main():
     relay = Relay(tapo)
     orders = Orders(st, tapo, relay)
     lights = Lights(st, tapo, relay)
+    orders.lights = lights
     if HAVE_CRYPTO and conf().get("TAPO_EMAIL"):
         threading.Thread(target=tapo.scan, args=("start",), daemon=True).start()
         threading.Thread(target=relay.run, daemon=True).start()

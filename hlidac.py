@@ -2379,10 +2379,14 @@ def welcome_light(data, st, now, topic, cfg):
     když ho Petr zhasl sám, nic se nestane)."""
     if str(cfg.get("svetla_vitani") or "").strip().lower() not in ("zapnuto", "ano", "1", "on"):
         return
-    if pi_active(data):
-        print("Vítání: obstará Raspberry na chatě (rozvrh od hlídače)")
-        return
     vs = st.setdefault("vitani", {})
+    # 6.205 (Petr: „světla se mají rozsvítit podle příjezdu, ne podle času“): rozsvícení jen podle polohy telefonu
+    # (příjezd = vjezd do okruhu v Chata poloha, viz geo_poll / Raspberry); tady už jen zhasnutí po příjezdu
+    if vs.get("off_at") and time.time() >= vs["off_at"] and not pi_active(data):
+        light_cmd(data, topic, vs.get("raw"), vs["ip"], False, "vítání – zhasnout")
+        print(f"Vítání: {vs.get('nm')} zhasnuto (po příjezdu {int(cfg.get('svetla_vitani_po_min') or 20)} min)")
+    vs.pop("off_at", None) if vs.get("off_at") and time.time() >= vs["off_at"] else None
+    return
     ts = now.timestamp()
     if vs.get("off_at") and ts >= vs["off_at"]:
         light_cmd(data, topic, vs.get("raw"), vs["ip"], False, "vítání – zhasnout")
@@ -2467,9 +2471,8 @@ def pi_sched(data, st, now, topic, cfg):
     names = [x.strip().lower() for x in str(cfg.get("svetla_simulace_svetla") or "pokoj").split(",") if x.strip()]
     lts = [str(p.get("n") or "") for p in lights_by(data, names)]
     od_ = float(cfg.get("svetla_simulace_od_h") or 1)
-    pred = float(cfg.get("svetla_vitani_pred_min") or 10)
     po = float(cfg.get("svetla_vitani_po_min") or 20)
-    vit_ = pred + 5 if vit_on else 0
+    vit_ = 0                                           # 6.205: vítání podle příjezdu (poloha), ne podle času
     g_ = st.get("geo") or {}
     win, vit = [], []
     for a, b, f in away_list(cfg, PLAN, now, days=2):
@@ -2491,14 +2494,19 @@ def pi_sched(data, st, now, topic, cfg):
                 if s1 - s0 >= timedelta(minutes=5):
                     win.append([int(s0.timestamp()), int(s1.timestamp())])
             d_ += timedelta(days=1)
-        if vit_on and b > now:
-            r2_, z2_ = sun_times(cfg["sirka"], cfg["delka"], b.date())
-            if z2_ and b >= z2_ or r2_ and b < r2_:
-                L = lights_by(data, str(cfg.get("svetla_vitani_svetlo") or "terasa").split(","))
-                if L:
-                    vit.append({"b": int(b.timestamp()), "on": int(b.timestamp() - pred * 60), "off": int(b.timestamp() + po * 60),
-                                "light": str(L[0].get("n") or "")})
-    S = {"sim": {"win": win if sim_on else [], "lights": lts, "dur": int(cfg.get("svetla_simulace_s") or 90)}, "vit": vit}
+    # 6.205 (Petr: „světla se mají rozsvítit podle příjezdu, ne podle času“): Raspberry poslouchá polohu telefonu (ntfy -geo)
+    # a při „prijezd“ za tmy hned rozsvítí; potřebuje jen světlo, dobu a kdy je tma (západ → východ)
+    dark = []
+    for i_ in (-1, 0, 1):
+        d0_ = now.date() + timedelta(days=i_)
+        _, z_ = sun_times(cfg["sirka"], cfg["delka"], d0_)
+        r1_, _ = sun_times(cfg["sirka"], cfg["delka"], d0_ + timedelta(days=1))
+        if z_ and r1_:
+            dark.append([int(z_.timestamp()), int(r1_.timestamp())])
+    L = lights_by(data, str(cfg.get("svetla_vitani_svetlo") or "terasa").split(",")) if vit_on else []
+    if L:
+        vit = {"light": str(L[0].get("n") or ""), "po": int(po), "dark": dark}
+    S = {"sim": {"win": win if sim_on else [], "lights": lts, "dur": int(cfg.get("svetla_simulace_s") or 90)}, "vit": vit or None}
     h_ = hashlib.sha1(json.dumps(S, sort_keys=True).encode()).hexdigest()[:12]
     ps = st.setdefault("pis", {})
     if h_ != ps.get("h") or ts - (ps.get("t") or 0) > 2 * 3600:
@@ -2513,7 +2521,7 @@ def pi_sched(data, st, now, topic, cfg):
     hm_ = lambda x: datetime.fromtimestamp(x, TZ).strftime("%d. %m. %H:%M")
     print("Raspberry – rozvrh světel: zdání " + (", ".join(f"{hm_(a)}–{datetime.fromtimestamp(b, TZ).strftime('%H:%M')}" for a, b in win) or "nic")
           + f" ({', '.join(x.replace(' (TP)', '') for x in lts) or 'žádné světlo'}); vítání "
-          + (", ".join(f"{v['light'].replace(' (TP)', '')} {hm_(v['on'])}" for v in vit) or "nic")
+          + (f"{vit['light'].replace(' (TP)', '')} při příjezdu za tmy (poloha), zhasne po {vit['po']} min" if vit else "vypnuto")
           + ("" if pi_active(data) else " · Raspberry světla zatím neobstarává – dělá to hlídač"))
 
 
@@ -2617,8 +2625,10 @@ def geo_poll(data, st, now, topic, cfg):
         print(f"Poloha telefonu: {ev} v {datetime.fromtimestamp(t, TZ).strftime('%H:%M')}")
         if ev != "prijezd" or time.time() - t > 30 * 60:
             continue
-        # příjezd: světlo hned (za tmy)
-        if str(cfg.get("svetla_vitani") or "").strip().lower() in ("zapnuto", "ano", "1", "on"):
+        # příjezd: světlo hned (za tmy) – 6.205: když běží Raspberry, rozsvítí ho samo hned po zprávě z telefonu
+        if pi_active(data):
+            print("Poloha telefonu: příjezd → světlo rozsvítí Raspberry")
+        elif str(cfg.get("svetla_vitani") or "").strip().lower() in ("zapnuto", "ano", "1", "on"):
             r_, z_ = sun_times(cfg["sirka"], cfg["delka"], now.date())
             if z_ and now >= z_ or r_ and now < r_:
                 Lt = lights_by(data, str(cfg.get("svetla_vitani_svetlo") or "terasa").split(","))
@@ -2657,7 +2667,7 @@ def presence_sim(data, st, now, topic, cfg):
     a_, b_ = away_bounds(now)
     od_ = float(cfg.get("svetla_simulace_od_h") or 1)
     # 6.101: posledních ~15 min před příchodem nic – svítí vítání (terasa)
-    vit_ = float(cfg.get("svetla_vitani_pred_min") or 10) + 5 if str(cfg.get("svetla_vitani") or "").strip().lower() in ("zapnuto", "ano", "1", "on") else 0
+    vit_ = 0                                   # 6.205: vítání už není podle času (podle příjezdu) → bez mezery před příchodem
     # 6.102: poloha telefonu potvrzuje nepřítomnost – po „příjezdu“ (do 12 h, dokud nepřijde „odjezd“) nic; odjezd podle
     # polohy (později než podle plánu) posune začátek
     g_ = st.get("geo") or {}
@@ -2679,7 +2689,7 @@ def presence_sim(data, st, now, topic, cfg):
                        "from": int((a_ + timedelta(hours=od_)).timestamp()) if a_ is not None else None,
                        "a": int(a_.timestamp()) if a_ is not None else None,
                        "lights": [str(p.get("n") or "").replace(" (TP)", "") for p in lts]}
-    if vit_ and b_ is not None:                # 6.101: kdy se rozsvítí světlo na příchod (za tmy)
+    if False and vit_ and b_ is not None:      # 6.205: vítání podle příjezdu (poloha), ne podle času
         r2_, z2_ = sun_times(cfg["sirka"], cfg["delka"], b_.date())
         if z2_ and b_ >= z2_ or r2_ and b_ < r2_:
             data["psim_st"]["vit"] = int(b_.timestamp() - (vit_ - 5) * 60)

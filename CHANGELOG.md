@@ -14,6 +14,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.205 – 3. 12. 2026
+- Vítání (terasa) podle skutečného příjezdu, ne podle času z rozpisu (Petr: „světla se mají rozsvítit podle příjezdu, ne podle času“): rozsvítí se, když telefon vjede do okruhu kolem chaty (Chata poloha, „prijezd“), za tmy; zhasne po svetla_vitani_po_min. Raspberry (0.3) to dělá hned po zprávě z telefonu, bez Raspberry hlídač v nejbližším běhu. Rozsvícení 10 min před plánovaným příchodem zrušeno.
+- Zdání přítomnosti jede až do plánovaného příchodu (dřív končilo ~15 min před ním kvůli vítání); po příjezdu podle polohy končí hned.
 ## 6.204 – 3. 12. 2026
 - Raspberry krok 2 (Chata Raspberry 0.2): zásuvky a světla Tapo přímo v síti chaty. Najde je samo (podle značky v závorce jména), povely z webu a od hlídače provede hned (přes prostředníka má přednost před Flipem; povely zásuvek z ntfy -cmd, např. zásuvka 7 u generátoru). Zdání přítomnosti a vítání zapíná přesně na čas podle rozvrhu od hlídače (ntfy -pis), co udělalo, hlásí zpět (-pie → záznam světel na webu).
 - Hlídač: rozvrh světel na 24 h pro Raspberry; dokud Raspberry hlásí, že světla obstará (verze ≥ 0.2, vidí Tapo, hlášení do 40 min), hlídač je sám nezapíná – jinak jako dřív (záloha).
