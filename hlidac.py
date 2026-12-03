@@ -2506,7 +2506,9 @@ def pi_sched(data, st, now, topic, cfg):
     ts = now.timestamp()
     P_ = data.get("pi") or {}
     if P_.get("t"):                                    # 6.207: Raspberry se přes hodinu neozvalo
-        alarm(st, topic, "pi_down", ts - P_["t"] > 3600, "🍓 Raspberry na chatě se neozývá",
+        rs_ = data.get("rl_st") or {}
+        alive_ = ts - P_["t"] <= 3600 or (rs_.get("pi") and ts - (rs_.get("t") or 0) < 900)   # připojené k prostředníkovi = žije
+        alarm(st, topic, "pi_down", not alive_, "🍓 Raspberry na chatě se neozývá",
               f"Poslední hlášení {datetime.fromtimestamp(P_['t'], TZ).strftime('%d. %m. %H:%M')}. Světla a zásuvky zatím obstará "
               "hlídač přes Flip. Zkontroluj powerbanku a zelenou LED na Raspberry.", prio=3, tags="strawberry", cat=2,
               ok_title="✓ Raspberry se zase ozývá")
