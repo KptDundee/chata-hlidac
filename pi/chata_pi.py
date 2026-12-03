@@ -12,6 +12,9 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.6 (Petr: „graficky pro každou činnost, jestli ji udělalo nebo ne“): každá činnost (spuštění hlídače, povel z webu,
+    zásuvka od hlídače, zdání přítomnosti, vítání, prostředník, hledání Tapo, aktualizace) jde jako záznam přes prostředníka
+    („druh|čas|jméno|1/0|s“); když prostředník nejede, záznamy čekají ve frontě (max. 300)
   - 0.5: nová verze se hledá každou hodinu (dřív 6 h – GitHub navíc pár minut po změně vrací starou); po spuštění hlídače
     se stav hned uloží (po restartu ho nespustí podruhé)
   - 0.4: hlášení a záznamy světel přes prostředníka (ntfy má denní limit zpráv na adresu – sdílí ho s Flipem);
@@ -40,7 +43,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.5"
+VER = "0.6"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -61,6 +64,18 @@ except ImportError:
     HAVE_WS = False
 
 LOCK = threading.RLock()                                 # stav (st) sdílí víc vláken
+EVQ = []                                                 # 0.6: záznamy činností čekající na prostředníka
+RELAY = None
+
+
+def ev(kind, ok, name="", dur=0):
+    """Záznam činnosti pro hlídač (graf na webu): ok = True / False / None (nevím)."""
+    msg = f"{kind}|{int(time.time())}|{str(name).replace('|', '/')}|{'' if ok is None else int(bool(ok))}|{int(dur)}"
+    with LOCK:
+        EVQ.append(msg)
+        del EVQ[:-300]
+    if RELAY:
+        RELAY.flush()
 
 
 def log(*a):
@@ -176,9 +191,11 @@ def dispatch(c, st):
         st["disp_ok"] = st.get("disp_ok", 0) + 1
         st["disp_last"] = int(time.time())
         log("Hlídač spuštěn (HTTP", s, ")")
+        ev("disp", True)
     except Exception as e:
         st["disp_fail"] = st.get("disp_fail", 0) + 1
         log("Spuštění hlídače se nepovedlo:", type(e).__name__, str(e)[:120])
+        ev("disp", False, type(e).__name__)
 
 
 # ---------- Tapo (protokol KLAP, jako Brána na Flipu) ----------
@@ -352,9 +369,11 @@ class Tapo:
                 self.dev = found
                 with LOCK:
                     self.st["tapo"] = found
+                ev("scan", True, len(found))
                 log(f"Tapo{(' (' + why + ')') if why else ''}: {len(found)} zařízení"
                     + (f", nové / jiná adresa: {', '.join(ch)}" if ch else ""))
             else:
+                ev("scan", False, 0)
                 log("Tapo: v síti", pre + "*", "nic nenalezeno")
 
     def find(self, name_or_id):
@@ -418,6 +437,19 @@ class Relay:
             self.open = False
         return False
 
+    def flush(self):
+        """Odeslat čekající záznamy činností (po jednom; když to nejde, zůstanou ve frontě)."""
+        while True:
+            with LOCK:
+                if not EVQ:
+                    return
+                m = EVQ[0]
+            if not self.send({"pie": m}):
+                return
+            with LOCK:
+                if EVQ and EVQ[0] == m:
+                    EVQ.pop(0)
+
     def send_lights(self):
         return self.send({"t": int(time.time()), "lt": self.tapo.lights(), "src": "pi"})
 
@@ -425,7 +457,8 @@ class Relay:
         n, on = m.get("n"), bool(m.get("on"))
         if time.time() - float(m.get("t") or 0) > 120:      # starý povel neplatí
             return
-        self.tapo.set(n, on, "z webu")
+        r = self.tapo.set(n, on, "z webu")
+        ev("web", r is not None and r == (1 if on else 0), f"{n} {'zap' if on else 'vyp'}")
         self.send_lights()
 
     def run(self):
@@ -444,6 +477,8 @@ class Relay:
                     self.ws, self.open = ws, True
                     self.nconn += 1
                 log("Prostředník: připojeno")
+                ev("rl", True)
+                self.flush()
                 backoff = 5
                 last_ping = time.time()
                 while self.cfg == cfg:
@@ -469,6 +504,7 @@ class Relay:
             except Exception as e:
                 if self.open:
                     log("Prostředník: spojení spadlo", type(e).__name__, str(e)[:80])
+                    ev("rl", False, type(e).__name__)
             with self.wlock:
                 self.open = False
                 try:
@@ -539,7 +575,8 @@ class Orders:
                 if oid <= self.st.get("cmd_done", 0) or time.time() - oid > 3 * 3600:
                     return
                 self.st["cmd_done"] = oid
-            self.tapo.set(str(o.get("ip") or ""), bool(o.get("on")), o.get("why") or "povel hlídače")
+            r = self.tapo.set(str(o.get("ip") or ""), bool(o.get("on")), o.get("why") or "povel hlídače")
+            ev("cmd", r is not None and r == (1 if o.get("on") else 0), f"({o.get('ip')}) {'zap' if o.get('on') else 'vyp'}")
             self.relay.send_lights()
         elif topic.endswith("-pis"):
             with LOCK:
@@ -602,12 +639,7 @@ class Lights:
         self.vit_off = (now + po, v["light"])
 
     def event(self, kind, name, ok, dur):
-        msg = f"{kind}|{int(time.time())}|{name}|{'' if ok is None else int(bool(ok))}|{int(dur)}"
-        if self.relay.send({"pie": msg}):
-            return
-        t = conf().get("NTFY_TOPIC", "")
-        if t:
-            ntfy_post(f"{t}-pie", msg)
+        ev(kind, ok, name, dur)
 
     def flash(self, name, dur):
         ok = self.tapo.set(name, True, "zdání přítomnosti")
@@ -692,9 +724,11 @@ def update(st):
             os.fsync(f.fileno())
         os.replace(tmp, SELF)
         log(f"Aktualizováno {VER} → {v}, restart")
+        ev("upd", True, f"{VER}→{v}")
         return True
     except Exception as e:
         log("Aktualizace:", type(e).__name__, str(e)[:120])
+        ev("upd", False, type(e).__name__)
         return False
 
 
@@ -705,6 +739,8 @@ def main():
                                          f"{'websocket-client' if not HAVE_WS else ''}) → spusť znovu instalaci"))
     tapo = Tapo(st)
     relay = Relay(tapo)
+    global RELAY
+    RELAY = relay
     orders = Orders(st, tapo, relay)
     lights = Lights(st, tapo, relay)
     orders.lights = lights

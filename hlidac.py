@@ -2459,7 +2459,21 @@ def pi_hb_apply(data, msg, t_):
 
 
 def pie_apply(data, msgs):
-    """Záznamy světel Raspberry („sim|t|jméno|ok|s“, „vit|…“) → psim_log (web: ✓ / ✗). Vrací počet nových."""
+    """Záznamy činností Raspberry („druh|t|jméno|ok|s“) → data["pi_ev"] (graf na webu, 7 dní); světla (sim, vit) navíc do
+    psim_log (web: ✓ / ✗). Vrací počet nových záznamů světel."""
+    E = data.get("pi_ev") or []
+    he = {(e[0], e[1], e[3]) for e in E}
+    for msg in msgs:                                       # 6.210 (Petr: „graficky pro každou činnost – udělal / neudělal“)
+        f = str(msg or "").split("|")
+        if len(f) < 5 or not f[1].isdigit():
+            continue
+        k_ = (int(f[1]), f[0][:6], f[2][:40])
+        if k_ in he:
+            continue
+        he.add(k_)
+        E.append([k_[0], k_[1], None if f[3] == "" else (1 if f[3] == "1" else 0), k_[2]])
+    lim_ = time.time() - 7 * 86400
+    data["pi_ev"] = sorted((e for e in E if e[0] >= lim_), key=lambda e: e[0])[-3000:]
     L = data.setdefault("psim_log", [])
     have = {(int(g[0]), str(g[1])) for g in L if len(g) >= 2}
     n = 0

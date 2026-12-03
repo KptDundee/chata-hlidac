@@ -19,6 +19,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.210 – 3. 12. 2026
+- Raspberry 0.6 + web: graf „Co Raspberry dělalo“ (dlaždice Brána → 🍓 Raspberry): pro každou činnost řádek na časové ose (24 h / 7 dní), zelená čárka = povedlo se, červená = nepovedlo, šedá = nevím. Činnosti: spouští hlídač, prostředník (spojení), povely z webu, zásuvky od hlídače, zdání přítomnosti, vítání, hledání Tapo, aktualizace. Nové činnosti se přidají samy jako další řádky.
+- Raspberry posílá záznam o každé činnosti přes prostředníka (ten si jich pamatuje 1000); když spojení nejede, čekají ve frontě. Hlídač je drží 7 dní.
 ## 6.209 – 3. 12. 2026
 - ▶ plán: při každém příjezdu odpoledne / večer (ne ráno), kdy podle křivky chladnutí bude v pokoji pod hranicí, ukáže „🔥 po příjezdu zatop (v pokoji bude ~X °C)“. Dřív se rada zatopit ukazovala jen pro „teď“ – když jsi byl pryč, v plánu chyběla.
 ## 6.208 – 3. 12. 2026

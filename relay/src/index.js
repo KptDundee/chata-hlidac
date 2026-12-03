@@ -42,7 +42,7 @@ export class Room extends DurableObject {
         if (typeof m === "string") {
           const L = (await this.ctx.storage.get("pie")) || [];
           L.push(m);
-          await this.ctx.storage.put("pie", L.slice(-60));
+          await this.ctx.storage.put("pie", L.slice(-1000));   // 6.210: všechny činnosti Raspberry (graf), ~3 dny
         }
       }
       return;
