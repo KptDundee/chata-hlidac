@@ -2300,7 +2300,13 @@ def relay_probe(data):
                 m = json.loads(ws.recv())
             except Exception:
                 break
-            if isinstance(m, dict) and m.get("relay"):
+            if isinstance(m, dict) and m.get("pihb"):          # 6.206: hlášení Raspberry přes prostředníka
+                pi_hb_apply(data, m["pihb"], m.get("t"))
+            elif isinstance(m, dict) and isinstance(m.get("pie"), list):
+                n_ = pie_apply(data, m["pie"])
+                if n_:
+                    print(f"Raspberry – světla: {n_} nových záznamů (prostředník)")
+            elif isinstance(m, dict) and m.get("relay"):
                 flip = bool(m.get("flip"))
                 pi_ = m.get("pi")
             elif isinstance(m, dict) and m.get("t"):
@@ -2433,6 +2439,45 @@ def pi_active(data, now_ts=None):
                 and (now_ts or time.time()) - (P.get("t") or 0) < 40 * 60)
 
 
+def pi_hb_apply(data, msg, t_):
+    """Hlášení Raspberry („zije|…“) z ntfy nebo z prostředníka (6.206) → data["pi"], když je novější."""
+    f = str(msg or "").split("|")
+    P = dict(data.get("pi") or {})
+    if f[0] != "zije" or len(f) < 11 or int(t_ or 0) < int(P.get("t") or 0):
+        return False
+    num = lambda x: float(x) if x.replace(".", "", 1).lstrip("-").isdigit() else None
+    t_ = int(t_)
+    P.update(t=t_, ver=f[1], up=num(f[2]), rx=num(f[3]), tx=num(f[4]), prx=num(f[5]), ptx=num(f[6]), pk=f[7],
+             temp=num(f[8]), ok=num(f[9]), fail=num(f[10]),
+             ntapo=num(f[11]) if len(f) > 11 else None, rl=num(f[12]) if len(f) > 12 else None,
+             sched=num(f[13]) if len(f) > 13 else None, miss=f[14] if len(f) > 14 else "")
+    days = dict(P.get("days") or {})
+    days[datetime.fromtimestamp(t_, TZ).strftime("%Y-%m-%d")] = round(((P["rx"] or 0) + (P["tx"] or 0)) / 1e6, 2)
+    P["days"] = {k: days[k] for k in sorted(days)[-40:]}
+    data["pi"] = P
+    return True
+
+
+def pie_apply(data, msgs):
+    """Záznamy světel Raspberry („sim|t|jméno|ok|s“, „vit|…“) → psim_log (web: ✓ / ✗). Vrací počet nových."""
+    L = data.setdefault("psim_log", [])
+    have = {(int(g[0]), str(g[1])) for g in L if len(g) >= 2}
+    n = 0
+    for msg in msgs:
+        f = str(msg or "").split("|")
+        if len(f) < 5 or f[0] not in ("sim", "vit") or not f[1].isdigit():
+            continue
+        nm = f[2].replace(" (TP)", "")
+        if (int(f[1]), nm) in have:
+            continue
+        have.add((int(f[1]), nm))
+        L.append([int(f[1]), nm, None if f[3] == "" else f[3] == "1", int(f[4]) if f[4].isdigit() else 0, "pi"])
+        n += 1
+    if n:
+        data["psim_log"] = sorted(L)[-60:]
+    return n
+
+
 def pie_poll(data, topic):
     """6.204: co Raspberry se světly udělalo („sim|t|jméno|ok|s“, „vit|…“) → psim_log (web: ✓ / ✗)."""
     try:
@@ -2440,24 +2485,16 @@ def pie_poll(data, topic):
     except Exception as e:
         print("Raspberry – světla (ntfy):", e)
         return
-    L = data.setdefault("psim_log", [])
-    have = {(int(g[0]), str(g[1])) for g in L if len(g) >= 2}
-    n = 0
+    msgs = []
     for ln in ls_:
         try:
             m = json.loads(ln)
         except ValueError:
             continue
-        f = str(m.get("message") or "").split("|")
-        if m.get("event") != "message" or len(f) < 5 or f[0] not in ("sim", "vit") or not f[1].isdigit():
-            continue
-        nm = f[2].replace(" (TP)", "")
-        if (int(f[1]), nm) in have:
-            continue
-        L.append([int(f[1]), nm, None if f[3] == "" else f[3] == "1", int(f[4]) if f[4].isdigit() else 0, "pi"])
-        n += 1
+        if m.get("event") == "message":
+            msgs.append(m.get("message"))
+    n = pie_apply(data, msgs)
     if n:
-        data["psim_log"] = sorted(L)[-60:]
         print(f"Raspberry – světla: {n} nových záznamů")
 
 
@@ -2533,27 +2570,16 @@ def pi_poll(data, topic):
     except Exception as e:
         print("Raspberry (ntfy):", e)
         return
-    P = dict(data.get("pi") or {})
-    days = dict(P.get("days") or {})
     for ln in ls_:
         try:
             m = json.loads(ln)
         except ValueError:
             continue
-        f = str(m.get("message") or "").split("|")
-        if m.get("event") != "message" or f[0] != "zije" or len(f) < 11 or int(m.get("time") or 0) < int(P.get("t") or 0):
-            continue
-        num = lambda x: float(x) if x.replace(".", "", 1).lstrip("-").isdigit() else None
-        t_ = int(m["time"])
-        P.update(t=t_, ver=f[1], up=num(f[2]), rx=num(f[3]), tx=num(f[4]), prx=num(f[5]), ptx=num(f[6]), pk=f[7],
-                 temp=num(f[8]), ok=num(f[9]), fail=num(f[10]),
-                 ntapo=num(f[11]) if len(f) > 11 else None, rl=num(f[12]) if len(f) > 12 else None,
-                 sched=num(f[13]) if len(f) > 13 else None, miss=f[14] if len(f) > 14 else "")
-        days[datetime.fromtimestamp(t_, TZ).strftime("%Y-%m-%d")] = round(((P["rx"] or 0) + (P["tx"] or 0)) / 1e6, 2)
+        if m.get("event") == "message":
+            pi_hb_apply(data, m.get("message"), m.get("time"))
+    P = data.get("pi") or {}
     if not P.get("t"):
         return
-    P["days"] = {k: days[k] for k in sorted(days)[-40:]}
-    data["pi"] = P
     global _PI_SEEN
     if _PI_SEEN:                                    # 6.204: v jednom běhu (smyčka generátoru) vypsat jen jednou
         return

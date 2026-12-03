@@ -12,6 +12,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.4: hlášení a záznamy světel přes prostředníka (ntfy má denní limit zpráv na adresu – sdílí ho s Flipem);
+    ntfy jen záloha (nejvýš 1× za hodinu); nepovedené spuštění hlídače se v tu minutu neopakuje
   - 0.3 (Petr: „světla se mají rozsvítit podle příjezdu, ne podle času“): vítání podle polohy telefonu – zpráva „prijezd“
     z aplikace Chata poloha (ntfy <téma>-geo) za tmy hned rozsvítí terasu, po N min zhasne; po příjezdu konec zdání
 
@@ -36,7 +38,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.3"
+VER = "0.4"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -164,6 +166,7 @@ def dispatch(c, st):
     if not tok:
         return
     body = json.dumps({"ref": "main", "inputs": {"test": "false", "wake": "false"}}).encode()
+    st["disp_last"] = int(time.time())                 # i nepovedený pokus – v tu minutu už znovu ne
     try:
         s, _ = http(f"https://api.github.com/repos/{REPO}/actions/workflows/hlidac.yml/dispatches", body,
                     {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json",
@@ -400,6 +403,7 @@ class Relay:
         self.cfg = ""                                       # „url|klíč“ od hlídače (ntfy -fc „rl“)
         self.ws = None
         self.open = False
+        self.nconn = 0                                      # počet připojení (po připojení hned hlášení)
         self.wlock = threading.Lock()
 
     def send(self, obj):
@@ -436,6 +440,7 @@ class Relay:
                 ws.settimeout(70)
                 with self.wlock:
                     self.ws, self.open = ws, True
+                    self.nconn += 1
                 log("Prostředník: připojeno")
                 backoff = 5
                 last_ping = time.time()
@@ -595,9 +600,12 @@ class Lights:
         self.vit_off = (now + po, v["light"])
 
     def event(self, kind, name, ok, dur):
+        msg = f"{kind}|{int(time.time())}|{name}|{'' if ok is None else int(bool(ok))}|{int(dur)}"
+        if self.relay.send({"pie": msg}):
+            return
         t = conf().get("NTFY_TOPIC", "")
         if t:
-            ntfy_post(f"{t}-pie", f"{kind}|{int(time.time())}|{name}|{'' if ok is None else int(bool(ok))}|{int(dur)}")
+            ntfy_post(f"{t}-pie", msg)
 
     def flash(self, name, dur):
         ok = self.tapo.set(name, True, "zdání přítomnosti")
@@ -657,9 +665,13 @@ def heartbeat(c, st, now, tapo=None, relay=None):
                                      cpu_temp(), st.get("disp_ok", 0), st.get("disp_fail", 0),
                                      len(tapo.dev) if tapo else 0, 1 if relay and relay.open else 0,
                                      int(S.get("t") or 0), miss))
-    if ntfy_post(f"{top}-pihb", msg):
-        st["hb_last"] = int(time.time())
-        log("Hlášení odesláno:", msg)
+    st["hb_last"] = int(time.time())
+    if relay and relay.send({"pihb": msg, "t": int(time.time())}):
+        log("Hlášení (prostředník):", msg)
+    elif time.time() - st.get("hb_ntfy", 0) > 3300:        # záloha přes ntfy nejvýš 1× za hodinu (denní limit zpráv)
+        if ntfy_post(f"{top}-pihb", msg):
+            st["hb_ntfy"] = int(time.time())
+            log("Hlášení (ntfy):", msg)
 
 
 # ---------- aktualizace ----------
@@ -701,6 +713,7 @@ def main():
     last_save = 0
     last_upd = time.time() - 6 * 3600 + 120          # první kontrola aktualizace 2 min po startu
     last_fc = 0
+    hb_conn = 0
     first = True
     while True:
         now = datetime.now()
@@ -722,7 +735,8 @@ def main():
             except Exception as e:
                 log("Světla:", type(e).__name__, str(e)[:100])
         # hlášení: hned po startu a pak každých 15 min (hlídač podle něj ví, že Raspberry světla obstará)
-        if first or (now.minute % 15 == 0 and ts - st.get("hb_last", 0) > 600):
+        if first or (now.minute % 15 == 0 and ts - st.get("hb_last", 0) > 600) or (relay.open and relay.nconn != hb_conn):
+            hb_conn = relay.nconn if relay.open else hb_conn
             heartbeat(c, st, now, tapo, relay)
         if ts - last_upd > 6 * 3600:
             last_upd = ts

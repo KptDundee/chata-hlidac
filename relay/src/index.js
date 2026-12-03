@@ -20,6 +20,11 @@ export class Room extends DurableObject {
     } else {
       const last = await this.ctx.storage.get("last");
       if (last) server.send(last);
+      // 6.206: hlášení Raspberry a jeho záznamy světel (ntfy má denní limit zpráv) – web / hlídač je dostane hned po připojení
+      const hb = await this.ctx.storage.get("pihb");
+      if (hb) server.send(hb);
+      const pie = await this.ctx.storage.get("pie");
+      if (pie && pie.length) server.send(JSON.stringify({ pie }));
       server.send(JSON.stringify(this.st()));
       this.watch();
     }
@@ -30,6 +35,18 @@ export class Room extends DurableObject {
     if (typeof msg !== "string" || msg.length > 30000) return;
     if (msg === "ping") { try { ws.send("pong"); } catch (_) {} return; }
     const role = this.ctx.getTags(ws)[0];
+    if (role === "pi" && (msg.startsWith('{"pihb"') || msg.startsWith('{"pie"'))) {
+      if (msg.startsWith('{"pihb"')) await this.ctx.storage.put("pihb", msg);
+      else {
+        let m = null; try { m = JSON.parse(msg).pie; } catch (_) {}
+        if (typeof m === "string") {
+          const L = (await this.ctx.storage.get("pie")) || [];
+          L.push(m);
+          await this.ctx.storage.put("pie", L.slice(-60));
+        }
+      }
+      return;
+    }
     if (role !== "web") {
       if (msg.includes('"lt"')) await this.ctx.storage.put("last", msg);
       for (const w of this.ctx.getWebSockets("web")) try { w.send(msg); } catch (_) {}

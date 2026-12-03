@@ -15,6 +15,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.206 – 3. 12. 2026
+- Raspberry 0.4: hlášení stavu (každých 15 min a hned po připojení) a záznamy světel jdou přes prostředníka – ntfy odmítlo hlášení (HTTP 429, denní limit zpráv na adresu, sdílený s Flipem). ntfy jen jako záloha nejvýš 1× za hodinu. Nepovedené spuštění hlídače (výpadek internetu) se v tu minutu už neopakuje.
+- Prostředník si pamatuje poslední hlášení Raspberry a 60 záznamů světel; hlídač je čte při každém běhu.
 ## 6.205 – 3. 12. 2026
 - Vítání (terasa) podle skutečného příjezdu, ne podle času z rozpisu (Petr: „světla se mají rozsvítit podle příjezdu, ne podle času“): rozsvítí se, když telefon vjede do okruhu kolem chaty (Chata poloha, „prijezd“), za tmy; zhasne po svetla_vitani_po_min. Raspberry (0.3) to dělá hned po zprávě z telefonu, bez Raspberry hlídač v nejbližším běhu. Rozsvícení 10 min před plánovaným příchodem zrušeno.
 - Zdání přítomnosti jede až do plánovaného příchodu (dřív končilo ~15 min před ním kvůli vítání); po příjezdu podle polohy končí hned.
