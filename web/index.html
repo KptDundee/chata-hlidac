@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.211", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.212", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3520,6 +3520,26 @@ function piDet(d, tab){
 /* 6.210 (Petr: „graficky pro každou činnost Raspberry, jestli ji udělalo – zelený ano, červený ne, na první pohled“) */
 const PI_EV = [["disp","Spouští hlídač"], ["rl","Prostředník"], ["web","Povely z webu"], ["cmd","Zásuvky od hlídače"],
   ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["scan","Hledá Tapo"], ["upd","Aktualizace"]];
+/* 6.212 (Petr: „u každé činnosti rozkliknout, co znamená a jaký je výstup – a u nových vždycky přidat“):
+   [co dělá, co znamená zelená, co znamená červená]. PRAVIDLO: každá nová činnost Raspberry sem dostane popis. */
+const PI_EV_INFO = {
+  disp:["Každých 10 minut (v :03, :13, …) řekne GitHubu, ať spustí hlídač – ten pak spočítá plán, pošle upozornění a obnoví web.",
+        "GitHub povel přijal (hlídač se spustí, obvykle do minuty).", "Povel neprošel – nejčastěji chvilkový výpadek internetu na chatě. Hlídač pak spustí GitHub sám podle svého plánu (nepravidelně)."],
+  rl:["Spojení s prostředníkem (Cloudflare), přes který chodí povely z webu do chaty a stav světel zpátky.",
+      "Raspberry se k prostředníkovi připojilo.", "Spojení spadlo (výpadek internetu, restart). Raspberry se samo připojí znovu za pár sekund až minut; povely z webu mezitím obstará Flip."],
+  web:["Povel z webu – když na obrázku nebo v detailu ťukneš na světlo či zásuvku. Raspberry ho provede přímo v síti chaty a pošle zpátky skutečný stav.",
+       "Zařízení je opravdu v tom stavu, který jsi chtěl (zapnuto / vypnuto).", "Zařízení neodpovědělo nebo zůstalo v jiném stavu (bez proudu, jiná adresa, slabá Wi‑Fi)."],
+  cmd:["Povel od hlídače pro zásuvku – např. zapnout zásuvku (7), když se nabíjí z generátoru.",
+       "Zásuvka je ve stavu, který hlídač chtěl.", "Zásuvka nereagovala – hlídač to při dalším běhu zkusí znovu, případně tě upozorní."],
+  sim:["Zdání přítomnosti, když jsi pryč a je tma: 4× za hodinu v náhodnou dobu rozsvítí jedno ze světel na ~90 s (rozvrh posílá hlídač).",
+       "Světlo se rozsvítilo (a po chvíli zase zhasne).", "Světlo se nepodařilo rozsvítit."],
+  vit:["Vítání: když telefon (Chata poloha) ohlásí příjezd a je tma, rozsvítí terasu; po 20 min ji zhasne.",
+       "Terasa se rozsvítila.", "Terasu se nepodařilo rozsvítit."],
+  scan:["Každou půlhodinu projde síť chaty a najde zásuvky a světla Tapo (mění adresy). U záznamu je počet nalezených.",
+        "Našlo zařízení (číslo = kolik).", "Nenašlo žádné – Raspberry možná není v síti M7000 nebo zásuvky nejsou pod proudem."],
+  upd:["Každou hodinu se podívá, jestli je na GitHubu nová verze programu, a když ano, nainstaluje ji a restartuje se.",
+       "Nová verze nainstalovaná (u záznamu: z → na).", "Novou verzi se nepodařilo stáhnout – zkusí to za hodinu."],
+};
 const PI_LW = 112, PI_W = 340;
 function piEvSvg(d, hrs, win){
   const E = d.pi_ev || [], LW = PI_LW, W = PI_W, RH = 22, PW = W - LW - 6;
@@ -3530,7 +3550,8 @@ function piEvSvg(d, hrs, win){
   kinds.forEach(([k, nm], i)=>{
     const y = i*RH, ev = E.filter(e=>e[1]===k && e[0] >= t0 && e[0] <= now);
     o += `<rect x="${LW}" y="${y+4}" width="${PW}" height="${RH-8}" rx="3" fill="var(--grid)"/>`
-      + `<text x="${LW-6}" y="${y+RH/2+4}" text-anchor="end" fill="${ev.length ? "var(--text)" : "var(--muted)"}">${nm}</text>`;
+      + `<g data-pik="${k}" style="cursor:pointer"><rect x="0" y="${y}" width="${LW-2}" height="${RH}" fill="transparent"/>`
+      + `<text x="${LW-6}" y="${y+RH/2+4}" text-anchor="end" fill="${ev.length ? "var(--text)" : "var(--muted)"}" text-decoration="underline" text-decoration-style="dotted">${nm} ⓘ</text></g>`;
     for(const e of ev){
       const c = e[2]===1 ? "var(--good)" : e[2]===0 ? "var(--crit)" : "#9aa0a8", w = e[2]===0 ? 3 : 2;
       o += `<rect x="${(x(e[0]) - w/2).toFixed(1)}" y="${y+4}" width="${w}" height="${RH-8}" fill="${c}"><title>${relDay(e[0])} ${hmT(e[0])} ${e[2]===1?"✓":e[2]===0?"✗":"?"} ${escH(String(e[3]||""))}</title></rect>`;
@@ -3554,6 +3575,18 @@ function piCharts(d){
     const draw = () => { const n = Date.now()/1000; ev._lc = {o:{t0:n - hrs*3600, t1:n}}; ev._zw = null; ev.innerHTML = piEvSvg(d, hrs);
       sp.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(+b.dataset.s === hrs))); };
     ev._rd = w => { ev.innerHTML = piEvSvg(d, hrs, w); };
+    /* 6.212: ťuknutí na název činnosti → co znamená, co znamená zelená / červená a posledních pár výsledků */
+    ev.onclick = e => { const g = e.target.closest("[data-pik]"); if(!g) return;
+      let box = $("pi_inf"); if(!box){ box = document.createElement("div"); box.id = "pi_inf"; ev.after(box); }
+      const k = g.dataset.pik; if(box.dataset.k === k && box.innerHTML){ box.innerHTML = ""; box.dataset.k = ""; return; }
+      const I = PI_EV_INFO[k] || ["Nová činnost – popis doplním.", "povedlo se", "nepovedlo se"], nm = (PI_EV.find(r=>r[0]===k)||[k,k])[1];
+      const L = (d.pi_ev||[]).filter(x=>x[1]===k), n1 = L.filter(x=>x[2]===1).length, n0 = L.filter(x=>x[2]===0).length;
+      box.dataset.k = k;
+      box.innerHTML = `<div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--grid);font-size:14px;line-height:1.45">
+        <b>${nm}</b><br>${I[0]}<br>
+        <span style="color:var(--good)">■</span> ${I[1]}<br><span style="color:var(--crit)">■</span> ${I[2]}
+        <div class="sub" style="margin-top:6px">Za 7 dní: ${n1}× povedlo, ${n0}× nepovedlo.${L.length ? " Poslední:" : " Zatím žádný záznam."}</div>
+        ${L.slice(-6).reverse().map(x=>`<div style="font-size:13px">${relDay(x[0])} ${hmT(x[0])} <span style="color:${x[2]===1?"var(--good)":x[2]===0?"var(--crit)":"#9aa0a8"}">■</span> ${escH(String(x[3]||""))}</div>`).join("")}</div>`; };
     ev._frac = cx => { const r = ev.getBoundingClientRect(); return Math.min(1, Math.max(0, ((cx - r.left)*PI_W/r.width - PI_LW)/(PI_W - PI_LW - 6))); };
     sp.querySelectorAll("button").forEach(b=>b.onclick = () => { hrs = +b.dataset.s; try{ localStorage.setItem("pi_span", hrs); }catch(_){} draw(); });
     draw(); if(!ev._pzOn) pinch(ev); }

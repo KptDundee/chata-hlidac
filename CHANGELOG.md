@@ -21,6 +21,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.212 – 3. 12. 2026
+- Graf „Co Raspberry dělalo“: názvy činností jdou rozkliknout (ⓘ) – co činnost dělá, co znamená zelený a červený čtvereček, kolikrát se za 7 dní povedla / nepovedla a posledních 6 výsledků s časem. Každá nová činnost dostane popis.
 ## 6.211 – 3. 12. 2026
 - Graf „Co Raspberry dělalo“: vysvětlivky barevnými čtverečky (■), rozkliknutí na celou obrazovku jako ostatní grafy (ťuknutí na nadpis), zvětšení dvěma prsty (osa času; jedním prstem posun, dvojí ťuknutí zpět); popisky osy se přizpůsobí zvětšení.
 ## 6.210 – 3. 12. 2026
