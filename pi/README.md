@@ -4,11 +4,14 @@ Brána hlídače na chatě. Postupně přebírá práci Flipu; počítání a we
 
 | krok | co dělá | stav |
 |---|---|---|
-| 1 | hodiny (hlídač přesně každých 10 min), měření dat, hlášení stavu, samoaktualizace | 0.1 |
-| 2 | Tapo zásuvky a světla (simulace přítomnosti, terasa při příjezdu) | – |
-| 3 | Bluetooth: Victron, teploměry Xiaomi | – |
-| 4 | rychlé poplachy přímo z chaty (230 V, generátor) | – |
-| 5 | Flip už není brána | – |
+| 1 | hodiny (hlídač přesně každých 10 min), měření dat, hlášení stavu, samoaktualizace | hotovo (0.1) |
+| 2 | Tapo zásuvky a světla, zdání přítomnosti, vítání podle příjezdu, záznam činností (graf na webu) | hotovo (0.2–0.6) |
+| 3 | nabíjení z generátoru: nejdřív rozbor posledních nabíjení, pak řízení na Raspberry (EcoFlow každých ~20 s) | další |
+| 4 | Bluetooth: teploměry Xiaomi, Victron | – |
+| 5 | kamery Tapo: vypnout, když jsem na chatě, zapnout při odjezdu | – |
+| 6 | rychlé poplachy přímo z chaty (230 V, generátor) | – |
+| 7 | Flip už není brána (zůstane záložní telefon) | – |
+| 8 | bez GitHubu: hlídač (Python, beze změny) počítá na Raspberry; místo celého souboru (2,4 MB) posílá jen malé přírůstky do Cloudflare, web si historii skládá z nich (datový limit M7000) | poslední |
 
 Instalace: `curl -sL https://raw.githubusercontent.com/KptDundee/chata-hlidac/main/pi/install.sh | sudo bash`
 Klíče znovu: `... | sudo bash -s klice`. Log: `journalctl -u chata-pi -f`.
