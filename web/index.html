@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.206", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.207", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3377,10 +3377,17 @@ function tileFlip(d, h){
   // žlutá jen když řízení nefunguje (zásuvka (9) chybí / nejde ovládat) a Flip do 12 h klesne pod 15 %
   // 5.61: přepínač Flip / Wi‑Fi přímo na dlaždici (stejná volba jako v detailu)
   let tab = "flip"; try{ tab = localStorage.getItem("df_tab") || "flip"; }catch(_){}
-  const tabs = `<div class="rtabs"><button data-ftab="flip" class="${tab==="flip"?"sel":""}">📱 Flip ${nf(ph.b)} %</button><button data-ftab="wifi" class="${tab==="wifi"?"sel":""}">📶 Wi‑Fi${rt && rt.b!=null ? ` ${nf(rt.b)} %` : ""}</button></div>`;
+  const PI = d.pi, piOld = PI && h.now - PI.t > 3600;          /* 6.207: Raspberry na chatě – třetí záložka */
+  const tabs = `<div class="rtabs"><button data-ftab="flip" class="${tab==="flip"?"sel":""}">📱 Flip ${nf(ph.b)} %</button><button data-ftab="wifi" class="${tab==="wifi"?"sel":""}">📶 Wi‑Fi${rt && rt.b!=null ? ` ${nf(rt.b)} %` : ""}</button>${PI ? `<button data-ftab="pi" class="${tab==="pi"?"sel":""}">🍓 Raspberry${piOld ? " !" : ""}</button>` : ""}</div>`;
   const rows = [];
   let v;
-  if(tab === "wifi"){
+  if(tab === "pi" && PI){
+    const MB = b => `${nf((b||0)/1e6, (b||0) < 1e7 ? 1 : 0)} MB`;
+    v = piOld ? `<span style="color:var(--warn)">ticho</span>` : `<span style="color:var(--good)">běží</span>`;
+    rows.push(["ozvalo se", `${agoS(PI.t)}${PI.t && !piOld ? "" : ` <span class="sub">(hlásí se každých 15 min)</span>`}`]);
+    rows.push(["světla a zásuvky", PI.ntapo ? `${nf(PI.ntapo)} zařízení Tapo · ${PI.rl ? "prostředník ✓" : "bez prostředníka"}` : "zatím nevidí Tapo", PI.ntapo ? 0 : 1]);
+    rows.push(["data od 12.", `${MB((PI.prx||0) + (PI.ptx||0))} <span class="sub">· dnes ${MB((PI.rx||0) + (PI.tx||0))}</span>`]);
+  } else if(tab === "wifi"){
     v = rt && rt.b!=null ? `${nf(rt.b)}<small>%</small>` : "–";
     rows.push(["router", rt && rt.b!=null ? `${rt.c ? `<span style="color:var(--good)">nabíjí se ⚡</span>` : "nenabíjí se"}` : `<span class="sub">${routerTxt(g).slice(0,70)}</span>`, rt && rt.b!=null ? 0 : 1]);
     rows.push(["zásuvka (5)", rc ? `${rc.on ? "zapnutá" : "vypnutá"}${rc.why ? ` · ${rc.why}` : ""}` : routerCtl(d), 1]);
@@ -3395,7 +3402,8 @@ function tileFlip(d, h){
     if(ph.t!=null) rows.push(["teplota baterie", `<span style="color:var(${hot?"--crit":"--text"})">${nf(ph.t,1)} °C</span>`]);
     if(ff && !ph.c) rows.push(["vydrží do", `${relDay(ff.t_empty)} ~${hmT(ff.t_empty)} <span class="sub">(−${nf(ff.rate,1)} %/h)</span>`]);
   }
-  return {k:"flip", icon:"📱", label:"Flip (brána) a Wi‑Fi", wide:true, cls, top: tabs, v, st: old ? `bez dat ${agoS(g.t)}` : "teď", rows};
+  const cls2 = tab === "pi" && PI ? (piOld ? "warn" : "ok") : cls;
+  return {k:"flip", icon:"📱", label:"Brána na chatě a Wi‑Fi", wide:true, cls: cls2, top: tabs, v, st: tab === "pi" && PI ? (piOld ? `ticho ${agoS(PI.t)}` : "teď") : old ? `bez dat ${agoS(g.t)}` : "teď", rows};
 }
 /* 4.53: lednice – kompresor (zásuvka) + teploměr, pokud je */
 function fridgeStats(d, hrs){
@@ -3474,12 +3482,39 @@ function netCard(d){
     ${n.info ? `<details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Co router posílá (pro kontrolu)</summary><div class="sub" style="font-size:11.5px;word-break:break-all;margin-top:4px">wan: ${escH(n.info.wk||"–")}<br>stav: ${escH(n.info.k||"–")}${vals ? `<br>${escH(vals)}` : ""}</div></details>` : ""}
   </div>`;
 }
+/* 6.207 (Petr: „když jsem mimo – jak zjistím, v jakém je stavu?“): Raspberry na chatě – hlášení každých 15 min */
+function piDet(d, tab){
+  const P = d.pi; if(!P) return "";
+  const old = Date.now()/1000 - P.t > 3600, MB = b => `${nf((b||0)/1e6, (b||0) < 1e7 ? 1 : 0)} MB`;
+  const up = P.up!=null ? (P.up >= 86400 ? `${Math.floor(P.up/86400)} d ${Math.floor(P.up%86400/3600)} h` : hmH(P.up/3600)) : "–";
+  const miss = {c:"šifrování", w:"spojení s prostředníkem", t:"účet Tapo"};
+  return `<div id="df_pi" style="${tab==="pi"?"":"display:none"}">`
+    + chartCard("df_pin", "Data Raspberry po dnech", `MB · tarif M7000 se obnovuje 12. · od 12. celkem ${MB((P.prx||0) + (P.ptx||0))}`)
+    + `<div class="card">
+      ${rowI("Naposledy se ozvalo", `${agoS(P.t)} <span class="sub">(${relDay(P.t)} ${hmT(P.t)})</span>${old ? ` <b style="color:var(--warn)">– déle než hodinu ticho</b>` : ""}`)}
+      ${rowI("Verze", `${escH(P.ver || "–")} · běží ${up}${P.temp!=null ? ` · procesor ${nf(P.temp,1)} °C` : ""}`)}
+      ${rowI("Zásuvky a světla Tapo", P.ntapo ? `vidí ${nf(P.ntapo)} zařízení` : "zatím nevidí žádné")}
+      ${rowI("Prostředník (povely z webu)", P.rl ? "připojené ✓" : "nepřipojené – povely jdou Flipu")}
+      ${rowI("Automatická světla", (()=>{ const ok = !old && P.ntapo > 0 && !P.miss && /^0\.([2-9]|\d\d)|^[1-9]/.test(P.ver||""); return ok ? "obstarává Raspberry (přesně na čas)" : "obstarává hlídač přes Flip"; })())}
+      ${P.miss ? rowI("Chybí", [...P.miss].map(c=>miss[c]||c).join(", ")) : ""}
+      ${rowI("Spouští hlídač", `${nf(P.ok||0)}× · nepovedlo se ${nf(P.fail||0)}× <span class="sub">(od posledního startu)</span>`)}
+      ${rowI("Data", `dnes ${MB((P.rx||0) + (P.tx||0))} · od 12. ${MB((P.prx||0) + (P.ptx||0))}`)}
+    </div>
+    <div class="sub" style="margin:0 4px 12px;line-height:1.5">Raspberry na chatě spouští hlídač každých 10 min, zapíná zásuvky a světla Tapo přímo v síti chaty a hlásí se každých 15 min. Když se přes hodinu neozve, přijde upozornění a světla zase obstará hlídač přes Flip. Nové verze si stahuje samo.</div></div>`;
+}
+function piCharts(d){
+  const P = d.pi, el = $("df_pin"); if(!P || !el) return;
+  const D = P.days || {}, dk = Object.keys(D).sort().slice(-21);
+  if(dk.length) barChart(el, dk.map(k=>({k, v: D[k]})), "v", css("--s3"), {unit:"MB", dec:1, label:k=>dayLabel(k), tip:q=>`${dTxt(q.k)}<br><b>${nf(q.v,1)} MB</b>`});
+  else empty(el, "Zatím žádná data – počítají se od instalace.");
+}
 function detFlip(body){
   const d = DATA, g = d.inverter || {}, ph = g.ph || {}, ff = d.flip_fc, ch = d.flip_chg || {}, fc = g.fc && !g.fc.miss ? g.fc : null;
   const pts = (d.points||[]).filter(p=>p.t >= Date.now()/1000 - 48*3600);
   // 5.52: dvě záložky – Flip a Wi‑Fi (router, data internetu)
   let tab = "flip"; try{ tab = localStorage.getItem("df_tab") || "flip"; }catch(_){}
-  body.insertAdjacentHTML("beforeend", `<div class="seg" id="df_seg" style="margin-bottom:12px"><button data-t="flip" aria-pressed="${tab==="flip"}">📱 Flip</button><button data-t="wifi" aria-pressed="${tab==="wifi"}">📶 Wi‑Fi a data</button></div>
+  body.insertAdjacentHTML("beforeend", `<div class="seg" id="df_seg" style="margin-bottom:12px"><button data-t="flip" aria-pressed="${tab==="flip"}">📱 Flip</button><button data-t="wifi" aria-pressed="${tab==="wifi"}">📶 Wi‑Fi a data</button>${d.pi ? `<button data-t="pi" aria-pressed="${tab==="pi"}">🍓 Raspberry</button>` : ""}</div>
+    ${piDet(d, tab)}
     <div id="df_flip" style="${tab==="flip"?"":"display:none"}">`
     + chartCard("df_b", "Baterie Flipu", "% · 48 h · šedé pozadí = nabíjí se")
     + chartCard("df_t", "Teplota baterie Flipu", `°C · 48 h · červeně ${cfgV("flip_teplota_max_C", `${d.cfg?.flip_teplota_max_C ?? 40} °C`)} = upozornění, nad 42 °C Flip nabíjení vypne`)
@@ -3526,7 +3561,9 @@ function detFlip(body){
   $("df_seg").onclick = e => { const bt = e.target.closest("button"); if(!bt) return; const t = bt.dataset.t;
     try{ localStorage.setItem("df_tab", t); }catch(_){}
     for(const x of $("df_seg").children) x.setAttribute("aria-pressed", x===bt);
-    $("df_flip").style.display = t==="flip" ? "" : "none"; $("df_wifi").style.display = t==="wifi" ? "" : "none"; };
+    $("df_flip").style.display = t==="flip" ? "" : "none"; $("df_wifi").style.display = t==="wifi" ? "" : "none";
+    if($("df_pi")) $("df_pi").style.display = t==="pi" ? "" : "none"; if(t==="pi") piCharts(d); };
+  if(tab === "pi") setTimeout(()=>piCharts(d), 0);
   { const hb = {};                                                   // 5.52: data po hodinách z přírůstků v bodech
     for(const p of pts) if(p.nr!=null){ const k = Math.floor(p.t/3600)*3600; hb[k] = (hb[k]||0) + p.nr/1e6; }
     const hk = Object.keys(hb).map(Number).sort((a,b)=>a-b);
@@ -5360,7 +5397,7 @@ const DET = {
   river: {t:"🔋 EcoFlow", s:"Přehled River – kolik mají, co dělají, jak dlouho vydrží", build:detRiver},
   plugs: {t:"🔌 River a zásuvky (původní)", s:"Automatika nabíjení River, zásuvky Tapo", ids:["riverInfo","rivers","s_plugs"]},
   use:   {t:"🏠 Spotřeba chaty", s:"Co bralo a kdy – ze soláru i z River", build:b=>detUse(b,"a")},
-  flip:  {t:"📱 Flip (brána) a Wi‑Fi", s:"Baterie Flipu a routeru, nabíjení, teplota", build:detFlip},
+  flip:  {t:"📱 Brána na chatě a Wi‑Fi", s:"Flip, Raspberry, router – baterie, nabíjení, data", build:detFlip},
   fridge:{t:"🧊 Lednice", s:"Kompresor, teplota, spotřeba", build:detFridge},
   use_s: {t:"🔆 Spotřeba ze solární baterie", s:"Jen doba, kdy chatu napájela solární baterie (přes měnič)", build:b=>detUse(b,"s")},
   use_r: {t:"🔋 Spotřeba z River", s:"Jen doba, kdy chatu (nebo něco) napájela River", build:b=>detUse(b,"r")},

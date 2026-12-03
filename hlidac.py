@@ -2504,6 +2504,12 @@ def pi_sched(data, st, now, topic, cfg):
     ne když poloha hlásí příjezd); vit = vítání (světlo před příchodem za tmy, zhasnout po příchodu)."""
     on_ = lambda k: str(cfg.get(k) or "").strip().lower() in ("zapnuto", "ano", "1", "on")
     ts = now.timestamp()
+    P_ = data.get("pi") or {}
+    if P_.get("t"):                                    # 6.207: Raspberry se přes hodinu neozvalo
+        alarm(st, topic, "pi_down", ts - P_["t"] > 3600, "🍓 Raspberry na chatě se neozývá",
+              f"Poslední hlášení {datetime.fromtimestamp(P_['t'], TZ).strftime('%d. %m. %H:%M')}. Světla a zásuvky zatím obstará "
+              "hlídač přes Flip. Zkontroluj powerbanku a zelenou LED na Raspberry.", prio=3, tags="strawberry", cat=2,
+              ok_title="✓ Raspberry se zase ozývá")
     sim_on, vit_on = on_("svetla_simulace"), on_("svetla_vitani")
     names = [x.strip().lower() for x in str(cfg.get("svetla_simulace_svetla") or "pokoj").split(",") if x.strip()]
     lts = [str(p.get("n") or "") for p in lights_by(data, names)]

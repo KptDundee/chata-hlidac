@@ -16,6 +16,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.207 – 3. 12. 2026
+- Web: dlaždice „Brána na chatě a Wi‑Fi“ má záložku 🍓 Raspberry – běží / ticho, kdy se ozvalo, kolik vidí zařízení Tapo, prostředník, data od 12.; v detailu graf dat po dnech, verze, teplota, kdo obstarává automatická světla.
+- Upozornění „🍓 Raspberry na chatě se neozývá“ (doporučení, ne v nočním klidu), když se přes hodinu neozve; světla pak obstará hlídač přes Flip.
 ## 6.206 – 3. 12. 2026
 - Raspberry 0.4: hlášení stavu (každých 15 min a hned po připojení) a záznamy světel jdou přes prostředníka – ntfy odmítlo hlášení (HTTP 429, denní limit zpráv na adresu, sdílený s Flipem). ntfy jen jako záloha nejvýš 1× za hodinu. Nepovedené spuštění hlídače (výpadek internetu) se v tu minutu už neopakuje.
 - Prostředník si pamatuje poslední hlášení Raspberry a 60 záznamů světel; hlídač je čte při každém běhu.
