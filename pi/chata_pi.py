@@ -12,6 +12,9 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.9 (Petr: „zásuvka 7 nemá proud, dokud neběží motor – zapni ji hned, jak se přihlásí na Wi‑Fi, 25 s čekat nemusíme“):
+    po Startu Raspberry každé 3 s zkouší zásuvku 7; jakmile je vidět (motor běží – naskočila a přihlásila se), zapne ji.
+    Zmizí (motor stojí) → při dalším objevení zase zapne. EcoFlow (MQTT) k tomu není potřeba – zůstává pro etapu B.
   - 0.8 (krok 3, etapa A – zásuvka 7 podle motoru): po tlačítku Start (web → prostředník {"gen":"start"}) se Raspberry
     přihlásí do EcoFlow jako aplikace (MQTT, účet EcoFlow – ECOFLOW_EMAIL / ECOFLOW_PASSWORD) a sleduje generátor.
     Motor běží 25 s → zapne zásuvku 7 (motor startuje bez zátěže a ustálí se). Motor stojí 20 s → zásuvku 7 vypne
@@ -50,7 +53,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.8"
+VER = "0.9"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -678,7 +681,8 @@ class Gen:
         c = c.split(":")[0]
         if c == "start":
             self.active_until = time.time() + 4 * 3600
-            log("Generátor: Start – sleduju motor")
+            self.start_t, self.p7_done = time.time(), False
+            log("Generátor: Start – hlídám zásuvku 7 (naskočí s motorem)")
             ev("gen", True, "start")
         elif c == "stop":
             self.active_until = 0
@@ -772,35 +776,42 @@ class Gen:
             self.seen_on = on_                                # Start z hlídače (záloha, kdyby povel přes prostředníka nedošel)
             if now > self.active_until:
                 self.cmd("start")
-        if now > self.active_until or not sn:
-            if self.cl:
-                log("Generátor: konec sledování")
-                self.disconnect()
+        if now > self.active_until:
+            if getattr(self, "watch", False):
+                log("Generátor: konec sledování zásuvky")
+                self.watch = False
             return
-        if not self.cl:
-            if not self.connect(sn):
-                self.active_until = min(self.active_until, now + 600) if self.active_until else 0
-                return
-            self.last_ask = now
-        if now - getattr(self, "last_ask", 0) > 60:            # údaje pro jistotu i bez změny (motor se nemusí hlásit)
-            self.last_ask = now
-            self.ask(self.cl, self.uid, self.sn)
-        with self.lock:
-            motor, mt = self.motor, self.motor_t
-        if motor is None or now - self.last_q > 120:
-            return                                            # nevím – nic nedělat (záloha je hlídač)
-        if motor == 1 and now - mt >= self.WARM and self.p7_on is not True:
-            r = self.tapo.set(p7, True, f"generátor běží {int(now - mt)} s – zátěž")
-            self.p7_on = True if r == 1 else self.p7_on
-            ev("gen7", r == 1, f"({p7}) zap po {int(now - mt)} s")
-            self.relay.send_lights()
-        elif motor == 0 and now - mt >= self.STOP and self.p7_on is not False:
-            r = self.tapo.set(p7, False, "motor stojí – příští start bez zátěže")
-            self.p7_on = False if r == 0 else self.p7_on
-            ev("gen7", r == 0, f"({p7}) vyp – motor stojí")
-            self.relay.send_lights()
-        if motor == 0 and now - mt >= self.END:
-            self.active_until = 0                             # motor stojí 15 min → konec
+        self.watch = True
+        if now - getattr(self, "last_try", 0) < 3:
+            return
+        self.last_try = now
+        d = self.tapo.find(p7)
+        up = False
+        if d:
+            try:
+                with socket.create_connection((d["ip"], 80), timeout=0.8):
+                    up = True
+            except OSError:
+                up = False
+        if not up and now - getattr(self, "last_scan", 0) > (20 if not d else 30):
+            # zásuvku nezná, nebo na známé adrese neodpovídá (po zapnutí mohla dostat jinou) → projít síť
+            self.last_scan = now
+            threading.Thread(target=self.tapo.scan, args=("zásuvka generátoru",), daemon=True).start()
+        if up:
+            self.down_t = 0
+            if not getattr(self, "p7_done", False):
+                r = self.tapo.set(p7, True, "zásuvka generátoru naskočila (motor běží)")
+                el = int(now - (getattr(self, "start_t", 0) or now))
+                ev("gen7", r == 1, f"({p7}) zap {el} s po Startu")
+                self.p7_done = r == 1
+                self.relay.send_lights()
+        else:
+            if getattr(self, "p7_done", False):
+                self.down_t = getattr(self, "down_t", 0) or now
+                if now - self.down_t > 30:                    # zásuvka zmizela (motor stojí) → příště znovu zapnout
+                    self.p7_done = False
+                    log("Generátor: zásuvka 7 zmizela (motor stojí?)")
+                    ev("gen7", None, f"({p7}) zmizela – motor stojí?")
 
 
 GEN = None
