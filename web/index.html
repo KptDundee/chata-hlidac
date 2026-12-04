@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.225", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.226", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3795,7 +3795,7 @@ function genPlanHtml(d){
   const ctl = `<div class="sub" style="margin:10px 0 4px">${run ? "Přepnout palivo:" : "Spustit nabíjení na:"}</div><div style="display:flex;gap:8px">${FB("benzin","⛽ Benzín")}${FB("lpg","🔥 Plyn")}</div>`
     + (run ? `<button onclick="genCmd('stop', this)" style="${sty(false)};width:100%;flex:none;font-weight:600;margin-top:8px">⏹ Ukončit nabíjení</button>` : "");
   const how = `<details style="margin-top:10px"><summary class="sub" style="cursor:pointer">Jak na to</summary><div class="sub" style="margin-top:6px;line-height:1.5">
-      <b>Postup:</b> 1) zmáčkni palivo (Benzín / Plyn) – tím se nabíjení spustí, klidně před startem · 2) nastartuj generátor a zapoj River, nech ho 1–2 min zahřát · 3) v aplikaci Tapo zapni zásuvku (7) · 4) za 30 s hlídač nastaví výkony sám · konec: vypni generátor. Po novém startu generátoru zmáčkni palivo, na které jede – spustí se znovu.<br><br>zmáčkni Spustit → nastartuj generátor a zapoj River. Mimo nabíjení mají velké River ${cfgV("gen_po_behu_W", `${nf(c.gen_po_behu_W ?? 200)} W`)} a malá ${cfgV("gen_mala_po_behu_W", `${nf(c.gen_mala_po_behu_W ?? 100)} W`)}, takže start generátoru nic nepřetíží. 30 s po začátku nabíjení hlídač nastaví výkony: palivo <b>${fl}</b> – max. ${cfgV(fuel==="lpg" ? "gen_max_lpg_W" : "gen_max_benzin_W", `${nf(gmax)} W`)} − rezerva ${cfgV("gen_rezerva_W", `${nf(c.gen_rezerva_W ?? 100)} W`)} − co bere malá River, rozdělí mezi River podle toho, kolik které chybí, aby se nabily zároveň (velká 200–940 W, malá 100–360 W). Jakmile je některá plná (přestane brát), vrátí jí klidový výkon. Konec: tlačítko, nebo 10 min nic nenabíjí. Palivo změníš v Nastavení → Generátor.</div></details>`;
+      <b>Postup:</b> 1) zmáčkni palivo (Benzín / Plyn) – tím se nabíjení spustí, klidně před startem · 2) nastartuj generátor a zapoj River, nech ho 1–2 min zahřát · 3) v aplikaci Tapo zapni zásuvku (7) · 4) za 30 s hlídač nastaví výkony sám · konec: vypni generátor. Po novém startu generátoru zmáčkni palivo, na které jede – spustí se znovu.<br><br>zmáčkni Spustit → nastartuj generátor a zapoj River. Mimo nabíjení mají velké River ${cfgV("gen_po_behu_W", `${nf(c.gen_po_behu_W ?? 200)} W`)} a malá ${cfgV("gen_mala_po_behu_W", `${nf(c.gen_mala_po_behu_W ?? 100)} W`)}, takže start generátoru nic nepřetíží. 30 s po začátku nabíjení hlídač nastaví výkony: palivo <b>${fl}</b> – max. ${cfgV(fuel==="lpg" ? "gen_max_lpg_W" : "gen_max_benzin_W", `${nf(gmax)} W`)} − rezerva ${cfgV("gen_rezerva_W", `${nf(c.gen_rezerva_W ?? 100)} W`)} − co bere malá River, rozdělí mezi River podle toho, kolik které chybí, aby se nabily zároveň (velká 200–870 W, malá 100–360 W). Jakmile je některá plná (přestane brát), vrátí jí klidový výkon. Konec: tlačítko, nebo 10 min nic nenabíjí. Palivo změníš v Nastavení → Generátor.</div></details>`;
   let h = card("⛽ Nabíjení z generátoru", stat + warn + ctl + how);
   // 6.44 (Petr): ovládání nahoru – Jiný spotřebič, Výkon generátoru; Průběh (info) až pod tím
   if(run) h += `<div class="card">${jineHtml(P)}</div>`;
@@ -6366,7 +6366,7 @@ const SETTINGS = [
     ["gen_nadrz_l","Objem nádrže generátoru","Benzín: spotřeba = ubylé % nádrže × objem. EcoFlow Smart Generator Dual Fuel: 4,0 l","l",0.1,"num"],
     ["gen_max_lpg_W","Max. výkon na plyn","Štítek: 1600 W (špička 1700 W)","W",50,"num"],
     ["gen_rezerva_W","Rezerva","Tolik W nechá hlídač generátoru volných","W",50,"num"],
-    ["gen_po_behu_W","Klidový výkon velkých River","Mimo nabíjení z generátoru – ať start generátoru nic nepřetíží (200–940 W)","W",10,"num"],
+    ["gen_po_behu_W","Klidový výkon velkých River","Mimo nabíjení z generátoru – ať start generátoru nic nepřetíží (200–870 W)","W",10,"num"],
     ["gen_mala_po_behu_W","Klidový výkon malé River","Mimo nabíjení z generátoru (100–360 W)","W",10,"num"],
   ]],
   ["Zásuvky", [
@@ -6493,7 +6493,7 @@ const SET_HELP = {
   gen_max_benzin_W: "Kolik W smí River dohromady brát, když generátor jede na benzín (štítek 1800 W). Hlídač z toho odečte Rezervu. Vyšší = rychlejší nabíjení, ale riziko, že generátor vypadne.",
   gen_max_lpg_W: "Totéž pro plyn (štítek 1600 W). Generátor sám hlásí svůj limit (v eko režimu jen 1100 W) – platí to nižší.",
   gen_rezerva_W: "Kolik W nechá hlídač generátoru volných pod jeho maximem (River občas na chvíli vezmou víc). Nižší = rychlejší nabíjení, ale při 0 generátor vypadával. Doporučeno 100 W.",
-  gen_po_behu_W: "Nabíjecí výkon velkých River mimo nabíjení z generátoru (a hned po startu). Nízký, aby start generátoru nic nepřetížil. Rozsah River Pro 200–940 W.",
+  gen_po_behu_W: "Nabíjecí výkon velkých River mimo nabíjení z generátoru (a hned po startu). Nízký, aby start generátoru nic nepřetížil. Rozsah River Pro 200–870 W.",
   gen_mala_po_behu_W: "Totéž pro malou River (rozsah 100–360 W).",
   zasuvky_stale: "Čísla zásuvek, které mají mít proud a být vidět pořád (220 V, lednice, router, Flip). Když je Flip nepřečte, přijde „🔌 (N) není vidět“. Zásuvka měniče se nehlídá, když je měnič vypnutý.",
   zasuvky_stale_min: "Jak dlouho smí zásuvka chybět, než přijde upozornění. Přepnutí chaty solár ↔ River chvíli trvá – kratší čas = víc zbytečných zpráv.",

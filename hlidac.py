@@ -8537,7 +8537,7 @@ def plug_watch(data, st, now, topic, cfg):
           4, "electric_plug,warning", ok_title="✓ Zásuvky jsou zase vidět")
     data["plug_miss"] = miss
 
-PRO_CHG_W = (200, 940)     # River 2 Pro: rozsah nabíjecího výkonu ze sítě (AC)
+PRO_CHG_W = (200, 870)     # River 2 Pro: rozsah nabíjecího výkonu ze sítě (AC) – 6.226 (Petr): strop 870 W jako v aplikaci EcoFlow (EU verze; 940 W je US)
 SMALL_CHG_W = (100, 360)   # River 2 (malá): rozsah nabíjecího výkonu ze sítě (AC) – ovládá se přes aplikaci
 
 

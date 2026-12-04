@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.226 – 4. 12. 2026
+- ⚡ Strop nabíjecího výkonu velkých River 870 W (dřív 940 W) – stejně jako v aplikaci EcoFlow (Petr: „v aplikaci je nejvíc 870 W“; 940 W je údaj pro americkou verzi 100–120 V). Platí pro hlídač i Raspberry (dostává ho v rozvrhu).
+
 ## 6.225 – 4. 12. 2026 (Raspberry 0.12)
 - 🍓 Raspberry při rozdělování výkonu odečítá i jiný odběr z generátoru (generátor dává víc, než berou River – ztráty, spotřebič) jako hlídač; dávalo Žluté o ~100 W víc než hlídač (760 vs 650 W). River bez spojení se už neodečítají dvakrát (jsou v tom rozdílu) – ani u hlídače.
 
