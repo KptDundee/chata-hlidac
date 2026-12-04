@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.227", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.228", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2705,7 +2705,7 @@ function sceneSvg(s, wide){
     /* 6.176: kontrola # – ✓ = klidové napětí sedí s ampérhodinami, jinak rozdíl; klepnutí → graf Kontrola přesnosti */
     if(s.chk){ const c = s.chk, okk = !c.fix && !c.wait, tx = okk ? "✓" : c.wait ? `# ${c.diff > 0 ? "+" : "−"}${Math.abs(Math.round(c.diff))} % čeká` : `# ${Math.round(c.p)}→${Math.round(c.v)}`, w = okk ? 15 : 9 + tx.length*5.3, _u = 0   /* 6.214 (Petr: „+15 % – není vidět, o co jde“): z kolika na kolik # opraveno */, x0 = okk ? BX - w + 3 : BX + (BW + 4)/2 + 12, y0 = okk ? RY + BH/2 - 7 : RY + BH + 4;   /* 6.214: oprava pod baterií vpravo od teploměru (vlevo bývá postavička) */
       /* 6.181 (Petr): vlevo vedle baterie, na jejím okraji – vpravo vedlo vedení ke generátoru */
-      o += `<g data-sc="batchk" style="cursor:pointer"><rect x="${x0.toFixed(1)}" y="${y0}" width="${w.toFixed(1)}" height="14" rx="7" fill="${okk ? "#2e7d32" : "#ef6c00"}" stroke="#000" stroke-width=".8"/><text x="${(x0 + w/2).toFixed(1)}" y="${y0 + 10.3}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">${tx}</text></g>`; }
+      o += `<g data-sc="batchk" style="cursor:pointer"><rect x="${x0.toFixed(1)}" y="${y0}" width="${w.toFixed(1)}" height="14" rx="7" fill="${okk ? "#2e7d32" : "#ef6c00"}" stroke="#000" stroke-width=".8"/><text x="${(x0 + w/2).toFixed(1)}" y="${y0 + 10.3}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${okk ? "#fff" : "#111"}">${tx}</text></g>`; }
     o += zp("wx", [rs(PX0,.12), rs(PX1,.12), rs(PX1,.5), rs(PX0,.5)]) + zp("wx", [TR(PX0,-14), TR(PX1,-14), TR(PX1,-42), TR(PX0,-42)]);
     const gp = [SG(GX0-2,0,GZ0-3), SG(GX1+2,0,GZ0-3), SG(GX1+2,GH,GZ0-3), SG(GX1+2,GH,GZ1+2), SG(GX0-2,GH,GZ1+2), SG(GX0-2,0,GZ1+2)];
     o += zp("gen", gp); { const kp = SG(GX1+5, 0, GZ0-2); o += zr("gen", kp[0]-2, kp[1]-32, 30, 34); }
@@ -2783,7 +2783,7 @@ function sceneSvg(s, wide){
           return `<rect x="${(tg.x - tg.w/2 - 3).toFixed(1)}" y="${(tg.y - 3).toFixed(1)}" width="${(tg.w + 6).toFixed(1)}" height="${(tg.h + 6).toFixed(1)}" rx="6" fill="none" stroke="${col}" stroke-width="2.4" class="sctask"/>
             <g transform="translate(${fx.toFixed(1)} ${fy.toFixed(1)}) scale(1.1)">${glow}<ellipse cx="0" cy=".4" rx="7.5" ry="1.8" fill="#000" opacity=".25"/>${leg(-1, "")}${leg(1, "")}${body(false, true)}${tk.kind === "heat" ? [0,1,2].map(k=>`<rect x="-8.5" y="${(-32 + k*3.6).toFixed(1)}" width="17" height="3.4" rx="1.7" fill="${["#8a5a2b","#a0693a","#7a4d24"][k]}" stroke="#4a2f17" stroke-width=".5"/>`).join("") : ""}</g>
             <g data-sc="${escH(tk.det)}" style="cursor:pointer"><path d="M${bx.toFixed(1)} ${by} h${tw.toFixed(1)} a5 5 0 0 1 5 5 v10 a5 5 0 0 1 -5 5 h${(-(tw - (fx - bx) - 2)).toFixed(1)} l-6 8 l-1 -8 h${(-(fx - bx - 9)).toFixed(1)} a5 5 0 0 1 -5 -5 v-10 a5 5 0 0 1 5 -5z" fill="${col}" stroke="#fff" stroke-width="1.4" class="${crit ? "sctaskb" : ""}"/>
-            <text x="${(bx + tw/2 + 2.5).toFixed(1)}" y="${by + 14}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${escH(tk.short)}</text></g>`; })()}`; }
+            <text x="${(bx + tw/2 + 2.5).toFixed(1)}" y="${by + 14}" text-anchor="middle" font-size="11" font-weight="800" fill="${crit ? "#fff" : "#111"}">${escH(tk.short)}</text></g>`; })()}`; }   /* 6.228 (Petr): na oranžové černé písmo */
     else { // 6.164 (Petr: „ať dokola chaty létá dron – kvadrokoptéra s kamerou, sleduje dění pod sebou, v noci osvětlený“):
       // let po elipse nad chatou (SMIL animateMotion), vrtule se točí, blikají světla; v noci kužel světla z kamery dolů
       const cx = wide ? 300 : 175, rx = wide ? 220 : 128, cy = 54, ry = 24;
@@ -2813,7 +2813,7 @@ function sceneSvg(s, wide){
     let tl = 0; try{ tl = +localStorage.getItem("trip_t") || 0; }catch(_){}                       /* 6.193: zapnuto z webu teď */
     const tst = Math.max(g.cesta || 0, tl), trip = tst && s.now - tst < 2*3600 && !(s.geoArr && s.geoArr > tst);
     const ok = ago!=null && ago <= 90 && old <= 90, tx = trip ? "🚗 jedeš na chatu" : !g.t ? "" : ok ? "📍 poloha ✓" : `📍 poloha ${old==null ? "?" : durTxt(old)}`, w = 14 + tx.length*6.2;
-    if(tx) o += `<g data-sc="svetla" style="cursor:pointer"><rect x="8" y="8" width="${w.toFixed(0)}" height="17" rx="8.5" fill="${trip ? "#1565c0" : ok ? "#2e7d32" : "#ef6c00"}" opacity=".92" stroke="#000" stroke-width=".6"/><text x="${(8 + w/2).toFixed(1)}" y="20.5" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${tx}</text></g>`;
+    if(tx) o += `<g data-sc="svetla" style="cursor:pointer"><rect x="8" y="8" width="${w.toFixed(0)}" height="17" rx="8.5" fill="${trip ? "#1565c0" : ok ? "#2e7d32" : "#ef6c00"}" opacity=".92" stroke="#000" stroke-width=".6"/><text x="${(8 + w/2).toFixed(1)}" y="20.5" text-anchor="middle" font-size="11" font-weight="800" fill="${trip || ok ? "#fff" : "#111"}">${tx}</text></g>`;
     /* 6.193 (Petr: „režim cesty spustit v aplikaci Chata“): když jsi pryč, tlačítko 🚗 Jedu na chatu – otevře Chatu polohu
        (odkaz chatapoloha://trip), ta režim zapne a vrátí tě sem */
     const lastEv = ((s.geoLast || [])[1]) || null;

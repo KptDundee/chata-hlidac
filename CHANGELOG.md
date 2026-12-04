@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.228 – 4. 12. 2026
+- 🎨 Obrázek chaty: na oranžových bublinách (rada postavy, ranní kontrola #, světla) černé písmo místo bílého – lepší kontrast (Petr). Na červené a zelené zůstává bílé.
+
 ## 6.227 – 4. 12. 2026 (Raspberry 0.13, Brána 1.9.30)
 - 🍓 Krok 4: Raspberry trvale poslouchá Bluetooth – teploměry Xiaomi (MiBeacon, AES-CCM) a měnič Victron (Instant readout, AES-CTR), dekódování stejné jako ve Flipu (ověřeno na stejných datech). Každých 5 min pošle hodnoty přes prostředníka („pib“); hlídač je zatím jen vypisuje vedle hodnot z Flipu (souběžný provoz), web je ukazuje v kartě 🍓 Raspberry (řádek Bluetooth, v závorce Flip).
 - Brána 1.9.30: tlačítko „🍓 Předat klíče Raspberry“ – najde Raspberry v síti chaty (port 8099) a pošle mu klíče teploměrů a Victronu zašifrované klíčem prostředníka (AES-GCM); mimo chatu nic neodejde. Raspberry je uloží do /etc/chata-pi/ble.json (600).
