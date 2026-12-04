@@ -26,6 +26,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.217 – 4. 12. 2026
+- Raspberry 0.8 – krok 3A, zásuvka 7 podle motoru: po tlačítku Start (web → prostředník, záložně rozvrh od hlídače) Raspberry sleduje generátor přes EcoFlow (jako aplikace, MQTT). Motor běží 25 s → zapne zásuvku 7 (motor startuje bez zátěže a ustálí se); motor stojí 20 s → zásuvku vypne. Konec: Stop, nebo motor stojí 15 min. Hlídač dál řídí výkony River a zásuvku 7 zapne postaru, kdyby Raspberry nemohlo.
+- Graf činností Raspberry: nové řádky Start generátoru, Spojení s EcoFlow, Zásuvka 7 (s popisem).
+- Instalace Raspberry: balíček paho-mqtt a účet EcoFlow (e-mail a heslo jako v aplikaci), ověří přihlášení.
 ## 6.216 – 4. 12. 2026
 - Vráceno 6.215: zásuvka 7 se po Startu nezapíná hned – Petr: je záměrně vypnutá, motor má naskočit bez zátěže a 20–30 s se ustálit. Zapíná se dál podle běžícího motoru.
 ## 6.215 – 4. 12. 2026

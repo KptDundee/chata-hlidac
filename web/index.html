@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.216", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.217", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3519,7 +3519,8 @@ function piDet(d, tab){
 }
 /* 6.210 (Petr: „graficky pro každou činnost Raspberry, jestli ji udělalo – zelený ano, červený ne, na první pohled“) */
 const PI_EV = [["disp","Spouští hlídač"], ["rl","Prostředník"], ["web","Povely z webu"], ["cmd","Zásuvky od hlídače"],
-  ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["scan","Hledá Tapo"], ["upd","Aktualizace"]];
+  ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["gen","Start generátoru"], ["genmq","Spojení s EcoFlow"], ["gen7","Zásuvka 7 (generátor)"],
+  ["scan","Hledá Tapo"], ["upd","Aktualizace"]];
 /* 6.212 (Petr: „u každé činnosti rozkliknout, co znamená a jaký je výstup – a u nových vždycky přidat“):
    [co dělá, co znamená zelená, co znamená červená]. PRAVIDLO: každá nová činnost Raspberry sem dostane popis. */
 const PI_EV_INFO = {
@@ -3535,6 +3536,12 @@ const PI_EV_INFO = {
        "Světlo se rozsvítilo (a po chvíli zase zhasne).", "Světlo se nepodařilo rozsvítit."],
   vit:["Vítání: když telefon (Chata poloha) ohlásí příjezd a je tma, rozsvítí terasu; po 20 min ji zhasne.",
        "Terasa se rozsvítila.", "Terasu se nepodařilo rozsvítit."],
+  gen:["Tlačítko Start nabíjení z generátoru na webu – Raspberry začne sledovat motor generátoru (do Stopu, nebo dokud motor 15 min stojí).",
+       "Start přijalo.", "–"],
+  genmq:["Spojení s EcoFlow jako aplikace (přihlášení tvým účtem EcoFlow) – odtud Raspberry ví, jestli motor běží.",
+         "Spojeno.", "Nepodařilo se přihlásit nebo spojit – zásuvku 7 pak zapne hlídač postaru (pomaleji)."],
+  gen7:["Zásuvka 7 (generátor → River): motor naskočí bez zátěže, po 25 s chodu ji Raspberry zapne; když motor stojí 20 s, vypne ji (příští start zase bez zátěže).",
+        "Zásuvka je ve stavu, jaký měla mít (u záznamu: zap / vyp a po kolika s).", "Zásuvka nereagovala – zapni ji ručně, hlídač to zkusí znovu."],
   scan:["Každou půlhodinu projde síť chaty a najde zásuvky a světla Tapo (mění adresy). U záznamu je počet nalezených.",
         "Našlo zařízení (číslo = kolik).", "Nenašlo žádné – Raspberry možná není v síti M7000 nebo zásuvky nejsou pod proudem."],
   upd:["Každou hodinu se podívá, jestli je na GitHubu nová verze programu, a když ano, nainstaluje ji a restartuje se.",
@@ -4408,6 +4415,9 @@ async function genCmd(cmd, el, fel){
       if(r.status===401||r.status===403||r.status===404){store.del("ghtok");throw new Error("Token nefunguje – zadej ho znovu.");}
       if(!r.ok) throw new Error("GitHub odpověděl "+r.status);
       LIVE_UNTIL = Date.now() + 8*60e3;          // 6.113: po povelu hned sledovat živý balíček
+      /* 6.217: Raspberry na chatě se hned dozví o Startu / Stopu (sleduje motor a zapne zásuvku 7 po 25 s chodu) */
+      try{ rlStart(); const snd = () => { if(RL_WS && RL_WS.readyState === 1) RL_WS.send(JSON.stringify({gen:c0, t:Math.floor(Date.now()/1000)})); };
+        if(RL_WS && RL_WS.readyState === 1) snd(); else setTimeout(snd, 3000); }catch(_){}
     }
     if(el) el.textContent = "✓ Ukončeno";
     const note = document.querySelector("button[data-fuel]")?.parentElement?.nextElementSibling;

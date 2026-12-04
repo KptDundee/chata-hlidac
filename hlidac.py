@@ -2435,7 +2435,7 @@ def pi_active(data, now_ts=None):
         v_ok = tuple(int(x) for x in str(P.get("ver") or "0").split(".")[:2]) >= (0, 2)
     except ValueError:
         v_ok = False
-    return bool(v_ok and (P.get("ntapo") or 0) > 0 and not P.get("miss")
+    return bool(v_ok and (P.get("ntapo") or 0) > 0 and not (set(str(P.get("miss") or "")) & set("cwt"))
                 and (now_ts or time.time()) - (P.get("t") or 0) < 40 * 60)
 
 
@@ -2569,6 +2569,13 @@ def pi_sched(data, st, now, topic, cfg):
         arr_ = [int(b.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=1) if a <= now + timedelta(hours=12) and b > now - timedelta(hours=2)]
         vit = {"light": str(L[0].get("n") or ""), "po": int(po), "dark": dark, "arr": arr_[:3]}
     S = {"sim": {"win": win if sim_on else [], "lights": lts, "dur": int(cfg.get("svetla_simulace_s") or 90)}, "vit": vit or None}
+    # 6.217 (Raspberry krok 3A – zásuvka 7 podle motoru): sériové číslo generátoru, číslo zásuvky, začátek relace (Start)
+    gsn_ = next((str(r.get("sn")) for r in data.get("ef_gens") or [] if r.get("sn")), None) or \
+        next((str(r.get("sn")) for r in data.get("rivers") or [] if str(r.get("sn") or "").upper().startswith("DG")), None)
+    gs_ = st.get("gen_ctl") or {}
+    if gsn_:
+        S["gen"] = {"sn": gsn_, "p7": str(cfg.get("zasuvka_generator") or "7"),
+                    "on": int(gs_.get("btn") or 0) if gs_.get("active") else 0}
     h_ = hashlib.sha1(json.dumps(S, sort_keys=True).encode()).hexdigest()[:12]
     ps = st.setdefault("pis", {})
     if h_ != ps.get("h") or ts - (ps.get("t") or 0) > 2 * 3600:

@@ -12,6 +12,11 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.8 (krok 3, etapa A – zásuvka 7 podle motoru): po tlačítku Start (web → prostředník {"gen":"start"}) se Raspberry
+    přihlásí do EcoFlow jako aplikace (MQTT, účet EcoFlow – ECOFLOW_EMAIL / ECOFLOW_PASSWORD) a sleduje generátor.
+    Motor běží 25 s → zapne zásuvku 7 (motor startuje bez zátěže a ustálí se). Motor stojí 20 s → zásuvku 7 vypne
+    (příští start zase bez zátěže). Konec: tlačítko Stop, nebo motor stojí 15 min. Sériové číslo generátoru a číslo
+    zásuvky posílá hlídač v rozvrhu (ntfy -pis „gen“).
   - 0.7 (Petr: „jsem doma, ale terasa nic“ – telefon hlásí příjezd i 25 min předem): vítání zhasne až 20 min po pozdějším
     z (příjezd podle telefonu, plánovaný příchod z rozpisu), nejdéle 60 min po příjezdu
   - 0.6 (Petr: „graficky pro každou činnost, jestli ji udělalo nebo ne“): každá činnost (spuštění hlídače, povel z webu,
@@ -45,7 +50,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.7"
+VER = "0.8"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -64,6 +69,11 @@ try:
     HAVE_WS = True
 except ImportError:
     HAVE_WS = False
+try:
+    import paho.mqtt.client as mqtt                     # 0.8: EcoFlow jako aplikace (generátor)
+    HAVE_MQTT = True
+except ImportError:
+    HAVE_MQTT = False
 
 LOCK = threading.RLock()                                 # stav (st) sdílí víc vláken
 EVQ = []                                                 # 0.6: záznamy činností čekající na prostředníka
@@ -503,6 +513,8 @@ class Relay:
                         continue
                     if isinstance(m, dict) and "n" in m:
                         threading.Thread(target=self.command, args=(m,), daemon=True).start()
+                    elif isinstance(m, dict) and m.get("gen") and GEN and time.time() - float(m.get("t") or 0) < 300:
+                        GEN.cmd(str(m["gen"]))
             except Exception as e:
                 if self.open:
                     log("Prostředník: spojení spadlo", type(e).__name__, str(e)[:80])
@@ -610,6 +622,190 @@ class Orders:
 
 
 # ---------- světla podle rozvrhu ----------
+# ---------- generátor (EcoFlow jako aplikace, MQTT) ----------
+EF_HOSTS = ("api-e.ecoflow.com", "api.ecoflow.com")
+
+
+def ef_login(email, password):
+    """Přihlášení jako aplikace EcoFlow → údaje pro MQTT (jako ecoflow_app.py v hlídači)."""
+    def req(url, data=None, headers=None):
+        h = {"lang": "en_US", "content-type": "application/json"}
+        h.update(headers or {})
+        r = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None, headers=h,
+                                   method="POST" if data is not None else "GET")
+        return json.loads(urllib.request.urlopen(r, timeout=25).read())
+    errs = []
+    for host in EF_HOSTS:
+        try:
+            d = req(f"https://{host}/auth/login", {"email": email, "password": base64.b64encode(password.encode()).decode(),
+                                                   "scene": "IOT_APP", "userType": "ECOFLOW"})
+            if str(d.get("code")) != "0" or not d.get("data"):
+                errs.append(f"{host}: {d.get('code')}")
+                continue
+            tok, uid = d["data"].get("token"), (d["data"].get("user") or {}).get("userId")
+            cd = req(f"https://{host}/iot-auth/app/certification?userId={uid}", headers={"authorization": f"Bearer {tok}"})
+            if str(cd.get("code")) != "0":
+                errs.append(f"{host} cert: {cd.get('code')}")
+                continue
+            cd = cd["data"]
+            return {"uid": str(uid), "acct": cd.get("certificateAccount"), "pw": cd.get("certificatePassword"),
+                    "url": cd.get("url"), "port": int(cd.get("port") or 8883), "t": int(time.time())}
+        except Exception as e:
+            errs.append(f"{host}: {type(e).__name__}")
+    raise IOError("přihlášení EcoFlow nejde – " + " | ".join(errs))
+
+
+class Gen:
+    """Etapa A: zásuvka 7 podle motoru. Motor (pd.motorState) a výkon (pd.acPower) z MQTT aplikace EcoFlow."""
+    WARM, STOP, END = 25, 20, 15 * 60
+
+    def __init__(self, st, tapo, relay):
+        self.st, self.tapo, self.relay = st, tapo, relay
+        self.active_until = 0
+        self.cl = None
+        self.motor = None                     # 1 běží / 0 stojí / None nevím
+        self.motor_t = 0                      # od kdy je motor v tomhle stavu
+        self.last_q = 0                       # kdy přišla poslední data
+        self.p7_on = None
+        self.lock = threading.Lock()
+
+    def cfg(self):
+        with LOCK:
+            g = dict((self.st.get("sched") or {}).get("gen") or {})
+        return g.get("sn"), str(g.get("p7") or "7")
+
+    def cmd(self, c):
+        c = c.split(":")[0]
+        if c == "start":
+            self.active_until = time.time() + 4 * 3600
+            log("Generátor: Start – sleduju motor")
+            ev("gen", True, "start")
+        elif c == "stop":
+            self.active_until = 0
+            log("Generátor: Stop")
+
+    def on_msg(self, cl, ud, m):
+        try:
+            js = json.loads(m.payload.decode("utf-8"))
+        except Exception:
+            return
+        d = js.get("params") if isinstance(js.get("params"), dict) else ((js.get("data") or {}).get("quotaMap") or {})
+        if not isinstance(d, dict):
+            return
+        self.last_q = time.time()
+        if "pd.motorState" in d:
+            v = 1 if str(d["pd.motorState"]) in ("1", "True", "true") else 0
+            with self.lock:
+                if v != self.motor:
+                    self.motor, self.motor_t = v, time.time()
+                    log(f"Generátor: motor {'BĚŽÍ' if v else 'stojí'}")
+
+    def connect(self, sn):
+        c = conf()
+        if not c.get("ECOFLOW_EMAIL") or not HAVE_MQTT:
+            return False
+        with LOCK:
+            sess = self.st.get("ef")
+        if not sess or time.time() - sess.get("t", 0) > 7 * 86400:
+            try:
+                sess = ef_login(c["ECOFLOW_EMAIL"], c.get("ECOFLOW_PASSWORD", ""))
+                with LOCK:
+                    self.st["ef"] = sess
+            except Exception as e:
+                log("Generátor:", e)
+                ev("genmq", False, "přihlášení")
+                return False
+        import uuid
+        uid = sess["uid"]
+        cid = f"ANDROID_{uuid.uuid4().hex.upper()}_{uid}"
+        try:
+            cl = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=cid)
+        except AttributeError:
+            cl = mqtt.Client(client_id=cid)
+        cl.username_pw_set(sess["acct"], sess["pw"])
+        cl.tls_set()
+        cl.on_message = self.on_msg
+
+        def on_conn(cl_, ud, flags, rc, props=None):
+            ok = (rc == 0) if isinstance(rc, int) else not rc.is_failure
+            if not ok:
+                with LOCK:
+                    self.st.pop("ef", None)                 # příště nové přihlášení
+                log("Generátor: EcoFlow odmítlo přihlášení MQTT")
+                return
+            cl_.subscribe(f"/app/device/property/{sn}", 1)
+            cl_.subscribe(f"/app/{uid}/{sn}/thing/property/get_reply", 1)
+            self.ask(cl_, uid, sn)
+        cl.on_connect = on_conn
+        try:
+            cl.connect(sess["url"], sess["port"], 60)
+            cl.loop_start()
+        except Exception as e:
+            log("Generátor: MQTT", type(e).__name__, str(e)[:80])
+            ev("genmq", False, type(e).__name__)
+            return False
+        self.cl, self.uid, self.sn = cl, uid, sn
+        ev("genmq", True, "spojeno")
+        return True
+
+    @staticmethod
+    def ask(cl, uid, sn):
+        cl.publish(f"/app/{uid}/{sn}/thing/property/get",
+                   json.dumps({"from": "Android", "id": str(999900000 + random.randint(10000, 99999)), "version": "1.1",
+                               "moduleType": 0, "operateType": "latestQuotas", "params": {}}), 1)
+
+    def disconnect(self):
+        if self.cl:
+            try:
+                self.cl.loop_stop()
+                self.cl.disconnect()
+            except Exception:
+                pass
+        self.cl, self.motor, self.p7_on = None, None, None
+
+    def tick(self):
+        now = time.time()
+        sn, p7 = self.cfg()
+        with LOCK:
+            on_ = int(((self.st.get("sched") or {}).get("gen") or {}).get("on") or 0)
+        if on_ and on_ != getattr(self, "seen_on", 0) and now - on_ < 4 * 3600:
+            self.seen_on = on_                                # Start z hlídače (záloha, kdyby povel přes prostředníka nedošel)
+            if now > self.active_until:
+                self.cmd("start")
+        if now > self.active_until or not sn:
+            if self.cl:
+                log("Generátor: konec sledování")
+                self.disconnect()
+            return
+        if not self.cl:
+            if not self.connect(sn):
+                self.active_until = min(self.active_until, now + 600) if self.active_until else 0
+                return
+            self.last_ask = now
+        if now - getattr(self, "last_ask", 0) > 60:            # údaje pro jistotu i bez změny (motor se nemusí hlásit)
+            self.last_ask = now
+            self.ask(self.cl, self.uid, self.sn)
+        with self.lock:
+            motor, mt = self.motor, self.motor_t
+        if motor is None or now - self.last_q > 120:
+            return                                            # nevím – nic nedělat (záloha je hlídač)
+        if motor == 1 and now - mt >= self.WARM and self.p7_on is not True:
+            r = self.tapo.set(p7, True, f"generátor běží {int(now - mt)} s – zátěž")
+            self.p7_on = True if r == 1 else self.p7_on
+            ev("gen7", r == 1, f"({p7}) zap po {int(now - mt)} s")
+            self.relay.send_lights()
+        elif motor == 0 and now - mt >= self.STOP and self.p7_on is not False:
+            r = self.tapo.set(p7, False, "motor stojí – příští start bez zátěže")
+            self.p7_on = False if r == 0 else self.p7_on
+            ev("gen7", r == 0, f"({p7}) vyp – motor stojí")
+            self.relay.send_lights()
+        if motor == 0 and now - mt >= self.END:
+            self.active_until = 0                             # motor stojí 15 min → konec
+
+
+GEN = None
+
+
 class Lights:
     """Rozvrh od hlídače: {"t", "sim": {"win": [[od, do]…], "lights": [jména], "dur": s},
     "vit": {"light": jméno, "po": min, "dark": [[západ, východ]…]}}."""
@@ -699,7 +895,8 @@ def heartbeat(c, st, now, tapo=None, relay=None):
         S = st.get("sched") or {}
     day = (d.get("days") or {}).get(now.strftime("%Y-%m-%d"), [0, 0])
     up = int(float(open("/proc/uptime").read().split()[0]))
-    miss = ("c" if not HAVE_CRYPTO else "") + ("w" if not HAVE_WS else "") + ("t" if not c.get("TAPO_EMAIL") else "")
+    miss = ("c" if not HAVE_CRYPTO else "") + ("w" if not HAVE_WS else "") + ("t" if not c.get("TAPO_EMAIL") else "") \
+        + ("m" if not HAVE_MQTT else "") + ("e" if not c.get("ECOFLOW_EMAIL") else "")
     msg = "|".join(str(x) for x in ("zije", VER, up, day[0], day[1], d.get("prx", 0), d.get("ptx", 0), d.get("pk", ""),
                                      cpu_temp(), st.get("disp_ok", 0), st.get("disp_fail", 0),
                                      len(tapo.dev) if tapo else 0, 1 if relay and relay.open else 0,
@@ -749,6 +946,8 @@ def main():
     orders = Orders(st, tapo, relay)
     lights = Lights(st, tapo, relay)
     orders.lights = lights
+    global GEN
+    GEN = Gen(st, tapo, relay)
     if HAVE_CRYPTO and conf().get("TAPO_EMAIL"):
         threading.Thread(target=tapo.scan, args=("start",), daemon=True).start()
         threading.Thread(target=relay.run, daemon=True).start()
@@ -778,6 +977,10 @@ def main():
                 lights.tick()
             except Exception as e:
                 log("Světla:", type(e).__name__, str(e)[:100])
+            try:
+                GEN.tick()
+            except Exception as e:
+                log("Generátor:", type(e).__name__, str(e)[:100])
         # hlášení: hned po startu a pak každých 15 min (hlídač podle něj ví, že Raspberry světla obstará)
         if first or (now.minute % 15 == 0 and ts - st.get("hb_last", 0) > 600) or (relay.open and relay.nconn != hb_conn):
             hb_conn = relay.nconn if relay.open else hb_conn
