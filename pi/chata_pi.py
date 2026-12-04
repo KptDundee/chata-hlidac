@@ -53,7 +53,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.9"
+VER = "0.10"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -685,8 +685,18 @@ class Gen:
             log("Generátor: Start – hlídám zásuvku 7 (naskočí s motorem)")
             ev("gen", True, "start")
         elif c == "stop":
+            # 0.10 (Petr: „dal jsem Stop, potvrdilo to, ale nabíjelo se dál, až když jsem vypnul motor“): po Stopu
+            # hned vypnout zásuvku 7 – nabíjení skončí a motor doběhne bez zátěže. Znovu ji zapne až další Start.
             self.active_until = 0
-            log("Generátor: Stop")
+            self.p7_done = True
+            log("Generátor: Stop – vypínám zásuvku 7")
+            _, p7 = self.cfg()
+
+            def off():
+                r = self.tapo.set(p7, False, "Stop – konec nabíjení")
+                ev("gen7", None if r is None else r == 0, f"({p7}) vyp po Stopu")
+                self.relay.send_lights()
+            threading.Thread(target=off, daemon=True).start()
 
     def on_msg(self, cl, ud, m):
         try:

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.222", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.223", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3563,8 +3563,8 @@ const PI_EV_INFO = {
        "Start přijalo.", "–"],
   genmq:["Spojení s EcoFlow jako aplikace (přihlášení tvým účtem EcoFlow) – odtud Raspberry ví, jestli motor běží.",
          "Spojeno.", "Nepodařilo se přihlásit nebo spojit – zásuvku 7 pak zapne hlídač postaru (pomaleji)."],
-  gen7:["Zásuvka 7 (generátor → River) má proud jen, když běží motor. Motor naskočí bez zátěže, zásuvka se mezitím zapne a přihlásí na Wi‑Fi – jakmile je vidět, Raspberry ji zapne. Když zmizí (motor stojí) a znovu se objeví, zapne ji znovu.",
-        "Zásuvka zapnutá (u záznamu: kolik s po Startu).", "Zásuvka nereagovala – zapni ji ručně, hlídač to zkusí znovu. Šedá = zásuvka zmizela (motor stojí)."],
+  gen7:["Zásuvka 7 (generátor → River) má proud jen, když běží motor. Motor naskočí bez zátěže, zásuvka se mezitím zapne a přihlásí na Wi‑Fi – jakmile je vidět, Raspberry ji zapne. Když zmizí (motor stojí) a znovu se objeví, zapne ji znovu. Po Stopu na webu ji hned vypne (nabíjení skončí, motor doběhne bez zátěže); znovu ji zapne až další Start.",
+        "Zásuvka zapnutá (u záznamu: kolik s po Startu) / vypnutá po Stopu.", "Zásuvka nereagovala – zapni ji ručně, hlídač to zkusí znovu. Šedá = zásuvka zmizela (motor stojí)."],
   scan:["Každou půlhodinu projde síť chaty a najde zásuvky a světla Tapo (mění adresy). U záznamu je počet nalezených.",
         "Našlo zařízení (číslo = kolik).", "Nenašlo žádné – Raspberry možná není v síti M7000 nebo zásuvky nejsou pod proudem."],
   upd:["Každou hodinu se podívá, jestli je na GitHubu nová verze programu, a když ano, nainstaluje ji a restartuje se.",

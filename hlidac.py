@@ -8566,6 +8566,7 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         gs.update({"btn": ts0, "first": None, "nodraw": {}, "off_note": None, "soon": None, "idle": None, "t_on": ts0, "active": True, "idle_warned": False, "ever": False,
                    "restart": True})
         gs.pop("stop", None)
+        st.pop("gen_stop_t", None)
         for k_ in ("con", "low", "chg_t", "sig", "wh", "e_t", "e_w"):
             gs.pop(k_, None)
         log("ev", f"Nabíjení z generátoru: spuštěno tlačítkem ({'plyn' if str(cfg.get('gen_palivo')).startswith(('lpg', 'plyn')) else 'benzín'})")
@@ -8573,6 +8574,10 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         # motor má naskočit bez zátěže a 20–30 s se ustálit; zapíná se až podle běžícího motoru (níže)
     elif cmd == "stop" and gs.get("active"):
         gs["stop"] = True
+        # 6.223 (Petr: „dal jsem Stop, ale nabíjelo se dál, až když jsem vypnul motor“): po Stopu vypnout zásuvku 7
+        # (Raspberry to udělá hned přes prostředníka; tohle je záloha přes Flip) a nezapínat ji „bez zátěže“ až do Startu
+        st["gen_stop_t"] = ts0
+        send_cmd(topic, str(cfg.get("zasuvka_generator") or "7"), False, "Stop – konec nabíjení")
         log("ev", "Nabíjení z generátoru: ukončeno tlačítkem")
     if not cfg.get("gen_rizeni"):
         data.pop("gen_plan", None)
@@ -8796,6 +8801,7 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         gen_unk = gd.get("w") is None
         # (jen na začátku relace, dokud se ještě nenabíjelo – po zastavení generátoru je offline normálně)
         if (motor_on or (gen_unk and gs.get("active") and not gs.get("ever") and tnow - (gs.get("t_on") or tnow) < 30 * 60)) and (gw or 0) < 20 and not rv_take and rv_sum < 50 and not gs.get("fuel_stop") \
+                and tnow - (st.get("gen_stop_t") or 0) >= 4 * 3600 \
                 and any((soc_(r) if soc_(r) is not None else 0) < 99 for r in ctl):
             gs["p7_t"] = gs.get("p7_t") or tnow
             el_ = tnow - gs["p7_t"]

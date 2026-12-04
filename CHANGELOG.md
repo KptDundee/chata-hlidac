@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.223 – 4. 12. 2026 (Raspberry 0.10)
+- ⛽ Stop na webu teď opravdu zastaví nabíjení: Raspberry hned vypne zásuvku 7 (záloha přes Flip), motor doběhne bez zátěže. Hlídač ji pak „bez zátěže“ znovu nezapíná – znovu se zapne až po dalším Startu.
+
 ## 6.222 – 4. 12. 2026
 - ⛽ Nabíjení z generátoru: výkon generátoru se bere z EcoFlow (čte se každých 30 s spolu s River), údaj zásuvky přes Flip jen když je čerstvý (do 2 min). Dřív starý údaj zásuvky (1748 W) proti novým údajům River vyšel jako „neznámý odběr“ ~870 W a River dostaly jen zbytek (340 + 500 W).
 
