@@ -12,6 +12,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.18: Bluetooth – souhrn až po 10 min poslouchání; aktualizace – 3 pokusy, výpadek sítě šedě
   - 0.17 (krok 6): rychlá upozornění – bez 230 V, alarm měniče (záloha Flipu), generátor se zastavil
   - 0.16 (krok 5): kamery Tapo – režim soukromí podle přítomnosti (třída Cams, balíček pytapo)
   - 0.15: Bluetooth – síla signálu, ukázka nepřečtené zprávy, jestli Victron vůbec slyší (ladění)
@@ -61,7 +62,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.17"
+VER = "0.18"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1516,6 +1517,7 @@ class Ble:
         await sc.start()
         log(f"Bluetooth: poslouchám ({len(self.C[0])} teploměrů{', Victron' if self.C[1] else ''})")
         self.err = None
+        self.listen_t = time.time()
         try:
             sig = json.dumps(ble_keys(), sort_keys=True)
             while json.dumps(ble_keys(), sort_keys=True) == sig:   # nové klíče → začít znovu
@@ -1548,7 +1550,9 @@ class Ble:
                "keys": bool(th or vm),
                "cams": (CAMS.state() if CAMS else []), "cam_ok": HAVE_CAM, "cam_err": (CAMS.err if CAMS else None)}   # 0.16
         self.relay.send({"pib": msg})
-        if now - self.last_ev > 1800 and (th or vm):
+        # 0.18 (Petr: „Bluetooth dělá problémy se čtením“ – červené hned po každém restartu): teploměry vysílají jen
+        # jednou za pár minut → souhrn do grafu až po 10 min poslouchání, ne hned po startu
+        if now - self.last_ev > 1800 and (th or vm) and now - getattr(self, "listen_t", now) >= 600:
             self.last_ev = now
             vic_ok = bool(vic and vic.get("tm") and now - vic["tm"] < 1800)
             ev("ble", (ok_th == len(th)) and (vic_ok or not vm), f"teploměry {ok_th}/{len(th)}" + (f", Victron {'ano' if vic_ok else 'ne'}" if vm else ""))
@@ -2058,6 +2062,20 @@ def heartbeat(c, st, now, tapo=None, relay=None):
 
 # ---------- aktualizace ----------
 def update(st):
+    # 0.18 (Petr: „aktualizace dělá problémy“ – URLError hned po restartu, když síť ještě nenaběhla): 3 pokusy po 20 s,
+    # krátký výpadek sítě není chyba (šedá „nevím“), červená jen když nejde 3× za sebou
+    for i in range(3):
+        try:
+            http(RAW + "VERSION", timeout=20)
+            break
+        except Exception as e:
+            if i == 2:
+                st["upd_fail"] = st.get("upd_fail", 0) + 1
+                log("Aktualizace: síť", type(e).__name__)
+                ev("upd", False if st["upd_fail"] >= 3 else None, f"síť ({type(e).__name__})")
+                return False
+            time.sleep(20)
+    st["upd_fail"] = 0
     try:
         _, v = http(RAW + "VERSION", timeout=20)
         v = v.decode().strip()

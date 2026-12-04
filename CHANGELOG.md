@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.233 – Raspberry 0.18 (4. 12. 2026)
+- 🍓 Graf činností: Bluetooth červeně hned po každém restartu („teploměry 4/6“) – teploměry vysílají jen jednou za pár minut, souhrn se teď zapisuje až po 10 min poslouchání. Aktualizace červeně „URLError“ hned po restartu (síť ještě nenaběhla) – teď 3 pokusy po 20 s, krátký výpadek sítě šedě, červeně až když nejde 3× po sobě.
+
 ## 6.233 – 4. 12. 2026 (Raspberry 0.17)
 - 🚨 Krok 6: rychlá upozornění přímo z Raspberry (do minuty, bez GitHubu): ⚡ chata bez 230 V déle než 1 min / ✓ zase má (pravidla jako Flip; nově si pamatuje, že chata jela z River, i když odpovídá okruh – jinak se výpadek při vypnutém měniči nepoznal), ⚠️ alarm měniče (Victron přes Bluetooth) / ✓ konec, ⛽ generátor se během nabíjení zastavil (zásuvka 7 zmizela nebo motor stojí, přestalo se nabíjet aspoň 60 s, River nejsou plné, nebyl Stop). 230 V a měnič jen jako záloha, dokud je Flip připojený k prostředníkovi (prostředník to Raspberry hlásí). Hlídač posílá v rozvrhu zásuvky River a generátoru. Graf činností: řádek Upozornění.
 
