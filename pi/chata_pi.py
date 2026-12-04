@@ -12,6 +12,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.14: Bluetooth vypnutý / zablokovaný → sám ho odblokuje a zapne
   - 0.13 (krok 4): Bluetooth – teploměry Xiaomi a měnič Victron (třída Ble), klíče předá Flip po Wi‑Fi chaty
   - 0.12: jiný odběr z generátoru (rozdíl generátor − River) se odečítá jako u hlídače
   - 0.11 (krok 3B): výkon River při nabíjení z generátoru řídí Raspberry samo (třída Pwr) – hlídač jen kontroluje
@@ -57,7 +58,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.13"
+VER = "0.14"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1460,8 +1461,26 @@ class Ble:
             except Exception as e:
                 self.err = f"{type(e).__name__} {str(e)[:80]}"
                 log("Bluetooth:", self.err)
-                ev("ble", False, self.err)
+                if "powered" in str(e).lower() or "adapter" in str(e).lower():
+                    self.power_on()
+                if time.time() - self.last_ev > 1800:
+                    self.last_ev = time.time()
+                    ev("ble", False, self.err)
                 time.sleep(30)
+
+    def power_on(self):
+        """0.14 (17:41 „No powered Bluetooth adapters found“): Bluetooth bývá po instalaci zablokovaný (rfkill) nebo
+        vypnutý – odblokovat a zapnout (služba běží jako root). Jen jednou za 10 min."""
+        if time.time() - getattr(self, "pw_t", 0) < 600:
+            return
+        self.pw_t = time.time()
+        import subprocess
+        for c in (["rfkill", "unblock", "bluetooth"], ["systemctl", "start", "bluetooth"], ["bluetoothctl", "power", "on"]):
+            try:
+                r = subprocess.run(c, capture_output=True, text=True, timeout=20)
+                log("Bluetooth:", " ".join(c), "→", (r.stdout + r.stderr).strip().replace("\n", " ")[:120] or "ok")
+            except Exception as e:
+                log("Bluetooth:", " ".join(c), "→", type(e).__name__)
 
     async def scan(self):
         import asyncio

@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.231 – Raspberry 0.14 (4. 12. 2026)
+- 🍓 Bluetooth na Raspberry byl vypnutý („No powered Bluetooth adapters found“) – Raspberry ho teď samo odblokuje (rfkill) a zapne; i instalace to dělá.
+
 ## 6.231 – 4. 12. 2026
 - 🐞 Obrázek ukazoval „⇄ zapoj ŽLUT“ jako úkol na teď, i když rada (a plán) říká „před spaním (do 00:00)“ – čas byl v závorce a ta se při čtení rady vynechávala (Petr: „protichůdné, je to chyba“). Teď hlídač u rad s časem posílá i čas (at) a obrázek ukáže „⏰ 00:00 zapoj ŽLUT“; bez něj se čas „(do HH:MM)“ bere i ze závorky.
 - 🐞 Přehled (Večerní kontrola) svítil oranžově, i když byly všechny 🔴 body odškrtnuté „řeším“ – teď oranžově jen dokud nějaký zbývá.
