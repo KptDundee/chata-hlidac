@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.222 – 4. 12. 2026
+- ⛽ Nabíjení z generátoru: výkon generátoru se bere z EcoFlow (čte se každých 30 s spolu s River), údaj zásuvky přes Flip jen když je čerstvý (do 2 min). Dřív starý údaj zásuvky (1748 W) proti novým údajům River vyšel jako „neznámý odběr“ ~870 W a River dostaly jen zbytek (340 + 500 W).
+
 ## 6.221 – 4. 12. 2026
 - 🔕 River bez spojení s EcoFlow během nabíjení: když u ní zadáš výkon na webu („Nastavil jsem“), poplach už nechodí každou minutu – jen klidná připomínka jednou za 30 min, dokud se nepřipojí.
 

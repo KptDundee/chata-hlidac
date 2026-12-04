@@ -8701,9 +8701,16 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 con = [r for r in con if r not in out_]
         con_in = sum(acw(r) for r in con)
         gd = next((x.get("gd") for x in gens if x.get("gd")), None) or {}
-        gw = g.get("w") if g.get("w") is not None else gd.get("w")
+        # 6.221 (Petr 4. 12.: „po připojení Žluté nabíjí malým proudem – hlídač si asi myslí, že musí 870 W rezervovat“):
+        # výkon generátoru ze zásuvky přes Flip se během běhu neobnovuje (1747,9 W stálo 15 min), River z EcoFlow ano →
+        # rozdíl vyšel jako „neznámý odběr“ ~870 W a River dostaly jen zbytek. Teď: přednost má generátor z EcoFlow
+        # (čte se každých 30 s spolu s River); údaj Flipu jen když je čerstvý (do 2 min) – jinak se nic neodečítá.
+        g_fresh = bool(inv) and tnow - inv.get("t", 0) <= 120
+        gdw = gd.get("w") if any(x.get("online") and x.get("gd") for x in gens) else None   # jen online generátor
+        gw = gdw if gdw is not None else g.get("w")
+        gw_ok = gdw is not None or (g.get("w") is not None and g_fresh)
         # malá, kterou ovládat nejde (bez aplikace): odečíst, kolik bere
-        small_w = 0.0 if small and ctl_ok(small) else (small.get("in_w") or 0) if small else max(0.0, (gw or 0) - con_in)
+        small_w = 0.0 if small and ctl_ok(small) else (small.get("in_w") or 0) if small else (max(0.0, (gw or 0) - con_in) if gw_ok else 0.0)
         if small_w < 20:
             small_w = 0.0
         # 5.144: nabíjí = některá River opravdu bere (> 20 W) nebo generátor dodává. 5.137 tu omylem bralo „některá
