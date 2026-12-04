@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.229", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.230", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -248,6 +248,7 @@ details.sec>.in{margin-top:8px}
 .sc .scleg1,.sc .scleg2{transform-box:fill-box;transform-origin:50% 0;animation:scleg 1.1s ease-in-out infinite}.sc .scleg2{animation-delay:-.55s}@keyframes scleg{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.8) translateY(-1px)}}
 .sc .scarmL,.sc .scarmR{transform-box:fill-box;transform-origin:50% 0;animation:scarm 1.1s ease-in-out infinite}.sc .scarmL{animation-delay:-.55s}@keyframes scarm{0%,100%{transform:rotate(-7deg) scaleY(1.04)}50%{transform:rotate(7deg) scaleY(.94)}}
 .sc .scbob{animation:scbob .55s ease-in-out infinite}@keyframes scbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-.9px)}}
+.sc .scin{animation:scin 3.2s ease-in infinite}@keyframes scin{0%{transform:translateX(0);opacity:1}70%{transform:translateX(13px);opacity:1}100%{transform:translateX(16px);opacity:0}}.sc .scst{animation:scst 1.6s ease-out infinite}@keyframes scst{0%{transform:translateY(0);opacity:.8}100%{transform:translateY(-6px);opacity:0}}
 .sc .sctask{animation:sctask 1.4s ease-in-out infinite}@keyframes sctask{50%{opacity:.25}}.sc .sctaskb{animation:sctaskb 1s ease-in-out infinite}@keyframes sctaskb{50%{opacity:.65}}
 .sc .scdrone{animation:scdrone 3.2s ease-in-out infinite}@keyframes scdrone{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-3px) rotate(2deg)}}
 .sc .scled{animation:scled 1.6s steps(1,end) infinite}@keyframes scled{0%{opacity:1}70%{opacity:.25}}.sc .scstrobe{animation:scstrobe 1.2s steps(1,end) infinite}@keyframes scstrobe{0%{opacity:1}12%{opacity:0}}
@@ -956,6 +957,8 @@ function render(){
   try{ renderWire(d); }catch(e){ console.error(e); }
   try{ renderHome(d); }catch(e){ console.error("home", e); }
   /* 6.219: tlačítko „🔥 Zatopeno“ v upozornění ntfy otevře web s #zatopeno */
+  if(location.hash === "#hrnec" && !render.potDone){ render.potDone = true; try{ history.replaceState(null, "", location.pathname); }catch(_){}
+    openDet("temps"); potDone(null); }   /* 6.230: tlačítko v upozornění */
   if(location.hash === "#zatopeno" && !render.litDone){ render.litDone = true; try{ history.replaceState(null, "", location.pathname); }catch(_){}
     openDet("temps"); heatLit(null); }
   if(location.hash === "#plan" && !render.planOpened){ render.planOpened = true; try{ history.replaceState(null, "", location.pathname); }catch(_){} openDet("plan"); }   // 5.118: odkaz z nedělní připomínky
@@ -2390,6 +2393,24 @@ async function heatLit(el){
   catch(e){ if(el){ el.disabled = false; el.textContent = e.message; } }
 }
 const litBtn = (d) => { const st = heatSt(d); return st === "cool" || st === "below" ? `<button type="button" onclick="event.stopPropagation();heatLit(this)" style="font:inherit;font-weight:700;margin-top:6px;padding:10px 14px;border-radius:12px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">🔥 Zatopeno</button>` : ""; };
+/* 6.230 (Petr: „suchý vzduch – dej na kamna hrnec“ do upozornění i animace; jen když se topí – bez topení hrnec nedává
+   smysl): hlídač počítá data.dry (teď pod hranicí / předpověď z trendu vlhkosti); „💧 Hrnec je na kamnech“ = 6 h klid */
+let POT_LOCAL = 0;
+function potAt(d){ const z = Math.max(parseInt((d.cfg||{}).hrnec) || 0, (d.dry||{}).pot || 0, POT_LOCAL); return z && Date.now()/1000 - z < 6*3600 ? z : 0; }
+function dryAdv(d, t){ const D = d.dry; if(!D || potAt(d)) return false;
+  const heat = D.heat || ["heat","lit"].includes(heatSt(d)); if(!heat) return false;
+  return (D.now||[]).length > 0 || (D.hit && (t ?? Date.now()/1000) >= D.hit - 1800); }
+async function potDone(el){
+  const tok = store.get("ghtok");
+  if(!tok){ $("tokbox").classList.remove("hide"); $("tok").focus(); return; }
+  const z = Math.floor(Date.now()/1000);
+  if(el){ el.disabled = true; el.textContent = "Ukládám…"; }
+  try{ await setCfgKey(tok, "hrnec", String(z)); POT_LOCAL = z;
+    document.querySelectorAll('button[onclick*="potDone"]').forEach(b=>{ b.disabled = true; b.textContent = "✓ Hrnec na kamnech – 6 h bez upozornění"; });
+    try{ renderHome(DATA); }catch(_){} }
+  catch(e){ if(el){ el.disabled = false; el.textContent = e.message; } }
+}
+const potBtn = d => dryAdv(d) ? `<button type="button" onclick="event.stopPropagation();potDone(this)" style="font:inherit;font-weight:700;margin-top:6px;padding:10px 14px;border-radius:12px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">💧 Hrnec je na kamnech</button>` : "";
 function heatTask(d, s){
   s.geo = d.geo_hb || null; s.geoArr = ((d.geo_log||[]).filter(x=>x[1]==="prijezd").pop() || [])[0] || null;   /* 6.192 */
   s.geoLast = (d.geo_log||[]).slice(-1)[0] || null;
@@ -2399,6 +2420,7 @@ function heatTask(d, s){
   const hst = heatSt(d);
   if(hst === "below") tk = {kind:"heat", lvl:"crit", short:"🔥 zatop teď", det:"temps"};
   else if(hst === "cool" && H.warn && now >= H.warn - 3600) tk = {kind:"heat", lvl:"warn", short:`🔥 zatop do ${hmT(H.warn)}`, det:"temps"};
+  else if(dryAdv(d)) tk = {kind:"dry", lvl:"warn", short:"💧 hrnec na kamna", det:"temps"};   /* 6.230 */
   else if(c.need_bed != null && c.bed && now < c.bed && c.bed - now < 4*3600 && !s.day) tk = {kind:"temp", lvl:"warn", short:`🛏️ ve ${hmT(c.bed)} mít ${nf(c.need_bed,0)} °C`, det:"temps"};
   if(tk) s.task = {...(s.task||{}), now: tk};
   return s;
@@ -2729,6 +2751,7 @@ function sceneSvg(s, wide){
     if(tk.kind === "gen"){ const a = SG(GX0, 0, GZ0), b = SG(GX1, GH, GZ0); return {x: (a[0]+b[0])/2, y: Math.min(a[1], b[1]) - 4, w: Math.abs(b[0]-a[0]) + 6, h: Math.abs(b[1]-a[1]) + 8}; }
     if(tk.kind === "warn") return {x: BX - 70, y: RY + BH/2, w: 0, h: 0};   /* 6.202: obecné upozornění (plán nevychází) – mezi bateriemi */
     if(tk.kind === "heat") return {x: WSX + 14, y: WSY - 22, w: 30, h: 24};            /* 6.187: dřevník vlevo za chatou */
+    if(tk.kind === "dry"){ const a = S(45,0,0), b = S(67,38,0); return {x: (a[0]+b[0])/2, y: Math.min(a[1], b[1]), w: Math.abs(b[0]-a[0]), h: Math.abs(b[1]-a[1])}; }   /* 6.230: dveře chodby */
     if(tk.kind === "temp"){ const q = S(0, 26, 34); return {x: q[0] - 24, y: q[1] - 14, w: 50, h: 19}; }   /* teploměr pokoje i s číslem */
     return null;
   }
@@ -2781,7 +2804,7 @@ function sceneSvg(s, wide){
           const crit = tk.lvl === "crit", col = crit ? "#e53935" : "#fb8c00", fx = Math.max(12, tg.x - tg.w/2 - 9), fy = Math.min(H - 4, tg.y + tg.h + 8);
           const tw = 12 + tk.short.length * 6.4, bx = Math.max(4, Math.min(W - tw - 4, fx - tw/2 + 8)), by = fy - 58 - 20;
           return `<rect x="${(tg.x - tg.w/2 - 3).toFixed(1)}" y="${(tg.y - 3).toFixed(1)}" width="${(tg.w + 6).toFixed(1)}" height="${(tg.h + 6).toFixed(1)}" rx="6" fill="none" stroke="${col}" stroke-width="2.4" class="sctask"/>
-            <g transform="translate(${fx.toFixed(1)} ${fy.toFixed(1)}) scale(1.1)">${glow}<ellipse cx="0" cy=".4" rx="7.5" ry="1.8" fill="#000" opacity=".25"/>${leg(-1, "")}${leg(1, "")}${body(false, true)}${tk.kind === "heat" ? [0,1,2].map(k=>`<rect x="-8.5" y="${(-32 + k*3.6).toFixed(1)}" width="17" height="3.4" rx="1.7" fill="${["#8a5a2b","#a0693a","#7a4d24"][k]}" stroke="#4a2f17" stroke-width=".5"/>`).join("") : ""}</g>
+            <g transform="translate(${(tk.kind === "dry" ? tg.x - 12 : fx).toFixed(1)} ${(tk.kind === "dry" ? tg.y + tg.h - 1 : fy).toFixed(1)}) scale(1.1)"><g class="${tk.kind === "dry" ? "scin" : ""}">${glow}<ellipse cx="0" cy=".4" rx="7.5" ry="1.8" fill="#000" opacity=".25"/>${leg(-1, "")}${leg(1, "")}${body(false, true)}${tk.kind === "heat" ? [0,1,2].map(k=>`<rect x="-8.5" y="${(-32 + k*3.6).toFixed(1)}" width="17" height="3.4" rx="1.7" fill="${["#8a5a2b","#a0693a","#7a4d24"][k]}" stroke="#4a2f17" stroke-width=".5"/>`).join("") : ""}${tk.kind === "dry" ? `<path d="M-7 -31 h14 v7 a3 3 0 0 1 -3 3 h-8 a3 3 0 0 1 -3 -3z" fill="#9fb3c8" stroke="#33475b" stroke-width=".7"/><rect x="-8" y="-32" width="16" height="1.8" rx=".9" fill="#5c7a99"/><rect x="-6" y="-31" width="12" height="1.6" fill="#4fa3e0"/><path d="M-9.5 -29.5 h2.5 M7 -29.5 h2.5" stroke="#33475b" stroke-width="1.2" stroke-linecap="round"/>${[-3,0,3].map((x,k)=>`<path d="M${x} -34 q-1.2 -2 0 -4 q1.2 -2 0 -4" fill="none" stroke="#e8eef4" stroke-width=".8" stroke-linecap="round" class="scst" style="animation-delay:-${k*.5}s"/>`).join("")}` : ""}</g></g>
             <g data-sc="${escH(tk.det)}" style="cursor:pointer"><path d="M${bx.toFixed(1)} ${by} h${tw.toFixed(1)} a5 5 0 0 1 5 5 v10 a5 5 0 0 1 -5 5 h${(-(tw - (fx - bx) - 2)).toFixed(1)} l-6 8 l-1 -8 h${(-(fx - bx - 9)).toFixed(1)} a5 5 0 0 1 -5 -5 v-10 a5 5 0 0 1 5 -5z" fill="${col}" stroke="#fff" stroke-width="1.4" class="${crit ? "sctaskb" : ""}"/>
             <text x="${(bx + tw/2 + 2.5).toFixed(1)}" y="${by + 14}" text-anchor="middle" font-size="11" font-weight="800" fill="${crit ? "#fff" : "#111"}">${escH(tk.short)}</text></g>`; })()}`; }   /* 6.228 (Petr): na oranžové černé písmo */
     else { // 6.164 (Petr: „ať dokola chaty létá dron – kvadrokoptéra s kamerou, sleduje dění pod sebou, v noci osvětlený“):
@@ -3027,6 +3050,10 @@ function planFrames(d){
   if((H.state === "cool" || H.state === "heat") && !heatLitAt(d) && H.warn && H.hit && (!H.bed || H.hit <= H.bed))
     put(Math.max(F[0].t, H.warn - 1800), {kind:"heat", txt:`🔥 zatop do ${hmT(H.warn)}`});
   if(c.need_bed != null && c.bed) put(c.bed - 5400, {kind:"temp", txt:`🛏️ ve ${hmT(c.bed)} mít ${nf(c.need_bed,0)} °C`});
+  /* 6.230: suchý vzduch (jen když se topí): teď → hned, předpověď → půl hodiny před poklesem pod hranici */
+  { const D = d.dry; if(D && !potAt(d) && (D.heat || ["heat","lit"].includes(heatSt(d)))){
+      if((D.now||[]).length) put(F[0].t, {kind:"dry", txt:"💧 hrnec na kamna"});
+      else if(D.hit) put(Math.max(F[0].t, D.hit - 1800), {kind:"dry", txt:`💧 hrnec na kamna (${escH(D.room||"")} bude pod ${nf(D.min,0)} %)`}); } }
   /* 6.209 (Petr: „v plánu na obrázku pořád není zatop“ – byl pryč, rada platila jen pro „teď“): při každém příjezdu
      odpoledne / večer, kdy podle křivky chladnutí (bez topení) bude v pokoji pod hranicí, „🔥 po příjezdu zatop“ */
   const pAt_ = (cv, t) => { if(!cv || !cv.length || t < cv[0][0]) return null;
@@ -4525,11 +4552,11 @@ function tileTemps(d, h){
       + (()=>{ const bOld = x.b!=null && x.bt && h.now - x.bt > 3*86400;   // 5.38: poslední známá baterie; po 3 dnech bez nové šedě v závorce
           return `<span class="r" style="color:var(${bOld ? "--muted" : x.b!=null && x.b <= 10 ? "--crit" : "--text2"})" ${x.bt ? `title="změřeno ${relDay(x.bt)} ${hmT(x.bt)}"` : ""}>${x.b!=null ? (bOld ? `(${x.b} %)` : x.b+" %") : ""}</span>`; })();
   }
-  html += `</div>`;
+  html += `</div>${potBtn(DATA)}`;   /* 6.230 */
   const dryAny = th.some(x=>x.h!=null && x.h < hmin && hrooms.includes(kk(x.n)));
   const bad = tw.some(w=>w.quiet) || th.some(x=>x.b!=null && x.b <= 10) || dryAny;
   const first = th.find(x=>x.t!=null);
-  return {k:"temps", icon:"🌡️", label:"Teploty", wide:true, cls: bad ? "warn" : "ok", v:"", st: dryAny ? "suchý vzduch – dej na kamna hrnec s vodou" : "teplota · vlhkost · baterie teploměru", html,
+  return {k:"temps", icon:"🌡️", label:"Teploty", wide:true, cls: bad ? "warn" : "ok", v:"", st: dryAdv(DATA) ? "suchý vzduch – dej na kamna hrnec s vodou" : dryAny ? "suchý vzduch" : "teplota · vlhkost · baterie teploměru", html,
     sum: first ? `${first.n} ${nf(first.t,1)} °C` : ""};
 }
 /* 5.09: detail Teploty – graf teploty každého teploměru (48 h), teď, vlhkost, baterie teploměru */
@@ -4571,7 +4598,7 @@ function heatCard(d){
     : st==="night" ? bigL("🌙", "Spíš", `na zatopení neupozorňuje${H.wake ? " – do " + hmT(H.wake) : ""}`)
     : bigL("🔥", st==="away" ? "Jsi pryč" : "–", st==="away" ? "na zatopení neupozorňuje" : "zatím se nedá spočítat");
   const bedBig = c.need_bed!=null && c.bed ? bigL("🛏️", `Ve ${hmT(c.bed)} mít aspoň ${nf(c.need_bed,1)} °C`, `aby ${relDay(c.bed_mor)} v ${hmT(c.bed_mor)} bylo ${nf(c.target,0)} °C${c.bias!=null && Math.abs(c.bias) >= 0.1 ? ` (s opravou podle ${c.bias_n} nocí ${c.bias < 0 ? "+" : "−"}${nf(Math.abs(c.need_bed - c.need_bed_raw),1)} °C)` : ""}`) : "";
-  return `<div class="card"><h2 style="margin:0 0 6px">🔥 Topení – ${escH(c.room||"pokoj")}${H.T!=null ? ` <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--text2)">· teď ${nf(H.T,1)} °C</span>` : ""}</h2>${(H.curve||[]).length ? "" : heatBig + bedBig}${litBtn(d)}${svg}
+  return `<div class="card"><h2 style="margin:0 0 6px">🔥 Topení – ${escH(c.room||"pokoj")}${H.T!=null ? ` <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--text2)">· teď ${nf(H.T,1)} °C</span>` : ""}</h2>${(H.curve||[]).length ? "" : heatBig + bedBig}${litBtn(d)}${potBtn(d)}${svg}
     <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Podrobnosti</summary><div class="sub" style="font-size:13.5px;margin-top:4px">${msg}</div>
     <div class="sub" style="margin-top:6px;line-height:1.5">Odhad chladnutí podle naučeného modelu a venkovní teploty (naměřené u chaty, dopředu předpovědi) – když se má ochladit, klesá rychleji, když oteplit, pomaleji. Upozornění (${cfgV("chladnuti_predstih_min", `${H.lead} min`)} předem, jednou za jedno chladnutí) jen když jsi na chatě a vzhůru (ne mezi spaním a vstáváním – to nastavíš v kartě 🗓 Jsem pryč a spím) a teplota za poslední hodinu klesá.</div>
     <div style="margin-top:8px;font-size:13.5px;line-height:1.9">Nastavení: hranice ${limT} · upozornit ${cfgV("chladnuti_predstih_min", `${H.lead} min`)} předem · ráno mít ${cfgV("chladnuti_cil_C", `${nf(c.target??21,0)} °C`)}</div></details></div>`;
@@ -4600,7 +4627,7 @@ function coolMainHtml(d){
   return `<div class="card chart"><h2>🌡️ ${escH(c.room||"Pokoj")} – teď až do rána${H.T!=null ? ` <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--text2)">· teď ${nf(H.T,1)} °C</span>` : ""}</h2>
     <div class="sub" style="font-size:12.5px"><span style="color:var(--s1)">━</span> skutečně · <span style="color:var(--s4)">┅</span> bez topení · <span style="color:var(--good)">┈</span> na kolik vytopit · ťukni do grafu</div>
     <div id="cool_main"></div>
-    <div style="margin-top:6px">${rows}${litBtn(d)}</div></div>`;
+    <div style="margin-top:6px">${rows}${litBtn(d)}${potBtn(d)}</div></div>`;
 }
 function coolMainDraw(d){
   const el = $("cool_main"); if(!el) return;

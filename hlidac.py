@@ -41,7 +41,7 @@ DEFAULTS = {
     "vlhkost_hlidat": "", "vlhkost_min": 35,
     "river_sn": "",
     "gen_rizeni": True, "gen_rizeni_pi": True, "gen_palivo": "benzin", "gen_max_benzin_W": 1800, "gen_max_lpg_W": 1600, "gen_nadrz_l": 4.0, "gen_benzin_dolit_pct": 5, "gen_benzin_stop_pct": 2, "gen_plyn_min_C": 0, "kanystry": "", "lahve_pb": "", "gen_rezerva_W": 100,
-    "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "zatopeno": "", "gen_jine": "", "gen_rucne": "", "gen_spotrebice": "",
+    "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "zatopeno": "", "hrnec": "", "gen_jine": "", "gen_rucne": "", "gen_spotrebice": "",
     "zasuvky_stale": "1, 4, 5, 9", "zasuvky_stale_min": 8,
     "zasuvka_flip": "9", "flip_nabijeni_rizeni": True, "flip_min_pct": 30, "brana_restart": "22:10", "zasuvka_router": "5", "router_nabijeni_rizeni": True, "chladnuti_teplomer": "Pokoj", "chladnuti_rano": "7:00", "chladnuti_noc_od": "0:00", "chladnuti_noc_do": "7:00", "chladnuti_cil_C": 21, "chladnuti_min_vecery": 5, "venku_sirka": 50.095, "venku_delka": 14.517, "flip_teplota_max_C": 40, "kabely_ubytek_V": 0.35, "kabely_odpor_mOhm": 20, "oprava_spoju": "2026-10-14 18:00", "nutne_river_v": "22:00", "den_do": "22:00",
     "ticho": "0:00-5:45", "chladnuti_venku_teplomer": "OUTDOOR", "vstavani": "",
@@ -667,11 +667,14 @@ def backfill_flip(data, now, cfg):
         i = bisect.bisect_left(times, t)
         near = [j for j in (i - 1, i) if 0 <= j < len(pts) and abs(pts[j]["t"] - t) <= 300]
         ths = {x["n"]: x["t"] for x in inv.get("th", []) if x.get("t") is not None and t - x["tm"] < 1800}
+        hhs = {x["n"]: x["h"] for x in inv.get("th", []) if x.get("h") is not None and t - x["tm"] < 1800}   # 6.230: vlhkost
         if near:
             pt = min((pts[j] for j in near), key=lambda q: abs(q["t"] - t))
             if ths and not pt.get("th"):
                 pt["th"] = ths                 # 5.198: teploty i ze zpráv, které Flip poslal opožděně (výpadek Wi‑Fi)
                 filled += 1
+            if hhs and not pt.get("hh"):
+                pt["hh"] = hhs
             if "tp" in pt or "mw" in pt:
                 continue                       # už má data z Flipu
             filled += 1
@@ -682,6 +685,8 @@ def backfill_flip(data, now, cfg):
             added += 1
         if ths and not pt.get("th"):
             pt["th"] = ths
+        if hhs and not pt.get("hh"):
+            pt["hh"] = hhs
         if inv.get("w") is not None:
             pt["ac_w"] = inv["w"]
         if inv.get("mw") is not None:
@@ -752,6 +757,9 @@ def attach_flip(data, st, inv, now, cfg, topic):
     ths = {x["n"]: x["t"] for x in inv.get("th", []) if x.get("t") is not None and now.timestamp() - x["tm"] < 1800}
     if ths:
         pt["th"] = ths                 # 1.5: teploty z teploměrů Xiaomi
+    hhs = {x["n"]: x["h"] for x in inv.get("th", []) if x.get("h") is not None and now.timestamp() - x["tm"] < 1800}
+    if hhs:
+        pt["hh"] = hhs                 # 6.230: vlhkost (předpověď suchého vzduchu)
     rcp = next((p for p in inv.get("tp", []) if str(p.get("ip")) == str(cfg.get("river_auto_ip") or "")), None)
     if rcp and rcp.get("on") == 1 and not rcp.get("off"):
         pt["rc"] = 1                   # nabíjení River ze soláru (zásuvka 8, neměří) zapnuté
@@ -2158,6 +2166,7 @@ def main():
                              f"{datetime.fromtimestamp(p_['t'], TZ).strftime('%d.%m. %H:%M')} {(p_.get('th') or {}).get(str(cfg.get('teplomer_baterie') or ''))}" for p_ in [q_ for q_ in data.get("points", []) if (q_.get("th") or {}).get(str(cfg.get("teplomer_baterie") or ""))][-200::25]))),   # diagnostika: měří regulátor teplotu baterie?
                          ("Chladnutí pokoje", lambda: (chladnuti.update(data, st, now, cfg), print("Chladnutí: pokoj {T_now} °C, venku {out_now} °C, za hodinu {trend} °C, k {k}".format(**{q: (data.get("cool") or {}).get(q) for q in ("T_now", "out_now", "trend", "k")})))),   # 6.146: kouř z komína – ověřit z běhu
                          ("Kdy zatopit", lambda: heat_plan(data, st, now, topic, cfg)),
+                         ("Suchý vzduch", lambda: dry_check(data, st, now, topic, cfg)),
                          ("Plné nabití", lambda: full_charge_check(data, st, now, topic, cfg)),
                          ("Plán dobití do plna", lambda: full_charge_plan(data, st, now, topic, cfg)),
                          ("Flip – výdrž", lambda: flip_check(data, st, now, topic, cfg)),
@@ -6008,12 +6017,73 @@ def thermo_check(data, st, now, topic, cfg):
         if x["h"] < hmin:
             e["n"] = e.get("n", 0) + (1 if e.get("t") != x.get("tm") else 0)
             e["t"] = x.get("tm")
-            if e["n"] >= 2 and ts - e.get("warned", 0) > 12 * 3600:
-                digest(st, f"💧 Suchý vzduch – {x['n']} {fmt(x['h'], 0)} %",
-                       "Dobré je 40–60 %. Dej na kamna hrnec s vodou, ať se odpařuje.")
-                e["warned"] = ts
+            # 6.230: upozornění a rada řeší dry_check (po heat_plan – jen když se topí)
         elif x["h"] >= hmin + 5:
             e.clear()
+
+
+def dry_check(data, st, now, topic, cfg):
+    """6.230 (Petr: „rada suchý vzduch – dej na kamna hrnec – není v upozorněních ani v animaci; podle vývoje vlhkosti se to
+    dá předvídat“; „když se netopí, hrnec na kamnech nedává smysl“): jen když se topí (stav „topí se“ / „zatopeno“ – doma,
+    vzhůru) v hlídaných místnostech:
+      • suchý vzduch teď = pod vlhkost_min dvě měření po sobě;
+      • předpověď = vlhkost poslední 2 h klesá (přímka přes body, aspoň 4 za ≥ 1 h) → kdy bude pod vlhkost_min (do 3 h);
+      • upozornění (Výchozí) když je sucho teď nebo do 30 min, nejvýš 1× za 6 h; tlačítko „💧 Hrnec je na kamnech“ →
+        6 h klid (nastavení „hrnec“ = čas). data["dry"] pro web: obrázek (postava nese hrnec do dveří) a plán."""
+    key = lambda x: str(x or "").strip(" ,;:.").lower()
+    rooms = {key(w) for w in str(cfg.get("vlhkost_hlidat") or "").split(",") if w.strip()}
+    if not rooms:
+        data.pop("dry", None)
+        return
+    hmin = float(cfg.get("vlhkost_min") or 35)
+    ts = int(now.timestamp())
+    H = data.get("heat") or {}
+    heating = H.get("state") in ("heat", "lit")
+    try:
+        pot = int(float(str(cfg.get("hrnec") or "0").strip() or 0))
+    except ValueError:
+        pot = 0
+    pot_ok = 0 <= ts - pot < 6 * 3600
+    hs = st.get("dry") or {}
+    th = {key(x.get("n")): x for x in (data.get("inverter") or {}).get("th") or []}
+    dry_now = [x["n"] for k, x in th.items() if k in rooms and x.get("h") is not None and x["h"] < hmin
+               and (hs.get(k) or {}).get("n", 0) >= 2 and ts - int(x.get("tm") or 0) <= 1800]
+    hit, room, hcur = None, None, None
+    for k in rooms:
+        P = []
+        for p in data.get("points", []):
+            if p["t"] < ts - 7200:
+                continue
+            v = next((vv for nn, vv in (p.get("hh") or {}).items() if key(nn) == k), None)
+            if v is not None:
+                P.append((p["t"], float(v)))
+        if len(P) < 4 or P[-1][0] - P[0][0] < 3600 or ts - P[-1][0] > 1800:
+            continue
+        mt = sum(t for t, _ in P) / len(P)
+        mv = sum(v for _, v in P) / len(P)
+        den = sum((t - mt) ** 2 for t, _ in P)
+        slope = sum((t - mt) * (v - mv) for t, v in P) / den if den else 0.0
+        cur = mv + slope * (P[-1][0] - mt)
+        if slope >= -0.5 / 3600 or cur < hmin:               # neklesá (aspoň 0,5 %/h), nebo už je pod hranicí
+            continue
+        th_ = P[-1][0] + (cur - hmin) / -slope
+        if th_ - ts <= 3 * 3600 and (hit is None or th_ < hit):
+            hit, room, hcur = int(th_), next((x["n"] for kk, x in th.items() if kk == k), k), round(cur, 1)
+    data["dry"] = {"min": hmin, "now": dry_now, "hit": hit, "room": room, "h": hcur, "heat": 1 if heating else 0,
+                   "pot": pot if pot_ok else 0}
+    print(f"Suchý vzduch: {'teď ' + ', '.join(dry_now) if dry_now else 'teď ne'}"
+          + (f"; {room} {hcur} % → pod {hmin:.0f} % asi v {datetime.fromtimestamp(hit, TZ).strftime('%H:%M')}" if hit else "")
+          + f"; topí se {'ano' if heating else 'ne'}" + ("; hrnec na kamnech" if pot_ok else ""))
+    if not heating or pot_ok or not (dry_now or (hit and hit - ts <= 1800)):
+        return
+    if ts - int(st.get("dry_note") or 0) < 6 * 3600:
+        return
+    st["dry_note"] = ts
+    x = next((th[key(n)] for n in dry_now), None)
+    ntfy(topic, f"💧 Suchý vzduch – dej na kamna hrnec s vodou",
+         (f"{x['n']} {fmt(x['h'], 0)} %." if x else f"{room} {fmt(hcur, 0)} %, klesá – pod {hmin:.0f} % asi v "
+          f"{datetime.fromtimestamp(hit, TZ).strftime('%H:%M')}.") + " Dobré je 40–60 %.", 3, "droplet",
+         actions=[{"action": "view", "label": "💧 Hrnec je na kamnech", "url": DASHBOARD + "#hrnec", "clear": True}])
 
 
 def frost_check(data, st, now, topic, cfg):

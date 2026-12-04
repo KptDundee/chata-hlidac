@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.230 – 4. 12. 2026
+- 💧 Suchý vzduch (Petr): rada „dej na kamna hrnec s vodou“ jen když se topí (stav „topí se“ / „zatopeno“ – bez topení hrnec nedává smysl; když teplota klesá, vlhkost stoupá, takže se nepotká se „zatop“).
+  - Hlídač si nově ukládá vlhkost (body po 10 min) a z posledních 2 h předpovídá, kdy klesne pod hranici (vlhkost_min); do 3 h → rada v plánu půl hodiny předem.
+  - Upozornění v telefonu (místo jen řádku v souhrnu), když je sucho teď nebo do 30 min; nejvýš 1× za 6 h; tlačítko „💧 Hrnec je na kamnech“ → 6 h klid (i na webu v kartě Teploty a Topení).
+  - Obrázek: postava nese hrnec s vodou (pára), dojde ke dveřím chodby a vejde dovnitř; bublina „💧 hrnec na kamna“.
+
 ## 6.229 – 4. 12. 2026
 - 🍓 Graf „Co Raspberry dělalo“: nový rozsah 6 h (před 24 h a 7 dní) – popisky po hodinách, ať jsou vidět jednotlivé činnosti (Petr).
 
