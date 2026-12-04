@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.213", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.214", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2678,7 +2678,7 @@ function sceneSvg(s, wide){
     s.R.forEach((r, i) => { o += zr("river:" + r.id, rx(i)-2, RY-6, BW+4, BH+8); });
     o += zr("bat", BX-2, RY-4, BW+8, BH+6);
     /* 6.176: kontrola # – ✓ = klidové napětí sedí s ampérhodinami, jinak rozdíl; klepnutí → graf Kontrola přesnosti */
-    if(s.chk){ const c = s.chk, okk = !c.fix, tx = okk ? "✓" : `${c.diff > 0 ? "+" : "−"}${Math.abs(Math.round(c.diff))}%`, w = okk ? 15 : 7 + tx.length*5.3, x0 = BX - w + 3, y0 = RY + BH/2 - 7;
+    if(s.chk){ const c = s.chk, okk = !c.fix, tx = okk ? "✓" : `# ${Math.round(c.p)}→${Math.round(c.v)}`, w = okk ? 15 : 9 + tx.length*5.3, _u = 0   /* 6.214 (Petr: „+15 % – není vidět, o co jde“): z kolika na kolik # opraveno */, x0 = okk ? BX - w + 3 : BX + (BW + 4)/2 + 12, y0 = okk ? RY + BH/2 - 7 : RY + BH + 4;   /* 6.214: oprava pod baterií vpravo od teploměru (vlevo bývá postavička) */
       /* 6.181 (Petr): vlevo vedle baterie, na jejím okraji – vpravo vedlo vedení ke generátoru */
       o += `<g data-sc="batchk" style="cursor:pointer"><rect x="${x0.toFixed(1)}" y="${y0}" width="${w.toFixed(1)}" height="14" rx="7" fill="${okk ? "#2e7d32" : "#ef6c00"}" stroke="#000" stroke-width=".8"/><text x="${(x0 + w/2).toFixed(1)}" y="${y0 + 10.3}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">${tx}</text></g>`; }
     o += zp("wx", [rs(PX0,.12), rs(PX1,.12), rs(PX1,.5), rs(PX0,.5)]) + zp("wx", [TR(PX0,-14), TR(PX1,-14), TR(PX1,-42), TR(PX0,-42)]);
