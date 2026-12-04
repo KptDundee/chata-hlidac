@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.231 – Raspberry 0.15 (4. 12. 2026)
+- 🍓 Bluetooth na Raspberry poslouchá od 17:52: Pokoj, Ložnice, Lednice, Outdoor sedí s Flipem (±0,3 °C). Baterie a Koupelna – slyší, ale nepřečte; Victron neslyší. Raspberry teď posílá k ladění sílu signálu, ukázku nepřečtené zprávy (vysílá se volně, klíč ne) a jestli od MAC Victronu vůbec něco slyší.
+
 ## 6.231 – Raspberry 0.14 (4. 12. 2026)
 - 🍓 Bluetooth na Raspberry byl vypnutý („No powered Bluetooth adapters found“) – Raspberry ho teď samo odblokuje (rfkill) a zapne; i instalace to dělá.
 

@@ -12,6 +12,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.15: Bluetooth – síla signálu, ukázka nepřečtené zprávy, jestli Victron vůbec slyší (ladění)
   - 0.14: Bluetooth vypnutý / zablokovaný → sám ho odblokuje a zapne
   - 0.13 (krok 4): Bluetooth – teploměry Xiaomi a měnič Victron (třída Ble), klíče předá Flip po Wi‑Fi chaty
   - 0.12: jiný odběr z generátoru (rozdíl generátor − River) se odečítá jako u hlídače
@@ -58,7 +59,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.14"
+VER = "0.15"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1420,16 +1421,31 @@ class Ble:
         mac = str(dev.address or "").upper()
         th, vm, vk = self.C
         sd = (ad.service_data or {}).get(MI_UUID)
-        if sd is not None and mac in th:
+        rssi = getattr(ad, "rssi", None)
+        if mac in th:
             with self.lk:
                 e = self.th.setdefault(mac, {"sn": 0, "ok": 0})
+                e["rssi"] = rssi                              # 0.15: síla signálu (dosah)
+        if sd is not None and mac in th:
+            sd = bytes(sd)
+            if len(sd) < 2 or not sd[0] & 0x40:
+                return                                        # zpráva bez hodnot (jako Flip – nepočítat)
+            with self.lk:
                 e["sn"] += 1
-            r = mi_parse(bytes(sd), mac, th[mac][1])
+            r = mi_parse(sd, mac, th[mac][1])
+            if not r:
+                with self.lk:
+                    e["raw"] = sd.hex()                       # 0.15: ukázka nepřečtené zprávy (vysílá se volně, klíč ne)
             if r:
                 with self.lk:
                     e["ok"] += 1
                     e.update(r)
                     e["tm"] = int(time.time())
+        if vm and mac == vm:
+            with self.lk:
+                self.vic["seen"] = self.vic.get("seen", 0) + 1     # 0.15: slyší Victron vůbec?
+                self.vic["rssi"] = rssi
+                self.vic["mids"] = sorted(ad.manufacturer_data or {})
         md = (ad.manufacturer_data or {}).get(VICTRON_ID)
         if md is not None and vm and mac == vm and vk:
             with self.lk:
@@ -1505,7 +1521,7 @@ class Ble:
         with self.lk:
             T = [{"n": th[m][0], "mac": m, **{k: v for k, v in (self.th.get(m) or {}).items()}} for m in th]
             V = dict(self.vic)
-            self.vic.update(sum=0.0, n=0, max=None, ads=0)
+            self.vic.update(sum=0.0, n=0, max=None, ads=0, seen=0)
         vic = None
         if vm:
             L = V.get("last") or {}
@@ -1514,7 +1530,7 @@ class Ble:
                    "v": L.get("v") if fresh else None, "lw": L.get("va") if fresh else None,
                    "st": VIC_ST.get(L.get("st"), f"STATE_{L.get('st')}") if fresh and L else None,
                    "al": (",".join(n for b, n in enumerate(VIC_AL) if (L.get("al") or 0) >> b & 1) or "") if fresh and L else None,
-                   "tm": V.get("tm") or None, "err": V.get("err")}
+                   "tm": V.get("tm") or None, "err": V.get("err"), "seen": V.get("seen", 0), "rssi": V.get("rssi"), "mids": V.get("mids")}
         ok_th = sum(1 for x in T if x.get("tm") and now - x["tm"] < 1800)
         msg = {"t": int(now), "ver": VER, "th": T, "vic": vic, "err": self.err if HAVE_BLE else "chybí balíček python3-bleak",
                "keys": bool(th or vm)}

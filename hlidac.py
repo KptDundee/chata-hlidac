@@ -2591,12 +2591,13 @@ def pi_ble_cmp(data):
     for x in B.get("th") or []:
         f = fl.get(key(x.get("n"))) or {}
         ok = x.get("tm") and now - x["tm"] < 1800
-        parts.append(f"{x.get('n')} " + (f"{x.get('t')} °C / Flip {f.get('t')}" if ok else f"– (slyší {x.get('sn', 0)}×, přečteno {x.get('ok', 0)}×)"))
+        parts.append(f"{x.get('n')} " + (f"{x.get('t')} °C / Flip {f.get('t')}" if ok else f"– (slyší {x.get('sn', 0)}×, přečteno {x.get('ok', 0)}×"
+                                          + (f", ukázka {x['raw']}" if x.get("raw") else "") + ")") + (f" [{x['rssi']} dBm]" if x.get("rssi") is not None else ""))
     V = B.get("vic") or {}
     if V:
         inv = data.get("inverter") or {}
         parts.append(f"Victron {V.get('w')} VA, {V.get('v')} V / Flip {inv.get('w')} VA, {inv.get('v')} V" if V.get("tm") and now - V["tm"] < 1800
-                     else f"Victron – (vysílání {V.get('ads', 0)}, {V.get('err') or 'neslyší'})")
+                     else f"Victron – (vysílání {V.get('ads', 0)}, zpráv od MAC {V.get('seen')}, {V.get('rssi')} dBm, výrobci {V.get('mids')}, {V.get('err') or 'neslyší'})")
     print(f"Raspberry – Bluetooth ({datetime.fromtimestamp(B['t'], TZ).strftime('%H:%M')}): " + "; ".join(parts)
           + (f" · chyba {B['err']}" if B.get("err") else ""))
 
