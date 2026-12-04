@@ -12,6 +12,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.17 (krok 6): rychlá upozornění – bez 230 V, alarm měniče (záloha Flipu), generátor se zastavil
   - 0.16 (krok 5): kamery Tapo – režim soukromí podle přítomnosti (třída Cams, balíček pytapo)
   - 0.15: Bluetooth – síla signálu, ukázka nepřečtené zprávy, jestli Victron vůbec slyší (ladění)
   - 0.14: Bluetooth vypnutý / zablokovaný → sám ho odblokuje a zapne
@@ -60,7 +61,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.16"
+VER = "0.17"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -521,7 +522,9 @@ class Relay:
                         m = json.loads(txt)
                     except ValueError:
                         continue
-                    if isinstance(m, dict) and "n" in m:
+                    if isinstance(m, dict) and "fst" in m:
+                        self.flip_on, self.flip_t = bool(m["fst"]), time.time()   # 0.17: je Flip připojený?
+                    elif isinstance(m, dict) and "n" in m:
                         threading.Thread(target=self.command, args=(m,), daemon=True).start()
                     elif isinstance(m, dict) and m.get("gen") and GEN and time.time() - float(m.get("t") or 0) < 300:
                         GEN.cmd(str(m["gen"]))
@@ -822,6 +825,7 @@ class Gen:
             threading.Thread(target=self.tapo.scan, args=("zásuvka generátoru",), daemon=True).start()
         if up:
             self.down_t = 0
+            self.p7_seen = now                                # 0.17: pro upozornění „generátor se zastavil“
             if not getattr(self, "p7_done", False):
                 r = self.tapo.set(p7, True, "zásuvka generátoru naskočila (motor běží)")
                 el = int(now - (getattr(self, "start_t", 0) or now))
@@ -1142,6 +1146,9 @@ class Pwr:
                 self.seen[sn] = now
         rv_sum = sum(V[sn]["acw"] for sn in ctl)
         charging = (gw is not None and gw > 100) or rv_sum > 150
+        if charging:
+            self.chg_t = now                                  # 0.17: kdy naposledy nabíjel (upozornění „generátor se zastavil“)
+        self.full = bool(ctl) and all(V[sn]["soc"] >= 99 for sn in ctl)
         if not charging:
             if self.first and G["fresh"] and G["motor"] and now - (self.dip or now) < 90:
                 self.dip = self.dip or now                 # krátký výpadek – výkony ponechat
@@ -1786,6 +1793,161 @@ class Cams:
 CAMS = None
 
 
+# ---------- krok 6: rychlá upozornění přímo z chaty ----------
+START_T = time.time()
+
+
+def ntfy_push(title, msg, prio=4, tags=""):
+    """Upozornění do hlavního tématu ntfy (jako hlídač a Flip). Vzácné – denní limit ntfy nevadí."""
+    t = conf().get("NTFY_TOPIC", "")
+    if not t:
+        return False
+    try:
+        body = json.dumps({"topic": t, "title": title, "message": msg, "priority": prio,
+                           "tags": [x for x in tags.split(",") if x]}).encode()
+        req = urllib.request.Request("https://ntfy.sh/", data=body, headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=20).read()
+        log("Upozornění:", title)
+        return True
+    except Exception as e:
+        log("Upozornění nešlo poslat:", title, type(e).__name__, str(e)[:80])
+        return False
+
+
+class Alerts:
+    """0.17 (krok 6, Petr: „ano“): rychlá upozornění přímo z Raspberry (do minuty, bez čekání na hlídače na GitHubu):
+      • ⚡ chata bez 230 V déle než 1 min / ✓ zase má – pravidla jako Flip (LightWatch 1.9.23): proud je, když měnič
+        měří (INVERTING / LOW_POWER), odpovídá světlo či zásuvka v okruhu chaty (ne River, ne generátor), nebo zásuvka
+        River → chata dává ≥ 5 W; bez proudu = River nedává a měnič slyším a neměří, nebo chata jela z River;
+      • ⚠️ měnič hlásí alarm / ✓ už nehlásí (Victron přes Bluetooth);
+      • ⛽ generátor se během nabíjení zastavil (zásuvka 7 zmizela nebo EcoFlow hlásí motor stojí) a nebyl Stop.
+    230 V a měnič: dokud je Flip připojený k prostředníkovi, posílá je Flip – Raspberry jen záloha (Flip > 3 min pryč)."""
+
+    def __init__(self, st, tapo, relay):
+        self.st, self.tapo, self.relay = st, tapo, relay
+        self.np_since, self.np_sent, self.from_river = 0, False, False
+        self.vic_al = None
+        self.gen_sent = 0
+
+    def backup_only(self):
+        r = self.relay
+        return getattr(r, "flip_on", False) or (not getattr(r, "flip_t", 0) and time.time() - START_T < 600)
+
+    def power_of(self, d):
+        try:
+            r = self.tapo.k(d["ip"]).call("get_current_power")
+            if r.get("error_code") == 0:
+                return float((r.get("result") or {}).get("current_power") or 0)
+        except Exception:
+            self.tapo.klap.pop(d["ip"], None)
+        return None
+
+    def reach(self, d):
+        try:
+            return self.tapo.k(d["ip"]).call("get_device_info").get("error_code") == 0
+        except Exception:
+            self.tapo.klap.pop(d["ip"], None)
+            return False
+
+    def push(self, kind, title, msg, prio, tags):
+        ok = ntfy_push(title, msg, prio, tags)
+        ev("alert", ok, title)
+        return ok
+
+    def run(self):
+        time.sleep(90)
+        while True:
+            try:
+                self.step()
+            except Exception as e:
+                log("Upozornění:", type(e).__name__, str(e)[:120])
+            time.sleep(20)
+
+    def step(self):
+        now = time.time()
+        with LOCK:
+            S = dict(self.st.get("sched") or {})
+        A = S.get("al") or {}
+        rv_ids = [str(x) for x in A.get("rv") or []]
+        gp = str(A.get("gp") or "7")
+        # --- měnič (Bluetooth) ---
+        iv = None
+        if BLE:
+            with BLE.lk:
+                V = dict(BLE.vic)
+            if V.get("last") and now - (V.get("tm") or 0) < 180:
+                iv = V["last"]
+        # --- 230 V ---
+        if rv_ids and self.tapo.dev:
+            rvW, circuit = 0.0, False
+            for k in rv_ids:
+                d = self.tapo.find(k)
+                if d:
+                    w = self.power_of(d)
+                    rvW += w or 0
+            others = [d for kk, d in self.tapo.dev.items() if kk not in rv_ids and kk != gp]
+            others.sort(key=lambda d: 0 if d.get("lt") else 1)       # světla napřed (jsou v okruhu chaty)
+            for d in others[:3]:
+                if self.reach(d):
+                    circuit = True
+                    break
+            # odkud chata jede: měnič měří → z měniče; River do chaty dává → z River (i když odpovídá okruh – jinak by se
+            # „z River“ nikdy nezapamatovalo a výpadek při vypnutém měniči by se nepoznal)
+            if iv and iv.get("st") in (9, 1):
+                self.from_river = False
+            elif rvW >= 5:
+                self.from_river = True
+            powered = None
+            if (iv and iv.get("st") in (9, 1)) or circuit or rvW >= 5:
+                powered = True
+            elif iv is not None or self.from_river:
+                powered = False
+            if powered is False:
+                self.np_since = self.np_since or now
+                if not self.np_sent and now - self.np_since >= 60 and not self.backup_only():
+                    st_ = VIC_ST.get(iv.get("st"), "?") if iv else "neslyším (vypnutý)"
+                    if self.push("230", "⚡ Chata je bez 230 V", f"Už přes minutu: měnič {st_}, River do chaty 0 W. Lednice nejede – zkontroluj zdroj chaty. (Raspberry)", 5, "zap,warning"):
+                        self.np_sent = True
+            elif powered is True:
+                if self.np_sent:
+                    if self.push("230", "✓ Chata má zase 230 V", ("Z měniče." if iv and iv.get("st") in (9, 1) else f"Z River ({rvW:.0f} W).") + " (Raspberry)", 3, "white_check_mark"):
+                        self.np_sent = False
+                self.np_since = 0
+            else:
+                self.np_since = 0
+        # --- alarm měniče ---
+        if iv is not None:
+            names = [n for b, n in enumerate(VIC_AL) if (iv.get("al") or 0) >> b & 1]
+            al = ",".join(names) or ("FAULT" if iv.get("st") == 2 else "")
+            if self.vic_al is None:
+                self.vic_al = al if self.backup_only() else ""       # po startu: co platí, jen když posílá Flip
+            if al != self.vic_al and not self.backup_only():
+                v_ = f", baterie {iv['v']:.2f} V".replace(".", ",") if iv.get("v") is not None else ""
+                ok = (self.push("vic", "✓ Měnič už alarm nehlásí", f"Victron: {VIC_ST.get(iv.get('st'), '?')} (Raspberry)", 3, "white_check_mark") if not al else
+                      self.push("vic", f"⚠️ Měnič hlásí alarm: {al}", f"Victron: {al} (stav {VIC_ST.get(iv.get('st'), '?')}){v_}. (Raspberry)", 5, "warning"))
+                if ok:
+                    self.vic_al = al
+            elif self.backup_only():
+                self.vic_al = al
+        # --- generátor se zastavil ---
+        if GEN and PWR:
+            # krátké výpadky Wi‑Fi zásuvky 7 (desítky s) při běžícím motoru se stávají → jen když se zároveň přestalo nabíjet
+            # (River i generátor) aspoň 60 s, River nejsou plné (běžný konec) a nebyl Stop
+            act = PWR.active(now)
+            seen = getattr(GEN, "p7_seen", 0)
+            gq = PWR.val(str((S.get("gen") or {}).get("sn") or "")) if PWR.cl and (S.get("gen") or {}).get("sn") else None
+            motor_off = bool(gq and gq["fresh"] and not gq["motor"])
+            chg_t = getattr(PWR, "chg_t", 0)
+            stopped = bool(chg_t) and now - chg_t > 60 and not getattr(PWR, "full", False)
+            if act and stopped and chg_t > (PWR.start_t or 0) + 120 and (motor_off or (seen and now - seen > 45)) and now - self.gen_sent > 1800:
+                if self.push("gen", "⛽ Generátor se zastavil", "Nabíjení běželo a generátor najednou přestal" + (" (EcoFlow: motor stojí)" if motor_off else " (zásuvka 7 zmizela)")
+                             + " a nebyl zmáčknut Stop. Došel benzín? Zkontroluj generátor; když jsi ho vypnul sám, zmáčkni na webu Stop. (Raspberry)", 4, "fuelpump"):
+                    self.gen_sent = now
+
+
+ALERTS = None
+
+
 GEN = None
 
 
@@ -1939,7 +2101,9 @@ def main():
         threading.Thread(target=orders.run, daemon=True).start()
     if HAVE_MQTT:
         threading.Thread(target=PWR.run, daemon=True).start()
-    global BLE, CAMS
+    global BLE, CAMS, ALERTS
+    ALERTS = Alerts(st, tapo, relay)                      # 0.17: krok 6 – rychlá upozornění
+    threading.Thread(target=ALERTS.run, daemon=True).start()
     CAMS = Cams(st, tapo)                                 # 0.16: krok 5 – kamery
     threading.Thread(target=CAMS.run, daemon=True).start()
     BLE = Ble(relay)                                      # 0.13: krok 4 – Bluetooth

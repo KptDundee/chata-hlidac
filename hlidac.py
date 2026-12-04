@@ -2693,6 +2693,8 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
         arr_ = [int(b.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=1) if a <= now + timedelta(hours=12) and b > now - timedelta(hours=2)]
         vit = {"light": str(L[0].get("n") or ""), "po": int(po), "dark": dark, "arr": arr_[:3]}
     S = {"sim": {"win": win if sim_on else [], "lights": lts, "dur": int(cfg.get("svetla_simulace_s") or 90)}, "vit": vit or None}
+    # 6.233 (Raspberry krok 6 – rychlá upozornění): zásuvky River → chata (bez 230 V) a zásuvka generátoru
+    S["al"] = {"rv": [str(x) for x in ips(cfg.get("zasuvky_river"))], "gp": str(cfg.get("zasuvka_generator") or "7")}
     # 6.232 (Raspberry krok 5, Petr: „doma vypnout, od půlnoci do vstávání zapnout jen VCHOD a IN CAMERA, OKO nechat vypnuté“):
     # kamery Tapo – okna „pryč“ (plán + poloha jako u zdání) a „spaní“ (spaní → vstávání podle Nastavení); Raspberry
     # podle nich přepíná režim soukromí, příjezd / odjezd z polohy hned samo

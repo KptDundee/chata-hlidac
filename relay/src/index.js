@@ -82,6 +82,9 @@ export class Room extends DurableObject {
   status(gone) {
     const m = JSON.stringify(this.st(gone));
     for (const w of this.ctx.getWebSockets("web")) try { w.send(m); } catch (_) {}
+    // 6.233: Raspberry potřebuje vědět, jestli je Flip připojený (rychlá upozornění – dokud Flip běží, jen záloha)
+    const fl = JSON.stringify({ fst: this.ctx.getWebSockets("flip").some(x => x !== gone) ? 1 : 0 });
+    for (const w of this.ctx.getWebSockets("pi")) try { if (w !== gone) w.send(fl); } catch (_) {}
   }
 
   async webSocketError(ws) { return this.webSocketClose(ws); }
