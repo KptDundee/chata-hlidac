@@ -8901,7 +8901,7 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         # 6.59 (Petr): offline River jede na posledním nastavení – hlídač ho zná (sets) a počítá s ním jako s pevným
         # odběrem; když jí Petr výkon nastaví ručně přes Bluetooth a zadá ho na webu (gen_off = „sn:W:čas“), platí ten
         go_ = str(cfg.get("gen_off") or "").split(":")
-        off_map = {}
+        off_map, off_ok = {}, set()
         for r in off_rv:
             if is_small(r):
                 continue
@@ -8909,6 +8909,7 @@ def gen_charge_ctl(data, st, now, topic, cfg):
             if len(go_) == 3 and go_[0] == r["sn"][-6:] and go_[2].isdigit() and tnow - int(go_[2]) < 6 * 3600:
                 try:
                     w_ = float(go_[1])
+                    off_ok.add(r["sn"])
                 except ValueError:
                     pass
             off_map[r["sn"]] = w_
@@ -8928,7 +8929,17 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         if off_all and gs.get("active") and charging and tnow - gs["off_since"] < 120:
             print(f"Nabíjení z generátoru: bez spojení {off_all} {tnow - gs['off_since']} s – poplach až po 2 min")
         elif off_all and gs.get("active") and charging:
-            if tnow - (gs.get("off_note") or 0) >= 60:
+            # 6.221 (Petr: „udělal jsem, co SMS chtěla, ale chodí pořád a otravuje“): když jsou všechny offline River
+            # potvrzené výkonem zadaným na webu (Nastavil jsem), Petr o tom ví a hlídač s tím počítá – připomenout jen
+            # jednou za 30 min, klidněji
+            known_ = not off_g and off_rv and all(r["sn"] in off_ok for r in off_rv)
+            if known_ and tnow - (gs.get("off_note") or 0) >= 1800:
+                gs["off_note"] = tnow
+                gs["off_names"] = off_all
+                ntfy(topic, f"ℹ️ {', '.join(off_all)} – pořád bez spojení s EcoFlow",
+                     "Počítám s výkonem, který jsi zadal (" + "; ".join(f"{pn_(byid(k).get('name'))} {w_:.0f} W" for k, w_ in off_map.items() if k in off_ok)
+                     + "). Nabíjení běží. Připomenu za 30 min, dokud se nepřipojí.", 3, "information_source")
+            elif not known_ and tnow - (gs.get("off_note") or 0) >= 60:
                 gs["off_note"] = tnow
                 gs["off_names"] = off_all
                 nm_ = ", ".join(off_all)

@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.221 – 4. 12. 2026
+- 🔕 River bez spojení s EcoFlow během nabíjení: když u ní zadáš výkon na webu („Nastavil jsem“), poplach už nechodí každou minutu – jen klidná připomínka jednou za 30 min, dokud se nepřipojí.
+
 ## 6.220 – 4. 12. 2026
 - 🔋 Ranní oprava # (Petr): až když dvě rána po sobě ukážou odchylku stejným směrem – jedna aspoň 10 %, druhá aspoň 7 % (nastavení ranni_kontrola_pct, ranni_kontrola2_pct). # se opraví o průměr obou odchylek. Float opravuje vždy hned. Velká odchylka bez opravy je vidět jako „čeká na další ráno“.
 
