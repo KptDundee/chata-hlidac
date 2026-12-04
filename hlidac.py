@@ -2488,6 +2488,10 @@ def pie_apply(data, msgs):
         E.append([k_[0], k_[1], None if f[3] == "" else (1 if f[3] == "1" else 0), k_[2]])
     lim_ = time.time() - 7 * 86400
     data["pi_ev"] = sorted((e for e in E if e[0] >= lim_), key=lambda e: e[0])[-3000:]
+    oe_ = [e for e in data["pi_ev"] if str(e[1]) in ("ble", "blekey", "upd", "cam", "camscan", "alert") and e[0] >= time.time() - 6 * 3600]
+    if oe_:                                                # 6.234: ostatní činnosti Raspberry (kontrola)
+        print("Raspberry – činnosti (6 h): " + ", ".join(f"{datetime.fromtimestamp(e[0], TZ).strftime('%H:%M')} {e[1]} {e[3]} "
+                                                       f"{'✓' if e[2] == 1 else '✗' if e[2] == 0 else '·'}" for e in oe_[-25:]))
     ge_ = [e for e in data["pi_ev"] if str(e[1]).startswith("gen") and e[0] >= time.time() - 6 * 3600]
     if ge_:                                                # 6.222: ať je v záznamu běhu vidět, co Raspberry s generátorem udělalo
         print("Raspberry – generátor (6 h): " + ", ".join(f"{datetime.fromtimestamp(e[0], TZ).strftime('%H:%M:%S')} {e[1]} {e[3]} "
