@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.232 – 4. 12. 2026 (Raspberry 0.16)
+- 📷 Krok 5: kamery Tapo podle přítomnosti – pryč všechny zapnuté; doma vzhůru režim soukromí; doma a spíš (spaní → vstávání) zapnuté jen noční (Petr: IN CAMERA a VCHOD, OKO ne). Hlídač posílá Raspberry okna „pryč“ a „spaní“ (rozvrh -pis „cam“), příjezd / odjezd z polohy telefonu Raspberry uplatní hned. Raspberry kamery najde v síti samo podle jména (IP se může měnit), přepíná přes pytapo (samostatný proces). Nastavení: kamery, kamery_noc. Graf činností: řádky Kamery a Hledání kamer; karta Raspberry: stav kamer.
+
 ## 6.231 – Raspberry 0.15 (4. 12. 2026)
 - 🍓 Bluetooth na Raspberry poslouchá od 17:52: Pokoj, Ložnice, Lednice, Outdoor sedí s Flipem (±0,3 °C). Baterie a Koupelna – slyší, ale nepřečte; Victron neslyší. Raspberry teď posílá k ladění sílu signálu, ukázku nepřečtené zprávy (vysílá se volně, klíč ne) a jestli od MAC Victronu vůbec něco slyší.
 

@@ -41,7 +41,7 @@ DEFAULTS = {
     "vlhkost_hlidat": "", "vlhkost_min": 35,
     "river_sn": "",
     "gen_rizeni": True, "gen_rizeni_pi": True, "gen_palivo": "benzin", "gen_max_benzin_W": 1800, "gen_max_lpg_W": 1600, "gen_nadrz_l": 4.0, "gen_benzin_dolit_pct": 5, "gen_benzin_stop_pct": 2, "gen_plyn_min_C": 0, "kanystry": "", "lahve_pb": "", "gen_rezerva_W": 100,
-    "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "zatopeno": "", "hrnec": "", "gen_jine": "", "gen_rucne": "", "gen_spotrebice": "",
+    "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "zatopeno": "", "hrnec": "", "kamery": "", "kamery_noc": "", "gen_jine": "", "gen_rucne": "", "gen_spotrebice": "",
     "zasuvky_stale": "1, 4, 5, 9", "zasuvky_stale_min": 8,
     "zasuvka_flip": "9", "flip_nabijeni_rizeni": True, "flip_min_pct": 30, "brana_restart": "22:10", "zasuvka_router": "5", "router_nabijeni_rizeni": True, "chladnuti_teplomer": "Pokoj", "chladnuti_rano": "7:00", "chladnuti_noc_od": "0:00", "chladnuti_noc_do": "7:00", "chladnuti_cil_C": 21, "chladnuti_min_vecery": 5, "venku_sirka": 50.095, "venku_delka": 14.517, "flip_teplota_max_C": 40, "kabely_ubytek_V": 0.35, "kabely_odpor_mOhm": 20, "oprava_spoju": "2026-10-14 18:00", "nutne_river_v": "22:00", "den_do": "22:00",
     "ticho": "0:00-5:45", "chladnuti_venku_teplomer": "OUTDOOR", "vstavani": "",
@@ -2598,6 +2598,10 @@ def pi_ble_cmp(data):
         inv = data.get("inverter") or {}
         parts.append(f"Victron {V.get('w')} VA, {V.get('v')} V / Flip {inv.get('w')} VA, {inv.get('v')} V" if V.get("tm") and now - V["tm"] < 1800
                      else f"Victron – (vysílání {V.get('ads', 0)}, zpráv od MAC {V.get('seen')}, {V.get('rssi')} dBm, výrobci {V.get('mids')}, {V.get('err') or 'neslyší'})")
+    if B.get("cams") or B.get("cam_err") or B.get("cam_ok") is False:
+        print("Raspberry – kamery: " + (", ".join(f"{c.get('n')} ({c.get('m')}, .{c.get('ip')}) {'soukromí' if c.get('priv') else 'ZAPNUTÁ' if c.get('priv') is False else '?'}"
+                                                for c in B.get("cams") or []) or "nenalezeny")
+              + ("" if B.get("cam_ok", True) else " · chybí balíček pytapo") + (f" · chyba {B['cam_err']}" if B.get("cam_err") else ""))
     print(f"Raspberry – Bluetooth ({datetime.fromtimestamp(B['t'], TZ).strftime('%H:%M')}): " + "; ".join(parts)
           + (f" · chyba {B['err']}" if B.get("err") else ""))
 
@@ -2689,6 +2693,33 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
         arr_ = [int(b.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=1) if a <= now + timedelta(hours=12) and b > now - timedelta(hours=2)]
         vit = {"light": str(L[0].get("n") or ""), "po": int(po), "dark": dark, "arr": arr_[:3]}
     S = {"sim": {"win": win if sim_on else [], "lights": lts, "dur": int(cfg.get("svetla_simulace_s") or 90)}, "vit": vit or None}
+    # 6.232 (Raspberry krok 5, Petr: „doma vypnout, od půlnoci do vstávání zapnout jen VCHOD a IN CAMERA, OKO nechat vypnuté“):
+    # kamery Tapo – okna „pryč“ (plán + poloha jako u zdání) a „spaní“ (spaní → vstávání podle Nastavení); Raspberry
+    # podle nich přepíná režim soukromí, příjezd / odjezd z polohy hned samo
+    cams_ = [x.strip() for x in str(cfg.get("kamery") or "").split(",") if x.strip()]
+    if cams_:
+        aw_ = []
+        for a, b, f in away_list(cfg, PLAN, now, days=2):
+            if b <= now or a > now + timedelta(hours=36):
+                continue
+            if a <= now < b and g_.get("ev") == "prijezd" and (g_.get("t") or 0) > a.timestamp() and ts - (g_.get("t") or 0) < 12 * 3600:
+                continue                                   # poloha: už jsi přijel
+            aw_.append([int(a.timestamp()), int(b.timestamp())])
+        sl_ = []
+        for i_ in range(-1, 2):
+            try:
+                d_ = now.date() + timedelta(days=i_)
+                hs_, ms_ = bed_time(cfg, d_)
+                a_ = datetime(d_.year, d_.month, d_.day, hs_, ms_, tzinfo=TZ) + (timedelta(days=1) if hs_ < 12 else timedelta())
+                d1_ = d_ + timedelta(days=1)
+                hr_, mr_ = wake_time(cfg, d1_)
+                b_ = datetime(d1_.year, d1_.month, d1_.day, hr_, mr_, tzinfo=TZ)
+                if b_ > a_ and b_ > now:
+                    sl_.append([int(a_.timestamp()), int(b_.timestamp())])
+            except ValueError:
+                pass
+        S["cam"] = {"all": cams_, "night": [x.strip() for x in str(cfg.get("kamery_noc") or "").split(",") if x.strip()],
+                    "away": aw_, "sleep": sl_}
     # 6.217 (Raspberry krok 3A – zásuvka 7 podle motoru): sériové číslo generátoru, číslo zásuvky, začátek relace (Start)
     gsn_ = next((str(r.get("sn")) for r in data.get("ef_gens") or [] if r.get("sn")), None) or \
         next((str(r.get("sn")) for r in data.get("rivers") or [] if str(r.get("sn") or "").upper().startswith("DG")), None)
@@ -2713,6 +2744,10 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
     if quiet:
         return
     hm_ = lambda x: datetime.fromtimestamp(x, TZ).strftime("%d. %m. %H:%M")
+    if S.get("cam"):
+        print("Raspberry – kamery: " + ", ".join(S["cam"]["all"]) + f"; v noci zapnuté {', '.join(S['cam']['night']) or 'žádná'}; pryč "
+              + (", ".join(f"{hm_(a)}–{hm_(b)}" for a, b in S["cam"]["away"]) or "–") + "; spaní "
+              + ", ".join(f"{hm_(a)}–{hm_(b)}" for a, b in S["cam"]["sleep"]))
     print("Raspberry – rozvrh světel: zdání " + (", ".join(f"{hm_(a)}–{datetime.fromtimestamp(b, TZ).strftime('%H:%M')}" for a, b in win) or "nic")
           + f" ({', '.join(x.replace(' (TP)', '') for x in lts) or 'žádné světlo'}); vítání "
           + (f"{vit['light'].replace(' (TP)', '')} při příjezdu za tmy (poloha), zhasne po {vit['po']} min" if vit else "vypnuto")

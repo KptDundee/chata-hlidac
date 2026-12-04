@@ -8,7 +8,7 @@ Brána hlídače na chatě. Postupně přebírá práci Flipu; počítání a we
 | 2 | Tapo zásuvky a světla, zdání přítomnosti, vítání podle příjezdu, záznam činností (graf na webu) | hotovo (0.2–0.6) |
 | 3 | nabíjení z generátoru – A: zásuvka 7 podle motoru (0.8–0.10); B: celé řízení výkonu River (0.11) | A hotovo, B k vyzkoušení |
 | 4 | Bluetooth: teploměry Xiaomi, Victron (0.13; klíče předá Brána 1.9.30) | k vyzkoušení (souběžně s Flipem) |
-| 5 | kamery Tapo: vypnout, když jsem na chatě, zapnout při odjezdu | – |
+| 5 | kamery Tapo: režim soukromí podle přítomnosti (0.16; balíček pytapo) | k vyzkoušení |
 | 6 | rychlé poplachy přímo z chaty (230 V, generátor) | – |
 | 7 | Flip už není brána (zůstane záložní telefon) | – |
 | 8 | bez GitHubu: hlídač (Python, beze změny) počítá na Raspberry; místo celého souboru (2,4 MB) posílá jen malé přírůstky do Cloudflare, web si historii skládá z nich (datový limit M7000) | poslední |

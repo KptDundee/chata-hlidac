@@ -12,6 +12,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.16 (krok 5): kamery Tapo – režim soukromí podle přítomnosti (třída Cams, balíček pytapo)
   - 0.15: Bluetooth – síla signálu, ukázka nepřečtené zprávy, jestli Victron vůbec slyší (ladění)
   - 0.14: Bluetooth vypnutý / zablokovaný → sám ho odblokuje a zapne
   - 0.13 (krok 4): Bluetooth – teploměry Xiaomi a měnič Victron (třída Ble), klíče předá Flip po Wi‑Fi chaty
@@ -59,7 +60,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.15"
+VER = "0.16"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -581,6 +582,10 @@ class Orders:
     def handle(self, topic, msg, t=None):
         if topic.endswith("-geo"):
             m = str(msg or "").lower()
+            if ("prij" in m or "odj" in m) and time.time() - float(t or time.time()) < 12 * 3600:
+                with LOCK:                                  # 0.16: kamery podle příjezdu / odjezdu
+                    if float(t or time.time()) >= float((self.st.get("geo_ev") or {}).get("t") or 0):
+                        self.st["geo_ev"] = {"ev": "prijezd" if "prij" in m else "odjezd", "t": float(t or time.time())}
             if self.lights and time.time() - float(t or time.time()) < 10 * 60:
                 if "prij" in m:
                     self.lights.arrive()
@@ -1533,7 +1538,8 @@ class Ble:
                    "tm": V.get("tm") or None, "err": V.get("err"), "seen": V.get("seen", 0), "rssi": V.get("rssi"), "mids": V.get("mids")}
         ok_th = sum(1 for x in T if x.get("tm") and now - x["tm"] < 1800)
         msg = {"t": int(now), "ver": VER, "th": T, "vic": vic, "err": self.err if HAVE_BLE else "chybí balíček python3-bleak",
-               "keys": bool(th or vm)}
+               "keys": bool(th or vm),
+               "cams": (CAMS.state() if CAMS else []), "cam_ok": HAVE_CAM, "cam_err": (CAMS.err if CAMS else None)}   # 0.16
         self.relay.send({"pib": msg})
         if now - self.last_ev > 1800 and (th or vm):
             self.last_ev = now
@@ -1607,6 +1613,177 @@ def ble_server(relay):
         except Exception as e:
             log("Příjem klíčů:", type(e).__name__, str(e)[:80])
             time.sleep(60)
+
+
+# ---------- krok 5: kamery Tapo – režim soukromí podle přítomnosti ----------
+CAM_PY = r"""
+import json, sys
+a = json.loads(sys.stdin.read())
+from pytapo import Tapo
+c = Tapo(a["ip"], "admin", a["pw"], a["pw"])
+if a["cmd"] == "set":
+    c.setPrivacyMode(bool(a["priv"]))
+r = c.getBasicInfo() or {}
+b = (r.get("device_info") or {}).get("basic_info") or r
+nm = b.get("device_alias")
+if not nm and b.get("nickname"):
+    import base64
+    try:
+        nm = base64.b64decode(b["nickname"]).decode()
+    except Exception:
+        nm = b["nickname"]
+p = c.getPrivacyMode() or {}
+print(json.dumps({"name": nm, "model": b.get("device_model") or b.get("model"), "priv": str(p.get("enabled")) == "on"}))
+"""
+try:
+    import importlib.util as _ilu
+    HAVE_CAM = _ilu.find_spec("pytapo") is not None          # balíček pytapo (pip)
+except Exception:
+    HAVE_CAM = False
+
+
+def cam_key(n):
+    """„IN CAMERA (R)“ → „in camera“ (bez závorky, malá písmena) – stejné jméno v nastavení hlídače."""
+    return re.sub(r"\s+", " ", re.sub(r"\(.*?\)", " ", str(n or "")).strip().lower())
+
+
+class Cams:
+    """0.16 (krok 5, Petr): kamery Tapo (C200 IN CAMERA, C310 VCHOD, C500 OKO) – režim soukromí podle přítomnosti:
+      • pryč → všechny zapnuté (soukromí vypnuté);
+      • doma vzhůru → všechny v soukromí;
+      • doma a spíš (spaní → vstávání) → „noční“ (IN CAMERA, VCHOD) zapnuté, ostatní (OKO) v soukromí.
+    Rozvrh od hlídače (-pis „cam“: okna pryč a spaní, jména); příjezd / odjezd z polohy telefonu platí hned (dokud hlídač
+    nepošle novější rozvrh). Kamery najde v síti samo (port 443 → přihlášení účtem Tapo → jméno), IP se může měnit.
+    Ovládání přes pytapo v samostatném procesu (kamery mají několik druhů přihlášení podle firmwaru)."""
+
+    def __init__(self, st, tapo):
+        self.st, self.tapo = st, tapo
+        self.cams = dict((st.get("cams") or {}))            # klíč → {ip, name, model, priv, t}
+        self.scan_t = 0
+        self.bad = {}                                       # ip → do kdy nezkoušet (chybné přihlášení – zámek kamery)
+        self.retry = {}                                     # klíč → kdy zkusit znovu nastavit
+        self.err = None
+
+    def call(self, ip, cmd, priv=None):
+        import subprocess
+        c = conf()
+        pw = c.get("TAPO_PASSWORD") or ""
+        try:
+            r = subprocess.run([sys.executable, "-c", CAM_PY], input=json.dumps({"ip": ip, "pw": pw, "cmd": cmd, "priv": priv}),
+                               capture_output=True, text=True, timeout=90)
+        except subprocess.TimeoutExpired:
+            return None, "TimeoutExpired"
+        if r.returncode == 0 and r.stdout.strip():
+            try:
+                return json.loads(r.stdout.strip().splitlines()[-1]), None
+            except ValueError:
+                pass
+        err = (r.stderr.strip().splitlines() or ["?"])[-1][:160]
+        return None, err
+
+    def scan(self):
+        """Najde kamery: v síti chaty adresy s otevřeným portem 443 (kromě zásuvek a routeru) → přihlásit, jméno."""
+        self.scan_t = time.time()
+        pre = self.tapo.subnet()
+        plug_ips = {d.get("ip") for d in (self.tapo.dev or {}).values()}
+
+        def open443(ip):
+            if ip in plug_ips or ip.endswith(".1") or time.time() < self.bad.get(ip, 0):
+                return None
+            try:
+                with socket.create_connection((ip, 443), timeout=0.6):
+                    return ip
+            except OSError:
+                return None
+        with ThreadPoolExecutor(32) as ex:
+            ips = [ip for ip in ex.map(open443, [pre + str(i) for i in range(2, 255)]) if ip]
+        found = {}
+        for ip in ips:
+            r, e = self.call(ip, "info")
+            if r and r.get("name"):
+                found[cam_key(r["name"])] = {"ip": ip, "name": r["name"], "model": r.get("model"), "priv": r.get("priv"), "t": int(time.time())}
+            elif e and re.search(r"(?i)password|auth|-40401|-40411|credential|locked|temporary", e):
+                self.bad[ip] = time.time() + 6 * 3600       # chybné přihlášení – nezkoušet, ať se kamera nezamkne
+                self.err = f"{ip}: {e}"
+                log("Kamery:", ip, e)
+        if found:
+            self.cams = found
+            with LOCK:
+                self.st["cams"] = found
+        ev("camscan", bool(found), f"{len(found)} kamer: " + ", ".join(sorted(v['name'] for v in found.values())) if found else (self.err or "žádná kamera"))
+        log(f"Kamery: {len(found)} – " + ", ".join(f"{v['name']} ({v['ip']}, {v.get('model')})" for v in found.values()))
+
+    def want(self, now):
+        """→ (stav {klíč: True = soukromí}, důvod) podle rozvrhu a polohy, nebo (None, …)."""
+        with LOCK:
+            S = dict((self.st.get("sched") or {}))
+            g = dict(self.st.get("geo_ev") or {})
+        C = S.get("cam")
+        if not isinstance(C, dict) or not C.get("all"):
+            return None, ""
+        st_t = float(S.get("t") or 0)
+        if g.get("t") and g["t"] > st_t - 60 and now - g["t"] < 12 * 3600:
+            away, why = g.get("ev") == "odjezd", "poloha: " + ("odjezd" if g.get("ev") == "odjezd" else "příjezd")
+        else:
+            away = any(a <= now < b for a, b in C.get("away") or [])
+            why = "pryč podle plánu" if away else "doma podle plánu"
+        sleep = (not away) and any(a <= now < b for a, b in C.get("sleep") or [])
+        night = {cam_key(n) for n in C.get("night") or []}
+        W = {}
+        for n in C["all"]:
+            k = cam_key(n)
+            W[k] = False if away else (not (sleep and k in night))
+        return W, why + (" · spíš" if sleep else "")
+
+    def find(self, k):
+        return self.cams.get(k) or next((v for kk, v in self.cams.items() if kk.startswith(k) or k.startswith(kk)), None)
+
+    def run(self):
+        time.sleep(60)
+        while True:
+            try:
+                self.step()
+            except Exception as e:
+                log("Kamery:", type(e).__name__, str(e)[:120])
+            time.sleep(30)
+
+    def step(self):
+        now = time.time()
+        W, why = self.want(now)
+        if W is None:
+            return
+        if not HAVE_CAM:
+            if now - getattr(self, "warn_t", 0) > 6 * 3600:
+                self.warn_t = now
+                log("Kamery: chybí balíček pytapo – nainstaluj ho podle návodu")
+                ev("cam", False, "chybí balíček pytapo")
+            return
+        if (not self.cams or any(self.find(k) is None for k in W)) and now - self.scan_t > (1800 if self.cams else 600):
+            self.scan()
+        elif now - self.scan_t > 12 * 3600:
+            self.scan()
+        for k, priv in W.items():
+            d = self.find(k)
+            if d is None or d.get("priv") == priv or now < self.retry.get(k, 0):
+                continue
+            r, e = self.call(d["ip"], "set", priv)
+            ok = bool(r) and r.get("priv") == priv
+            if r:
+                d.update(priv=r.get("priv"), t=int(now))
+            if not ok:
+                self.retry[k] = now + 300
+                if e and re.search(r"(?i)connect|timeout|unreachable|refused", e):
+                    self.scan_t = 0                         # adresa se mohla změnit
+            with LOCK:
+                self.st["cams"] = self.cams
+            log(f"Kamery: {d['name']} {'soukromí (vyp)' if priv else 'ZAPNUTA'} – {why}" + ("" if ok else f" ✗ {e or r}"))
+            ev("cam", ok, f"{d['name']} {'vyp' if priv else 'zap'} ({why})")
+
+    def state(self):
+        return [{"n": v["name"], "ip": v["ip"].rsplit(".", 1)[-1], "m": v.get("model"), "priv": v.get("priv")} for v in self.cams.values()]
+
+
+CAMS = None
 
 
 GEN = None
@@ -1762,7 +1939,9 @@ def main():
         threading.Thread(target=orders.run, daemon=True).start()
     if HAVE_MQTT:
         threading.Thread(target=PWR.run, daemon=True).start()
-    global BLE
+    global BLE, CAMS
+    CAMS = Cams(st, tapo)                                 # 0.16: krok 5 – kamery
+    threading.Thread(target=CAMS.run, daemon=True).start()
     BLE = Ble(relay)                                      # 0.13: krok 4 – Bluetooth
     if HAVE_CRYPTO:
         threading.Thread(target=BLE.run, daemon=True).start()

@@ -211,3 +211,5 @@ svetla_vitani = zapnuto
 svetla_vitani_svetlo = terasa
 svetla_vitani_pred_min = 10
 svetla_vitani_po_min = 20
+kamery = IN CAMERA, VCHOD, OKO     # kamery Tapo, které Raspberry přepíná podle přítomnosti (pryč zapnuté, doma režim soukromí); prázdné = neřídit
+kamery_noc = IN CAMERA, VCHOD      # které z nich zapnout i doma, když spíš (spaní → vstávání)
