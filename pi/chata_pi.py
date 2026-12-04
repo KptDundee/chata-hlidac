@@ -12,6 +12,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.11 (krok 3B): výkon River při nabíjení z generátoru řídí Raspberry samo (třída Pwr) – hlídač jen kontroluje
+  - 0.10: Stop na webu → hned vypnout zásuvku 7
   - 0.9 (Petr: „zásuvka 7 nemá proud, dokud neběží motor – zapni ji hned, jak se přihlásí na Wi‑Fi, 25 s čekat nemusíme“):
     po Startu Raspberry každé 3 s zkouší zásuvku 7; jakmile je vidět (motor běží – naskočila a přihlásila se), zapne ji.
     Zmizí (motor stojí) → při dalším objevení zase zapne. EcoFlow (MQTT) k tomu není potřeba – zůstává pro etapu B.
@@ -53,7 +55,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.10"
+VER = "0.11"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -678,6 +680,8 @@ class Gen:
         return g.get("sn"), str(g.get("p7") or "7")
 
     def cmd(self, c):
+        if PWR:
+            PWR.cmd(c)                                        # 0.11: výkon River (krok 3B)
         c = c.split(":")[0]
         if c == "start":
             self.active_until = time.time() + 4 * 3600
@@ -824,6 +828,436 @@ class Gen:
                     ev("gen7", None, f"({p7}) zmizela – motor stojí?")
 
 
+# ---------- krok 3B: výkon River při nabíjení z generátoru (EcoFlow jako aplikace, MQTT) ----------
+EF_SOC = ("pd.soc", "bms_bmsStatus.soc", "bms_emsStatus.lcdShowSoc", "bms_emsStatus.f32LcdShowSoc")
+EF_IN = ("pd.wattsInSum", "inv.inputWatts")
+EF_OUT = ("pd.wattsOutSum", "inv.outputWatts")
+EF_GW = ("pd.acPower", "pd.totalPower", "pd.outputWatts")
+
+
+def ef_pick(q, names):
+    for n in names:
+        v = q.get(n)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return float(v)
+    return None
+
+
+class Pwr:
+    """0.11 (krok 3B, Petr: „Raspberry ať dělá co nejvíc“): během nabíjení z generátoru Raspberry samo čte River a generátor
+    z EcoFlow (MQTT aplikace, trvalé spojení – jen během nabíjení) a každých 10 s rozděluje výkon mezi River stejnými
+    pravidly jako dřív hlídač (rozvrh od hlídače: -pis „gen“ → „c“):
+      • rozpočet = max. výkon generátoru podle paliva − rezerva − ubrání pro jiný spotřebič (nebo výkon zadaný z webu),
+        minus River bez spojení (jedou na posledním / ručně zadaném výkonu);
+      • podle toho, kolik které River chybí do plna (Wh na 1 % po pásmech), + kolik River zrovna dodává do chaty;
+      • minimum / maximum každé River; když se nevejdou ani minima, nejprázdnější dostane zbytek, ostatní minimum;
+      • nabíjí se každá River, která není plná (≥ 99 % a bere < 100 W = plná); přes 2 min nic nebere → bez podílu;
+      • výpočet 30 s po začátku nabíjení (do té doby klidový výkon); pak při změně sestavy hned, jinak po 10 / 5 / 2 min
+        (podle nejplnější: < 75 / < 90 / ≥ 90 %) a jen River s rozdílem ≥ 30 W; nejdřív snížení, pak zvýšení;
+      • nenabíjí se (generátor stojí / vypadl) → po 90 s (při běžícím motoru) všem klidový výkon; konec nabíjení taky;
+      • River pod 90 % bere přes 1 min < 260 W, i když má ≥ 350 W → výkon poslat znovu.
+    Stav každých 15 s přes prostředníka {"pig": …} – hlídač podle něj výkon nenastavuje (jen kontroluje); když Raspberry
+    přestane hlásit, hlídač řídí sám jako dřív."""
+
+    def __init__(self, st, relay):
+        self.st, self.relay = st, relay
+        self.cl, self.uid = None, None
+        self.subs = set()
+        self.q = {}                         # sn → {hodnoty, "t": čas posledních dat, "on": 1/0/None}
+        self.lk = threading.Lock()
+        self.acks = {}                      # id zprávy → [Event, výsledek]
+        self.sets = {}                      # sn → potvrzeně nastavený výkon
+        self.reset()
+        self.start_t = 0
+        self.stop_t = 0
+        self.fuel = None
+        self.end_t = None                   # konec relace → klidový výkon, pak odpojit
+        self.msgs = [0, 0]                  # zpráv, bajtů (pro odhad dat)
+        self.last_pig = 0
+        self.last_ask = 0
+        self.ctl_on = False
+
+    def reset(self):
+        self.first = None                   # od kdy se nabíjí
+        self.dip = None
+        self.sig = None
+        self.plan_t = 0
+        self.nd = {}                        # sn → od kdy nebere (nezapojená)
+        self.low = {}                       # sn → od kdy bere málo (pojistka 200 W)
+        self.seen = {}                      # sn → kdy naposledy brala (> 20 W) během relace
+        self.plan = {}
+
+    # --- rozvrh od hlídače ---
+    def par(self):
+        with LOCK:
+            g = dict((self.st.get("sched") or {}).get("gen") or {})
+            t = float((self.st.get("sched") or {}).get("t") or 0)
+        return g, t
+
+    def cmd(self, c):
+        a = c.split(":")
+        if a[0] == "start":
+            self.start_t, self.end_t = time.time(), None
+            if len(a) > 1 and a[1] in ("lpg", "plyn", "benzin"):
+                self.fuel = "lpg" if a[1] in ("lpg", "plyn") else "benzin"
+            self.reset()
+        elif a[0] == "stop":
+            self.stop_t = time.time()
+            self.end_t = self.end_t or time.time()
+
+    def active(self, now):
+        """Relace nabíjení: Start z webu (prostředník) nebo „on“ v rozvrhu od hlídače (i relace bez tlačítka).
+        Konec: Stop, nebo hlídač relaci ukončil (rozvrh po začátku říká „on“ 0), nejdéle 4 h bez hlídače."""
+        g, t = self.par()
+        on_ = int(g.get("on") or 0)
+        # (hlídač bere čas svého běhu – o minutu dva později než Start z webu; nová relace až o 5 min později)
+        if on_ and now - on_ < 6 * 3600 and on_ > self.stop_t + 5 and on_ > self.start_t + 300:
+            self.start_t, self.end_t = on_, None          # nová relace od hlídače
+            self.reset()
+        if self.end_t or not self.start_t:
+            return False
+        if not on_ and t > self.start_t + 120:
+            self.end_t = now                              # hlídač relaci ukončil
+            return False
+        if now - self.start_t > (6 if on_ else 4) * 3600:
+            self.end_t = now
+            return False
+        return True
+
+    # --- MQTT ---
+    def on_msg(self, cl, ud, m):
+        self.msgs[0] += 1
+        self.msgs[1] += len(m.payload or b"")
+        try:
+            js = json.loads(m.payload.decode("utf-8"))
+        except Exception:
+            return
+        if m.topic.endswith("set_reply"):
+            a = self.acks.get(str(js.get("id")))
+            if a:
+                d = js.get("data") or {}
+                ack = d.get("ack") if isinstance(d, dict) else None
+                a[1] = str(js.get("code", 0 if ack in (0, None) else ack)) == "0"
+                a[0].set()
+            return
+        sn = next((x for x in self.subs if x in m.topic), None)
+        if not sn:
+            return
+        if m.topic.endswith("get_reply"):
+            d = js.get("data") or {}
+            qm = d.get("quotaMap") if isinstance(d, dict) else None
+            onl = d.get("online") if isinstance(d, dict) else None
+        else:
+            qm, onl = js.get("params"), 1
+        with self.lk:
+            e = self.q.setdefault(sn, {"q": {}, "t": 0, "on": None})
+            if onl is not None:
+                e["on"] = int(onl or 0)
+            if isinstance(qm, dict) and qm:
+                e["q"].update(qm)
+                e["t"] = time.time()
+                if onl is None:
+                    e["on"] = 1
+
+    def connect(self, sns):
+        c = conf()
+        if not c.get("ECOFLOW_EMAIL") or not HAVE_MQTT:
+            return False
+        with LOCK:
+            sess = self.st.get("ef")
+        if not sess or time.time() - sess.get("t", 0) > 7 * 86400:
+            try:
+                sess = ef_login(c["ECOFLOW_EMAIL"], c.get("ECOFLOW_PASSWORD", ""))
+                with LOCK:
+                    self.st["ef"] = sess
+            except Exception as e:
+                log("Výkon River:", e)
+                ev("genmq", False, "přihlášení")
+                return False
+        import uuid
+        uid = sess["uid"]
+        try:
+            cl = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"ANDROID_{uuid.uuid4().hex.upper()}_{uid}")
+        except AttributeError:
+            cl = mqtt.Client(client_id=f"ANDROID_{uuid.uuid4().hex.upper()}_{uid}")
+        cl.username_pw_set(sess["acct"], sess["pw"])
+        cl.tls_set()
+        cl.on_message = self.on_msg
+        self.subs = set(sns)
+
+        def on_conn(cl_, ud, flags, rc, props=None):
+            ok = (rc == 0) if isinstance(rc, int) else not rc.is_failure
+            if not ok:
+                with LOCK:
+                    self.st.pop("ef", None)
+                log("Výkon River: EcoFlow odmítlo přihlášení MQTT")
+                return
+            for sn in self.subs:
+                cl_.subscribe(f"/app/device/property/{sn}", 1)
+                cl_.subscribe(f"/app/{uid}/{sn}/thing/property/get_reply", 1)
+                cl_.subscribe(f"/app/{uid}/{sn}/thing/property/set_reply", 1)
+            self.ask(cl_)
+        cl.on_connect = on_conn
+        try:
+            cl.connect(sess["url"], sess["port"], 60)
+            cl.loop_start()
+        except Exception as e:
+            log("Výkon River: MQTT", type(e).__name__, str(e)[:80])
+            ev("genmq", False, type(e).__name__)
+            return False
+        self.cl, self.uid = cl, uid
+        self.msgs = [0, 0]
+        ev("genmq", True, "spojeno")
+        log("Výkon River: spojeno s EcoFlow (" + ", ".join(x[-4:] for x in sns) + ")")
+        return True
+
+    def ask(self, cl=None):
+        cl = cl or self.cl
+        self.last_ask = time.time()
+        for sn in self.subs:
+            cl.publish(f"/app/{self.uid}/{sn}/thing/property/get",
+                       json.dumps({"from": "Android", "id": str(999900000 + random.randint(10000, 99999)), "version": "1.1",
+                                   "moduleType": 0, "operateType": "latestQuotas", "params": {}}), 1)
+
+    def disconnect(self):
+        if self.cl:
+            try:
+                self.cl.loop_stop()
+                self.cl.disconnect()
+            except Exception:
+                pass
+            ev("genmq", None, f"konec · {self.msgs[0]} zpráv, {self.msgs[1] // 1024} kB")
+            log(f"Výkon River: odpojeno ({self.msgs[0]} zpráv, {self.msgs[1] // 1024} kB)")
+        self.cl = None
+        with self.lk:
+            self.q = {}
+
+    def put(self, sn, w):
+        """Nastavit nabíjecí výkon ze sítě (stejně jako aplikace) a počkat na potvrzení (nejvýš 6 s)."""
+        if not self.cl:
+            return False
+        mid = str(999900000 + random.randint(10000, 99999))
+        a = [threading.Event(), None]
+        self.acks[mid] = a
+        self.cl.publish(f"/app/{self.uid}/{sn}/thing/property/set",
+                        json.dumps({"from": "Android", "id": mid, "version": "1.0", "moduleType": 5, "operateType": "acChgCfg",
+                                    "params": {"chgWatts": int(w), "chgPauseFlag": 255}}), 1)
+        a[0].wait(6)
+        self.acks.pop(mid, None)
+        if a[1]:
+            self.sets[sn] = int(w)
+        return bool(a[1])
+
+    # --- údaje ---
+    def val(self, sn):
+        """→ dict soc, acw (příjem ze sítě), out, cfg (nastavený výkon), fresh (data do 90 s a online)."""
+        with self.lk:
+            e = self.q.get(sn) or {}
+            q, t, on = dict(e.get("q") or {}), e.get("t") or 0, e.get("on")
+        ac = ef_pick(q, ("inv.inputWatts",))
+        cfgw = q.get("mppt.cfgChgWatts")
+        return {"soc": ef_pick(q, EF_SOC), "acw": ac if ac is not None else (ef_pick(q, EF_IN) or 0.0),
+                "out": max(0.0, ef_pick(q, EF_OUT) or 0.0), "cfg": int(cfgw) if isinstance(cfgw, (int, float)) else None,
+                "fresh": time.time() - t < 90 and on != 0, "t": t,
+                "gw": ef_pick(q, EF_GW), "motor": str(q.get("pd.motorState")) in ("1", "True", "true")}
+
+    def cur(self, sn, v):
+        return v["cfg"] if v["cfg"] is not None else self.sets.get(sn)
+
+    def apply(self, plan, R, why):
+        """Nejdřív snížení, pak zvýšení (generátor ani na chvíli nepřetíží). Záznam činnosti „genw“."""
+        done, ok_all = [], True
+        V = {sn: self.val(sn) for sn in plan}
+        for sn, w in sorted(plan.items(), key=lambda x: x[1] - (self.cur(x[0], V[x[0]]) or 9999)):
+            c_ = self.cur(sn, V[sn])
+            if c_ is not None and abs(c_ - w) < 20:
+                continue
+            ok = self.put(sn, w)
+            ok_all = ok_all and ok
+            done.append(f"{(R.get(sn) or {}).get('nm') or sn[-4:]} {w} W{'' if ok else ' ✗'}")
+        if done:
+            log(f"Výkon River ({why}): " + ", ".join(done))
+            ev("genw", ok_all, f"{why}: " + ", ".join(done))
+        return ok_all
+
+    # --- hlavní smyčka ---
+    def run(self):
+        while True:
+            try:
+                self.step()
+            except Exception as e:
+                log("Výkon River:", type(e).__name__, str(e)[:120])
+            time.sleep(10)
+
+    def step(self):
+        now = time.time()
+        g, _ = self.par()
+        C = g.get("c") if isinstance(g.get("c"), dict) else None
+        act = self.active(now)
+        if not C or not g.get("sn"):
+            if self.cl:
+                self.disconnect()
+            return
+        R = {r[0]: {"nm": r[1], "small": bool(r[2]), "mn": int(r[3]), "mx": int(r[4]), "safe": int(r[5]),
+                    "bins": r[6], "p100": float(r[7] or 768)} for r in C.get("rv") or [] if len(r) >= 8}
+        gsn = str(g["sn"])
+        if act and not self.cl:
+            self.reset()
+            self.sets = {}
+            if not self.connect(list(R) + [gsn]):
+                return
+            time.sleep(4)
+        if not self.cl:
+            return
+        if now - self.last_ask > 30:
+            self.ask()
+        V = {sn: self.val(sn) for sn in R}
+        G = self.val(gsn)
+        ctl = [sn for sn in R if V[sn]["fresh"] and V[sn]["soc"] is not None]
+        if not act:
+            # konec relace: všem klidový výkon, pak odpojit
+            back = {sn: R[sn]["safe"] for sn in ctl if self.cur(sn, V[sn]) not in (None, R[sn]["safe"])}
+            if back and not C.get("man"):
+                self.apply(back, R, "konec nabíjení – klidový výkon")
+            if not back or now - (self.end_t or now) > 120:
+                self.ctl_on = False
+                self.pig(False, R, V, G, None)
+                self.disconnect()
+            return
+        man = bool(C.get("man"))
+        fuel = self.fuel or ("lpg" if C.get("fuel") == "lpg" else "benzin")
+        bud = float((C.get("bud") or {}).get(fuel) or 0)
+        gw = G["gw"] if G["fresh"] else None
+        for sn in ctl:
+            if V[sn]["acw"] > 20:
+                self.seen[sn] = now
+        rv_sum = sum(V[sn]["acw"] for sn in ctl)
+        charging = (gw is not None and gw > 100) or rv_sum > 150
+        if not charging:
+            if self.first and G["fresh"] and G["motor"] and now - (self.dip or now) < 90:
+                self.dip = self.dip or now                 # krátký výpadek – výkony ponechat
+            else:
+                self.first, self.dip, self.sig = None, None, None
+                back = {sn: R[sn]["safe"] for sn in ctl if self.cur(sn, V[sn]) not in (None, R[sn]["safe"])}
+                if back and not man:
+                    self.apply(back, R, "nenabíjí se – klidový výkon")
+            self.pig(True, R, V, G, bud)
+            return
+        self.dip = None
+        self.first = self.first or now
+        con = [sn for sn in ctl if (V[sn]["soc"] < 100 or V[sn]["acw"] > 20)
+               and not (V[sn]["soc"] >= 99 and V[sn]["acw"] < 100)]
+        if now - self.first >= 120:                         # přes 2 min nic nebere → nezapojená, bez podílu
+            for sn in con:
+                if V[sn]["acw"] > 20:
+                    self.nd.pop(sn, None)
+                else:
+                    self.nd.setdefault(sn, now)
+            out_ = [sn for sn in con if now - self.nd.get(sn, now) >= 120]
+            if out_ and len(out_) < len(con):
+                con = [sn for sn in con if sn not in out_]
+        idle = {sn: R[sn]["safe"] for sn in ctl if sn not in con and self.cur(sn, V[sn]) not in (None, R[sn]["safe"])}
+        if idle and not man:
+            self.apply(idle, R, "přestala se nabíjet – klidový výkon")
+        if now - self.first < 30 or not con:
+            self.pig(True, R, V, G, bud)
+            return
+        # River bez spojení: jedou na ručně zadaném / posledním výkonu – odečíst
+        off = C.get("off") or {}
+        off_w = 0.0
+        for sn in R:
+            if sn in ctl:
+                continue
+            if sn in off:
+                off_w += float(off[sn])
+            elif now - self.seen.get(sn, 0) < 600:
+                off_w += float(self.sets.get(sn) or R[sn]["safe"])
+        avail = max(0.0, bud - off_w)
+
+        def need(sn):
+            b = R[sn]["bins"] or [None] * 5
+            d = R[sn]["p100"] / 100
+            s0 = 100 - max(100 - V[sn]["soc"], 3)
+            return sum(max(0.0, min(b_ + 20, 100) - max(b_, s0)) * float(b[i] or d) for i, b_ in enumerate(range(0, 100, 20)))
+        nd_ = {sn: need(sn) for sn in con}
+        outw = {sn: V[sn]["out"] for sn in con}
+        plan, left, todo = {}, avail, dict(nd_)
+        while todo:
+            tot = sum(todo.values())
+            le_ = max(0.0, left - sum(outw[sn] for sn in todo))
+            cand = {sn: (le_ * n / tot if tot > 0 else le_ / len(todo)) + outw[sn] for sn, n in todo.items()}
+            clamp = {sn: max(R[sn]["mn"], min(R[sn]["mx"], w)) for sn, w in cand.items()}
+            fixed = [sn for sn in todo if clamp[sn] != cand[sn]]
+            if not fixed:
+                plan.update(clamp)
+                break
+            for sn in fixed:
+                plan[sn] = clamp[sn]
+                left -= clamp[sn]
+                del todo[sn]
+            left = max(0.0, left)
+        if sum(R[sn]["mn"] for sn in plan) > avail + 1 and len(plan) > 1:
+            keep = max(plan, key=lambda sn: nd_[sn])
+            mins = sum(R[sn]["mn"] for sn in plan if sn != keep)
+            plan = {sn: (min(R[sn]["mx"], max(R[sn]["mn"], avail - mins)) if sn == keep else R[sn]["mn"]) for sn in plan}
+        plan = {sn: int(round(w / 10) * 10) for sn, w in plan.items()}
+        self.plan = plan
+        sig = [sorted(plan), round(bud), round(off_w)]
+        top = max((V[sn]["soc"] for sn in con), default=0)
+        every = 600 if top < 75 else 300 if top < 90 else 120
+        go = {}
+        if self.sig != sig:
+            go, why = plan, "rozdělení"
+        elif now - self.plan_t >= every:
+            go = {sn: w for sn, w in plan.items() if abs((self.cur(sn, V[sn]) or 0) - w) >= 30}
+            why = "průběžná kontrola"
+            self.plan_t = now
+        if go and not man:
+            if self.apply(go, R, why):
+                if self.sig != sig:
+                    self.plan_t = now
+                self.sig = sig
+        # pojistka: River pod 90 % bere přes 1 min < 260 W, i když má ≥ 350 W → poslat znovu
+        if now - self.first >= 120 and not man:
+            lw = [sn for sn in con if V[sn]["soc"] < 90 and V[sn]["acw"] < 260 and plan.get(sn, 0) >= 350]
+            for sn in list(self.low):
+                if sn not in lw:
+                    self.low.pop(sn)
+            re_ = {}
+            for sn in lw:
+                self.low.setdefault(sn, now)
+                if now - self.low[sn] >= 60:
+                    self.low[sn] = now
+                    self.sets.pop(sn, None)
+                    re_[sn] = plan[sn]
+            if re_:
+                for sn in re_:
+                    with self.lk:
+                        (self.q.get(sn) or {}).get("q", {}).pop("mppt.cfgChgWatts", None)
+                self.apply(re_, R, "bere málo – posílám znovu")
+        self.pig(True, R, V, G, avail)
+
+    def pig(self, on, R, V, G, bud):
+        now = time.time()
+        if on and now - self.last_pig < 15:
+            return
+        self.last_pig = now
+        if on and not self.ctl_on:
+            self.ctl_on = True
+            ev("genw", True, "řídím výkon River")
+        s6 = lambda sn: str(sn)[-6:]
+        self.relay.send({"pig": {"c": 1 if on else 0, "t": int(now), "ver": VER,
+                                 "gw": round(G["gw"]) if G and G.get("fresh") and G.get("gw") is not None else None,
+                                 "bud": round(bud) if bud is not None else None,
+                                 "w": {s6(sn): self.cur(sn, V[sn]) for sn in R if V.get(sn) and V[sn]["fresh"]},
+                                 "p": {s6(sn): w for sn, w in self.plan.items()},
+                                 "in": {s6(sn): round(V[sn]["acw"]) for sn in R if V.get(sn) and V[sn]["fresh"]},
+                                 "soc": {s6(sn): round(V[sn]["soc"]) for sn in R if V.get(sn) and V[sn]["fresh"] and V[sn]["soc"] is not None}}})
+
+
+PWR = None
+
+
 GEN = None
 
 
@@ -967,12 +1401,15 @@ def main():
     orders = Orders(st, tapo, relay)
     lights = Lights(st, tapo, relay)
     orders.lights = lights
-    global GEN
+    global GEN, PWR
     GEN = Gen(st, tapo, relay)
+    PWR = Pwr(st, relay)
     if HAVE_CRYPTO and conf().get("TAPO_EMAIL"):
         threading.Thread(target=tapo.scan, args=("start",), daemon=True).start()
         threading.Thread(target=relay.run, daemon=True).start()
         threading.Thread(target=orders.run, daemon=True).start()
+    if HAVE_MQTT:
+        threading.Thread(target=PWR.run, daemon=True).start()
     last_save = 0
     last_upd = time.time() - 3600 + 120              # první kontrola aktualizace 2 min po startu, pak každou hodinu
     last_fc = 0

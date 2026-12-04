@@ -6,7 +6,7 @@ Brána hlídače na chatě. Postupně přebírá práci Flipu; počítání a we
 |---|---|---|
 | 1 | hodiny (hlídač přesně každých 10 min), měření dat, hlášení stavu, samoaktualizace | hotovo (0.1) |
 | 2 | Tapo zásuvky a světla, zdání přítomnosti, vítání podle příjezdu, záznam činností (graf na webu) | hotovo (0.2–0.6) |
-| 3 | nabíjení z generátoru – A: zásuvka 7 podle motoru (0.8); B: celé řízení výkonu | A hotovo, B další |
+| 3 | nabíjení z generátoru – A: zásuvka 7 podle motoru (0.8–0.10); B: celé řízení výkonu River (0.11) | A hotovo, B k vyzkoušení |
 | 4 | Bluetooth: teploměry Xiaomi, Victron | – |
 | 5 | kamery Tapo: vypnout, když jsem na chatě, zapnout při odjezdu | – |
 | 6 | rychlé poplachy přímo z chaty (230 V, generátor) | – |

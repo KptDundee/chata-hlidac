@@ -40,7 +40,7 @@ DEFAULTS = {
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
     "river_sn": "",
-    "gen_rizeni": True, "gen_palivo": "benzin", "gen_max_benzin_W": 1800, "gen_max_lpg_W": 1600, "gen_nadrz_l": 4.0, "gen_benzin_dolit_pct": 5, "gen_benzin_stop_pct": 2, "gen_plyn_min_C": 0, "kanystry": "", "lahve_pb": "", "gen_rezerva_W": 100,
+    "gen_rizeni": True, "gen_rizeni_pi": True, "gen_palivo": "benzin", "gen_max_benzin_W": 1800, "gen_max_lpg_W": 1600, "gen_nadrz_l": 4.0, "gen_benzin_dolit_pct": 5, "gen_benzin_stop_pct": 2, "gen_plyn_min_C": 0, "kanystry": "", "lahve_pb": "", "gen_rezerva_W": 100,
     "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "zatopeno": "", "gen_jine": "", "gen_rucne": "", "gen_spotrebice": "",
     "zasuvky_stale": "1, 4, 5, 9", "zasuvky_stale_min": 8,
     "zasuvka_flip": "9", "flip_nabijeni_rizeni": True, "flip_min_pct": 30, "brana_restart": "22:10", "zasuvka_router": "5", "router_nabijeni_rizeni": True, "chladnuti_teplomer": "Pokoj", "chladnuti_rano": "7:00", "chladnuti_noc_od": "0:00", "chladnuti_noc_do": "7:00", "chladnuti_cil_C": 21, "chladnuti_min_vecery": 5, "venku_sirka": 50.095, "venku_delka": 14.517, "flip_teplota_max_C": 40, "kabely_ubytek_V": 0.35, "kabely_odpor_mOhm": 20, "oprava_spoju": "2026-10-14 18:00", "nutne_river_v": "22:00", "den_do": "22:00",
@@ -2302,6 +2302,8 @@ def relay_probe(data):
                 break
             if isinstance(m, dict) and m.get("pihb"):          # 6.206: hlášení Raspberry přes prostředníka
                 pi_hb_apply(data, m["pihb"], m.get("t"))
+            elif isinstance(m, dict) and isinstance(m.get("pig"), dict):
+                data["pig"] = m["pig"]                         # 6.224: Raspberry řídí výkon River
             elif isinstance(m, dict) and isinstance(m.get("pie"), list):
                 n_ = pie_apply(data, m["pie"])
                 if n_:
@@ -2516,7 +2518,83 @@ def pie_poll(data, topic):
         print(f"Raspberry – světla: {n} nových záznamů")
 
 
-def pi_sched(data, st, now, topic, cfg):
+def pi_gen_ctl(data, st, cfg):
+    """6.224 (Raspberry krok 3B): podklady, podle kterých Raspberry samo řídí výkon River při nabíjení z generátoru
+    (stejná pravidla jako gen_charge_ctl): rozpočet podle paliva (max − rezerva − ubrání pro jiný spotřebič, nebo výkon
+    zadaný z webu), River [sn, jméno, malá, min, max, klidový, Wh na 1 % po pásmech 0–20–…, Wh na 100 %], River bez
+    spojení s ručně zadaným výkonem, ruční režim (Raspberry nenastavuje). Vypnuto v nastavení → nic (řídí hlídač)."""
+    if not cfg.get("gen_rizeni") or not cfg.get("gen_rizeni_pi", True):
+        return None
+    gs = st.get("gen_ctl") or {}
+    rez = float(cfg.get("gen_rezerva_W") or 0)
+    jine = float(gs.get("jine") or 0)
+    bud = {f_: (float(gs["man_w"]) if gs.get("man_w") else float(cfg.get(k_) or d_) - rez) - jine
+           for f_, k_, d_ in (("benzin", "gen_max_benzin_W", 1800), ("lpg", "gen_max_lpg_W", 1600))}
+    safe_pro = max(PRO_CHG_W[0], min(PRO_CHG_W[1], int(cfg.get("gen_po_behu_W") or 200)))
+    safe_small = max(SMALL_CHG_W[0], min(SMALL_CHG_W[1], int(cfg.get("gen_mala_po_behu_W") or 100)))
+    rvc = data.get("rv_cap") or {}
+    rv = []
+    for r in data.get("rivers") or []:
+        sn = str(r.get("sn") or "")
+        if not sn or r.get("gen"):
+            continue
+        small = (r.get("wh") or 768) < 500
+        ch = (rvc.get(sn[-6:]) or {}).get("chg") or {}
+        b = ch.get("bins") or {}
+        rng_ = SMALL_CHG_W if small else PRO_CHG_W
+        rv.append([sn, pn_(r.get("name")) or sn[-4:], 1 if small else 0, rng_[0], rng_[1], safe_small if small else safe_pro,
+                   [round(float(b[str(k)]), 2) if b.get(str(k)) else None for k in range(0, 100, 20)],
+                   round(float(ch.get("per100") or r.get("wh") or 768))])
+    off = {}
+    go_ = str(cfg.get("gen_off") or "").split(":")
+    if len(go_) == 3 and go_[2].isdigit() and time.time() - int(go_[2]) < 6 * 3600:
+        for x in rv:
+            if x[0][-6:] == go_[0]:
+                try:
+                    off[x[0]] = float(go_[1])
+                except ValueError:
+                    pass
+    fuel = "lpg" if str(cfg.get("gen_palivo") or "").lower().startswith(("lpg", "plyn")) else "benzin"
+    return {"bud": {k: round(v) for k, v in bud.items()}, "fuel": fuel, "man": 1 if gs.get("manual") else 0, "rv": rv, "off": off}
+
+
+def pi_ctl(data, now_ts=None):
+    """6.224: řídí teď výkon River Raspberry? (stav „pig“ přes prostředníka, nejvýš 75 s starý)."""
+    pg = data.get("pig") or {}
+    return bool(pg.get("c")) and (now_ts or time.time()) - float(pg.get("t") or 0) < 75
+
+
+def pig_poll(data):
+    """6.224: rychle přečíst stav řízení výkonu od Raspberry (prostředník pošle po připojení poslední „pig“)."""
+    rl = data.get("rl") or {}
+    if not rl.get("u"):
+        return
+    try:
+        import websocket
+        ws = websocket.create_connection(re.sub(r"^http", "ws", rl["u"]) + "/ws?role=web&k=" + urllib.parse.quote(rl["k"]), timeout=8)
+    except Exception as e:
+        print("Prostředník (výkon River):", e)
+        return
+    try:
+        end = time.time() + 3
+        while time.time() < end:
+            ws.settimeout(max(0.5, end - time.time()))
+            try:
+                m = json.loads(ws.recv())
+            except Exception:
+                break
+            if isinstance(m, dict) and isinstance(m.get("pig"), dict):
+                data["pig"] = m["pig"]
+            elif isinstance(m, dict) and m.get("relay"):
+                break                                     # stav prostředníka chodí po „pig“ – víc nepřijde
+    finally:
+        try:
+            ws.close()
+        except Exception:
+            pass
+
+
+def pi_sched(data, st, now, topic, cfg, quiet=False):
     """6.204 (Raspberry krok 2): rozvrh světel na 24 h pro Raspberry (ntfy <topic>-pis) – Raspberry je zapíná přesně na čas.
     sim.win = okna zdání přítomnosti (pryč, po západu do půlnoci, od od_h po odjezdu, ne posledních ~15 min před příchodem,
     ne když poloha hlásí příjezd); vit = vítání (světlo před příchodem za tmy, zhasnout po příchodu)."""
@@ -2579,7 +2657,10 @@ def pi_sched(data, st, now, topic, cfg):
     gs_ = st.get("gen_ctl") or {}
     if gsn_:
         S["gen"] = {"sn": gsn_, "p7": str(cfg.get("zasuvka_generator") or "7"),
-                    "on": int(gs_.get("btn") or 0) if gs_.get("active") else 0}
+                    "on": int(gs_.get("btn") or gs_.get("t_on") or 0) if gs_.get("active") else 0}   # 6.224: i relace bez tlačítka
+        C_ = pi_gen_ctl(data, st, cfg)
+        if C_:
+            S["gen"]["c"] = C_
     h_ = hashlib.sha1(json.dumps(S, sort_keys=True).encode()).hexdigest()[:12]
     ps = st.setdefault("pis", {})
     if h_ != ps.get("h") or ts - (ps.get("t") or 0) > 2 * 3600:
@@ -2591,6 +2672,8 @@ def pi_sched(data, st, now, topic, cfg):
         except Exception as e:
             print("Raspberry – rozvrh světel neodešel:", e)
             return
+    if quiet:
+        return
     hm_ = lambda x: datetime.fromtimestamp(x, TZ).strftime("%d. %m. %H:%M")
     print("Raspberry – rozvrh světel: zdání " + (", ".join(f"{hm_(a)}–{datetime.fromtimestamp(b, TZ).strftime('%H:%M')}" for a, b in win) or "nic")
           + f" ({', '.join(x.replace(' (TP)', '') for x in lts) or 'žádné světlo'}); vítání "
@@ -8605,6 +8688,14 @@ def gen_charge_ctl(data, st, now, topic, cfg):
     def apply(plan_w):
         """Nastavit výkony – nejdřív snížení, pak zvýšení (ať generátor ani na chvíli nepřetíží)."""
         done = []
+        # 6.224 (krok 3B): výkon River řídí Raspberry na chatě (hlásí se přes prostředníka) → hlídač nenastavuje, jen
+        # vypíše, co by nastavil (kontrola). Když Raspberry přestane hlásit (75 s), řídí zase hlídač.
+        if pi_ctl(data) and plan_w:
+            pg_ = data.get("pig") or {}
+            print("Nabíjení z generátoru: výkon řídí Raspberry (" + ", ".join(f"{pn_(byid(sn).get('name'))} {pg_.get('w', {}).get(str(sn)[-6:])} W"
+                                                                     for sn in plan_w) + ") – hlídač by nastavil: "
+                  + ", ".join(f"{pn_(byid(sn).get('name'))} {w} W" for sn, w in plan_w.items()))
+            return []
         if not (ak and sk and host) and not st.get("efp"):
             return ["EcoFlow klíče chybí"]
         import ecoflow
@@ -9261,6 +9352,7 @@ def gen_charge_ctl(data, st, now, topic, cfg):
     if gs.pop("restart", None):                          # nový start → všem hned klidový výkon, výpočet až 30 s po nabíjení
         apply({r["sn"]: safe_of(r) for r in data.get("rivers") or [] if ctl_ok(r) and r.get("online")})
     t_start = time.time()
+    pig_poll(data)                                     # 6.224: řídí výkon Raspberry?
     go = step(int(t_start))
     if gs.get("active"):
         live_push(data)
@@ -9295,8 +9387,13 @@ def gen_charge_ctl(data, st, now, topic, cfg):
             geo_poll(data, st, datetime.now(TZ), topic, cfg)
         except Exception as e:
             print("Poloha telefonu:", e)
+        pig_poll(data)
         go = step(int(time.time()))
         live_push(data)
+        try:                                           # 6.224: podklady pro Raspberry (výkon River) hned, ne až na konci běhu
+            pi_sched(data, st, datetime.now(TZ), topic, cfg, quiet=True)
+        except Exception as e:
+            print("Raspberry – rozvrh:", e)
     data["gen_cont"] = bool(gs.get("active"))
 
 def check_river(r, st, topic, cfg, data=None, rivers=None):

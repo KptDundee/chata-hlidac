@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.224 – 4. 12. 2026 (Raspberry 0.11)
+- 🍓 Krok 3B: výkon River při nabíjení z generátoru řídí Raspberry na chatě – každých 10 s čte River a generátor z EcoFlow (trvalé spojení jen během nabíjení) a nastavuje výkony stejnými pravidly jako hlídač (rozpočet podle paliva, podle toho, kolik které River chybí, min/max, plná / nezapojená River → klidový výkon, River bez spojení s ručním výkonem, výpadek 90 s, konec → klidový výkon, pojistka „bere málo“).
+- Hlídač podklady posílá v rozvrhu (-pis „gen.c“) hned během nabíjení; stav řízení chodí přes prostředníka („pig“). Když Raspberry řídí, hlídač výkon nenastavuje – jen v záznamu běhu vypíše, co by nastavil (kontrola). Když se Raspberry 75 s neozve, řídí zase hlídač.
+- Web: v kartě ⚡ Výkon generátoru „Výkon River teď nastavuje Raspberry“; v grafu činností Raspberry nový řádek „Výkon River“ s popisem; v Nastavení → Generátor přepínač „Řídí Raspberry“ (vypnuto = řídí hlídač).
+
 ## 6.223 – 4. 12. 2026 (Raspberry 0.10)
 - ⛽ Stop na webu teď opravdu zastaví nabíjení: Raspberry hned vypne zásuvku 7 (záloha přes Flip), motor doběhne bez zátěže. Hlídač ji pak „bez zátěže“ znovu nezapíná – znovu se zapne až po dalším Startu.
 
