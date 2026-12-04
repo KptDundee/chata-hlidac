@@ -25,6 +25,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.216 – 4. 12. 2026
+- Vráceno 6.215: zásuvka 7 se po Startu nezapíná hned – Petr: je záměrně vypnutá, motor má naskočit bez zátěže a 20–30 s se ustálit. Zapíná se dál podle běžícího motoru.
 ## 6.215 – 4. 12. 2026
 - Nabíjení z generátoru (rozbor nabíjení 2.–3. 12.): po tlačítku Start se zásuvka 7 zapne hned (dřív až když hlídač zjistil, že River nic neberou – minuty). Povel provede Raspberry. Text „Zapínám zásuvku 7“ říká, kdo ji zapíná (Raspberry / Flip).
 ## 6.214 – 4. 12. 2026
