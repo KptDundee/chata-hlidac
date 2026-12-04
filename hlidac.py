@@ -8542,6 +8542,10 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         for k_ in ("con", "low", "chg_t", "sig", "wh", "e_t", "e_w"):
             gs.pop(k_, None)
         log("ev", f"Nabíjení z generátoru: spuštěno tlačítkem ({'plyn' if str(cfg.get('gen_palivo')).startswith(('lpg', 'plyn')) else 'benzín'})")
+        # 6.215 (rozbor nabíjení 2.–3. 12.: zásuvka 7 byla na začátku vždy vypnutá a zapínala se až po zjištění „River nic
+        # neberou“ – minuty): po tlačítku Start ji zapnout hned (Raspberry to provede do pár sekund, jinak Flip)
+        send_cmd(topic, str(cfg.get("zasuvka_generator") or "7"), True, "start nabíjení z generátoru")
+        gs["p7_start"] = ts0
     elif cmd == "stop" and gs.get("active"):
         gs["stop"] = True
         log("ev", "Nabíjení z generátoru: ukončeno tlačítkem")
@@ -8771,8 +8775,8 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 if not gs.get("p7_sent"):
                     gs["p7_sent"] = 1
                     ntfy(topic, f"🔌 Zapínám zásuvku {p7} – River nic neberou",
-                         (f"Generátor běží a River nic neberou – zásuvka {p7} je asi vypnutá. Zapínám ji přes Flip." if not gen_unk else
-                          f"Nabíjení z generátoru je zapnuté, ale River nic neberou a generátor v EcoFlow nic nehlásí. Zapínám zásuvku {p7} přes Flip."),
+                         (f"Generátor běží a River nic neberou – zásuvka {p7} je asi vypnutá. Zapínám ji ({'Raspberry' if pi_active(data) else 'Flip'})." if not gen_unk else
+                          f"Nabíjení z generátoru je zapnuté, ale River nic neberou a generátor v EcoFlow nic nehlásí. Zapínám zásuvku {p7} ({'Raspberry' if pi_active(data) else 'Flip'})."),
                          4, "electric_plug")
             if el_ >= 180 and tnow - (gs.get("p7_al") or 0) >= 60:
                 gs["p7_al"] = tnow

@@ -24,6 +24,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+
+## 6.215 – 4. 12. 2026
+- Nabíjení z generátoru (rozbor nabíjení 2.–3. 12.): po tlačítku Start se zásuvka 7 zapne hned (dřív až když hlídač zjistil, že River nic neberou – minuty). Povel provede Raspberry. Text „Zapínám zásuvku 7“ říká, kdo ji zapíná (Raspberry / Flip).
 ## 6.214 – 4. 12. 2026
 - Obrázek chaty: bublina ranní kontroly # ukazuje, z kolika na kolik se opravilo („# 70→85“), ne jen „+15 %“; je pod baterií vpravo od teploměru (vlevo bývá postavička).
 ## 6.213 – 3. 12. 2026
