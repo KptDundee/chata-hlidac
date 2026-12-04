@@ -12,6 +12,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.12: jiný odběr z generátoru (rozdíl generátor − River) se odečítá jako u hlídače
   - 0.11 (krok 3B): výkon River při nabíjení z generátoru řídí Raspberry samo (třída Pwr) – hlídač jen kontroluje
   - 0.10: Stop na webu → hned vypnout zásuvku 7
   - 0.9 (Petr: „zásuvka 7 nemá proud, dokud neběží motor – zapni ji hned, jak se přihlásí na Wi‑Fi, 25 s čekat nemusíme“):
@@ -55,7 +56,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.11"
+VER = "0.12"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1172,7 +1173,11 @@ class Pwr:
                 off_w += float(off[sn])
             elif now - self.seen.get(sn, 0) < 600:
                 off_w += float(self.sets.get(sn) or R[sn]["safe"])
-        avail = max(0.0, bud - off_w)
+        # jiný odběr z generátoru (ztráty nabíječek, spotřebič, River bez spojení): generátor dává víc, než berou River,
+        # které Raspberry vidí → odečíst (stejně jako hlídač); River bez spojení jsou v tom rozdílu už zahrnuté
+        con_in = sum(V[sn]["acw"] for sn in con)
+        unk = max(0.0, gw - con_in) if gw is not None and gw >= 20 else 0.0
+        avail = max(0.0, bud - max(off_w, unk))
 
         def need(sn):
             b = R[sn]["bins"] or [None] * 5

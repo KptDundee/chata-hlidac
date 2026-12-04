@@ -9062,7 +9062,9 @@ def gen_charge_ctl(data, st, now, topic, cfg):
             ntfy(topic, f"✓ {', '.join(gs['off_names'])} – zase spojení s EcoFlow", "Výkon zase nastavuje hlídač.", 3, "white_check_mark")
             gs.pop("off_names", None)
             gs.pop("off_note", None)
-        avail = max(0.0, budget_eff - small_w - off_w)
+        # 6.225: „neznámý odběr“ (generátor − River) už obsahuje River bez spojení → neodečítat je dvakrát
+        unk_ = small_w if not small else 0.0
+        avail = max(0.0, budget_eff - (small_w - unk_) - max(off_w, unk_))
         print(f"Nabíjení z generátoru: generátor {gw} W, hlásí max {gm} W → rozpočet {round(budget_eff)} W, nabíjí {[byid(r['sn']).get('name') for r in con]}, ručně {bool(gs.get('manual'))}, zadaný výkon {gs.get('man_w')}")
         # 5.169 (Petr): co chybí do plna podle naměřených Wh na 1 % v pásmech (rv_cap.chg.bins; poslední procenta stojí víc)
         # a nikdy méně než 3 % – skoro plná River jinak spadla na 200 W a dobíjela se o 10 min déle než ostatní
