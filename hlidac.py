@@ -6862,7 +6862,7 @@ def eve_plan(data, st, now, topic, cfg):
         hm_ = datetime.fromtimestamp(t_sw, TZ).strftime("%H:%M") if t_sw else None
         todo_add(data, 6, (f"po {away_[1].strftime('%H:%M')} přepni na River{rvt_}" if away_ else
                            f"do {hm_} přepni na River{rvt_}" if t_sw and t_sw > ts + 300 else f"přepni na River{rvt_} teď"),
-                 "warn" if t_sw and t_sw > ts + 300 else "crit")
+                 "warn" if t_sw and t_sw > ts + 300 else "crit", at=(away_[1].timestamp() if away_ else t_sw if t_sw and t_sw > ts + 300 else None))
     alarm(st, topic, "eve", due, f"🔌 Přepni chatu na River{rvt_} {when}",
           f"Teď {data['hq'].get('pct')} #. Když zůstane chata na soláru déle, nevyjde to: {why}.", 4, "electric_plug", ok_title=False, cat=2)
 
@@ -6957,9 +6957,14 @@ def rv_short(n):
     return (x.split() or [x])[0].rstrip(".") if x else ""
 
 
-def todo_add(data, prio, txt, lvl="warn", tile="sol"):
-    """tile (5.273): která dlaždice radu ukáže – „sol“ = Solární baterie (přepnout zdroj chaty), „rv“ = EcoFlow (nabít River)."""
-    data.setdefault("todo_x", []).append({"p": prio, "txt": txt, "lvl": lvl, "tile": tile})
+def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None):
+    """tile (5.273): která dlaždice radu ukáže – „sol“ = Solární baterie (přepnout zdroj chaty), „rv“ = EcoFlow (nabít River).
+    at (6.231, Petr: „rada ZAPOJ ŽLUTÁ teď, ale plán říká až před spaním – protichůdné“): kdy se má rada udělat (epoch);
+    web podle toho ukáže „teď“ nebo „⏰ v kolik“ – nemusí čas hledat v textu."""
+    x = {"p": prio, "txt": txt, "lvl": lvl, "tile": tile}
+    if at:
+        x["at"] = int(at)
+    data.setdefault("todo_x", []).append(x)
 
 
 def dep_confirm(data, st, now, topic, cfg):
@@ -7590,7 +7595,7 @@ def window_plan(data, st, now, topic, cfg):
               + (f"to {'spíš' if is_sleep else 'jsi pryč'} → přepnout {when_}, upozornění od {hm(cut_[0] - 1800)}" if cut_ else "to jsi doma a vzhůru → nic" if home(ts) else "teď jsi pryč / spíš → nic")
               + " · nedostupné: " + ", ".join(f"{rd(a)} {hm(a)}–{hm(b)}" for a, b in blk_[:5]))
     if need_sw:
-        todo_add(data, 8, f"{when_} přepni na River {rv_short(seg0['name'])} – {rv_short(sup_.get('name', ''))} dojde ~{hm(U_)}", "warn", "rv")
+        todo_add(data, 8, f"{when_} přepni na River {rv_short(seg0['name'])} – {rv_short(sup_.get('name', ''))} dojde ~{hm(U_)}", "warn", "rv", at=cut_[0])
     alarm(st, topic, "wp_sw", need_sw and ts >= cut_[0] - 1800,
           f"🔄 Přepni chatu na River {rv_short(seg0['name']) if seg0 else ''} – {when_}",
           f"River {sup_.get('name', '')} ({sup_.get('soc')} %) vydrží jen do ~{hm(U_) if U_ else '?'}, "
@@ -7619,7 +7624,7 @@ def window_plan(data, st, now, topic, cfg):
     to_ = ("solár" if tgt_["src"] == "s" else f"River {rv_short(tgt_['name'])}") if tgt_ else ""
     if plan_sw:
         print(f"Přepnutí podle plánu: {when2} na {to_} (teď {'solár' if cur_w == 's' else sup_.get('name')}), upozornění od {hm(nb_[0] - 1800)}")
-        todo_add(data, 6, f"{when2} přepni na {to_}", "warn", "sol" if tgt_["src"] == "s" or cur_w == "s" else "rv")
+        todo_add(data, 6, f"{when2} přepni na {to_}", "warn", "sol" if tgt_["src"] == "s" or cur_w == "s" else "rv", at=nb_[0])
     sw2_ = plan_sw and ts >= nb_[0] - 1800
     if sw2_ and cur_w == "s" and tgt_["src"] != "s" and sw_dup(st, "wp_sw2"):
         print(f"Přepnutí podle plánu: už běží upozornění na přepnutí ({sw_dup(st, 'wp_sw2')}) – druhé se neposílá")

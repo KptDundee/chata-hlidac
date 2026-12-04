@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.230", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.231", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2356,7 +2356,9 @@ function sceneTask(d, h, R){
     if(x.lvl !== "warn" && x.lvl !== "crit") continue;
     /* 6.169: závorka je jen doplněk („zpátky na River při 50 #“) – úkol a čas se berou z hlavní části */
     const tx = String(x.txt || "").replace(/\([^)]*\)/g, " "), lo = norm0(tx);
-    const tm = (tx.match(/\b(\d{1,2}:\d{2})\b/) || [])[1], cond = /\bpri \d+ ?#/.test(lo);
+    /* 6.231 (Petr: „rada ZAPOJ ŽLUTÁ teď, plán až před spaním – protichůdné“): čas z hlídače (at), jinak z textu – i „(do 00:00)“ v závorce */
+    const tm = x.at && x.at > h.now + 300 ? hmT(x.at) : x.at ? null : ((tx.match(/\b(\d{1,2}:\d{2})\b/) || String(x.txt||"").match(/\(do ~?(\d{1,2}:\d{2})\)/) || [])[1]),
+      cond = /\bpri \d+ ?#/.test(lo);
     /* jméno Riveru se v textu skloňuje (Žlutá / ŽLUT / Žlutou) – stačí shoda prvních 4 písmen; slova River/EcoFlow se přeskakují */
     const key = r => (norm0(String(r.name || "")).split(/[^a-z0-9]+/).find(w => w.length >= 3 && !/^(river|ecoflow|ecflw|new|pro|max)$/.test(w)) || "").slice(0, 4);
     const words = lo.split(/[^a-z0-9]+/);
@@ -4250,8 +4252,10 @@ function tileCheck(d, h){
   // 6.90 (Petr: „označ červeně, na co mám reagovat, a rovnou napiš jak“): 🔴 = udělej ty, 🔧 = oprava v hlídači, ℹ = info
   const L = K[K.length-1], ok = /bez nálezů/i.test(L[1].split("\n")[0]), n = (L[1].match(/^\s*(?:[-•*]|\d+[.)])\s/gm) || []).length;
   const nr = (L[1].match(/🔴/g) || []).length - (/pro tebe:/i.test(L[1]) ? 0 : 0), nf_ = (L[1].match(/🔧/g) || []).length;
-  return {...t, cls: ok ? "ok" : nr ? "warn" : "ok", v: ok ? "✓" : nr ? `🔴 ${nr}` : `${n || "!"}`,
-    st: `${relDay(L[0])} ${hmT(L[0])} · ${ok ? "bez nálezů" : nr ? `pro tebe ${nr} · oprav v hlídači ${nf_}` : nf_ ? `pro tebe nic · oprav v hlídači ${nf_}` : n ? `${n} ${n===1 ? "nález" : n<5 ? "nálezy" : "nálezů"}` : "něco našla"}`};
+  /* 6.231 (Petr: „Přehled svítí oranžově, i když jsem u všech bodů označil, že je řeším“): oranžová jen dokud zbývá neodškrtnutý 🔴 */
+  const left = kchkTodo(d, h).length;
+  return {...t, cls: ok ? "ok" : left ? "warn" : "ok", v: ok ? "✓" : left ? `🔴 ${left}` : nr ? "✓" : `${n || "!"}`,
+    st: `${relDay(L[0])} ${hmT(L[0])} · ${ok ? "bez nálezů" : nr ? `pro tebe ${nr}${left < nr ? ` (řešíš ${nr - left})` : ""} · oprav v hlídači ${nf_}` : nf_ ? `pro tebe nic · oprav v hlídači ${nf_}` : n ? `${n} ${n===1 ? "nález" : n<5 ? "nálezy" : "nálezů"}` : "něco našla"}`};
 }
 function kchkDone(){ try{ return JSON.parse(localStorage.getItem("kchk_done") || "[]"); }catch(_){ return []; } }
 function kchkTodo(d, h){       // 6.95: 🔴 řádky poslední večerní kontroly → {id, line, short}
