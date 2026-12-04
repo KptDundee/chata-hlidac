@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.219", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.220", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2338,9 +2338,11 @@ function tileLights(d, h){
 /* 6.169: úkol pro obrázek z „Co teď udělat“ (data.todo): k čemu jít (solární baterie / River / generátor), krátký text,
    kam klepnutím; s časem („v 16:30…“, „při 50 #“) = přijde brzy → jen štítek */
 /* 6.176 (Petr: „kde se dvě hodnoty musí protínat“): poslední klid – nabití podle klidového napětí × podle ampérhodin */
+/* 6.220 (Petr): oprava až po dvou ránech stejným směrem (10 % + 7 %, o průměr) → velká odchylka bez opravy „čeká na další ráno“ */
+const chkWait = (d, c) => !c.fix && Math.abs(c.soc - c.p) >= parseFloat(d.cfg?.ranni_kontrola2_pct ?? 7);
 function batChk(d, h){
   const r = (d.mchk||[]).filter(x=>x.k==="M" && h.now - x.t < 36*3600).pop();   /* 6.179: ranní kontrola */
-  return r ? {t:r.t, v:r.soc, p:r.p, diff:r.soc - r.p, fix:r.fix} : null;
+  return r ? {t:r.t, v:r.fix && r.n!=null ? r.n : r.soc, p:r.p, diff:r.soc - r.p, fix:r.fix, wait:chkWait(d, r)} : null;   /* 6.220: opraveno na průměr */
 }
 function sceneTask(d, h, R){
   const T = d.todo; if(!T || h.now - T.t > 1800) return null;
@@ -2699,7 +2701,7 @@ function sceneSvg(s, wide){
     s.R.forEach((r, i) => { o += zr("river:" + r.id, rx(i)-2, RY-6, BW+4, BH+8); });
     o += zr("bat", BX-2, RY-4, BW+8, BH+6);
     /* 6.176: kontrola # – ✓ = klidové napětí sedí s ampérhodinami, jinak rozdíl; klepnutí → graf Kontrola přesnosti */
-    if(s.chk){ const c = s.chk, okk = !c.fix, tx = okk ? "✓" : `# ${Math.round(c.p)}→${Math.round(c.v)}`, w = okk ? 15 : 9 + tx.length*5.3, _u = 0   /* 6.214 (Petr: „+15 % – není vidět, o co jde“): z kolika na kolik # opraveno */, x0 = okk ? BX - w + 3 : BX + (BW + 4)/2 + 12, y0 = okk ? RY + BH/2 - 7 : RY + BH + 4;   /* 6.214: oprava pod baterií vpravo od teploměru (vlevo bývá postavička) */
+    if(s.chk){ const c = s.chk, okk = !c.fix && !c.wait, tx = okk ? "✓" : c.wait ? `# ${c.diff > 0 ? "+" : "−"}${Math.abs(Math.round(c.diff))} % čeká` : `# ${Math.round(c.p)}→${Math.round(c.v)}`, w = okk ? 15 : 9 + tx.length*5.3, _u = 0   /* 6.214 (Petr: „+15 % – není vidět, o co jde“): z kolika na kolik # opraveno */, x0 = okk ? BX - w + 3 : BX + (BW + 4)/2 + 12, y0 = okk ? RY + BH/2 - 7 : RY + BH + 4;   /* 6.214: oprava pod baterií vpravo od teploměru (vlevo bývá postavička) */
       /* 6.181 (Petr): vlevo vedle baterie, na jejím okraji – vpravo vedlo vedení ke generátoru */
       o += `<g data-sc="batchk" style="cursor:pointer"><rect x="${x0.toFixed(1)}" y="${y0}" width="${w.toFixed(1)}" height="14" rx="7" fill="${okk ? "#2e7d32" : "#ef6c00"}" stroke="#000" stroke-width=".8"/><text x="${(x0 + w/2).toFixed(1)}" y="${y0 + 10.3}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">${tx}</text></g>`; }
     o += zp("wx", [rs(PX0,.12), rs(PX1,.12), rs(PX1,.5), rs(PX0,.5)]) + zp("wx", [TR(PX0,-14), TR(PX1,-14), TR(PX1,-42), TR(PX0,-42)]);
@@ -5594,16 +5596,16 @@ function chkCard(d){
   const C = (d.mchk||[]).filter(c=>c.t >= t0), M = C.filter(c=>c.k==="M"), F = C.filter(c=>c.k==="F");
   const dots = M.map(c=>{ const ok = !c.fix, df = c.soc - c.p;
     return `<line x1="${X(c.t).toFixed(1)}" x2="${X(c.t).toFixed(1)}" y1="${Y(c.soc).toFixed(1)}" y2="${Y(c.p).toFixed(1)}" stroke="${ok ? "var(--good)" : "var(--warn)"}" stroke-width="1.2" stroke-dasharray="2 2"/>
-      <circle cx="${X(c.t).toFixed(1)}" cy="${Y(c.soc).toFixed(1)}" r="4.2" fill="${ok ? "var(--good)" : "var(--warn)"}"><title>${dTxt(dkey(c.t))} ${hmT(c.t)}: ráno ${nf(c.v,2)} V = ${c.soc} % · # bylo ${c.p} · rozdíl ${df>0?"+":""}${Math.round(df)} %${ok ? "" : " → opraveno"}</title></circle>`; }).join("");
+      <circle cx="${X(c.t).toFixed(1)}" cy="${Y(c.soc).toFixed(1)}" r="4.2" fill="${ok ? "var(--good)" : "var(--warn)"}"><title>${dTxt(dkey(c.t))} ${hmT(c.t)}: ráno ${nf(c.v,2)} V = ${c.soc} % · # bylo ${c.p} · rozdíl ${df>0?"+":""}${Math.round(df)} %${ok ? "" : ` → opraveno na ${c.n ?? c.soc} #`}</title></circle>`; }).join("");
   const fl = F.map(c=>`<path d="M${(X(c.t)-4.5).toFixed(1)} ${T-2} h9 l-4.5 7 z" fill="var(--s1)"><title>Float ${dTxt(dkey(c.t))} ${hmT(c.t)} – # bylo ${c.p}, nastaveno 100</title></path>`).join("");
   const rows = C.slice(-4).reverse().map(c=>{ if(c.k==="F") return `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span>${relDay(c.t)} ${hmT(c.t)} · Float</span><span style="white-space:nowrap">bylo ${c.p} # → 100 # · <b style="color:var(${Math.abs(100 - c.p) <= 10 ? "--good" : "--warn"})">${Math.abs(100 - c.p) <= 10 ? "✓ sedí" : `${c.p - 100} %`}</b></span></div>`;
     const df = c.soc - c.p;
-    return `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span>${relDay(c.t)} ${hmT(c.t)} · ráno ${nf(c.v,2)} V</span><span style="white-space:nowrap">${c.soc} % / ${c.p} # · <b style="color:var(${c.fix ? "--warn" : "--good"})">${c.fix ? `${df>0?"+":"−"}${Math.abs(Math.round(df))} % → opraveno` : "✓ sedí"}</b></span></div>`; }).join("");
+    return `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span>${relDay(c.t)} ${hmT(c.t)} · ráno ${nf(c.v,2)} V</span><span style="white-space:nowrap">${c.soc} % / ${c.p} # · <b style="color:var(${c.fix || chkWait(d, c) ? "--warn" : "--good"})">${c.fix ? `${df>0?"+":"−"}${Math.abs(Math.round(df))} % → opraveno na ${c.n ?? c.soc} #` : chkWait(d, c) ? `${df>0?"+":"−"}${Math.abs(Math.round(df))} % · čeká na další ráno` : "✓ sedí"}</b></span></div>`; }).join("");
   return `<div class="card" id="dc_chk"><h2 style="margin:0 0 4px">Kontrola přesnosti</h2>
     <div class="cs" style="font-size:13px">━ nabití # (ampérhodiny) · <span style="color:var(--good)">●</span> ranní kontrola sedí · <span style="color:var(--warn)">●</span> # opraveno · <span style="color:var(--s1)">▼</span> Float = 100 #</div>
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${grid}${days}<path d="${path}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>${dots}${fl}</svg>
     ${rows ? `<div style="margin-top:6px">${rows}</div>` : `<div class="sub" style="margin-top:6px">Zatím žádná kontrola – první bude ráno po noci, kdy chata jede z River, nebo při Float.</div>`}
-    <div class="sub" style="font-size:12.5px;margin-top:6px;line-height:1.45"># = co do baterie přiteklo (regulátor) a odteklo (zásuvka za měničem + ztráty), kapacita ${nf(cap)} Ah. Kontroly: ① regulátor přejde do Float → 100 #. ② Ráno těsně před východem slunce, když chata v noci jela z River (baterie aspoň 6 h v klidu): klidové napětí → %; liší-li se od # o víc než ${nf(d.cfg?.ranni_kontrola_pct ?? 10)} %, # se podle něj opraví.</div></div>`;
+    <div class="sub" style="font-size:12.5px;margin-top:6px;line-height:1.45"># = co do baterie přiteklo (regulátor) a odteklo (zásuvka za měničem + ztráty), kapacita ${nf(cap)} Ah. Kontroly: ① regulátor přejde do Float → 100 #. ② Ráno těsně před východem slunce, když chata v noci jela z River (baterie aspoň 6 h v klidu): klidové napětí → %; oprava, až dvě rána po sobě ukážou odchylku stejným směrem – jedna aspoň ${nf(d.cfg?.ranni_kontrola_pct ?? 10)} %, druhá aspoň ${nf(d.cfg?.ranni_kontrola2_pct ?? 7)} %; # se opraví o průměr obou odchylek.</div></div>`;
 }
 function detBat(body){
   const d = DATA, h = homeData(d), last = d.last || {}, cfg = d.cfg || {};

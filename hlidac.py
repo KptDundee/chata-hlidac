@@ -35,7 +35,7 @@ DEFAULTS = {
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True, "nabijeni_od_vychodu_min": 90,
     "kapacita_Ah": 200, "kapacita_odhad_Ah": 76, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
-    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "chladnuti_vyjimky": "",
+    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
@@ -4428,10 +4428,13 @@ def hash_soc(data, st, now, cfg):
     #   # = počítání ampérhodin (qr výše) s pevnou kapacitou (kapacita_odhad_Ah).
     #   Kontrola 1: regulátor přejde do Float → 100 #.
     #   Kontrola 2: ráno těsně před východem slunce, když baterie byla aspoň 6 h v klidu (chata na River) – klidové
-    #   napětí → % (tabulka AGM); liší-li se od # o víc než ranni_kontrola_pct (10 %), # se nastaví na ni.
+    #   napětí → % (tabulka AGM); oprava podle 6.220 níž (dvě rána stejným směrem, o průměr).
     data["rests"] = [{"t": r[0], "qr": r[1], "v": r[3], "soc": r[4], "h": r[5], "sc": r[6]} for r in rests]   # 5.101: jen pro test kapacity (Zdraví baterie)
     data["fulls"] = [f[1] for f in fulls]
     tol = float(cfg.get("ranni_kontrola_pct") or 10)
+    # 6.220 (Petr): oprava až když dvě rána po sobě ukážou odchylku stejným směrem – jedna aspoň ranni_kontrola_pct (10 %),
+    # druhá aspoň ranni_kontrola2_pct (7 %); # se opraví o průměr obou odchylek. Float opravuje vždy hned.
+    tol2 = float(cfg.get("ranni_kontrola2_pct") or 7)
     lat, lon = cfg.get("sirka"), cfg.get("delka")
     quiet0 = {}                                   # bod → začátek klidu, který v něm trvá
     run0 = None
@@ -4465,21 +4468,25 @@ def hash_soc(data, st, now, cfg):
         base = (qr_at[e0[0]], -(100 - e0[2]) / 100 * cap0)
     else:
         base = (max(p["qr"] for p in pts), 0.0)   # žádná kontrola v datech: nejvyšší stav = plná (jen záloha)
-    checks, ei, kind_t, kind = [], 0, None, "best"
+    checks, ei, kind_t, kind, pdev = [], 0, None, "best", None
     for p in pts:
         while ei < len(ev) and ev[ei][0] <= p["t"]:
             t_, typ, sv, v = ev[ei]
             hq_ = base[1] + (qr_at[t_] - base[0])
             pred = 100 + min(0.0, hq_) / cap0 * 100
             if typ == "F":
-                base, kind_t, kind = (qr_at[t_], 0.0), t_, "full"
+                base, kind_t, kind, pdev = (qr_at[t_], 0.0), t_, "full", None
                 checks.append({"t": t_, "k": "F", "p": round(pred)})
             else:
-                fix = abs(sv - pred) > tol
+                dev = sv - pred
+                fix = pdev is not None and dev * pdev > 0 and max(abs(dev), abs(pdev)) >= tol and min(abs(dev), abs(pdev)) >= tol2
+                nv = None
                 if fix:
-                    base = (qr_at[t_], -(100 - sv) / 100 * cap0)
+                    nv = max(0.0, min(100.0, pred + (dev + pdev) / 2))
+                    base = (qr_at[t_], -(100 - nv) / 100 * cap0)
+                pdev = None if fix else dev
                 kind_t, kind = t_, "rest"
-                checks.append({"t": t_, "k": "M", "v": v, "soc": round(sv), "p": round(pred), "fix": 1 if fix else 0})
+                checks.append({"t": t_, "k": "M", "v": v, "soc": round(sv), "p": round(pred), "fix": 1 if fix else 0, "n": round(nv) if fix else None})
             ei += 1
         h = base[1] + (p["qr"] - base[0])
         if h > 0:                                 # víc než plná být nemůže – plná zůstává plná
@@ -4487,7 +4494,7 @@ def hash_soc(data, st, now, cfg):
         p["q"] = p["hq"] = round(h, 2)
     data["mchk"] = checks[-30:]
     print("Kontroly #: " + (", ".join(f"{datetime.fromtimestamp(c['t'], TZ).strftime('%d.%m. %H:%M')} "
-          + (f"Float (# bylo {c['p']})" if c["k"] == "F" else f"ráno {c['v']} V = {c['soc']} % / # {c['p']}{' → opraveno' if c['fix'] else ' ✓'}")
+          + (f"Float (# bylo {c['p']})" if c["k"] == "F" else f"ráno {c['v']} V = {c['soc']} % / # {c['p']}{f" → opraveno na {c['n']}" if c['fix'] else ' ✓'}")
           for c in checks[-8:]) or "žádná"))
     full_t = ftimes[-1] if ftimes else 0
     st["hq_full_t"] = full_t

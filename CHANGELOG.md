@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.220 – 4. 12. 2026
+- 🔋 Ranní oprava # (Petr): až když dvě rána po sobě ukážou odchylku stejným směrem – jedna aspoň 10 %, druhá aspoň 7 % (nastavení ranni_kontrola_pct, ranni_kontrola2_pct). # se opraví o průměr obou odchylek. Float opravuje vždy hned. Velká odchylka bez opravy je vidět jako „čeká na další ráno“.
+
 ## 6.219 – 4. 12. 2026
 - 🔥 Tlačítko **Zatopeno** (karta Teploty, řádek „Zatop“ a upozornění ntfy): po zmáčknutí 2 h žádné „zatop“ – v upozorněních, na obrázku ani v plánu. Jakmile teplota začne stoupat, platí běžné „topí se“.
 
