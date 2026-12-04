@@ -2612,7 +2612,7 @@ def pi_pkt_cmp(data):
         else:
             bad.append(f"({x.get('ip')}) Pi {x.get('w')} W / Flip {f.get('w')} W" + ("" if same_on else f", zap Pi {x.get('on')} / Flip {f.get('on')}"))
     # jen Flip: počítat jen zásuvky, které Flip opravdu přečetl (ne nedostupné adresy, které jen zkouší)
-    miss = [k for k, f in fp.items() if k not in {str(x.get("ip")) for x in P.get("tp") or []} and not f.get("off") and not f.get("err")]
+    miss = [f"{k} {str(f.get('n') or '')[:24]}".strip() for k, f in fp.items() if k not in {str(x.get("ip")) for x in P.get("tp") or []} and not f.get("off") and not f.get("err")]
     tP = {str(x.get("n")).lower(): x.get("t") for x in P.get("th") or [] if x.get("t") is not None}
     tF = {str(x.get("n")).lower(): x.get("t") for x in F.get("th") or [] if x.get("t") is not None}
     dT = [abs(tP[k] - tF[k]) for k in tP if k in tF]
