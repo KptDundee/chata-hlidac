@@ -2474,6 +2474,10 @@ def pie_apply(data, msgs):
         E.append([k_[0], k_[1], None if f[3] == "" else (1 if f[3] == "1" else 0), k_[2]])
     lim_ = time.time() - 7 * 86400
     data["pi_ev"] = sorted((e for e in E if e[0] >= lim_), key=lambda e: e[0])[-3000:]
+    ge_ = [e for e in data["pi_ev"] if str(e[1]).startswith("gen") and e[0] >= time.time() - 6 * 3600]
+    if ge_:                                                # 6.222: ať je v záznamu běhu vidět, co Raspberry s generátorem udělalo
+        print("Raspberry – generátor (6 h): " + ", ".join(f"{datetime.fromtimestamp(e[0], TZ).strftime('%H:%M:%S')} {e[1]} {e[3]} "
+                                                          f"{'✓' if e[2] == 1 else '✗' if e[2] == 0 else '·'}" for e in ge_[-12:]))
     L = data.setdefault("psim_log", [])
     have = {(int(g[0]), str(g[1])) for g in L if len(g) >= 2}
     n = 0
