@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.228", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.229", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3538,7 +3538,7 @@ function piDet(d, tab){
   return `<div id="df_pi" style="${tab==="pi"?"":"display:none"}">`
     + `<div class="card chart"><h2>Co Raspberry dělalo</h2>
       <div class="cs"><span style="color:var(--good)">■</span> povedlo se · <span style="color:var(--crit)">■</span> nepovedlo · <span style="color:#9aa0a8">■</span> nevím</div>
-      <div class="seg" id="pi_sp" style="margin-top:6px"><button data-s="24" aria-pressed="true">24 h</button><button data-s="168" aria-pressed="false">7 dní</button></div>
+      <div class="seg" id="pi_sp" style="margin-top:6px"><button data-s="6" aria-pressed="false">6 h</button><button data-s="24" aria-pressed="true">24 h</button><button data-s="168" aria-pressed="false">7 dní</button></div>
       <div id="pi_ev" style="margin-top:8px"></div></div>`
     + chartCard("df_pin", "Data Raspberry po dnech", `MB · tarif M7000 se obnovuje 12. · od 12. celkem ${MB((P.prx||0) + (P.ptx||0))}`)
     + `<div class="card">

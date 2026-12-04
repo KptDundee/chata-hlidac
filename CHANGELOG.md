@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.229 – 4. 12. 2026
+- 🍓 Graf „Co Raspberry dělalo“: nový rozsah 6 h (před 24 h a 7 dní) – popisky po hodinách, ať jsou vidět jednotlivé činnosti (Petr).
+
 ## 6.228 – 4. 12. 2026
 - 🎨 Obrázek chaty: na oranžových bublinách (rada postavy, ranní kontrola #, světla) černé písmo místo bílého – lepší kontrast (Petr). Na červené a zelené zůstává bílé.
 
