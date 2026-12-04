@@ -82,3 +82,14 @@ Našel jsem 8 věcí – pro tebe: 2.
 6. ℹ Jen info: **Plán × skutečnost** – ve 13:48 rada „před odjezdem přepni na solár“ (69 #), chata ale jela odpoledne ze ŽLUT; hlídač plán přepočítal na River. Zítra začíná dobití solárky do plna (8 dní bez Float) podle dohodnutého pravidla.
 7. ℹ Jen info: **Raspberry** – „🍓 neozývá se“ ve 14:36 přišlo při instalaci, opravené v 6.207. Generátor byl celý den offline v EcoFlow. Equalize i dnes (trvá z 29. 11.).
 8. ℹ Jen info: 177 běhů úspěšně, bez tracebacku, 9 zrušených = fronta. **Počasí** 22× a Solar Guardian 15× selhaly – obejito.
+
+=== 2026-12-04 19:39 ===
+Našel jsem 8 věcí – pro tebe: 1.
+1. 🔴 Udělej ty: **Benzín** – v kanystrech 0 l, v nádrži ~1 l (generátor po nabíjení hlásil ~33 %, hlídač počítá 24 %). Stačí asi na jedno nabíjení a chata má další dny jet z River. Dokup zítra 5. 12. aspoň 5 l, ještě před dalším nabíjením, a zapiš to v Palivu.
+2. 🔧 Oprava v hlídači: **Protichůdná rada** – v 11:20 přišlo ☀️ „Dnes můžeš chatu přepnout na solární baterii“ a „Co teď“ do 13:40 radilo zároveň „můžeš přepnout na solár“ i „dobití solární baterie – nech chatu na River“. Návrh: při dobití radu i zprávu o přepnutí na solár neposílat. Vliv: jen dny dobití.
+3. 🔧 Oprava v hlídači: **Upozornění na zásuvky se opakuje** – lednice (4) „není vidět“ 1:13–1:59 5× (spal jsi), Flip (9) 15:03–17:03 12×. Návrh: v nočním klidu jen 1×, dál jen při teplotě lednice nad hranicí; u zásuvky Flipu opakovat řidčeji. Vliv: noční výpadek lednice by ohlásila teplota.
+4. 🔧 Oprava v hlídači: **Raspberry čte Victron 0 VA** – od 18:45 ho slyší, napětí sedí s Flipem, ale výkon je pořád 0,0 VA (Flip 34–87 VA). Domněnka: špatné pole AC výkonu v dekódování. Vliv: zatím jen souběžný výpis.
+5. 🔧 Oprava v hlídači: **Start nabíjení** (trvá z 2. a 3. 12.) – ve 12:55 i 14:54 „🔌 Zapínám zásuvku 7“ a „✓ běží“ v jednom běhu a 🚨 „ŽLUT bez spojení“, ve 14:56 už spojení. Návrh: počítat od běžícího motoru.
+6. ℹ Jen info: **Nabíjení 2×** – první jsi ve 13:38 zastavil z webu při ČERV 64 % (minimum 75 %), proto druhý start 14:54–15:23; celkem 1,78 kWh. Pokles na ~880 W ve 13:23–13:35 už řeší 6.222. ŽLUT byla 12:55–13:23 offline a přejmenovala se.
+7. ℹ Jen info: **Wi‑Fi v noci** – 23:46–2:40 opakovaně nedostupný router (5), lednice (4) a River offline v EcoFlow; samo se vrátilo (domněnka: mobilní router). Equalize i dnes 8:13–15:30 až 15,02 V (trvá z 29. 11.). Pokoj večer 31,9 °C a stoupá.
+8. ℹ Jen info: 318 běhů – 301 úspěšných, 17 zrušených = fronta, bez tracebacku. Počasí 27×, Solar Guardian 4×, kalendář 4× selhaly – obejito.
