@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.234 – 4. 12. 2026
+- 🌡️ Raspberry v krabičce (Petr): teplota procesoru se ukládá z každého hlášení (7 dní) – graf v kartě 🍓 Raspberry (■ 80 °C zpomaluje, ■ 75 °C upozornění); upozornění „🍓 Raspberry se přehřívá“ nad pi_teplota_max (75 °C), konec o 10 °C níž.
+- Záznam běhu: výpis činností Raspberry za 6 h (Bluetooth, aktualizace, kamery, upozornění).
+
 ## 6.233 – Raspberry 0.18 (4. 12. 2026)
 - 🍓 Graf činností: Bluetooth červeně hned po každém restartu („teploměry 4/6“) – teploměry vysílají jen jednou za pár minut, souhrn se teď zapisuje až po 10 min poslouchání. Aktualizace červeně „URLError“ hned po restartu (síť ještě nenaběhla) – teď 3 pokusy po 20 s, krátký výpadek sítě šedě, červeně až když nejde 3× po sobě.
 

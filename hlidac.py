@@ -41,7 +41,7 @@ DEFAULTS = {
     "vlhkost_hlidat": "", "vlhkost_min": 35,
     "river_sn": "",
     "gen_rizeni": True, "gen_rizeni_pi": True, "gen_palivo": "benzin", "gen_max_benzin_W": 1800, "gen_max_lpg_W": 1600, "gen_nadrz_l": 4.0, "gen_benzin_dolit_pct": 5, "gen_benzin_stop_pct": 2, "gen_plyn_min_C": 0, "kanystry": "", "lahve_pb": "", "gen_rezerva_W": 100,
-    "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "zatopeno": "", "hrnec": "", "kamery": "", "kamery_noc": "", "gen_jine": "", "gen_rucne": "", "gen_spotrebice": "",
+    "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "zatopeno": "", "hrnec": "", "kamery": "", "kamery_noc": "", "pi_teplota_max": 75, "gen_jine": "", "gen_rucne": "", "gen_spotrebice": "",
     "zasuvky_stale": "1, 4, 5, 9", "zasuvky_stale_min": 8,
     "zasuvka_flip": "9", "flip_nabijeni_rizeni": True, "flip_min_pct": 30, "brana_restart": "22:10", "zasuvka_router": "5", "router_nabijeni_rizeni": True, "chladnuti_teplomer": "Pokoj", "chladnuti_rano": "7:00", "chladnuti_noc_od": "0:00", "chladnuti_noc_do": "7:00", "chladnuti_cil_C": 21, "chladnuti_min_vecery": 5, "venku_sirka": 50.095, "venku_delka": 14.517, "flip_teplota_max_C": 40, "kabely_ubytek_V": 0.35, "kabely_odpor_mOhm": 20, "oprava_spoju": "2026-10-14 18:00", "nutne_river_v": "22:00", "den_do": "22:00",
     "ticho": "0:00-5:45", "chladnuti_venku_teplomer": "OUTDOOR", "vstavani": "",
@@ -2469,6 +2469,10 @@ def pi_hb_apply(data, msg, t_):
     days[datetime.fromtimestamp(t_, TZ).strftime("%Y-%m-%d")] = round(((P["rx"] or 0) + (P["tx"] or 0)) / 1e6, 2)
     P["days"] = {k: days[k] for k in sorted(days)[-40:]}
     data["pi"] = P
+    if P.get("temp") is not None:                       # 6.234 (Petr: „hlídáme teplotu Raspberry? dal jsem ho do krabičky“)
+        TT = [x for x in data.get("pi_temp") or [] if x[0] >= t_ - 7 * 86400 and x[0] != t_]
+        TT.append([t_, round(P["temp"], 1)])
+        data["pi_temp"] = sorted(TT)[-1000:]
     return True
 
 
@@ -2654,7 +2658,12 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
               f"Poslední hlášení {datetime.fromtimestamp(P_['t'], TZ).strftime('%d. %m. %H:%M')}. Světla a zásuvky zatím obstará "
               "hlídač přes Flip. Zkontroluj powerbanku a zelenou LED na Raspberry.", prio=3, tags="strawberry", cat=2,
               ok_title="✓ Raspberry se zase ozývá")
-    sim_on, vit_on = on_("svetla_simulace"), on_("svetla_vitani")
+    # 6.234 (Petr: Raspberry v krabičce): procesor přes 75 °C → upozornění, konec pod 65 °C (Zero 2 W zpomaluje při 80 °C)
+    if P_.get("temp") is not None and ts - P_.get("t", 0) < 3600:
+        hot_ = P_["temp"] >= float(cfg.get("pi_teplota_max") or 75) or ("pi_hot" in (st.get("al") or {}) and P_["temp"] > float(cfg.get("pi_teplota_max") or 75) - 10)
+        alarm(st, topic, "pi_hot", hot_, f"🍓 Raspberry se přehřívá – procesor {P_['temp']:.0f} °C",
+              "Při 80 °C začne samo zpomalovat. Zkontroluj větrání krabičky (otvory, nic na ní neleží, není na slunci).",
+              prio=4, tags="strawberry,fire", cat=2, ok_title="✓ Raspberry už se nepřehřívá")
     names = [x.strip().lower() for x in str(cfg.get("svetla_simulace_svetla") or "pokoj").split(",") if x.strip()]
     lts = [str(p.get("n") or "") for p in lights_by(data, names)]
     od_ = float(cfg.get("svetla_simulace_od_h") or 1)

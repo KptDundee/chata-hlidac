@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.233", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.234", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3569,6 +3569,7 @@ function piDet(d, tab){
       <div class="cs"><span style="color:var(--good)">■</span> povedlo se · <span style="color:var(--crit)">■</span> nepovedlo · <span style="color:#9aa0a8">■</span> nevím</div>
       <div class="seg" id="pi_sp" style="margin-top:6px"><button data-s="6" aria-pressed="false">6 h</button><button data-s="24" aria-pressed="true">24 h</button><button data-s="168" aria-pressed="false">7 dní</button></div>
       <div id="pi_ev" style="margin-top:8px"></div></div>`
+    + chartCard("df_pit", "Teplota procesoru Raspberry", `°C · 7 dní · <span style="color:var(--crit)">■</span> 80 °C – začne zpomalovat · <span style="color:var(--warn)">■</span> ${nf(d.cfg?.pi_teplota_max ?? 75)} °C – přijde upozornění`)
     + chartCard("df_pin", "Data Raspberry po dnech", `MB · tarif M7000 se obnovuje 12. · od 12. celkem ${MB((P.prx||0) + (P.ptx||0))}`)
     + `<div class="card">
       ${rowI("Naposledy se ozvalo", `${agoS(P.t)} <span class="sub">(${relDay(P.t)} ${hmT(P.t)})</span>${old ? ` <b style="color:var(--warn)">– déle než hodinu ticho</b>` : ""}`)}
@@ -3679,6 +3680,10 @@ function piCharts(d){
     ev._frac = cx => { const r = ev.getBoundingClientRect(); return Math.min(1, Math.max(0, ((cx - r.left)*PI_W/r.width - PI_LW)/(PI_W - PI_LW - 6))); };
     sp.querySelectorAll("button").forEach(b=>b.onclick = () => { hrs = +b.dataset.s; try{ localStorage.setItem("pi_span", hrs); }catch(_){} draw(); });
     draw(); if(!ev._pzOn) pinch(ev); }
+  /* 6.234 (Petr: Raspberry v krabičce): teplota procesoru z hlášení (po 15 min) */
+  { const el2 = $("df_pit"), TT = (d.pi_temp||[]).filter(x=>x[0] >= Date.now()/1000 - 7*86400);
+    if(el2){ if(TT.length >= 2) lineChart(el2, TT.map(x=>({t:x[0], c:x[1]})), "c", css("--s4"), {unit:"°C", dec:0, hours:168, refs:[[80,"--crit"],[d.cfg?.pi_teplota_max ?? 75,"--warn"]]});
+      else empty(el2, "Zatím málo hlášení – graf se plní každých 15 min."); } }
   const D = P.days || {}, dk = Object.keys(D).sort().slice(-21);
   if(dk.length) barChart(el, dk.map(k=>({k, v: D[k]})), "v", css("--s3"), {unit:"MB", dec:1, label:k=>dayLabel(k), tip:q=>`${dTxt(q.k)}<br><b>${nf(q.v,1)} MB</b>`});
   else empty(el, "Zatím žádná data – počítají se od instalace.");
@@ -5433,7 +5438,7 @@ function alertItems(d, h){
     sol_low:"bat|bt_tab:now", sol_back:"bat|bt_tab:now", sol_back2:"bat|bt_tab:now", sol_soft:"bat|bt_tab:now",
     eve:"river|rv_tab:now", dep:"river|rv_tab:now", wp_sw:"river|rv_tab:now", wp_sw2:"river|rv_tab:now",
     chg:"gen|gn_tab:start", short:"gen|gn_tab:start", wp_chg:"gen|gn_tab:start", wp_chg1:"gen|gn_tab:start", rvchg:"gen|gn_tab:start", rvchg20:"gen|gn_tab:start", gen_off:"gen|gn_tab:start",
-    reg:"sys", gw:"sys", wifi:"sys", plugs:"sys", flip_low:"flip", flip_hot:"flip", router:"flip", fridge:"fridge", wire:"wire", pv:"pan", fuse:"pan", night:"night"};
+    reg:"sys", gw:"sys", wifi:"sys", plugs:"sys", flip_low:"flip", flip_hot:"flip", pi_down:"flip|df_tab:pi", pi_hot:"flip|df_tab:pi", router:"flip", fridge:"fridge", wire:"wire", pv:"pan", fuse:"pan", night:"night"};
   let RR = null; const rvId = sn => { try{ RR = RR || rivModel(d, h).R; }catch(_){ RR = []; } const r = RR.find(x=>x.sn && x.sn===sn); return r ? r.id : null; };
   const K = k => { if(/^rv_/.test(k)) return {k:"river", tab:"rv_tab:now", rv:rvId(k.slice(3))};
     const [a, tab] = String(NAV[k] || "alerts").split("|"); return {k:a, tab}; };
