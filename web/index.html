@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.218", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.219", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -953,6 +953,9 @@ function render(){
   renderCap(d, days);
   try{ renderWire(d); }catch(e){ console.error(e); }
   try{ renderHome(d); }catch(e){ console.error("home", e); }
+  /* 6.219: tlačítko „🔥 Zatopeno“ v upozornění ntfy otevře web s #zatopeno */
+  if(location.hash === "#zatopeno" && !render.litDone){ render.litDone = true; try{ history.replaceState(null, "", location.pathname); }catch(_){}
+    openDet("temps"); heatLit(null); }
   if(location.hash === "#plan" && !render.planOpened){ render.planOpened = true; try{ history.replaceState(null, "", location.pathname); }catch(_){} openDet("plan"); }   // 5.118: odkaz z nedělní připomínky
   dotChart($("c_min"), dd, "min_v", css("--s1"), {unit:"V",dec:2,refs:[[WARN_V,"--serious"],[CRIT_V,"--crit"]]});
   $("tbl").innerHTML = days.slice().reverse().slice(0,60).map(k=>{const x=d.days[k];return `<tr><td>${new Date(k).toLocaleDateString("cs-CZ",{weekday:"short",day:"numeric",month:"numeric"})}</td><td>${nf(x.solar_kwh,2)}</td><td>${nf(x.min_v,2)}</td><td>${nf(x.max_v,2)}</td><td>${x.hq_min!=null?nf(x.hq_min):"–"}</td><td>${x.soc_min!=null&&x.soc_min<999?nf(x.soc_min):"–"}</td></tr>`}).join("") || `<tr><td colspan="6">Zatím žádné dny</td></tr>`;
@@ -2366,14 +2369,32 @@ function sceneTask(d, h, R){
 /* 6.187 (Petr: „zatopení – nosit dřevo ke vchodu; večer jít k teploměru, bublina kolik °C má být v kolik“): když jsi doma,
    nespíš a žádné zařízení nečeká: blíží se „zatop do“ → postava u dřevníku s náručí dřeva; večer před spaním → u teploměru
    pokoje bublina „ve 0:00 mít 24 °C“ */
+/* 6.219 (Petr: tlačítko „Zatopeno“): po zmáčknutí 2 h žádné „zatop“ – kamna se rozjíždějí a teplota chvíli ještě klesá.
+   Hlídač to ví z nastavení (zatopeno = čas); web to bere hned, nečeká na další běh. Jakmile teplota stoupá, platí „topí se“. */
+let LIT_LOCAL = 0;
+function heatLitAt(d){ const z = Math.max(parseInt((d.cfg||{}).zatopeno) || 0, (d.heat||{}).lit || 0, LIT_LOCAL);
+  return z && Date.now()/1000 - z < 7200 && Date.now()/1000 >= z - 60 ? z : 0; }
+function heatSt(d){ const H = d.heat || {}; return ["cool","below","ok"].includes(H.state) && heatLitAt(d) ? "lit" : H.state; }
+async function heatLit(el){
+  const tok = store.get("ghtok");
+  if(!tok){ $("tokbox").classList.remove("hide"); $("tok").focus(); return; }
+  const z = Math.floor(Date.now()/1000);
+  if(el){ el.disabled = true; el.textContent = "Ukládám…"; }
+  try{ await setCfgKey(tok, "zatopeno", String(z)); LIT_LOCAL = z;
+    document.querySelectorAll('button[onclick*="heatLit"]').forEach(b=>{ b.disabled = true; b.textContent = "✓ Zatopeno – 2 h bez upozornění"; });
+    try{ renderHome(DATA); }catch(_){} }
+  catch(e){ if(el){ el.disabled = false; el.textContent = e.message; } }
+}
+const litBtn = (d) => { const st = heatSt(d); return st === "cool" || st === "below" ? `<button type="button" onclick="event.stopPropagation();heatLit(this)" style="font:inherit;font-weight:700;margin-top:6px;padding:10px 14px;border-radius:12px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">🔥 Zatopeno</button>` : ""; };
 function heatTask(d, s){
   s.geo = d.geo_hb || null; s.geoArr = ((d.geo_log||[]).filter(x=>x[1]==="prijezd").pop() || [])[0] || null;   /* 6.192 */
   s.geoLast = (d.geo_log||[]).slice(-1)[0] || null;
   if(!s.home || (s.task && s.task.now)) return s;
   const H = d.heat || {}, c = d.cool || {}, now = s.now;
   let tk = null;
-  if(H.state === "below") tk = {kind:"heat", lvl:"crit", short:"🔥 zatop teď", det:"temps"};
-  else if(H.state === "cool" && H.warn && now >= H.warn - 3600) tk = {kind:"heat", lvl:"warn", short:`🔥 zatop do ${hmT(H.warn)}`, det:"temps"};
+  const hst = heatSt(d);
+  if(hst === "below") tk = {kind:"heat", lvl:"crit", short:"🔥 zatop teď", det:"temps"};
+  else if(hst === "cool" && H.warn && now >= H.warn - 3600) tk = {kind:"heat", lvl:"warn", short:`🔥 zatop do ${hmT(H.warn)}`, det:"temps"};
   else if(c.need_bed != null && c.bed && now < c.bed && c.bed - now < 4*3600 && !s.day) tk = {kind:"temp", lvl:"warn", short:`🛏️ ve ${hmT(c.bed)} mít ${nf(c.need_bed,0)} °C`, det:"temps"};
   if(tk) s.task = {...(s.task||{}), now: tk};
   return s;
@@ -2999,7 +3020,7 @@ function planFrames(d){
   const H = d.heat || {}, c = d.cool || {};
   /* 6.197 (Petr: „v dnešním plánu nevidím zatopit“): i když se teď topí (stav „heat“) – křivka říká, kdy by bylo pod hranicí,
      kdyby se od teď netopilo; rada jen když to padne před spaní */
-  if((H.state === "cool" || H.state === "heat") && H.warn && H.hit && (!H.bed || H.hit <= H.bed))
+  if((H.state === "cool" || H.state === "heat") && !heatLitAt(d) && H.warn && H.hit && (!H.bed || H.hit <= H.bed))
     put(Math.max(F[0].t, H.warn - 1800), {kind:"heat", txt:`🔥 zatop do ${hmT(H.warn)}`});
   if(c.need_bed != null && c.bed) put(c.bed - 5400, {kind:"temp", txt:`🛏️ ve ${hmT(c.bed)} mít ${nf(c.need_bed,0)} °C`});
   /* 6.209 (Petr: „v plánu na obrázku pořád není zatop“ – byl pryč, rada platila jen pro „teď“): při každém příjezdu
@@ -4497,11 +4518,12 @@ let HEATCH = null;
 function heatCard(d){
   const H = d.heat, c = d.cool || {}; if(!H) return "";
   const nowLim = parseFloat(String(d.cfg?.chladnuti_min_C ?? H.lim).replace(",", ".")), chg = !isNaN(nowLim) && Math.abs(nowLim - H.lim) > 0.01;   // 5.177: změněno, hlídač ještě nepřepočítal
-  const lim = H.lim, st = H.state, limT = cfgV("chladnuti_min_C", `${nf(H.lim,0)} °C`) + (chg ? ` <span class="sub" style="color:var(--warn)">(změněno na ${nf(nowLim,1)} °C – přepočítá se do pár minut)</span>` : ""), hitT = H.hit ? `${relDay(H.hit)==="dnes" ? "" : relDay(H.hit)+" "}~${hmT(H.hit)}` : null;
+  const lim = H.lim, st = heatSt(d), limT = cfgV("chladnuti_min_C", `${nf(H.lim,0)} °C`) + (chg ? ` <span class="sub" style="color:var(--warn)">(změněno na ${nf(nowLim,1)} °C – přepočítá se do pár minut)</span>` : ""), hitT = H.hit ? `${relDay(H.hit)==="dnes" ? "" : relDay(H.hit)+" "}~${hmT(H.hit)}` : null;
   const ifStop = hitT ? `kdyby se teď přestalo topit, ${limT} ${hitT}` : `kdyby se teď přestalo topit, ${limT} dalších 10 h nedosáhne`;
   const msg = st==="cool" ? `Teplota klesá – <b>${limT} dosáhne ${hitT}</b> → zatop do <b>~${hmT(H.warn)}</b>.`
     : st==="below" ? `<b style="color:var(--crit)">Už je pod ${limT}</b> – zatop.`
     : st==="heat" ? `Teplota neklesá – topí se. <span class="sub">(${ifStop})</span>`
+    : st==="lit" ? `Zatopeno v ${hmT(heatLitAt(d))} – do ${hmT(heatLitAt(d) + 7200)} neupozorňuje (nebo dokud teplota nezačne stoupat).`
     : st==="ok" ? `Teplota klesá, ale do spaní pod ${limT} neklesne.${hitT ? ` <span class="sub">(${limT} ${hitT})</span>` : ""}`
     : st==="away" ? `Jsi pryč – upozornění se neposílá. <span class="sub">(${ifStop})</span>`
     : st==="night" ? `Spíš – upozornění na zatopení se neposílá (nezatopíš). Na noc platí číslo „při spaní mít aspoň“. <span class="sub">(${ifStop})</span>`
@@ -4520,11 +4542,12 @@ function heatCard(d){
   const heatBig = st==="cool" ? bigL("🔥", `Zatop do ${hmT(H.warn)}`, `${limP} bude ${hitT}`)
     : st==="below" ? bigL("🔥", `<span style="color:var(--crit)">Zatop teď</span>`, `už je pod ${limP}`)
     : st==="heat" ? bigL("🔥", "Topí se", hitT ? `kdyby se přestalo, ${limP} ${hitT}` : "")
+    : st==="lit" ? bigL("🔥", `Zatopeno v ${hmT(heatLitAt(d))}`, `do ${hmT(heatLitAt(d) + 7200)} neupozorňuje`)
     : st==="ok" ? bigL("🔥", "Do spaní netřeba", `pod ${limP} klesne${hitT ? " až " + hitT : " až později"}`)
     : st==="night" ? bigL("🌙", "Spíš", `na zatopení neupozorňuje${H.wake ? " – do " + hmT(H.wake) : ""}`)
     : bigL("🔥", st==="away" ? "Jsi pryč" : "–", st==="away" ? "na zatopení neupozorňuje" : "zatím se nedá spočítat");
   const bedBig = c.need_bed!=null && c.bed ? bigL("🛏️", `Ve ${hmT(c.bed)} mít aspoň ${nf(c.need_bed,1)} °C`, `aby ${relDay(c.bed_mor)} v ${hmT(c.bed_mor)} bylo ${nf(c.target,0)} °C${c.bias!=null && Math.abs(c.bias) >= 0.1 ? ` (s opravou podle ${c.bias_n} nocí ${c.bias < 0 ? "+" : "−"}${nf(Math.abs(c.need_bed - c.need_bed_raw),1)} °C)` : ""}`) : "";
-  return `<div class="card"><h2 style="margin:0 0 6px">🔥 Topení – ${escH(c.room||"pokoj")}${H.T!=null ? ` <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--text2)">· teď ${nf(H.T,1)} °C</span>` : ""}</h2>${(H.curve||[]).length ? "" : heatBig + bedBig}${svg}
+  return `<div class="card"><h2 style="margin:0 0 6px">🔥 Topení – ${escH(c.room||"pokoj")}${H.T!=null ? ` <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--text2)">· teď ${nf(H.T,1)} °C</span>` : ""}</h2>${(H.curve||[]).length ? "" : heatBig + bedBig}${litBtn(d)}${svg}
     <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Podrobnosti</summary><div class="sub" style="font-size:13.5px;margin-top:4px">${msg}</div>
     <div class="sub" style="margin-top:6px;line-height:1.5">Odhad chladnutí podle naučeného modelu a venkovní teploty (naměřené u chaty, dopředu předpovědi) – když se má ochladit, klesá rychleji, když oteplit, pomaleji. Upozornění (${cfgV("chladnuti_predstih_min", `${H.lead} min`)} předem, jednou za jedno chladnutí) jen když jsi na chatě a vzhůru (ne mezi spaním a vstáváním – to nastavíš v kartě 🗓 Jsem pryč a spím) a teplota za poslední hodinu klesá.</div>
     <div style="margin-top:8px;font-size:13.5px;line-height:1.9">Nastavení: hranice ${limT} · upozornit ${cfgV("chladnuti_predstih_min", `${H.lead} min`)} předem · ráno mít ${cfgV("chladnuti_cil_C", `${nf(c.target??21,0)} °C`)}</div></details></div>`;
@@ -4538,10 +4561,11 @@ function coolMainHtml(d){
     for(let i=1;i<cv.length;i++) if(cv[i][0] >= t){ const [a,va] = cv[i-1], [b,vb] = cv[i]; return va + (vb-va)*(t-a)/((b-a)||1); } return null; };
   const wake = c.bed_mor || H.wake, bed = c.bed || H.bed, mor = pAt(H.curve, wake), lim = H.lim, tgt = c.target;
   // 6.22 (Petr: „zmizelo info v číslech – Zatop a v 0:00 mít aspoň; střízlivěji, hned na hlavní stránce“): dva klidné řádky pod grafem
-  const st = H.state, limP = `${nf(lim,0)} °C`, hitT = H.hit ? `${relDay(H.hit)==="dnes" ? "" : relDay(H.hit)+" "}~${hmT(H.hit)}` : null, sb = t => ` <span class="sub" style="font-weight:400">${t}</span>`;
+  const st = heatSt(d), limP = `${nf(lim,0)} °C`, hitT = H.hit ? `${relDay(H.hit)==="dnes" ? "" : relDay(H.hit)+" "}~${hmT(H.hit)}` : null, sb = t => ` <span class="sub" style="font-weight:400">${t}</span>`;
   const zat = st==="cool" ? `do ${hmT(H.warn)}${sb(`(${limP} bude ${hitT})`)}`
     : st==="below" ? `<span style="color:var(--crit)">teď</span>${sb(`– už je pod ${limP}`)}`
     : st==="heat" ? `topí se${hitT ? sb(`(kdyby se přestalo, ${limP} ${hitT})`) : ""}`
+    : st==="lit" ? `zatopeno v ${hmT(heatLitAt(d))}${sb(`– do ${hmT(heatLitAt(d) + 7200)} neupozorňuje`)}`
     : st==="ok" ? `do spaní netřeba${sb(`(pod ${limP} ${hitT ? hitT : "až později"})`)}`
     : st==="night" ? `–${sb(`spíš${H.wake ? " do " + hmT(H.wake) : ""}`)}`
     : st==="away" ? `–${sb("jsi pryč")}` : null;
@@ -4552,7 +4576,7 @@ function coolMainHtml(d){
   return `<div class="card chart"><h2>🌡️ ${escH(c.room||"Pokoj")} – teď až do rána${H.T!=null ? ` <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--text2)">· teď ${nf(H.T,1)} °C</span>` : ""}</h2>
     <div class="sub" style="font-size:12.5px"><span style="color:var(--s1)">━</span> skutečně · <span style="color:var(--s4)">┅</span> bez topení · <span style="color:var(--good)">┈</span> na kolik vytopit · ťukni do grafu</div>
     <div id="cool_main"></div>
-    <div style="margin-top:6px">${rows}</div></div>`;
+    <div style="margin-top:6px">${rows}${litBtn(d)}</div></div>`;
 }
 function coolMainDraw(d){
   const el = $("cool_main"); if(!el) return;

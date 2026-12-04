@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.219 – 4. 12. 2026
+- 🔥 Tlačítko **Zatopeno** (karta Teploty, řádek „Zatop“ a upozornění ntfy): po zmáčknutí 2 h žádné „zatop“ – v upozorněních, na obrázku ani v plánu. Jakmile teplota začne stoupat, platí běžné „topí se“.
+
 ## 6.218 – 4. 12. 2026
 - Raspberry 0.9 (Petr: „zásuvka 7 nemá proud, dokud neběží motor – zapni ji hned, jak se přihlásí na Wi‑Fi“): po Startu Raspberry každé 3 s zkouší zásuvku 7; jakmile je vidět (motor běží, zásuvka naskočila a přihlásila se), zapne ji. Zmizí-li (motor stojí) a znovu se objeví, zapne ji znovu. Čekání 25 s a sledování motoru přes EcoFlow zrušeno (EcoFlow zůstává pro etapu B).
 ## 6.217 – 4. 12. 2026

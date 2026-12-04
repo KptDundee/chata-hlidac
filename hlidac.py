@@ -41,7 +41,7 @@ DEFAULTS = {
     "vlhkost_hlidat": "", "vlhkost_min": 35,
     "river_sn": "",
     "gen_rizeni": True, "gen_palivo": "benzin", "gen_max_benzin_W": 1800, "gen_max_lpg_W": 1600, "gen_nadrz_l": 4.0, "gen_benzin_dolit_pct": 5, "gen_benzin_stop_pct": 2, "gen_plyn_min_C": 0, "kanystry": "", "lahve_pb": "", "gen_rezerva_W": 100,
-    "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "gen_jine": "", "gen_rucne": "", "gen_spotrebice": "",
+    "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "zatopeno": "", "gen_jine": "", "gen_rucne": "", "gen_spotrebice": "",
     "zasuvky_stale": "1, 4, 5, 9", "zasuvky_stale_min": 8,
     "zasuvka_flip": "9", "flip_nabijeni_rizeni": True, "flip_min_pct": 30, "brana_restart": "22:10", "zasuvka_router": "5", "router_nabijeni_rizeni": True, "chladnuti_teplomer": "Pokoj", "chladnuti_rano": "7:00", "chladnuti_noc_od": "0:00", "chladnuti_noc_do": "7:00", "chladnuti_cil_C": 21, "chladnuti_min_vecery": 5, "venku_sirka": 50.095, "venku_delka": 14.517, "flip_teplota_max_C": 40, "kabely_ubytek_V": 0.35, "kabely_odpor_mOhm": 20, "oprava_spoju": "2026-10-14 18:00", "nutne_river_v": "22:00", "den_do": "22:00",
     "ticho": "0:00-5:45", "chladnuti_venku_teplomer": "OUTDOOR", "vstavani": "",
@@ -5711,7 +5711,7 @@ def heat_plan(data, st, now, topic, cfg):
     venkovní teploty (ochlazení / oteplení se v ní projeví). Venkovní předpověď po hodinách do data["heat"]["out"].
     Upozornění jen podle pravidel: jsem na chatě (ne pryč), 6:00–22:00, teplota za hodinu klesá (jinak se topí),
     nad hranicí chladnuti_min_C a hranice padne do 22:00; chladnuti_predstih_min předem, jednou za chladnutí.
-    data["heat"] = {state: away / night / nomodel / heat / below / ok / cool, lim, lead, T, hit, warn, curve, out}"""
+    data["heat"] = {state: away / night / nomodel / heat / lit / below / ok / cool, lim, lead, T, hit, warn, curve, out}"""
     c = data.get("cool") or {}
     lim, lead = float(cfg.get("chladnuti_min_C") or 19), int(cfg.get("chladnuti_predstih_min") or 60)
     ts = now.timestamp()
@@ -5756,6 +5756,12 @@ def heat_plan(data, st, now, topic, cfg):
         b2h_, b2m_ = bed_time(cfg, e2_)
         nbed = datetime(e2_.year, e2_.month, e2_.day, b2h_, b2m_, tzinfo=TZ) + (timedelta(days=1) if b2h_ < 12 else timedelta(0))
     h["bed"], h["wake"] = int(nbed.timestamp()), int(wake_dt.timestamp())
+    # 6.219 (Petr: tlačítko „Zatopeno“): po zmáčknutí 2 h žádné „zatop“ (kamna se rozjíždějí, teplota ještě klesá);
+    # jakmile teplota začne stoupat, platí běžný stav „topí se“
+    zt_ = int(float(str(cfg.get("zatopeno") or "0").strip() or 0))
+    lit_ = 0 <= ts - zt_ < 7200
+    if lit_:
+        h["lit"] = zt_
     if is_away(cfg, PLAN, now):
         h["state"] = "away"
     elif bed_dt <= now < wake_dt:
@@ -5764,6 +5770,8 @@ def heat_plan(data, st, now, topic, cfg):
         h["state"] = "nomodel"
     elif c.get("trend") is None or c["trend"] >= 0:
         h["state"] = "heat"
+    elif lit_:
+        h["state"] = "lit"                                   # 6.219: Petr zmáčkl „Zatopeno“ – teplota ještě nestoupá
     elif c["T_now"] <= lim:
         h["state"] = "below"
     elif not h.get("hit") or h["hit"] > h["bed"]:
@@ -5776,7 +5784,8 @@ def heat_plan(data, st, now, topic, cfg):
     if h["state"] == "cool" and ts >= h["warn"] and not hs.get("sent"):
         mins = max(0, round((h["hit"] - ts) / 60))
         ntfy(topic, f"🔥 Zatop – v {datetime.fromtimestamp(h['hit'], TZ).strftime('%H:%M')} bude v pokoji {fmt(lim, 0)} °C",
-             f"Teď {fmt(c['T_now'], 1)} °C, klesá. {fmt(lim, 0)} °C asi za {fmt_h(mins / 60) if mins >= 60 else f'{mins} min'}.", 2, "fire")
+             f"Teď {fmt(c['T_now'], 1)} °C, klesá. {fmt(lim, 0)} °C asi za {fmt_h(mins / 60) if mins >= 60 else f'{mins} min'}.", 2, "fire",
+             actions=[{"action": "view", "label": "🔥 Zatopeno", "url": DASHBOARD + "#zatopeno", "clear": True}])   # 6.219
         hs["sent"] = int(ts)
 
 
