@@ -27,6 +27,8 @@ export class Room extends DurableObject {
       if (pie && pie.length) server.send(JSON.stringify({ pie }));
       const pig = await this.ctx.storage.get("pig");     // 6.224: Raspberry řídí výkon River (krok 3B)
       if (pig) server.send(pig);
+      const pib = await this.ctx.storage.get("pib");
+      if (pib) server.send(pib);
       server.send(JSON.stringify(this.st()));
       this.watch();
     }
@@ -37,8 +39,8 @@ export class Room extends DurableObject {
     if (typeof msg !== "string" || msg.length > 30000) return;
     if (msg === "ping") { try { ws.send("pong"); } catch (_) {} return; }
     const role = this.ctx.getTags(ws)[0];
-    if (role === "pi" && msg.startsWith('{"pig"')) {
-      await this.ctx.storage.put("pig", msg);
+    if (role === "pi" && (msg.startsWith('{"pig"') || msg.startsWith('{"pib"'))) {
+      await this.ctx.storage.put(msg.startsWith('{"pig"') ? "pig" : "pib", msg);   // 6.227: pib = Bluetooth Raspberry
       for (const w of this.ctx.getWebSockets("web")) try { w.send(msg); } catch (_) {}
       return;
     }

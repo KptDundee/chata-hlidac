@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.226", FLIP_VER = "1.9.29";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.227", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -578,6 +578,7 @@ function rlStart(){
     ws.onmessage = ev => { LT_ST.ka = Date.now(); if(ev.data === "pong") return;
       try{ const m = JSON.parse(ev.data); if(m.relay){ LT_ST.flip = !!m.flip; ltDet(); return; }
         if(m.pig){ if(DATA) DATA.pig = m.pig; return; }   /* 6.224: Raspberry řídí výkon River */
+        if(m.pib){ if(DATA) DATA.pi_ble = m.pib; return; }   /* 6.227: Raspberry – Bluetooth */
         LT_ST.n++; LT_ST.last = Date.now(); LT_ST.flip = true; ltHandle(m); }catch(_){} };
   }catch(_){ RL_WS = null; }
 }
@@ -3517,12 +3518,23 @@ function netCard(d){
     ${n.info ? `<details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Co router posílá (pro kontrolu)</summary><div class="sub" style="font-size:11.5px;word-break:break-all;margin-top:4px">wan: ${escH(n.info.wk||"–")}<br>stav: ${escH(n.info.k||"–")}${vals ? `<br>${escH(vals)}` : ""}</div></details>` : ""}
   </div>`;
 }
+/* 6.227 (krok 4): co Raspberry slyší přes Bluetooth – teploměry Xiaomi a Victron; pro srovnání hodnota z Flipu */
+function piBleRow(d){
+  const B = d.pi_ble; if(!B) return "";
+  const now = Date.now()/1000, fl = {}; for(const x of (d.inverter||{}).th||[]) fl[norm0(x.n)] = x;
+  if(!B.keys) return rowI("Bluetooth", B.err ? escH(B.err) : "čeká na klíče – v Bráně na Flipu ťukni „🍓 Předat klíče Raspberry“");
+  const th = (B.th||[]).map(x=>{ const ok = x.tm && now - x.tm < 1800, f = fl[norm0(x.n)];
+    return `${escH(x.n)} ${ok ? `<b>${x.t!=null ? nf(x.t,1)+" °C" : "–"}</b>${f && f.t!=null ? ` <span class="sub">(Flip ${nf(f.t,1)})</span>` : ""}` : `<span style="color:var(--warn)">${x.sn ? `slyší ${x.sn}×, nečte – klíč?` : "neslyší"}</span>`}`; }).join(" · ");
+  const V = B.vic, vok = V && V.tm && now - V.tm < 1800;
+  const vic = V ? ` · Victron ${vok ? `<b>${V.w!=null ? nf(V.w,0)+" VA" : "–"}</b>${V.v!=null ? `, ${nf(V.v,2)} V` : ""}${d.inverter && d.inverter.w!=null && d.inverter.w >= 0 ? ` <span class="sub">(Flip ${nf(d.inverter.w,0)})</span>` : ""}` : `<span style="color:var(--warn)">${V.ads ? "slyší, nečte – " + escH(V.err||"klíč?") : "neslyší"}</span>`}` : "";
+  return rowI("Bluetooth", `${th}${vic}${B.err ? ` <span class="sub" style="color:var(--warn)">${escH(B.err)}</span>` : ""} <span class="sub">(${agoS(B.t)})</span>`);
+}
 /* 6.207 (Petr: „když jsem mimo – jak zjistím, v jakém je stavu?“): Raspberry na chatě – hlášení každých 15 min */
 function piDet(d, tab){
   const P = d.pi; if(!P) return "";
   const old = Date.now()/1000 - P.t > 3600, MB = b => `${nf((b||0)/1e6, (b||0) < 1e7 ? 1 : 0)} MB`;
   const up = P.up!=null ? (P.up >= 86400 ? `${Math.floor(P.up/86400)} d ${Math.floor(P.up%86400/3600)} h` : hmH(P.up/3600)) : "–";
-  const miss = {c:"šifrování", w:"spojení s prostředníkem", t:"účet Tapo"};
+  const miss = {c:"šifrování", w:"spojení s prostředníkem", t:"účet Tapo", m:"balíček MQTT (EcoFlow)", e:"účet EcoFlow", b:"balíček Bluetooth (python3-bleak)", k:"klíče teploměrů a Victronu (Brána → Předat klíče Raspberry)"};
   return `<div id="df_pi" style="${tab==="pi"?"":"display:none"}">`
     + `<div class="card chart"><h2>Co Raspberry dělalo</h2>
       <div class="cs"><span style="color:var(--good)">■</span> povedlo se · <span style="color:var(--crit)">■</span> nepovedlo · <span style="color:#9aa0a8">■</span> nevím</div>
@@ -3534,8 +3546,9 @@ function piDet(d, tab){
       ${rowI("Verze", `${escH(P.ver || "–")} · běží ${up}${P.temp!=null ? ` · procesor ${nf(P.temp,1)} °C` : ""}`)}
       ${rowI("Zásuvky a světla Tapo", P.ntapo ? `vidí ${nf(P.ntapo)} zařízení` : "zatím nevidí žádné")}
       ${rowI("Prostředník (povely z webu)", P.rl ? "připojené ✓" : "nepřipojené – povely jdou Flipu")}
-      ${rowI("Automatická světla", (()=>{ const ok = !old && P.ntapo > 0 && !P.miss && /^0\.([2-9]|\d\d)|^[1-9]/.test(P.ver||""); return ok ? "obstarává Raspberry (přesně na čas)" : "obstarává hlídač přes Flip"; })())}
+      ${rowI("Automatická světla", (()=>{ const ok = !old && P.ntapo > 0 && !/[cwt]/.test(P.miss||"") && /^0\.([2-9]|\d\d)|^[1-9]/.test(P.ver||""); return ok ? "obstarává Raspberry (přesně na čas)" : "obstarává hlídač přes Flip"; })())}
       ${P.miss ? rowI("Chybí", [...P.miss].map(c=>miss[c]||c).join(", ")) : ""}
+      ${piBleRow(d)}
       ${rowI("Spouští hlídač", `${nf(P.ok||0)}× · nepovedlo se ${nf(P.fail||0)}× <span class="sub">(od posledního startu)</span>`)}
       ${rowI("Data", `dnes ${MB((P.rx||0) + (P.tx||0))} · od 12. ${MB((P.prx||0) + (P.ptx||0))}`)}
     </div>
@@ -3545,7 +3558,7 @@ function piDet(d, tab){
 const pigOn = d => !!(d && d.pig && d.pig.c && Date.now()/1000 - (d.pig.t||0) < 75);
 /* 6.210 (Petr: „graficky pro každou činnost Raspberry, jestli ji udělalo – zelený ano, červený ne, na první pohled“) */
 const PI_EV = [["disp","Spouští hlídač"], ["rl","Prostředník"], ["web","Povely z webu"], ["cmd","Zásuvky od hlídače"],
-  ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["gen","Start generátoru"], ["genmq","Spojení s EcoFlow"], ["gen7","Zásuvka 7 (generátor)"], ["genw","Výkon River"],
+  ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["gen","Start generátoru"], ["genmq","Spojení s EcoFlow"], ["gen7","Zásuvka 7 (generátor)"], ["genw","Výkon River"], ["ble","Bluetooth"], ["blekey","Klíče od Flipu"],
   ["scan","Hledá Tapo"], ["upd","Aktualizace"]];
 /* 6.212 (Petr: „u každé činnosti rozkliknout, co znamená a jaký je výstup – a u nových vždycky přidat“):
    [co dělá, co znamená zelená, co znamená červená]. PRAVIDLO: každá nová činnost Raspberry sem dostane popis. */
@@ -3570,6 +3583,10 @@ const PI_EV_INFO = {
         "Zásuvka zapnutá (u záznamu: kolik s po Startu) / vypnutá po Stopu.", "Zásuvka nereagovala – zapni ji ručně, hlídač to zkusí znovu. Šedá = zásuvka zmizela (motor stojí)."],
   genw:["Při nabíjení z generátoru Raspberry samo nastavuje nabíjecí výkon River (krok 3B) – stejná pravidla jako dřív hlídač: rozdělí výkon generátoru podle toho, kolik které River chybí do plna, ať skončí zároveň; plná nebo nezapojená River dostane klidový výkon; po konci nabíjení všem klidový výkon. U záznamu je, co a proč nastavilo. Vypnout jde v Nastavení (Generátor → řídí Raspberry) – pak řídí hlídač.",
         "River nastavení potvrdily.", "Některá River nastavení nepotvrdila (bez spojení s EcoFlow) – Raspberry to zkusí při další kontrole znovu."],
+  ble:["Raspberry trvale poslouchá Bluetooth: teploměry Xiaomi (teplota, vlhkost, baterie) a měnič Victron (odběr, napětí, stav). Hodnoty posílá každých 5 min; záznam jednou za půl hodiny – kolik teploměrů slyší a jestli Victron. Zatím souběžně s Flipem (porovnání v řádku Bluetooth níž).",
+       "Slyší a přečte všechny teploměry (a Victron).", "Některý teploměr nebo Victron za poslední půlhodinu nepřečetlo – daleko, vybitá baterie, nebo špatný klíč (u záznamu je kolik z kolika)."],
+  blekey:["Klíče teploměrů a Victronu od Flipu – v Bráně tlačítko „🍓 Předat klíče Raspberry“. Jdou jen po Wi‑Fi chaty, zašifrované; Raspberry je uloží u sebe.",
+          "Klíče přijalo (u záznamu kolik teploměrů).", "Klíče nešly přečíst – Flip a Raspberry mají jiný klíč prostředníka (zkus za pár minut znovu)."],
   scan:["Každou půlhodinu projde síť chaty a najde zásuvky a světla Tapo (mění adresy). U záznamu je počet nalezených.",
         "Našlo zařízení (číslo = kolik).", "Nenašlo žádné – Raspberry možná není v síti M7000 nebo zásuvky nejsou pod proudem."],
   upd:["Každou hodinu se podívá, jestli je na GitHubu nová verze programu, a když ano, nainstaluje ji a restartuje se.",

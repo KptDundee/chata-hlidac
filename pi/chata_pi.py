@@ -12,6 +12,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.13 (krok 4): Bluetooth – teploměry Xiaomi a měnič Victron (třída Ble), klíče předá Flip po Wi‑Fi chaty
   - 0.12: jiný odběr z generátoru (rozdíl generátor − River) se odečítá jako u hlídače
   - 0.11 (krok 3B): výkon River při nabíjení z generátoru řídí Raspberry samo (třída Pwr) – hlídač jen kontroluje
   - 0.10: Stop na webu → hned vypnout zásuvku 7
@@ -56,7 +57,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.12"
+VER = "0.13"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1263,6 +1264,316 @@ class Pwr:
 PWR = None
 
 
+# ---------- krok 4: Bluetooth – teploměry Xiaomi a měnič Victron (jako Flip) ----------
+BLE_FILE = "/etc/chata-pi/ble.json"          # klíče od Flipu (tlačítko „Předat klíče Raspberry“), práva 600
+BLE_PORT = 8099
+MI_UUID = "0000fe95-0000-1000-8000-00805f9b34fb"
+VICTRON_ID = 0x02E1
+try:
+    import bleak                                         # balíček python3-bleak
+    HAVE_BLE = True
+except ImportError:
+    HAVE_BLE = False
+
+
+def ble_keys():
+    try:
+        return json.load(open(BLE_FILE))
+    except (OSError, ValueError):
+        return {}
+
+
+def hexb(s):
+    h = re.sub(r"[^0-9a-fA-F]", "", str(s or ""))
+    return bytes.fromhex(h) if len(h) % 2 == 0 else b""
+
+
+def mi_parse(sd, mac, key):
+    """MiBeacon (service data 0xFE95) teploměru Xiaomi LYWSD03MMC – šifrované AES-CCM klíčem „BLE KEY“
+    (stejně jako XiaomiParser ve Flipu). → {"t", "h", "b"} (co ve zprávě je) nebo None."""
+    if not sd or len(sd) < 5 or len(key) != 16:
+        return None
+    fc = sd[0] | sd[1] << 8
+    enc, has_mac, has_cap, has_obj = fc & 0x08, fc & 0x10, fc & 0x20, fc & 0x40
+    ver = (fc >> 12) & 0x0F
+    if not has_obj:
+        return None
+    i = 5
+    if has_mac:
+        if len(sd) < i + 6:
+            return None
+        mac_rev = bytes(sd[i:i + 6])
+        i += 6
+    else:
+        h = re.sub(r"[^0-9a-fA-F]", "", mac)
+        if len(h) != 12:
+            return None
+        mac_rev = bytes.fromhex(h)[::-1]
+    if has_cap:
+        cap = sd[i]
+        i += 1
+        if ver >= 5 and cap & 0x20:
+            i += 2
+    if enc:
+        if ver < 4 or len(sd) < i + 7 + 3:
+            return None
+        ct, ext, mic = bytes(sd[i:len(sd) - 7]), bytes(sd[-7:-4]), bytes(sd[-4:])
+        nonce = mac_rev + bytes(sd[2:5]) + ext
+        try:
+            from cryptography.hazmat.primitives.ciphers.aead import AESCCM
+            obj = AESCCM(key, tag_length=4).decrypt(nonce, ct + mic, b"\x11")
+        except Exception:
+            return None                                  # špatný klíč
+    else:
+        obj = bytes(sd[i:])
+    r, p = {}, 0
+    s16 = lambda b, o: int.from_bytes(b[o:o + 2], "little", signed=True)
+    u16 = lambda b, o: int.from_bytes(b[o:o + 2], "little")
+    while p + 3 <= len(obj):
+        typ, ln = obj[p] | obj[p + 1] << 8, obj[p + 2]
+        p += 3
+        if p + ln > len(obj):
+            break
+        if typ == 0x1004 and ln >= 2:
+            r["t"] = s16(obj, p) / 10
+        elif typ == 0x1006 and ln >= 2:
+            r["h"] = u16(obj, p) / 10
+        elif typ == 0x100A and ln >= 1:
+            r["b"] = obj[p]
+        elif typ == 0x100D and ln >= 4:
+            r["t"], r["h"] = s16(obj, p) / 10, u16(obj, p + 2) / 10
+        p += ln
+    return r or None
+
+
+def victron_parse(d, key):
+    """Victron „Instant readout“ (výrobce 0x02E1) měniče – AES-128-CTR (stejně jako VictronParser ve Flipu).
+    → {"st", "al", "v", "va"} nebo výjimka (jiný typ, špatný klíč)."""
+    if not d or len(d) < 9 or d[0] != 0x10:
+        raise ValueError("není Victron readout")
+    if d[4] != 0x03:
+        raise ValueError(f"typ {d[4]} není měnič")
+    if d[7] != key[0]:
+        raise ValueError("špatný klíč")
+    iv = bytes(d[5:7]) + bytes(14)
+    enc = bytes(d[8:8 + 16]).ljust(16, b"\0")
+    c = Cipher(algorithms.AES(key), modes.CTR(iv)).decryptor()
+    x = c.update(enc) + c.finalize()
+    bits = int.from_bytes(x, "little")
+    pos = [0]
+
+    def u(n):
+        v = (bits >> pos[0]) & ((1 << n) - 1)
+        pos[0] += n
+        return v
+
+    def s(n):
+        v = u(n)
+        return v - (1 << n) if v & (1 << (n - 1)) else v
+    st = u(8)
+    al = u(16)
+    bv = s(16)
+    va = u(16)
+    return {"st": -1 if st == 0xFF else st, "al": al, "v": None if bv == 0x7FFF else bv / 100,
+            "va": None if va == 0xFFFF else va}
+
+
+VIC_ST = {0: "OFF", 1: "LOW_POWER", 2: "FAULT", 9: "INVERTING", 11: "POWER_SUPPLY", 248: "BATTERY_SAFE", -1: ""}
+VIC_AL = ["LOW_VOLTAGE", "HIGH_VOLTAGE", "LOW_SOC", "LOW_STARTER_VOLTAGE", "HIGH_STARTER_VOLTAGE", "LOW_TEMPERATURE",
+          "HIGH_TEMPERATURE", "MID_VOLTAGE", "OVERLOAD", "DC_RIPPLE", "LOW_V_AC_OUT", "HIGH_V_AC_OUT", "SHORT_CIRCUIT", "BMS_LOCKOUT"]
+
+
+class Ble:
+    """0.13 (krok 4, Petr: „Raspberry ať dělá co nejvíc“ – Flip půjde z Wi‑Fi pryč): trvale poslouchá Bluetooth –
+    teploměry Xiaomi (teplota, vlhkost, baterie) a měnič Victron (odběr VA, napětí, stav, alarm) – a každých 5 min
+    pošle přes prostředníka {"pib": …}. Klíče předá Flip (tlačítko v Bráně) po Wi‑Fi chaty, šifrovaně klíčem prostředníka.
+    Zatím souběžně s Flipem – hlídač obojí porovnává."""
+
+    def __init__(self, relay):
+        self.relay = relay
+        self.lk = threading.Lock()
+        self.th = {}                         # MAC → {"t","h","b","tm", "sn" zachyceno, "ok" přečteno}
+        self.vic = {"sum": 0.0, "n": 0, "max": None, "last": None, "tm": 0, "ads": 0, "err": None}
+        self.err = None
+        self.last_send = 0
+        self.last_ev = 0
+        self.sig = None
+
+    def cfg(self):
+        k = ble_keys()
+        th = {}
+        for ln in re.split(r"[\n;]", str(k.get("x") or "")):
+            w = ln.strip().split(None, 2)
+            if len(w) < 2:
+                continue
+            m = re.sub(r"[^0-9A-F]", "", w[0].upper())
+            kk = hexb(w[1])
+            if len(m) == 12 and len(kk) == 16:
+                th[":".join(m[i:i + 2] for i in range(0, 12, 2))] = (w[2].strip() if len(w) > 2 else m, kk)
+        vm = re.sub(r"[^0-9A-F]", "", str(k.get("vm") or "").upper())
+        vm = ":".join(vm[i:i + 2] for i in range(0, 12, 2)) if len(vm) == 12 else ""
+        vk = hexb(k.get("vk"))
+        return th, vm, (vk if len(vk) == 16 else b"")
+
+    def on_adv(self, dev, ad):
+        mac = str(dev.address or "").upper()
+        th, vm, vk = self.C
+        sd = (ad.service_data or {}).get(MI_UUID)
+        if sd is not None and mac in th:
+            with self.lk:
+                e = self.th.setdefault(mac, {"sn": 0, "ok": 0})
+                e["sn"] += 1
+            r = mi_parse(bytes(sd), mac, th[mac][1])
+            if r:
+                with self.lk:
+                    e["ok"] += 1
+                    e.update(r)
+                    e["tm"] = int(time.time())
+        md = (ad.manufacturer_data or {}).get(VICTRON_ID)
+        if md is not None and vm and mac == vm and vk:
+            with self.lk:
+                self.vic["ads"] += 1
+            try:
+                r = victron_parse(bytes(md), vk)
+            except Exception as e:
+                with self.lk:
+                    self.vic["err"] = str(e)[:60]
+                return
+            with self.lk:
+                V = self.vic
+                V["last"], V["tm"], V["err"] = r, int(time.time()), None
+                if r.get("va") is not None:
+                    V["sum"] += r["va"]
+                    V["n"] += 1
+                    V["max"] = max(V["max"] or 0, r["va"])
+
+    def run(self):
+        import asyncio
+        while True:
+            self.C = self.cfg()
+            if not HAVE_BLE or not (self.C[0] or self.C[1]):
+                time.sleep(60)                          # bez balíčku nebo bez klíčů nic
+                self.tick()
+                continue
+            try:
+                asyncio.run(self.scan())
+            except Exception as e:
+                self.err = f"{type(e).__name__} {str(e)[:80]}"
+                log("Bluetooth:", self.err)
+                ev("ble", False, self.err)
+                time.sleep(30)
+
+    async def scan(self):
+        import asyncio
+        sc = bleak.BleakScanner(detection_callback=self.on_adv)
+        await sc.start()
+        log(f"Bluetooth: poslouchám ({len(self.C[0])} teploměrů{', Victron' if self.C[1] else ''})")
+        self.err = None
+        try:
+            sig = json.dumps(ble_keys(), sort_keys=True)
+            while json.dumps(ble_keys(), sort_keys=True) == sig:   # nové klíče → začít znovu
+                await asyncio.sleep(10)
+                self.tick()
+        finally:
+            await sc.stop()
+
+    def tick(self):
+        now = time.time()
+        if now - self.last_send < 300:
+            return
+        self.last_send = now
+        th, vm, _ = self.C if hasattr(self, "C") else ({}, "", b"")
+        with self.lk:
+            T = [{"n": th[m][0], "mac": m, **{k: v for k, v in (self.th.get(m) or {}).items()}} for m in th]
+            V = dict(self.vic)
+            self.vic.update(sum=0.0, n=0, max=None, ads=0)
+        vic = None
+        if vm:
+            L = V.get("last") or {}
+            fresh = now - (V.get("tm") or 0) < 1800
+            vic = {"w": round(V["sum"] / V["n"], 1) if V["n"] else None, "max": V["max"], "n": V["n"], "ads": V["ads"],
+                   "v": L.get("v") if fresh else None, "lw": L.get("va") if fresh else None,
+                   "st": VIC_ST.get(L.get("st"), f"STATE_{L.get('st')}") if fresh and L else None,
+                   "al": (",".join(n for b, n in enumerate(VIC_AL) if (L.get("al") or 0) >> b & 1) or "") if fresh and L else None,
+                   "tm": V.get("tm") or None, "err": V.get("err")}
+        ok_th = sum(1 for x in T if x.get("tm") and now - x["tm"] < 1800)
+        msg = {"t": int(now), "ver": VER, "th": T, "vic": vic, "err": self.err if HAVE_BLE else "chybí balíček python3-bleak",
+               "keys": bool(th or vm)}
+        self.relay.send({"pib": msg})
+        if now - self.last_ev > 1800 and (th or vm):
+            self.last_ev = now
+            vic_ok = bool(vic and vic.get("tm") and now - vic["tm"] < 1800)
+            ev("ble", (ok_th == len(th)) and (vic_ok or not vm), f"teploměry {ok_th}/{len(th)}" + (f", Victron {'ano' if vic_ok else 'ne'}" if vm else ""))
+
+
+BLE = None
+
+
+def ble_server(relay):
+    """Příjem klíčů od Flipu (Brána → „Předat klíče Raspberry“) po Wi‑Fi chaty: POST /ble, tělo „iv.data“ (base64),
+    AES-GCM klíčem SHA-256(„chata-ble|“ + klíč prostředníka) – rozšifrovat ho umí jen ten, kdo zná klíč prostředníka.
+    Přijímá jen z místní sítě. Uloží do /etc/chata-pi/ble.json (600)."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import ipaddress
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def reply(self, code, txt):
+            b = txt.encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
+
+        def do_GET(self):
+            self.reply(200, "chata-pi " + VER)
+
+        def do_POST(self):
+            try:
+                if not ipaddress.ip_address(self.client_address[0]).is_private or self.path != "/ble":
+                    return self.reply(403, "ne")
+                n = int(self.headers.get("Content-Length") or 0)
+                if n <= 0 or n > 20000:
+                    return self.reply(400, "délka")
+                body = self.rfile.read(n).decode().strip()
+                cfg = relay.cfg if "|" in (relay.cfg or "") else ""
+                if not cfg:
+                    return self.reply(503, "Raspberry zatím nemá klíč prostředníka – zkus za pár minut")
+                iv_, ct_ = body.split(".", 1)
+                from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+                k = hashlib.sha256(("chata-ble|" + cfg.split("|", 1)[1]).encode()).digest()
+                o = json.loads(AESGCM(k).decrypt(base64.b64decode(iv_), base64.b64decode(ct_), None))
+                if abs(time.time() - float(o.get("t") or 0)) > 600:
+                    return self.reply(400, "starý povel (hodiny?)")
+                keys = {"x": str(o.get("x") or ""), "vm": str(o.get("vm") or ""), "vk": str(o.get("vk") or ""), "t": int(time.time())}
+                os.makedirs(os.path.dirname(BLE_FILE), exist_ok=True)
+                tmp = BLE_FILE + ".tmp"
+                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "w") as f:
+                    json.dump(keys, f)
+                os.replace(tmp, BLE_FILE)
+                nth = len([ln for ln in re.split(r"[\n;]", keys["x"]) if len(ln.split()) >= 2])
+                log(f"Bluetooth: klíče od Flipu – {nth} teploměrů" + (", Victron" if keys["vk"] else ""))
+                ev("blekey", True, f"{nth} teploměrů" + (", Victron" if keys["vk"] else ""))
+                if BLE:
+                    BLE.last_send = 0
+                self.reply(200, f"OK – Raspberry má klíče: {nth} teploměrů" + (", Victron" if keys["vk"] else "")
+                           + ("" if HAVE_BLE else ". POZOR: chybí balíček python3-bleak – nainstaluj ho podle návodu."))
+            except Exception as e:
+                ev("blekey", False, type(e).__name__)
+                self.reply(400, "nejde přečíst (" + type(e).__name__ + ") – jiný klíč prostředníka?")
+
+    while True:
+        try:
+            ThreadingHTTPServer(("0.0.0.0", BLE_PORT), H).serve_forever()
+        except Exception as e:
+            log("Příjem klíčů:", type(e).__name__, str(e)[:80])
+            time.sleep(60)
+
+
 GEN = None
 
 
@@ -1356,7 +1667,8 @@ def heartbeat(c, st, now, tapo=None, relay=None):
     day = (d.get("days") or {}).get(now.strftime("%Y-%m-%d"), [0, 0])
     up = int(float(open("/proc/uptime").read().split()[0]))
     miss = ("c" if not HAVE_CRYPTO else "") + ("w" if not HAVE_WS else "") + ("t" if not c.get("TAPO_EMAIL") else "") \
-        + ("m" if not HAVE_MQTT else "") + ("e" if not c.get("ECOFLOW_EMAIL") else "")
+        + ("m" if not HAVE_MQTT else "") + ("e" if not c.get("ECOFLOW_EMAIL") else "") \
+        + ("b" if not HAVE_BLE else "") + ("k" if not os.path.exists(BLE_FILE) else "")
     msg = "|".join(str(x) for x in ("zije", VER, up, day[0], day[1], d.get("prx", 0), d.get("ptx", 0), d.get("pk", ""),
                                      cpu_temp(), st.get("disp_ok", 0), st.get("disp_fail", 0),
                                      len(tapo.dev) if tapo else 0, 1 if relay and relay.open else 0,
@@ -1415,6 +1727,11 @@ def main():
         threading.Thread(target=orders.run, daemon=True).start()
     if HAVE_MQTT:
         threading.Thread(target=PWR.run, daemon=True).start()
+    global BLE
+    BLE = Ble(relay)                                      # 0.13: krok 4 – Bluetooth
+    if HAVE_CRYPTO:
+        threading.Thread(target=BLE.run, daemon=True).start()
+        threading.Thread(target=ble_server, args=(relay,), daemon=True).start()
     last_save = 0
     last_upd = time.time() - 3600 + 120              # první kontrola aktualizace 2 min po startu, pak každou hodinu
     last_fc = 0

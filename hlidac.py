@@ -2304,6 +2304,9 @@ def relay_probe(data):
                 pi_hb_apply(data, m["pihb"], m.get("t"))
             elif isinstance(m, dict) and isinstance(m.get("pig"), dict):
                 data["pig"] = m["pig"]                         # 6.224: Raspberry řídí výkon River
+            elif isinstance(m, dict) and isinstance(m.get("pib"), dict):
+                data["pi_ble"] = m["pib"]                      # 6.227: Raspberry – Bluetooth (krok 4)
+                pi_ble_cmp(data)
             elif isinstance(m, dict) and isinstance(m.get("pie"), list):
                 n_ = pie_apply(data, m["pie"])
                 if n_:
@@ -2562,6 +2565,31 @@ def pi_ctl(data, now_ts=None):
     """6.224: řídí teď výkon River Raspberry? (stav „pig“ přes prostředníka, nejvýš 75 s starý)."""
     pg = data.get("pig") or {}
     return bool(pg.get("c")) and (now_ts or time.time()) - float(pg.get("t") or 0) < 75
+
+
+def pi_ble_cmp(data):
+    """6.227 (krok 4): výpis do běhu – co Raspberry slyší přes Bluetooth, vedle hodnot z Flipu (souběžný provoz)."""
+    B = data.get("pi_ble") or {}
+    if not B.get("t"):
+        return
+    now = time.time()
+    if not B.get("keys"):
+        print("Raspberry – Bluetooth: čeká na klíče (Brána → Předat klíče Raspberry)" + (f"; {B['err']}" if B.get("err") else ""))
+        return
+    key = lambda x: re.sub(r"[^a-z0-9]", "", str(x or "").lower())
+    fl = {key(x.get("n")): x for x in (data.get("inverter") or {}).get("th") or []}
+    parts = []
+    for x in B.get("th") or []:
+        f = fl.get(key(x.get("n"))) or {}
+        ok = x.get("tm") and now - x["tm"] < 1800
+        parts.append(f"{x.get('n')} " + (f"{x.get('t')} °C / Flip {f.get('t')}" if ok else f"– (slyší {x.get('sn', 0)}×, přečteno {x.get('ok', 0)}×)"))
+    V = B.get("vic") or {}
+    if V:
+        inv = data.get("inverter") or {}
+        parts.append(f"Victron {V.get('w')} VA, {V.get('v')} V / Flip {inv.get('w')} VA, {inv.get('v')} V" if V.get("tm") and now - V["tm"] < 1800
+                     else f"Victron – (vysílání {V.get('ads', 0)}, {V.get('err') or 'neslyší'})")
+    print(f"Raspberry – Bluetooth ({datetime.fromtimestamp(B['t'], TZ).strftime('%H:%M')}): " + "; ".join(parts)
+          + (f" · chyba {B['err']}" if B.get("err") else ""))
 
 
 def pig_poll(data):

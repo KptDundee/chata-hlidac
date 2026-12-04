@@ -89,6 +89,23 @@ public class MainActivity extends Activity {
             test.setText("Testuji… (15 s)");
             BleTest.run(this, () -> { test.setEnabled(true); test.setText("📶  Test Bluetooth (15 s)"); refresh(); });
         });
+        // 1.9.30 (Raspberry krok 4): klíče teploměrů a Victronu pro Raspberry – po Wi‑Fi chaty, šifrovaně
+        Button pk = action(ctl, "🍓  Předat klíče Raspberry", CARD_BTN(),
+                "Pošle Raspberry na chatě klíče teploměrů Xiaomi a měniče Victron (stejné jako v nastavení), aby je mohlo číst samo. Jde to přímo po Wi‑Fi chaty, zašifrovaně – mimo chatu nic neodejde. Flip musí být na Wi‑Fi chaty.",
+                null);
+        pk.setOnClickListener(v -> {
+            pk.setEnabled(false);
+            pk.setText("Hledám Raspberry…");
+            new Thread(() -> {
+                String r = PiKeys.send(this);
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    pk.setEnabled(true);
+                    pk.setText("🍓  Předat klíče Raspberry");
+                    new android.app.AlertDialog.Builder(this).setTitle("Raspberry").setMessage(r).setPositiveButton("OK", null).show();
+                    refresh();
+                });
+            }, "pikeys").start();
+        });
 
         // ---- nastavení ----
         LinearLayout set = card(l);

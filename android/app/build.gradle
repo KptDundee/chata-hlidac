@@ -10,8 +10,8 @@ android {
         applicationId 'cz.petr.chatabrana'
         minSdk 31
         targetSdk 34
-        versionCode 60
-        versionName '1.9.29'
+        versionCode 61
+        versionName '1.9.30'
     }
 
     buildTypes {

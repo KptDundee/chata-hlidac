@@ -12,7 +12,8 @@ echo "== 1/5 Program a balíčky"
 if ! python3 -c "import cryptography, websocket, paho.mqtt.client" 2>/dev/null; then
   echo "Instaluji balíčky (jednorázově, chvíli to trvá)…"
   apt-get update -qq >/dev/null
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-cryptography python3-websocket python3-paho-mqtt >/dev/null
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-cryptography python3-websocket python3-paho-mqtt python3-bleak bluez >/dev/null
+  systemctl enable --now bluetooth 2>/dev/null || true      # 0.13: teploměry a Victron přes Bluetooth
   python3 -c "import cryptography, websocket, paho.mqtt.client" && echo "Balíčky: v pořádku ✓" || echo "Balíčky se NEPOVEDLY nainstalovat"
 fi
 mkdir -p /opt/chata-pi /etc/chata-pi /var/lib/chata-pi

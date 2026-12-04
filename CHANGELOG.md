@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.227 – 4. 12. 2026 (Raspberry 0.13, Brána 1.9.30)
+- 🍓 Krok 4: Raspberry trvale poslouchá Bluetooth – teploměry Xiaomi (MiBeacon, AES-CCM) a měnič Victron (Instant readout, AES-CTR), dekódování stejné jako ve Flipu (ověřeno na stejných datech). Každých 5 min pošle hodnoty přes prostředníka („pib“); hlídač je zatím jen vypisuje vedle hodnot z Flipu (souběžný provoz), web je ukazuje v kartě 🍓 Raspberry (řádek Bluetooth, v závorce Flip).
+- Brána 1.9.30: tlačítko „🍓 Předat klíče Raspberry“ – najde Raspberry v síti chaty (port 8099) a pošle mu klíče teploměrů a Victronu zašifrované klíčem prostředníka (AES-GCM); mimo chatu nic neodejde. Raspberry je uloží do /etc/chata-pi/ble.json (600).
+- Graf činností Raspberry: nové řádky „Bluetooth“ a „Klíče od Flipu“ s popisem. Hlášení Raspberry: „chybí“ b (balíček python3-bleak), k (klíče). Automatická světla se podle nich nepřepínají.
+
 ## 6.226 – 4. 12. 2026
 - ⚡ Strop nabíjecího výkonu velkých River 870 W (dřív 940 W) – stejně jako v aplikaci EcoFlow (Petr: „v aplikaci je nejvíc 870 W“; 940 W je údaj pro americkou verzi 100–120 V). Platí pro hlídač i Raspberry (dostává ho v rozvrhu).
 
