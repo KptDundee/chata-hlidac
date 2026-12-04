@@ -2313,6 +2313,9 @@ def relay_probe(data):
                 pi_hb_apply(data, m["pihb"], m.get("t"))
             elif isinstance(m, dict) and isinstance(m.get("pig"), dict):
                 data["pig"] = m["pig"]                         # 6.224: Raspberry řídí výkon River
+            elif isinstance(m, dict) and isinstance(m.get("pkts"), list):
+                data["pi_pkts"] = [x for x in m["pkts"] if isinstance(x, dict)][-20:]   # 6.235: balíky dat z Raspberry
+                pi_pkt_cmp(data)
             elif isinstance(m, dict) and isinstance(m.get("pib"), dict):
                 data["pi_ble"] = m["pib"]                      # 6.227: Raspberry – Bluetooth (krok 4)
                 pi_ble_cmp(data)
@@ -2582,6 +2585,46 @@ def pi_ctl(data, now_ts=None):
     """6.224: řídí teď výkon River Raspberry? (stav „pig“ přes prostředníka, nejvýš 75 s starý)."""
     pg = data.get("pig") or {}
     return bool(pg.get("c")) and (now_ts or time.time()) - float(pg.get("t") or 0) < 75
+
+
+def pi_pkt_cmp(data):
+    """6.235 (krok 7a): balík dat z Raspberry vedle posledního balíku z Flipu – zásuvky (W, Wh), teploty, Victron, router.
+    Souběžný provoz: jen výpis do běhu a data["pi_cmp"] pro web; hlídač dál počítá z Flipu."""
+    L = data.get("pi_pkts") or []
+    if not L:
+        return
+    P = L[-1]
+    F = data.get("inverter") or {}
+    if not F.get("t"):
+        print("Raspberry – balík dat: z Flipu nic k porovnání")
+        return
+    fp = {str(x.get("ip")): x for x in F.get("tp") or []}
+    rows, ok_n, bad = [], 0, []
+    for x in P.get("tp") or []:
+        f = fp.get(str(x.get("ip")))
+        if not f:
+            rows.append(f"({x.get('ip')}) jen Raspberry")
+            continue
+        dw = None if x.get("w") is None or f.get("w") is None else abs(x["w"] - f["w"])
+        same_on = x.get("on") == f.get("on") or x.get("off") or f.get("off")
+        if (dw is None or dw <= max(5, 0.15 * max(abs(f["w"]), 1))) and same_on:
+            ok_n += 1
+        else:
+            bad.append(f"({x.get('ip')}) Pi {x.get('w')} W / Flip {f.get('w')} W" + ("" if same_on else f", zap Pi {x.get('on')} / Flip {f.get('on')}"))
+    miss = [k for k in fp if k not in {str(x.get("ip")) for x in P.get("tp") or []}]
+    tP = {str(x.get("n")).lower(): x.get("t") for x in P.get("th") or [] if x.get("t") is not None}
+    tF = {str(x.get("n")).lower(): x.get("t") for x in F.get("th") or [] if x.get("t") is not None}
+    dT = [abs(tP[k] - tF[k]) for k in tP if k in tF]
+    rt = P.get("rt") or {}
+    data["pi_cmp"] = {"t": P.get("ts"), "plugs": len(P.get("tp") or []), "ok": ok_n, "bad": bad[:8], "miss": miss[:8],
+                      "dT": round(max(dT), 1) if dT else None, "nT": len(dT), "vic": [P.get("w"), P.get("v"), F.get("w"), F.get("v")],
+                      "rt": [rt.get("b"), rt.get("err"), (F.get("rt") or {}).get("b")]}
+    print(f"Raspberry – balík dat ({datetime.fromtimestamp(P.get('ts', 0), TZ).strftime('%H:%M')}, Flip {datetime.fromtimestamp(F['t'], TZ).strftime('%H:%M')}): "
+          f"zásuvky {ok_n}/{len(P.get('tp') or [])} sedí" + (f"; liší se: {'; '.join(bad[:6])}" if bad else "")
+          + (f"; jen Flip: {', '.join(miss[:6])}" if miss else "")
+          + (f"; teploty {len(dT)}× rozdíl nejvýš {max(dT):.1f} °C" if dT else "")
+          + f"; Victron Pi {P.get('w')} VA {P.get('v')} V / Flip {F.get('w')} VA {F.get('v')} V"
+          + (f"; router Pi {rt.get('b')} % / Flip {(F.get('rt') or {}).get('b')} %" if rt.get("b") is not None else f"; router {rt.get('err')}" if rt.get("err") else ""))
 
 
 def pi_ble_cmp(data):

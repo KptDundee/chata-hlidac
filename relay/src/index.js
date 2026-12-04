@@ -29,6 +29,8 @@ export class Room extends DurableObject {
       if (pig) server.send(pig);
       const pib = await this.ctx.storage.get("pib");
       if (pib) server.send(pib);
+      const pkt = await this.ctx.storage.get("pkt");
+      if (pkt && pkt.length) server.send('{"pkts":[' + pkt.map(x => x.slice(7, -1)).join(",") + "]}");
       server.send(JSON.stringify(this.st()));
       this.watch();
     }
@@ -39,6 +41,12 @@ export class Room extends DurableObject {
     if (typeof msg !== "string" || msg.length > 30000) return;
     if (msg === "ping") { try { ws.send("pong"); } catch (_) {} return; }
     const role = this.ctx.getTags(ws)[0];
+    if (role === "pi" && msg.startsWith('{"pkt"')) {      // 6.235: balík dat z Raspberry (krok 7a) – posledních 20
+      const L = (await this.ctx.storage.get("pkt")) || [];
+      L.push(msg); while (L.length > 20) L.shift();
+      await this.ctx.storage.put("pkt", L);
+      return;
+    }
     if (role === "pi" && (msg.startsWith('{"pig"') || msg.startsWith('{"pib"'))) {
       await this.ctx.storage.put(msg.startsWith('{"pig"') ? "pig" : "pib", msg);   // 6.227: pib = Bluetooth Raspberry
       for (const w of this.ctx.getWebSockets("web")) try { w.send(msg); } catch (_) {}

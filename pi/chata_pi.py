@@ -12,6 +12,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
   - 0.18: Bluetooth – souhrn až po 10 min poslouchání; aktualizace – 3 pokusy, výpadek sítě šedě
   - 0.17 (krok 6): rychlá upozornění – bez 230 V, alarm měniče (záloha Flipu), generátor se zastavil
   - 0.16 (krok 5): kamery Tapo – režim soukromí podle přítomnosti (třída Cams, balíček pytapo)
@@ -62,7 +63,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.18"
+VER = "0.19"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1409,6 +1410,7 @@ class Ble:
         self.lk = threading.Lock()
         self.th = {}                         # MAC → {"t","h","b","tm", "sn" zachyceno, "ok" přečteno}
         self.vic = {"sum": 0.0, "n": 0, "max": None, "last": None, "tm": 0, "ads": 0, "err": None}
+        self.pk = {"sum": 0.0, "n": 0, "max": None}
         self.err = None
         self.last_send = 0
         self.last_ev = 0
@@ -1476,6 +1478,17 @@ class Ble:
                     V["sum"] += r["va"]
                     V["n"] += 1
                     V["max"] = max(V["max"] or 0, r["va"])
+                    P2 = self.pk                                   # 0.19: zvlášť pro balík dat (jiný interval)
+                    P2["sum"] += r["va"]
+                    P2["n"] += 1
+                    P2["max"] = max(P2["max"] or 0, r["va"])
+
+    def take_pkt(self):
+        with self.lk:
+            P2 = dict(self.pk)
+            self.pk = {"sum": 0.0, "n": 0, "max": None}
+            P2["last"], P2["tm"] = self.vic.get("last"), self.vic.get("tm")
+        return P2
 
     def run(self):
         import asyncio
@@ -1952,6 +1965,240 @@ class Alerts:
 ALERTS = None
 
 
+# ---------- krok 7a/7b: balík dat pro hlídače (jako Flip) a router M7000 ----------
+def router_read(host, password):
+    """Baterie a data routeru TP-Link M7000 – šifrované rozhraní (stejně jako RouterM7000 ve Flipu):
+    nonce + RSA klíč → přihlášení (AES-128-CBC, podpis RSA PKCS#1 v1.5 po kouscích) → stav → odhlášení."""
+    from cryptography.hazmat.primitives.asymmetric import rsa as _rsa, padding as _pad
+    from cryptography.hazmat.primitives import padding as _sp
+    AB = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    base = "http://" + host
+    S = {}
+    md5 = lambda x: hashlib.md5(x.encode()).hexdigest()
+
+    def post(path, body):
+        req = urllib.request.Request(base + path, data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json", "Referer": base + "/", "Origin": base})
+        return urllib.request.urlopen(req, timeout=20).read().decode().strip()
+
+    def aes(data, enc):
+        c = Cipher(algorithms.AES(S["key"].encode()), modes.CBC(S["iv"].encode()))
+        if enc:
+            pd = _sp.PKCS7(128).padder()
+            e = c.encryptor()
+            return base64.b64encode(e.update(pd.update(data.encode()) + pd.finalize()) + e.finalize()).decode()
+        d = c.decryptor()
+        raw = d.update(base64.b64decode(data)) + d.finalize()
+        up = _sp.PKCS7(128).unpadder()
+        return (up.update(raw) + up.finalize()).decode()
+
+    def decode(txt):
+        if txt.startswith("{"):
+            return json.loads(txt)
+        if S.get("key"):
+            try:
+                d = aes(txt, False)
+                if d.strip().startswith("{"):
+                    return json.loads(d)
+            except Exception:
+                pass
+        d = base64.b64decode(txt).decode().strip()
+        if d.startswith("{"):
+            return json.loads(d)
+        raise ValueError("neznámá odpověď: " + txt[:80])
+
+    def sign(msg):
+        pk = _rsa.RSAPublicNumbers(int(S["e"], 16), int(S["n"], 16)).public_key()
+        kb = (pk.key_size + 7) // 8
+        ch = kb - 11
+        m = msg.encode()
+        return "".join(pk.encrypt(m[i:i + ch], _pad.PKCS1v15()).hex() for i in range(0, len(m), ch))
+
+    def call(path, obj, login):
+        data = aes(json.dumps(obj), True)
+        seq = S["seq"] + len(data)
+        msg = (f"key={S['key']}&iv={S['iv']}&h={S['h']}&s={seq}" if login else f"h={S['h']}&s={seq}")
+        return decode(post(path, {"data": data, "sign": sign(msg)}))
+
+    r, step = {}, "1"
+    try:
+        a0 = decode(post("/cgi-bin/auth_cgi", {"data": base64.b64encode(json.dumps({"module": "authenticator", "action": 0}).encode()).decode()}))
+        nonce = a0.get("nonce", "")
+        S.update(n=a0.get("rsaMod", ""), e=a0.get("rsaPubKey", ""), seq=int(a0.get("seqNum") or 0))
+        if not nonce or not S["n"]:
+            return {"err": "router: nečekaná odpověď na přihlášení"}
+        rnd = random.SystemRandom()
+        S.update(key="".join(rnd.choice(AB) for _ in range(16)), iv="".join(rnd.choice(AB) for _ in range(16)), h=md5("admin" + password))
+        step = "2"
+        a1 = call("/cgi-bin/auth_cgi", {"module": "authenticator", "action": 1, "digest": md5(password + ":" + nonce)}, True)
+        res = a1.get("result", -999)
+        if res == 1:
+            return {"err": "router: špatné heslo správce"}
+        tok = a1.get("token", "")
+        if res != 0 or not tok:
+            return {"err": f"router: přihlášení odmítnuto (výsledek {res})"}
+        step = "3"
+        try:
+            st = call("/cgi-bin/web_cgi", {"module": "status", "action": 0, "token": tok}, False)
+            wan = st.get("wan") or {}
+            net = {k: float(v) for k, v in wan.items() if isinstance(v, (int, float)) and any(x in k.lower() for x in ("statistic", "flow", "speed"))}
+            cd = st.get("connectedDevices") or {}
+            if "number" in cd:
+                net["dev"] = cd["number"]
+            r["net"] = net
+            bat = st.get("battery") or {}
+            pv = bat.get("voltage", bat.get("percent", -1))
+            if isinstance(pv, (int, float)) and 0 <= pv <= 100:
+                r["b"] = round(pv)
+            if "charging" in bat:
+                r["c"] = 1 if bat["charging"] in (True, 1, "1", "true") else 0
+        finally:
+            try:
+                call("/cgi-bin/auth_cgi", {"module": "authenticator", "action": 3, "token": tok}, False)
+            except Exception:
+                pass
+    except Exception as e:
+        r["err"] = f"router: krok {step}: {type(e).__name__} {str(e)[:80]}"
+    return r
+
+
+class Pkt:
+    """0.19 (krok 7a, Petr: „ano“ – Flip půjde pryč): každých 10 min (při běžícím generátoru po 2 min) stejný balík dat
+    jako Flip – všechny zásuvky a světla Tapo (zapnuto, W, Wh dnes, nedostupné), teploměry, Victron (průměr / špička VA
+    za interval, napětí, stav, alarm), router M7000 (krok 7b; heslo správce v /etc/chata-pi/conf ROUTER_PASSWORD) –
+    přes prostředníka {"pkt": …}. Hlídač ho zatím jen porovnává s Flipem (souběžný provoz)."""
+
+    def __init__(self, st, tapo, relay):
+        self.st, self.tapo, self.relay = st, tapo, relay
+        self.last = 0
+        self.rt_t, self.rt = 0, None
+        self.fast_until = 0
+
+    def plug(self, d):
+        ip = d["ip"]
+        m = re.match(r"^\s*\((\d{1,3})\)", d.get("name") or "")
+        pid = str(int(m.group(1))) if m else ip.rsplit(".", 1)[-1]
+        p = {"ip": pid, "n": d.get("name"), "a": ip.rsplit(".", 1)[-1]}
+        try:
+            kl = self.tapo.k(ip)
+            inf = kl.call("get_device_info").get("result") or {}
+            did = str(inf.get("device_id") or "")
+            if len(did) > 6:
+                p["d"] = did[-6:]
+            model = str(inf.get("model") or d.get("model") or "")
+            p["m"] = model
+            if "device_on" in inf:
+                p["on"] = 1 if inf["device_on"] else 0
+                d["on"] = p["on"]
+            if model.upper().startswith("L"):
+                p["lt"] = 1
+                try:
+                    u = (kl.call("get_device_usage").get("result") or {}).get("power_usage") or {}
+                    if "today" in u:
+                        p["wh"] = int(u["today"])
+                    else:
+                        p["nm"] = 1
+                except Exception:
+                    p["nm"] = 1
+            elif model.upper().startswith(("P100", "P105")):
+                p["nm"] = 1
+            else:
+                e = kl.call("get_energy_usage")
+                res = e.get("result") or {}
+                if e.get("error_code", 0) == 0 and res:
+                    if "current_power" in res:
+                        p["w"] = round(float(res["current_power"]) / 1000.0, 1)
+                    if "today_energy" in res:
+                        p["wh"] = int(res["today_energy"])
+                else:
+                    p["nm"] = 1
+        except Exception as e:
+            self.tapo.klap.pop(ip, None)
+            msg = f"{type(e).__name__} {str(e)[:80]}"
+            if isinstance(e, (socket.timeout, TimeoutError, ConnectionError)) or re.search(r"(?i)timed? ?out|refused|unreachable|no route|urlopen error", str(e)):
+                p.update(off=1, ow=msg + " · ." + ip.rsplit(".", 1)[-1])
+            else:
+                p["err"] = msg
+        return p
+
+    def run(self):
+        time.sleep(120)
+        while True:
+            try:
+                now = time.time()
+                if now - self.last >= (120 if now < self.fast_until else 600):
+                    self.last = now
+                    self.send()
+            except Exception as e:
+                log("Balík dat:", type(e).__name__, str(e)[:120])
+            time.sleep(15)
+
+    def send(self):
+        now = time.time()
+        o = {"ver": 1, "ts": int(now), "src": "pi", "pv": VER}
+        # Victron (Bluetooth) – průměr a špička od minulého balíku
+        if BLE:
+            V = BLE.take_pkt()
+            L = V.get("last") or {}
+            fresh = now - (V.get("tm") or 0) < 1800
+            if V.get("n"):
+                o["w"], o["max"] = round(V["sum"] / V["n"], 1), V["max"]
+            elif L.get("va") is not None and fresh:
+                o["w"], o["age"] = L["va"], int(now - V["tm"])
+            else:
+                o["w"] = -1
+            o["n"] = V.get("n", 0)
+            if L and fresh:
+                if L.get("v") is not None:
+                    o["v"] = L["v"]
+                if L.get("va") is not None:
+                    o["lw"] = L["va"]
+                o["st"] = VIC_ST.get(L.get("st"), f"STATE_{L.get('st')}")
+                al_ = L.get("al") or 0
+                o["al"] = ",".join(n for b, n in enumerate(VIC_AL) if al_ >> b & 1) or (f"ALARM_{al_}" if al_ else "")
+            th_ = []
+            with BLE.lk:
+                C = getattr(BLE, "C", ({}, "", b""))[0]
+                for mac, (nm, _) in C.items():
+                    e = dict(BLE.th.get(mac) or {})
+                    x = {"n": nm, "sn": e.get("sn", 0), "ok": e.get("ok", 0)}
+                    if e.get("tm") and now - e["tm"] <= 3600:
+                        x["age"] = int(now - e["tm"])
+                        for k in ("t", "h", "b"):
+                            if e.get(k) is not None:
+                                x[k] = e[k]
+                    th_.append(x)
+            if th_:
+                o["th"] = th_
+        # zásuvky a světla Tapo
+        devs = list((self.tapo.dev or {}).values())
+        if devs:
+            with ThreadPoolExecutor(6) as ex:
+                tp = list(ex.map(self.plug, devs))
+            o["tp"] = tp
+            with LOCK:
+                gp = str(((self.st.get("sched") or {}).get("al") or {}).get("gp") or "7")
+            if any(p.get("ip") == gp and (p.get("w") or 0) > 5 for p in tp):
+                self.fast_until = now + 300                    # generátor běží → po 2 min (jako Flip)
+        # router M7000 (krok 7b) – nejvýš 1× za 30 min, dokud ho čte i Flip (router dovolí jen jedno přihlášení správce)
+        pw = conf().get("ROUTER_PASSWORD", "")
+        if pw and now - self.rt_t >= 1800:
+            self.rt_t = now
+            self.rt = router_read(self.tapo.gateway() if hasattr(self.tapo, "gateway") else self.tapo.subnet() + "1", pw)
+            if self.rt.get("err"):
+                log("Router:", self.rt["err"])
+            ev("router", None if not self.rt.get("err") else False, (f"baterie {self.rt.get('b')} %" if self.rt.get("b") is not None else self.rt.get("err", "")))
+        if self.rt is not None:
+            o["rt"] = self.rt
+        ok = self.relay.send({"pkt": o})
+        log(f"Balík dat: {len(o.get('tp') or [])} zásuvek, {len(o.get('th') or [])} teploměrů, Victron {o.get('w')} VA"
+            + (f", router {self.rt.get('b')} %" if self.rt and self.rt.get("b") is not None else "") + ("" if ok else " – prostředník nepřipojen"))
+        ev("pkt", bool(ok), f"{len(o.get('tp') or [])} zásuvek, {len(o.get('th') or [])} teploměrů")
+
+
+PKT = None
+
+
 GEN = None
 
 
@@ -2119,8 +2366,11 @@ def main():
         threading.Thread(target=orders.run, daemon=True).start()
     if HAVE_MQTT:
         threading.Thread(target=PWR.run, daemon=True).start()
-    global BLE, CAMS, ALERTS
+    global BLE, CAMS, ALERTS, PKT
     ALERTS = Alerts(st, tapo, relay)                      # 0.17: krok 6 – rychlá upozornění
+    PKT = Pkt(st, tapo, relay)                            # 0.19: krok 7a – balík dat pro hlídače
+    if HAVE_CRYPTO:
+        threading.Thread(target=PKT.run, daemon=True).start()
     threading.Thread(target=ALERTS.run, daemon=True).start()
     CAMS = Cams(st, tapo)                                 # 0.16: krok 5 – kamery
     threading.Thread(target=CAMS.run, daemon=True).start()

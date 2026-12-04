@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.235 – 4. 12. 2026 (Raspberry 0.19)
+- 🍓 Krok 7a: Raspberry každých 10 min (při generátoru po 2 min) skládá stejný balík dat jako Flip – zásuvky a světla Tapo (zapnuto, W, Wh dnes, nedostupné), teploměry, Victron (průměr / špička od minulého balíku, napětí, stav, alarm) – a posílá ho přes prostředníka (posledních 20). Hlídač ho zatím jen porovnává s Flipem (výpis v běhu, na webu v kartě Raspberry řádek „Balík dat (proti Flipu)“).
+- Krok 7b: router M7000 – Raspberry se přihlašuje jako Flip (šifrované rozhraní, ověřeno na napodobeném routeru), baterie, nabíjení, data; heslo správce zadá Petr „curl … | sudo bash -s router“. Zatím 1× za 30 min (router dovolí jen jedno přihlášení správce).
+- Graf činností: řádky Balík dat a Router M7000 s popisem.
+
 ## 6.234 – 4. 12. 2026
 - 🌡️ Raspberry v krabičce (Petr): teplota procesoru se ukládá z každého hlášení (7 dní) – graf v kartě 🍓 Raspberry (■ 80 °C zpomaluje, ■ 75 °C upozornění); upozornění „🍓 Raspberry se přehřívá“ nad pi_teplota_max (75 °C), konec o 10 °C níž.
 - Záznam běhu: výpis činností Raspberry za 6 h (Bluetooth, aktualizace, kamery, upozornění).

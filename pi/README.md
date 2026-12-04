@@ -10,7 +10,7 @@ Brána hlídače na chatě. Postupně přebírá práci Flipu; počítání a we
 | 4 | Bluetooth: teploměry Xiaomi, Victron (0.13; klíče předá Brána 1.9.30) | k vyzkoušení (souběžně s Flipem) |
 | 5 | kamery Tapo: režim soukromí podle přítomnosti (0.16; balíček pytapo) | k vyzkoušení |
 | 6 | rychlá upozornění: bez 230 V, alarm měniče (záloha Flipu), generátor se zastavil (0.17) | k vyzkoušení |
-| 7 | Flip už není brána (zůstane záložní telefon) | – |
+| 7 | Flip pryč – 7a balík dat (0.19), 7b router M7000 (0.19, heslo „sudo bash -s router“), 7c přepnutí | 7a/7b k vyzkoušení (souběžně) |
 | 8 | bez GitHubu: hlídač (Python, beze změny) počítá na Raspberry; místo celého souboru (2,4 MB) posílá jen malé přírůstky do Cloudflare, web si historii skládá z nich (datový limit M7000) | poslední |
 
 Instalace: `curl -sL https://raw.githubusercontent.com/KptDundee/chata-hlidac/main/pi/install.sh | sudo bash`

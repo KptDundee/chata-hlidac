@@ -62,6 +62,19 @@ if ! grep -q '^ECOFLOW_EMAIL=.' /etc/chata-pi/conf || [ "$1" = "klice" ] || [ "$
   fi
   unset EE EP
 fi
+# krok 7b (router M7000 – baterie, data): heslo správce routeru (jako v Bráně na Flipu) – jen „sudo bash -s router“
+if [ "$1" = "klice" ] || [ "$1" = "router" ]; then
+  echo "Heslo správce routeru M7000 (stejné jako v aplikaci Brána na Flipu). Při psaní se nic nezobrazuje. Potvrď Enterem (prázdné = přeskočit):"
+  read -rs RP < /dev/tty; echo
+  if [ -n "$RP" ]; then
+    umask 077
+    grep -v -e '^ROUTER_PASSWORD=' /etc/chata-pi/conf > /etc/chata-pi/conf.new || true
+    printf 'ROUTER_PASSWORD=%s\n' "$RP" >> /etc/chata-pi/conf.new
+    mv /etc/chata-pi/conf.new /etc/chata-pi/conf; chmod 600 /etc/chata-pi/conf
+    echo "Heslo routeru: uložené ✓"
+  fi
+  unset RP
+fi
 cv() { grep "^$1=" /etc/chata-pi/conf | head -1 | cut -d= -f2-; }   # hodnoty se nečtou jako příkazy (heslo může mít $ apod.)
 GH_TOKEN=$(cv GH_TOKEN); NTFY_TOPIC=$(cv NTFY_TOPIC); TAPO_EMAIL=$(cv TAPO_EMAIL); EF_EMAIL=$(cv ECOFLOW_EMAIL)
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
