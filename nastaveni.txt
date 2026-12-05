@@ -28,6 +28,7 @@ rt_jmena =                      # 6.250: vlastní jména zařízení na routeru 
 opakovac_mac = AA-42-A1-05-73-3B   # 6.252: MAC opakovače TL-WA850RE (jak ho ukazuje router) – diagnostika Wi‑Fi najde jeho IP
 opakovac_limit = 8                # 6.257: kolik zařízení pustí opakovač (TP-Link: TL-WA850RE V6 = 8; u V7 neověřeno)
 nabijeni_wifi = 7:ext, generator:ext, river:hlavni   # 6.257: co se při nabíjení připojí a kam (Petr 5. 12.)
+zdroj_dat = flip                 # 6.258: odkud hlídač bere data z chaty: flip / raspberry (krok 7c – přepnutí z Flipu na Raspberry)
 solar_den_od_pct = 70           # 6.131: přes den doma, panely vyrábějí → od tohoto # rada z River na solár (zpátky při baterie_setrna_pct)
 baterie_setrna_pct = 50         # šetrná hranice v # – pod ní rada přepnout na River (doma, chata na soláru); plán ji drží
 baterie_kriticka_reset_V = 12.2

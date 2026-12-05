@@ -20,6 +20,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.26: diagnostika Wi‑Fi – signál zásuvek (RSSI), dosažitelnost všech zařízení po 5 min, kvalita sítí a okolní sítě po 30 min
   - 0.27: opakovač podle MAC z nastavení (opakovac_mac)
   - 0.28: průchod celé sítě (ARP) po 30 min – i neznámá zařízení (např. na EXT); kdo nereaguje na ping, zkusí se ARP
+  - 0.29: krok 7c – nabíjení routeru (zásuvka 5, pravidla Brány; dokud řídí Flip jen zkusmo) a hodinová historie zásuvek (-tp-hist)
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -71,9 +72,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 
-VER = "0.28"
+VER = "0.29"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2362,7 +2363,9 @@ class Pkt:
                 self.fast_until = now + 300                    # generátor běží → po 2 min (jako Flip)
         # router M7000 (krok 7b) – nejvýš 1× za 30 min, dokud ho čte i Flip (router dovolí jen jedno přihlášení správce)
         pw = conf().get("ROUTER_PASSWORD", "")
-        if pw and now - self.rt_t >= 1800:
+        with LOCK:
+            act_ = bool(((self.st.get("sched") or {}).get("rc") or {}).get("act"))
+        if pw and now - self.rt_t >= (540 if act_ else 1800):     # 0.29: bez Flipu po 9 min (jako Brána), jinak 30 min
             self.rt_t = now
             self.rt = router_read(self.tapo.gateway() if hasattr(self.tapo, "gateway") else self.tapo.subnet() + "1", pw)
             if self.rt.get("err"):
@@ -2370,6 +2373,16 @@ class Pkt:
             ev("router", None if not self.rt.get("err") else False, (f"baterie {self.rt.get('b')} %" if self.rt.get("b") is not None else self.rt.get("err", "")))
         if self.rt is not None:
             o["rt"] = self.rt
+        # 0.29 (krok 7c): nabíjení routeru a hodinová historie zásuvek (dřív jen Flip)
+        try:
+            if RCTL is not None:
+                rc_ = RCTL.tick(self.rt, self.rt_t, o.get("tp"))
+                if rc_:
+                    o["rc"] = rc_
+            if PHIST is not None:
+                threading.Thread(target=PHIST.tick, args=(o.get("tp"),), daemon=True).start()
+        except Exception as e:
+            log("Router / historie:", type(e).__name__, str(e)[:100])
         ok = self.relay.send({"pkt": o})
         log(f"Balík dat: {len(o.get('tp') or [])} zásuvek, {len(o.get('th') or [])} teploměrů, Victron {o.get('w')} VA"
             + (f", router {self.rt.get('b')} %" if self.rt and self.rt.get("b") is not None else "") + ("" if ok else " – prostředník nepřipojen"))
@@ -2582,6 +2595,178 @@ class WDiag:
 WD = None
 
 
+# ---------- 0.29: krok 7c – co dělal jen Flip: nabíjení routeru (zásuvka 5) a hodinová historie zásuvek ----------
+class RouterCtl:
+    """Stejná pravidla jako Brána (Flip 1.9.x): baterie routeru ≤ 40 % → nabíjet; „slunce navíc“ (rfree od hlídače) → do 90 %;
+    ≥ 80 % → vypnout a jet z baterie; mezi tím beze změny. Baterii nejde přečíst > 60 min (a poslední < 50 %) → pro jistotu
+    nabíjet. Vypnout jen s pojistkou v zásuvce „za 2 h zapnout“ (odpočet; obnovuje se po 30 min); když ji zásuvka nepřijme,
+    hned zase zapnout a 6 h nezkoušet. Dokud hlídač bere data z Flipu (rozvrh rc.act = 0), jen zkusmo – nic nepřepíná."""
+
+    def __init__(self, st, tapo):
+        self.st, self.tapo = st, tapo
+        self.good = (-1, 0)          # poslední úspěšné přečtení (b, čas)
+        self.cd_t = 0
+        self.cd_err, self.cd_fail_t = "", 0
+        self.last = None
+
+    def countdown(self, kl, sec=7200):
+        prm = {"delay": sec, "desired_states": {"on": True}, "enable": True, "remain": sec}
+        try:
+            r = kl.call("add_countdown_rule", prm)
+            if r.get("error_code") == 0:
+                return None
+            err = f"add {str(r)[:60]}"
+        except Exception as e:
+            err = f"add {type(e).__name__}"
+        try:
+            g = kl.call("get_countdown_rules")
+            rl = ((g.get("result") or {}).get("rule_list") or [])
+            if rl:
+                er = kl.call("edit_countdown_rule", {"id": rl[0].get("id", ""), **prm})
+                if er.get("error_code") == 0:
+                    return None
+                err += f" | edit {str(er)[:60]}"
+            else:
+                err += " | žádné pravidlo"
+        except Exception as e:
+            err += f" | {type(e).__name__}"
+        return err
+
+    def tick(self, rt, rt_t, tp):
+        with LOCK:
+            rc = dict((self.st.get("sched") or {}).get("rc") or {})
+        pid = str(rc.get("ip") or "")
+        if not pid:
+            return None
+        act = bool(rc.get("act"))
+        cur = next((p for p in tp or [] if str(p.get("ip")) == pid), None)
+        if cur is None or cur.get("off") or cur.get("err") or cur.get("on") is None:
+            return {"miss": 1, "ip": pid, "why": "zásuvka nenalezena" if cur is None else "zásuvka nejde přečíst"}
+        now = time.time()
+        b, note = -1, ""
+        if rt and rt.get("b") is not None and now - rt_t < 25 * 60:
+            b = int(rt["b"])
+            self.good = (b, now)
+        if b < 0 and self.good[0] >= 50 and now - self.good[1] < 3600:
+            b, note = self.good[0], f" (poslední přečtení před {int((now - self.good[1]) / 60)} min)"
+        free = bool(rc.get("free"))
+        is_on = cur.get("on") == 1
+        if b < 0:
+            want, why = True, "baterie routeru nejde přečíst déle než hodinu – pro jistotu nabíjí"
+        elif b <= 40:
+            want, why = True, "pod 40 %"
+        elif free and b < 90:
+            want, why = True, "slunce navíc"
+        elif b >= 80:
+            want, why = False, "nabito 80 % – jede z baterie"
+        else:
+            want, why = is_on, ("nabíjí do 80 %" if is_on else "jede z baterie do 40 %")
+        out = {"on": 1 if is_on else 0, "why": why + note, "ip": pid, "want": 1 if want else 0, "act": 1 if act else 0}
+        if not act:
+            if self.last != (want, is_on):
+                self.last = (want, is_on)
+                log(f"Router (zkusmo, řídí Flip): baterie {b} %, chtěl bych {'nabíjet' if want else 'nenabíjet'} – {why}")
+            return out
+        if not want and is_on and self.cd_err and now - self.cd_fail_t < 6 * 3600:
+            out.update(why="zásuvka nepřijala pojistku – nechávám zapnutou, zkusím znovu za pár hodin", err=self.cd_err[:120])
+            return out
+        d = self.tapo.find(pid)
+        if want != is_on and d:
+            try:
+                kl = self.tapo.k(d["ip"])
+                r = kl.call("set_device_info", {"device_on": bool(want)})
+                if r.get("error_code") == 0:
+                    is_on = want
+                    if not want:
+                        err = self.countdown(kl)
+                        if err:
+                            r2 = kl.call("set_device_info", {"device_on": True})
+                            is_on = True if r2.get("error_code") == 0 else is_on
+                            self.cd_err, self.cd_fail_t = err, now
+                            log("Router: zásuvka nepřijala pojistku (odpočet) – nechávám zapnutou:", err[:100])
+                            ev("rtchg", False, "pojistka nejde – zapnuto")
+                            out.update(on=1 if is_on else 0, why="zásuvka nepřijala pojistku – nechávám zapnutou", err=err[:120])
+                            return out
+                        self.cd_err, self.cd_t = "", now
+                    log(f"Nabíjení routeru {'ZAPNUTO' if want else 'VYPNUTO'} ({b} %, {why})")
+                    ev("rtchg", True, f"{'zap' if want else 'vyp'} – {b} %, {why}"[:80])
+                else:
+                    log("Nabíjení routeru: zásuvka odmítla", str(r)[:80])
+                    ev("rtchg", False, "zásuvka odmítla")
+            except Exception as e:
+                log("Nabíjení routeru:", type(e).__name__, str(e)[:80])
+                ev("rtchg", False, type(e).__name__)
+        if not is_on and not want and now - self.cd_t > 1800 and d:     # obnovit pojistku
+            try:
+                if self.countdown(self.tapo.k(d["ip"])) is None:
+                    self.cd_t = now
+            except Exception:
+                pass
+        out["on"] = 1 if is_on else 0
+        return out
+
+
+class PlugHist:
+    """Hodinová energie, kterou si pamatují samy zásuvky (P110…): 1× denně (a když zásuvka znovu naskočí) posledních 7 dní
+    do ntfy <téma>-tp-hist ve stejném tvaru jako Brána: {"id":"3","h":{"2026-12-05":[24× Wh]}}. Hlídač podle toho opraví
+    denní součty a běhy generátoru."""
+
+    def __init__(self, st, tapo):
+        self.st, self.tapo = st, tapo
+        self.fail_t = 0
+
+    def tick(self, tp):
+        top = conf().get("NTFY_TOPIC", "")
+        if not top or time.time() - self.fail_t < 3600:
+            return
+        today = datetime.now().strftime("%Y-%m-%d")
+        with LOCK:
+            done = self.st.setdefault("hist_d", {})
+        for p in tp or []:
+            if p.get("off") or p.get("err") or p.get("nm") or p.get("lt") or p.get("wh") is None:
+                continue
+            pid = str(p.get("ip"))
+            if done.get(pid) == today:
+                continue
+            d = self.tapo.find(pid)
+            if not d:
+                continue
+            try:
+                kl = self.tapo.k(d["ip"])
+                days = {}
+                base = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+                for back in range(7):
+                    d0 = base - timedelta(days=back)
+                    d1 = d0 + timedelta(days=1)
+                    a, b = int(d0.timestamp()), int(d1.timestamp())
+                    hours = round((b - a) / 3600)
+                    r = kl.call("get_energy_data", {"start_timestamp": a, "end_timestamp": b - 1, "interval": 60})
+                    res = r.get("result")
+                    if r.get("error_code", 0) != 0 or not res:
+                        break
+                    data = res.get("data")
+                    if data is None:
+                        continue
+                    days[d0.strftime("%Y-%m-%d")] = [int(data[i]) if i < len(data) and data[i] is not None else -1 for i in range(hours)]
+                if days:
+                    if not ntfy_post(f"{top}-tp-hist", json.dumps({"id": pid, "h": days}), "tp-hist"):
+                        self.fail_t = time.time()
+                        return
+                    with LOCK:
+                        done[pid] = today
+                    log(f"Historie zásuvky ({pid}) odeslána: {len(days)} dní")
+                    ev("hist", True, f"({pid}) {len(days)} dní")
+            except Exception as e:
+                log(f"Historie zásuvky ({pid}):", type(e).__name__, str(e)[:80])
+                ev("hist", False, f"({pid}) {type(e).__name__}")
+                self.fail_t = time.time()
+                return
+
+
+RCTL = None
+PHIST = None
+
+
 GEN = None
 
 
@@ -2749,10 +2934,11 @@ def main():
         threading.Thread(target=orders.run, daemon=True).start()
     if HAVE_MQTT:
         threading.Thread(target=PWR.run, daemon=True).start()
-    global BLE, CAMS, ALERTS, PKT, WD
+    global BLE, CAMS, ALERTS, PKT, WD, RCTL, PHIST
     ALERTS = Alerts(st, tapo, relay)                      # 0.17: krok 6 – rychlá upozornění
     PKT = Pkt(st, tapo, relay)                            # 0.19: krok 7a – balík dat pro hlídače
     WD = WDiag(st, tapo)                                  # 0.26: diagnostika Wi‑Fi
+    RCTL, PHIST = RouterCtl(st, tapo), PlugHist(st, tapo)  # 0.29: krok 7c
     threading.Thread(target=WD.run, daemon=True).start()
     if HAVE_CRYPTO:
         threading.Thread(target=PKT.run, daemon=True).start()

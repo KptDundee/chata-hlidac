@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.258 – 5. 12. 2026
+- 🍓 Krok 7c (přechod z Flipu): Raspberry 0.29 – nabíjení routeru (zásuvka 5, pravidla Brány, pojistka 2 h; dokud jede Flip jen zkusmo) a hodinová historie zásuvek do -tp-hist (1× denně). Hlídač: nastavení „zdroj_dat“ (Flip / Raspberry, Nastavení → Systém) – s Raspberry čte hlídač balíky Raspberry místo Flipu, upozornění „Brána neposílá“ vypnuté (hlídá „Raspberry se neozývá“), porovnání s Flipem se vypne. Činnosti „Nabíjení routeru“ a „Historie zásuvek“ v grafu Raspberry.
+
 ## 6.257 – 5. 12. 2026
 - 🔌 Vejde se nabíjení na Wi‑Fi? Teď v hlavní síti (router, max 10) a na opakovači (opakovac_limit 8 – TP-Link pro TL-WA850RE V6, u V7 neověřeno) + co při nabíjení přibude (nabijeni_wifi: zásuvka 7 a generátor na EXT, zásuvky River na hlavní – jen co teď v síti není). Když se nevejde a plán radí nabít / dal jsi Start → upozornění „Před nabíjením uvolni místo“ s tím, co jde odpojit; rada v „Co teď udělat“; karta v Wi‑Fi a data.
 

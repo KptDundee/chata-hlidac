@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.257", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.258", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -507,7 +507,7 @@ const DETCFG = {
   health: ["kapacita_Ah","kapacita_odhad_Ah","plne_nabiti_od_dni","plne_nabiti_dni"],
   pan: ["panely_pocet","panely_doporucit","pojistka_A","panel_Wp","panely_min_W"],
   plan: ["vstavani","den_do","ticho"],
-  sys: ["vecerni_souhrn_hodina","ticho","regulator_offline_min","brana_hlidat"],
+  sys: ["zdroj_dat","vecerni_souhrn_hodina","ticho","regulator_offline_min","brana_hlidat"],
   bsim: ["kapacita_Ah","noc_spotreba_W","menic_vlastni_W"],
 };
 /* 5.151 (Petr): hodiny všude jako hod:min */
@@ -3776,7 +3776,7 @@ function piDet(d, tab){
 const pigOn = d => !!(d && d.pig && d.pig.c && Date.now()/1000 - (d.pig.t||0) < 75);
 /* 6.210 (Petr: „graficky pro každou činnost Raspberry, jestli ji udělalo – zelený ano, červený ne, na první pohled“) */
 const PI_EV = [["disp","Spouští hlídač"], ["rl","Prostředník"], ["web","Povely z webu"], ["cmd","Zásuvky od hlídače"],
-  ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["gen","Start generátoru"], ["genmq","Spojení s EcoFlow"], ["gen7","Zásuvka 7 (generátor)"], ["genw","Výkon River"], ["ble","Bluetooth"], ["blekey","Klíče od Flipu"], ["cam","Kamery"], ["camscan","Hledání kamer"], ["alert","Upozornění"], ["pkt","Balík dat"], ["router","Router M7000"], ["wd","Kontrola Wi‑Fi"],
+  ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["gen","Start generátoru"], ["genmq","Spojení s EcoFlow"], ["gen7","Zásuvka 7 (generátor)"], ["genw","Výkon River"], ["ble","Bluetooth"], ["blekey","Klíče od Flipu"], ["cam","Kamery"], ["camscan","Hledání kamer"], ["alert","Upozornění"], ["pkt","Balík dat"], ["router","Router M7000"], ["wd","Kontrola Wi‑Fi"], ["rtchg","Nabíjení routeru"], ["hist","Historie zásuvek"],
   ["scan","Hledá Tapo"], ["upd","Aktualizace"]];
 /* 6.212 (Petr: „u každé činnosti rozkliknout, co znamená a jaký je výstup – a u nových vždycky přidat“):
    [co dělá, co znamená zelená, co znamená červená]. PRAVIDLO: každá nová činnost Raspberry sem dostane popis. */
@@ -3805,6 +3805,10 @@ const PI_EV_INFO = {
        "Balík odešel prostředníkovi.", "Prostředník nebyl připojený – balík neodešel."],
   router:["Raspberry se jednou za 30 min přihlásí do routeru M7000 (heslo správce zadané na Raspberry) a přečte baterii, nabíjení a přenesená data – jako Flip. Router dovolí jen jedno přihlášení správce, proto zatím jen 1× za 30 min.",
           "Přečteno (u záznamu baterie).", "Nešlo přečíst (u záznamu proč – heslo, router neodpověděl)."],
+   rtchg:["Krok 7c: Raspberry zapíná a vypíná zásuvku routeru (5) stejnými pravidly jako Brána – pod 40 % nabíjet, od 80 % z baterie, při slunci navíc do 90 %; vypíná jen s pojistkou „za 2 h zapnout“. Řídí jen když hlídač bere data z Raspberry a řízení routeru je v nastavení zapnuté.",
+       "Zásuvka přepnuta (u záznamu proč).", "Nešlo přepnout, nebo zásuvka nepřijala pojistku (pak zůstane zapnutá)."],
+   hist:["Krok 7c: jednou denně Raspberry přečte z každé zásuvky s měřením její hodinovou spotřebu za 7 dní a pošle ji hlídači (stejně jako dřív Flip) – hlídač podle ní opraví denní součty a běhy generátoru.",
+       "Odesláno (u záznamu zásuvka a dní).", "Nešlo přečíst nebo odeslat (zkusí znovu za hodinu)."],
    wd:["Každých 5 min Raspberry zkusí všechna známá zařízení v síti (zásuvky a světla Tapo, zařízení ze seznamu routeru), jestli odpovídají – diagnostika Wi‑Fi (Flip → Wi‑Fi a data). Šedě = některé neodpovědělo (u záznamu které); může být jen vypnuté, např. zásuvka 7 bez generátoru.",
        "Všechna zařízení odpověděla.", "–"],
   alert:["Rychlá upozornění přímo z Raspberry (krok 6) – přijdou do minuty, nečekají na hlídače: ⚡ chata bez 230 V (déle než 1 min) a ✓ zase má; ⚠️ měnič hlásí alarm a ✓ už nehlásí; ⛽ generátor se během nabíjení zastavil (bez Stop, River nejsou plné). 230 V a měnič hlásí, jen když Flip není připojený (jinak je pošle Flip); po kroku 7 vždy. U záznamu nadpis upozornění.",
@@ -6622,6 +6626,7 @@ const SETTINGS = [
   ]],
   ["Generátor", [
     ["gen_rizeni","Řídit nabíjení z generátoru","Rozdělí výkon mezi velké River, ať se nabijí zároveň a generátor jede co nejkratší dobu","","", "sw"],
+    ["zdroj_dat","Data z chaty bere hlídač z","Krok 7c – přechod z Flipu na Raspberry. Raspberry = balík dat Raspberry (zásuvky, teploměry, Victron, router), Flip se nečte; nabíjení routeru pak řídí Raspberry. Jde kdykoli vrátit.",["flip","raspberry"],["Flip (Brána)","Raspberry"],"sel"],
     ["gen_rizeni_pi","Řídí Raspberry","Výkon River nastavuje Raspberry na chatě (každých 10 s, i když GitHub zrovna neběží). Vypnuto = řídí hlídač (po 30 s až 3 min).","","", "sw"],
     ["gen_palivo","Palivo","Na plyn dává generátor méně",["benzin","lpg"],["benzín","plyn (LPG)"],"sel"],
     ["gen_max_benzin_W","Max. výkon na benzín","Štítek: 1800 W (špička 1900 W)","W",50,"num"],

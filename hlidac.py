@@ -35,7 +35,7 @@ DEFAULTS = {
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True, "nabijeni_od_vychodu_min": 90,
     "kapacita_Ah": 200, "kapacita_odhad_Ah": 76, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
-    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_limit": 8, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
+    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "zdroj_dat": "flip", "opakovac_limit": 8, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
@@ -2718,6 +2718,8 @@ def pi_pkt_cmp(data):
     if rdv_ is not None:                                # 6.248: počet zařízení na routeru i z Raspberry (až odejde Flip)
         data["pi_rdev"] = [P.get("ts"), rdv_]
     F = data.get("inverter") or {}
+    if F.get("src_pi"):
+        return                                          # 6.258: data jsou z Raspberry – s Flipem se už neporovnává
     if not F.get("t"):
         print("Raspberry – balík dat: z Flipu nic k porovnání")
         return
@@ -2877,6 +2879,11 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
     # 6.233 (Raspberry krok 6 – rychlá upozornění): zásuvky River → chata (bez 230 V) a zásuvka generátoru
     S["al"] = {"rv": [str(x) for x in ips(cfg.get("zasuvky_river"))], "gp": str(cfg.get("zasuvka_generator") or "7")}
     S["wd"] = {"rem": str(cfg.get("opakovac_mac") or "").strip().upper().replace(":", "-")}   # 6.252: MAC opakovače (diagnostika)
+    # 6.258 (krok 7c): nabíjení routeru na Raspberry – zásuvka (prázdná = neřídit), „slunce navíc“, act = Raspberry opravdu
+    # přepíná (jen když je zdrojem dat; dokud jede Flip, řídí Flip a Raspberry jen zkusmo)
+    rc_ = data.get("router_chg") or {}
+    S["rc"] = {"ip": str(cfg.get("zasuvka_router") or "").strip() if cfg.get("router_nabijeni_rizeni", True) else "",
+               "free": bool(rc_.get("rfree")), "act": 1 if pi_source(cfg) else 0}
     # 6.232 (Raspberry krok 5, Petr: „doma vypnout, od půlnoci do vstávání zapnout jen VCHOD a IN CAMERA, OKO nechat vypnuté“):
     # kamery Tapo – okna „pryč“ (plán + poloha jako u zdání) a „spaní“ (spaní → vstávání podle Nastavení); Raspberry
     # podle nich přepíná režim soukromí, příjezd / odjezd z polohy hned samo
@@ -4266,11 +4273,58 @@ def wake_flip(topic, wait_s=110):
         print("Flip na probuzení neodpověděl (starší verze, spí nebo bez internetu)")
 
 
+def pi_source(cfg):
+    """6.258: hlídač bere data z Raspberry (nastavení zdroj_dat = raspberry), jinak z Flipu."""
+    return str((cfg or {}).get("zdroj_dat") or "flip").strip().lower().startswith("r")
+
+
 def read_inverter(data, topic, now, cfg=None):
     """Poslední zpráva z ESP32 u měniče (posílá do ntfy tématu <NTFY_TOPIC>-menic každých 10 min).
 
     Formát zprávy: JSON {"w": průměr VA, "max": max VA, "v": napětí baterie, "st": stav, "al": alarm}.
     """
+    # 6.258 (krok 7c, Petr: „dokončíme migraci z Flipu, ať se ho zbavíme“): zdroj_dat = raspberry → stejné zprávy z balíků
+    # dat Raspberry (prostředník, posledních 20) místo Flipu; Flip se pak vůbec nečte
+    if pi_source(cfg):
+        st = data.setdefault("state", {})
+        pk = [P for P in data.get("pi_pkts") or [] if isinstance(P, dict) and P.get("ts")]
+        msgs = [{"event": "message", "time": int(P["ts"]), "message": json.dumps(P)} for P in pk]
+        seen = {}
+        for m in msgs + (st.get("flip_last") or []):
+            seen.setdefault(m.get("message"), m)
+        msgs = sorted((m for m in seen.values() if now.timestamp() - int(m.get("time") or 0) < 12 * 3600), key=lambda m: int(m.get("time") or 0))
+        if not msgs:
+            print("Data z Raspberry: žádný balík (prostředník)")
+            return None
+        st["flip_last"] = [{"event": "message", "time": m.get("time"), "message": m.get("message")} for m in msgs[-2:]]
+        inv = inv_from_msg(msgs[-1], now, cfg)
+        if inv is None:
+            return None
+        inv["src_pi"] = 1
+        data["_inv_msgs"] = msgs
+        for m in reversed(msgs):
+            try:
+                b_ = json.loads(m.get("message") or "{}")
+                if float(b_.get("v") or 0) > 5:
+                    data["vic_t"] = int(b_.get("ts") or m.get("time")) - int(b_.get("age") or 0)
+                    break
+            except (ValueError, TypeError):
+                pass
+        if len(msgs) >= 2:
+            try:
+                prev = inv_from_msg(msgs[-2], now, cfg)
+                dt = inv["t"] - prev["t"] if prev else 0
+                if prev and 100 <= dt <= 1800:
+                    pw = {p.get("ip"): p.get("wh") for p in prev.get("tp", []) if p.get("wh") is not None}
+                    avg = {p["ip"]: round((p["wh"] - pw[p["ip"]]) * 3600 / dt, 1) for p in inv.get("tp", [])
+                           if p.get("wh") is not None and pw.get(p.get("ip")) is not None and p["wh"] >= pw[p["ip"]]}
+                    if avg:
+                        inv["avg"], inv["avg_dt"] = avg, int(dt)
+            except Exception as e:
+                print("Průměr zásuvek:", e)
+        data["inverter"] = inv
+        print(f"Měnič (Raspberry): {fmt(inv.get('w'))} W (max {fmt(inv.get('max'))}), {fmt(inv.get('v'), 2)} V, {inv.get('st', '')}")
+        return inv
     url = f"https://ntfy.sh/{topic}-menic/json?poll=1&since=12h"
     lines = []
     try:
@@ -4482,6 +4536,9 @@ def check_gateway(inv, st, now, topic, cfg):
         if not cfg["brana_hlidat"]:
             log("ev", "Brána (Flip) zase posílá data" if fresh else "Brána (Flip) přestala posílat data")
     st["gw_fresh"] = fresh
+    if pi_source(cfg):                                  # 6.258: data z Raspberry – jeho ticho hlídá „Raspberry se neozývá“
+        alarm(st, topic, "gw", False, ok_title=False)
+        return
     if not cfg["brana_hlidat"] or not st.get("gw_seen"):
         return
     age = (now.timestamp() - inv["t"]) / 60 if inv else 99999
