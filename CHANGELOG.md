@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.246 – 5. 12. 2026
+- 📶 Raspberry 0.23 (Petr: „generátor nejde připojit na Wi‑Fi“ – Raspberry prohledávalo celou síť každých 20 s a přihlašovalo se ke všem Tapo): zásuvku generátoru hledá jen od Startu, než naskočí – 1× za minutu a jen na nových adresách (známá zařízení nepřihlašuje); pak už jen její adresa. Zásuvka generátoru bez proudu prohledání nespouští. Prohledání sítě 8 adres najednou (dřív 32).
+
 ## 6.245 – 5. 12. 2026
 - 💡 Animovaný plán: malá River (12V světla) – obvyklý denní odběr (medián 14 dní) rozložený na tmu, kdy jsi doma a vzhůru; % klesá, tok „12 V“ svítí; nabíjí se, když běží generátor. Živý obrázek dál ukazuje skutečný stav.
 

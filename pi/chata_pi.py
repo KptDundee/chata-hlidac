@@ -13,6 +13,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
   - 0.22: data jen přes internet (čítače nftables mimo místní síť); bez nftables jako dřív („chybí“ n)
+  - 0.23: zásuvka generátoru – po Startu jen nové adresy 1× za minutu (dřív celá síť po 20 s), pak jen její adresa; bez proudu
+           prohledání nespouští; prohledání sítě 8 najednou (dřív 32)
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -66,7 +68,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.22"
+VER = "0.23"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -434,7 +436,7 @@ class Tapo:
         with self.lock:
             pre = self.subnet()
             found = {}
-            with ThreadPoolExecutor(32) as ex:
+            with ThreadPoolExecutor(8) as ex:              # 0.23: 8 najednou (opakovač nezahltit), dřív 32
                 for r in ex.map(self.probe, [pre + str(i) for i in range(2, 255)]):
                     if r:
                         k_ = dev_key(r["name"])
@@ -460,6 +462,38 @@ class Tapo:
             else:
                 ev("scan", False, 0)
                 log("Tapo: v síti", pre + "*", "nic nenalezeno")
+
+    def find_new(self, why=""):
+        """0.23 (Petr: „zásuvku 7 hledat jen od Startu, než naskočí“): projde jen adresy, kde není žádné známé zařízení –
+        známá zařízení se znovu nepřihlašují (dřív celé prohledání sítě každých 20 s = přihlášení ke všem Tapo).
+        Nové zařízení přidá. Vrací počet nových."""
+        if not HAVE_CRYPTO or not self.creds()[0]:
+            return 0
+        if not self.lock.acquire(blocking=False):
+            return 0
+        try:
+            pre = self.subnet()
+            known = {d["ip"] for d in (self.dev or {}).values()}
+            ips = [pre + str(i) for i in range(2, 255) if pre + str(i) not in known]
+            new = []
+            with ThreadPoolExecutor(8) as ex:
+                for r in ex.map(self.probe, ips):
+                    if r:
+                        new.append(r)
+            for r in new:
+                k_ = dev_key(r["name"])
+                old = self.dev.get(k_)
+                if old and old["ip"] != r["ip"] and any(d is not old and d["ip"] == old["ip"] for d in self.dev.values()):
+                    k_ = f"{k_}@{r['ip'].rsplit('.', 1)[-1]}"
+                r["t"] = time.time()
+                self.dev[k_] = r
+            if new:
+                with LOCK:
+                    self.st["tapo"] = dict(self.dev)
+                log(f"Tapo{(' (' + why + ')') if why else ''}: nové {', '.join(r['name'] + ' .' + r['ip'].rsplit('.', 1)[-1] for r in new)}")
+            return len(new)
+        finally:
+            self.lock.release()
 
     def find(self, name_or_id):
         k = dev_key(name_or_id)
@@ -768,7 +802,7 @@ class Gen:
         c = c.split(":")[0]
         if c == "start":
             self.active_until = time.time() + 4 * 3600
-            self.start_t, self.p7_done = time.time(), False
+            self.start_t, self.p7_done, self.p7_seen_run = time.time(), False, False
             log("Generátor: Start – hlídám zásuvku 7 (naskočí s motorem)")
             ev("gen", True, "start")
         elif c == "stop":
@@ -883,20 +917,35 @@ class Gen:
             return
         self.last_try = now
         d = self.tapo.find(p7)
-        up = False
         if d:
+            with LOCK:
+                self.st["p7_ip"] = d["ip"]                    # 0.23: poslední adresa zásuvky 7 (příště zkusit nejdřív ji)
+        with LOCK:
+            ip7 = d["ip"] if d else self.st.get("p7_ip")
+        up = False
+        if ip7:
             try:
-                with socket.create_connection((d["ip"], 80), timeout=0.8):
+                with socket.create_connection((ip7, 80), timeout=0.8):
                     up = True
             except OSError:
                 up = False
-        if not up and now - getattr(self, "last_scan", 0) > (20 if not d else 30):
-            # zásuvku nezná, nebo na známé adrese neodpovídá (po zapnutí mohla dostat jinou) → projít síť
+        if up and not d:                                      # naskočila na staré adrese, ale Raspberry ji nemá → přihlásit jen ji
+            r = self.tapo.probe(ip7)
+            if r and dev_key(r["name"]) == dev_key(p7):
+                r["t"] = now
+                self.tapo.dev[dev_key(p7)] = r
+                d = r
+            else:
+                up = False
+        # 0.23 (Petr 5. 12.: „generátor nejde připojit na Wi‑Fi“; Raspberry prohledávalo celou síť každých 20 s): dokud zásuvka
+        # po Startu nenaskočila, každou minutu jen nové adresy (známá zařízení se nepřihlašují); po naskočení už jen její adresa
+        if not up and not getattr(self, "p7_seen_run", False) and now - getattr(self, "last_scan", 0) > 60:
             self.last_scan = now
-            threading.Thread(target=self.tapo.scan, args=("zásuvka generátoru",), daemon=True).start()
+            threading.Thread(target=self.tapo.find_new, args=("hledám zásuvku generátoru",), daemon=True).start()
         if up:
             self.down_t = 0
             self.p7_seen = now                                # 0.17: pro upozornění „generátor se zastavil“
+            self.p7_seen_run = True
             if not getattr(self, "p7_done", False):
                 r = self.tapo.set(p7, True, "zásuvka generátoru naskočila (motor běží)")
                 el = int(now - (getattr(self, "start_t", 0) or now))
@@ -2246,8 +2295,12 @@ class Pkt:
                 tp = list(ex.map(self.plug, devs))
             # 0.21 (Petr: „světlo při přepnutí River dostane jinou IP – proto se řídíme jménem“): zařízení neodpovídá na
             # své adrese → hned prohledat síť (nejvýš 1× za 5 min) a přečíst znovu – jako Flip (1.7.4)
-            if any(p.get("off") for p in tp) and now - self.tapo.scan_t > 300:
-                self.tapo.scan("neodpovídá " + ", ".join(str(p.get("n") or p.get("ip")) for p in tp if p.get("off"))[:80])
+            with LOCK:
+                gp0 = str(((self.st.get("sched") or {}).get("al") or {}).get("gp") or "7")
+            # 0.23 (Petr: „zásuvku 7 hledat jindy je úplně zbytečné“): zásuvka generátoru bez proudu prohledání nespustí
+            off_ = [p for p in tp if p.get("off") and p.get("ip") != gp0]
+            if off_ and now - self.tapo.scan_t > 300:
+                self.tapo.scan("neodpovídá " + ", ".join(str(p.get("n") or p.get("ip")) for p in off_)[:80])
                 devs = list((self.tapo.dev or {}).values())
                 with ThreadPoolExecutor(6) as ex:
                     tp = list(ex.map(self.plug, devs))
