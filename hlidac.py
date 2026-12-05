@@ -2603,7 +2603,7 @@ def pi_pkt_cmp(data):
     for x in P.get("tp") or []:
         f = fp.get(str(x.get("ip")))
         if not f:
-            rows.append(f"({x.get('ip')}) jen Raspberry")
+            rows.append(f"{x.get('ip')} {str(x.get('n') or '')[:24]} .{x.get('a')}" + (" nedostupná" if x.get("off") else f" chyba {x['err'][:40]}" if x.get("err") else ""))
             continue
         dw = None if x.get("w") is None or f.get("w") is None else abs(x["w"] - f["w"])
         same_on = x.get("on") == f.get("on") or x.get("off") or f.get("off")
@@ -2622,9 +2622,9 @@ def pi_pkt_cmp(data):
                       "rt": [rt.get("b"), rt.get("err"), (F.get("rt") or {}).get("b")]}
     print(f"Raspberry – balík dat ({datetime.fromtimestamp(P.get('ts', 0), TZ).strftime('%H:%M')}, Flip {datetime.fromtimestamp(F['t'], TZ).strftime('%H:%M')}): "
           f"zásuvky {ok_n}/{len(P.get('tp') or [])} sedí" + (f"; liší se: {'; '.join(bad[:6])}" if bad else "")
-          + (f"; jen Flip: {', '.join(miss[:6])}" if miss else "")
+          + (f"; jen Flip: {', '.join(miss[:6])}" if miss else "") + (f"; jen Raspberry: {', '.join(rows[:6])}" if rows else "")
           + (f"; teploty {len(dT)}× rozdíl nejvýš {max(dT):.1f} °C" if dT else "")
-          + f"; Victron Pi {P.get('w')} VA {P.get('v')} V / Flip {F.get('w')} VA {F.get('v')} V"
+          + f"; Victron Pi {P.get('w')} VA (max {P.get('max')}) {P.get('v')} V / Flip {F.get('w')} VA (max {F.get('max')}) {F.get('v')} V"
           + (f"; router Pi {rt.get('b')} % / Flip {(F.get('rt') or {}).get('b')} %" if rt.get("b") is not None else f"; router {rt.get('err')}" if rt.get("err") else ""))
 
 
