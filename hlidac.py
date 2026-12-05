@@ -35,7 +35,7 @@ DEFAULTS = {
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True, "nabijeni_od_vychodu_min": 90,
     "kapacita_Ah": 200, "kapacita_odhad_Ah": 76, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
-    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "zdroj_dat": "flip", "opakovac_limit": 8, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
+    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
@@ -4514,6 +4514,35 @@ def read_tp_history(data, topic, cfg):
     gip = str(cfg.get("zasuvka_generator") or "").strip()
     if gip and gip in th:
         gen_from_history(data, th[gip])
+    prace_stats(data, cfg)
+
+
+def prace_stats(data, cfg):
+    """6.263 (Petr: „zásuvku 9 využiju – PC a nabíjení, jmenuje se Práce; statistiky se musí počítat zvlášť“): energie po
+    dnech od prace_od – dřív na zásuvce nabíjel Flip. Den začátku jen hodiny od začátku (hodinová historie zásuvky),
+    další dny denní součet zásuvky. data["prace"] = {id, od, days: {den: Wh}}."""
+    pid = str(cfg.get("zasuvka_prace") or "").strip()
+    od = str(cfg.get("prace_od") or "").strip()
+    if not pid or not od:
+        data.pop("prace", None)
+        return
+    try:
+        t0 = datetime.strptime(od, "%Y-%m-%d %H:%M").replace(tzinfo=TZ)
+    except ValueError:
+        return
+    d0 = t0.strftime("%Y-%m-%d")
+    hist = (data.get("tp_hist") or {}).get(pid) or {}
+    days = {}
+    for dk, day in sorted((data.get("days") or {}).items()):
+        if dk < d0:
+            continue
+        v = ((day.get("tp") or {}).get(pid))
+        if dk == d0:
+            arr = hist.get(dk)
+            v = sum(x for x in arr[t0.hour + (1 if t0.minute >= 30 else 0):] if x and x > 0) if arr else None
+        if v is not None:
+            days[dk] = round(v, 1)
+    data["prace"] = {"id": pid, "od": od, "days": days}
 
 
 def gen_from_history(data, hist):

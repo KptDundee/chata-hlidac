@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.263 – 5. 12. 2026
+- 💻 Zásuvka 9 = „Práce“ (PC a nabíjení): vlastní statistiky od 5. 12. 17:15 (dřívější energie patřila nabíjení Flipu) – 🏠 V chatě: teď / dnes / celkem, graf 48 h a po dnech; v obrázku v pokoji místo Flipu monitor 💻 „Práce X W“. Nastavení zasuvka_prace, prace_od.
+- Konec Flipu: zásuvka Flipu prázdná (nabíjení Flipu se neřídí), hlídání Brány vypnuté, zásuvky, které musí být vidět: 1, 4, 5.
+
 ## 6.262 – 5. 12. 2026
 - 🍓 S daty z Raspberry: v záhlaví „Raspberry před X min · verze · CPU °C“ místo Flipu; dlaždice „Raspberry na chatě a Wi‑Fi“ (záložky Wi‑Fi a Raspberry – bez Flipu dřív zmizela celá); dole verze Raspberry místo „Flip stará verze“ (červeně).
 - Verze hlídače dole červeně jen když zůstává pozadu přes 20 min (web bývá o jeden běh napřed).

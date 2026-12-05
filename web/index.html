@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.262", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.263", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -501,7 +501,7 @@ const DETCFG = {
   gen: ["gen_rizeni","gen_rizeni_pi","gen_palivo","gen_max_lpg_W","gen_max_benzin_W","gen_nadrz_l","gen_rezerva_W","gen_po_behu_W","gen_mala_po_behu_W"],
   temps: ["chladnuti_min_C","chladnuti_predstih_min","chladnuti_spat","chladnuti_cil_C","chladnuti_rano","chladnuti_teplomer","chladnuti_venku_teplomer","chladnuti_vyjimky","teplomery","teplomery_ticho_min","mraz_hlidat","mraz_C","vlhkost_hlidat","vlhkost_min"],
   river: ["river_rezerva_pct","river_vymenit","river_vymenit_pod","river_nabita","river_sn","zasuvky_river","nutne_river_v"],
-  use: ["zasuvka_menic","zasuvky_river","ostatni_hlidat","odber_hlidat","odber_navic_W"],
+  use: ["zasuvka_prace","prace_od","zasuvka_menic","zasuvky_river","ostatni_hlidat","odber_hlidat","odber_navic_W"],
   flip: ["opakovac_limit","nabijeni_wifi","opakovac_mac","zasuvka_flip","flip_nabijeni_rizeni","flip_min_pct","flip_teplota_max_C","zasuvka_router","router_nabijeni_rizeni","brana_hlidat","brana_restart"],
   fridge: ["lednice_hlidat","lednice_ticho_h","lednice_bezi_h","lednice_max_C","zasuvka_lednice","teplomer_lednice"],
   health: ["kapacita_Ah","kapacita_odhad_Ah","plne_nabiti_od_dni","plne_nabiti_dni"],
@@ -2892,6 +2892,8 @@ function insideData(d, h){
   const s = sceneState(d, h), cfg = d.cfg || {}, inv = h.invF ? h.inv : null, tp = (inv && inv.tp) || [];
   const rids = riverIds(cfg), gid = String(cfg.zasuvka_generator ?? "7"), mid = menicId(), fid = String(cfg.zasuvka_lednice ?? "4");
   const rtid = String(cfg.zasuvka_router ?? "5"), flid = String(cfg.zasuvka_flip ?? "9");
+  /* 6.263 (Petr: „zásuvku 9 využiju – PC a nabíjení, jmenuje se Práce; v obrázku v pokoji místo Flipu, jen jiná ikonka“) */
+  const prid = String(cfg.zasuvka_prace ?? "").trim();
   const pl = id => { const p = tp.find(q=>String(q.ip)===id && !q.lt); return p ? {w:p.w, on:p.on, off:p.off} : null; };
   const th = (inv && inv.th) || (d.inverter && d.inverter.th) || [];
   const T = re => { const x = th.find(q=>re.test(norm0(q.n))); return x && x.t!=null ? x.t : null; };
@@ -2900,17 +2902,17 @@ function insideData(d, h){
   /* 6.185 (Petr): (1) 220 V na terase u solární baterie, lednice (4) v kuchyni, Wi‑Fi (5) a Flip (9) v pokoji, výstupy River,
      nabíjení ze soláru (8) a z generátoru (7) v chodbě u River – jiné zásuvky nejsou */
   const aid = String(cfg.river_auto_ip ?? "8");
-  const other = tp.filter(p=>!p.lt && !p.off && ![...rids, gid, mid, fid, rtid, flid, aid].includes(String(p.ip)))
+  const other = tp.filter(p=>!p.lt && !p.off && ![...rids, gid, mid, fid, rtid, flid, aid, prid].filter(Boolean).includes(String(p.ip)))
     .map(p=>({n:String(p.n||p.ip).replace(/^\s*\(\d+\)\s*/,"").replace(" (TP)",""), id:String(p.ip), on:p.on, w:p.w}))
     .sort((a,b)=>(b.w||0)-(a.w||0)).slice(0, 6);
   const g = (inv || d.inverter || {}), ph = g.ph || {}, rt = g.rt || {};
   const small = s.R.find(x=>x.small);
   /* 6.196 (Petr: „chybí odběr, který neměříme – nabíječky, TV, PC…“): co chata bere celkem minus to, co měří zásuvky
      (lednice, Wi‑Fi, Flip, ostatní; na soláru i nabíjení River ze soláru) a světla */
-  const mw_ = [pl(fid), pl(rtid), pl(flid), ...(h.cs === "s" ? [pl(aid)] : [])].reduce((a, p)=>a + (p && p.on !== 0 && p.w > 0 ? p.w : 0), 0)
+  const mw_ = [pl(fid), pl(rtid), pl(flid), ...(prid && prid !== flid ? [pl(prid)] : []), ...(h.cs === "s" ? [pl(aid)] : [])].reduce((a, p)=>a + (p && p.on !== 0 && p.w > 0 ? p.w : 0), 0)
     + other.reduce((a, p)=>a + (p.on !== 0 && p.w > 0 ? p.w : 0), 0) + tp.filter(p=>p.lt && p.on && p.w > 0).reduce((a, p)=>a + p.w, 0);
   const um = cw != null ? Math.max(0, cw - mw_) : null;
-  return {s, cs:h.cs, cw, um, fr:pl(fid), rtp:pl(rtid), flp:pl(flid), fb:ph.b, fc:ph.c, rb:rt.b, rc:rt.c, temps, other, small, big: s.R.filter(x=>!x.small)};
+  return {s, cs:h.cs, cw, um, fr:pl(fid), rtp:pl(rtid), flp:pl(flid), prp: prid ? pl(prid) : null, prid, fb:ph.b, fc:ph.c, rb:rt.b, rc:rt.c, temps, other, small, big: s.R.filter(x=>!x.small)};
 }
 /* 6.182 (Petr: „nábytek a pokaždé jiná podlaha – nepřehledné; spíš schéma, co kam jde – světlo jako světlo, lednice jako
    lednice, důležité jsou toky a ovládání“): vlevo zdroje, uprostřed přívod chaty, vpravo schematické místnosti; pohyblivé
@@ -3024,9 +3026,12 @@ function insideSvg(I){
   /* 6.198 (Petr: „ikonky telefonu a Wi‑Fi jsou na tmavém pozadí neviditelné“): světlé */
   o += `<rect x="${RX}" y="${RY}" width="22" height="13" rx="3" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${RX+3}" y="${RY+3}" width="8" height="5" rx="1" fill="#1e88e5"/>
     <path d="M${RX+5} ${RY-3} q6 -6 12 0 M${RX+2} ${RY-6} q9 -8 18 0" fill="none" stroke="#64b5f6" stroke-width="1.6" stroke-linecap="round"/>
-    <rect x="${RX+28}" y="${RY-2}" width="10" height="16" rx="2" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${RX+29.5}" y="${RY}" width="7" height="9" rx="1" fill="${I.fb!=null && I.fb <= 20 ? "#ff7961" : "#9be7a0"}"/>`
+    ${I.prid ? (()=>{ const on_ = I.prp && I.prp.on !== 0 && (I.prp.w || 0) > 1; /* 💻 Práce: monitor s podstavcem */
+      return `<rect x="${RX+26}" y="${RY-3}" width="17" height="12" rx="1.5" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${RX+28}" y="${RY-1}" width="13" height="8" rx="1" fill="${on_ ? "#64b5f6" : "#37474f"}"/><path d="M${RX+34.5} ${RY+9} V${RY+13} M${RX+30} ${RY+13.5} H${RX+39}" stroke="#cfd8e3" stroke-width="1.6" stroke-linecap="round"/>`; })()
+      : `<rect x="${RX+28}" y="${RY-2}" width="10" height="16" rx="2" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${RX+29.5}" y="${RY}" width="7" height="9" rx="1" fill="${I.fb!=null && I.fb <= 20 ? "#ff7961" : "#9be7a0"}"/>`}`
     + txt(RX-3, RY+30, `Wi‑Fi${I.rb!=null ? ` ${nf(I.rb)}%` : ""}${I.rc ? "⚡" : ""}`, 10.5, ink, "start", 700)
-    + txt(RX-3, RY+44, `Flip${I.fb!=null ? ` ${nf(I.fb)}%` : ""}${I.fc ? "⚡" : ""}`, 10.5, ink, "start", 700);
+    + (I.prid ? txt(RX-3, RY+44, `Práce${I.prp ? (I.prp.off ? " –" : I.prp.on === 0 ? " vyp." : ` ${nf(I.prp.w || 0)} W`) : " –"}`, 10.5, ink, "start", 700)
+      : txt(RX-3, RY+44, `Flip${I.fb!=null ? ` ${nf(I.fb)}%` : ""}${I.fc ? "⚡" : ""}`, 10.5, ink, "start", 700));
   /* 12 V z malé River */
   if(I.small && I.small.v12){ const t = SRC.find(q=>q.r && q.r.id===I.small.id); if(t) o += fl(`M${SX+SW} ${t.y} H${SX+SW+10}`, "#ffd23f", I.small.dcw) + pill(SX+SW+12, t.y+4, `12 V ${nf(I.small.dcw)} W`, "#fff6c7", "#7a5c00", "start"); }
   /* ostatní zásuvky + venku */
@@ -3052,7 +3057,30 @@ function detInside(body){
       🏠 v pokoji nad Wi‑Fi = odběr, který žádná zásuvka neměří (nabíječky, TV, počítač…): kolik chata bere celkem, minus lednice, Wi‑Fi, Flip, světla a ostatní měřené zásuvky (na soláru i nabíjení River ze soláru). Je to odhad – patří do něj i ztráty v kabelech.<br>
       Rámeček kolem zdroje = z něj chata teď jede. Šedé číslo = River je vypnutá.<br>
       💡 Klepnutím na žárovku světlo zapneš / vypneš; klepnutím na zdroj, lednici nebo teplotu otevřeš jejich detail.<br>
-      Zásuvky: (1) 220 V je na terase u solární baterie (⚡ přívod), lednice v kuchyni, Wi‑Fi a Flip v pokoji, výstupy River a nabíjení ze soláru (8) a z generátoru (7) v chodbě u River (čáry vlevo).</div></div>`;
+      Zásuvky: (1) 220 V je na terase u solární baterie (⚡ přívod), lednice v kuchyni, Wi‑Fi a ${I.prid ? `💻 Práce (${escH(I.prid)})` : "Flip"} v pokoji, výstupy River a nabíjení ze soláru (8) a z generátoru (7) v chodbě u River (čáry vlevo).</div></div>`
+    + pracCard(d);
+  pracCharts(d);
+}
+/* 6.263: 💻 Práce (zásuvka 9 – PC a nabíjení): vlastní statistiky od prace_od (dřívější data patří nabíjení Flipu) */
+function pracCard(d){
+  const P = d.prace; if(!P || !P.id) return "";
+  const cur = ((d.inverter||{}).tp||[]).find(p=>String(p.ip)===String(P.id)), last = (d.points||[]).filter(p=>p.tp && p.tp[P.id]!=null).pop();
+  const w = cur && !cur.off ? (cur.on === 0 ? 0 : cur.w) : last ? last.tp[P.id] : null;
+  const td = (P.days||{})[dkey(Date.now()/1000)];
+  const tot = Object.values(P.days||{}).reduce((a, x)=>a + (x||0), 0), nd = Object.keys(P.days||{}).length;
+  return `<div class="card"><h2 style="margin:0 0 6px">💻 Práce – zásuvka (${escH(P.id)})</h2>
+      ${rowI("Teď", w != null ? `${nf(w)} W` : "–")}${rowI("Dnes", td != null ? `${nf(td/1000, 2)} kWh` : "–")}${nd ? rowI(`Celkem od ${dTxt(P.od.slice(0,10))}`, `${nf(tot/1000, 2)} kWh${nd > 1 ? ` · průměr ${nf(tot/1000/nd, 2)} kWh/den` : ""}`) : ""}
+      <div class="sub" style="font-size:12px;margin-top:4px">PC a nabíjení. Počítá se od ${escH(P.od)} – dřív na zásuvce nabíjel Flip a to se sem nepočítá. Odběr je i v celkové spotřebě chaty.</div></div>`
+    + chartCard("pr_w", "Práce – odběr", "W · 48 h") + chartCard("pr_d", "Práce – po dnech", "kWh za den");
+}
+function pracCharts(d){
+  const P = d.prace; if(!P || !P.id || !$("pr_w")) return;
+  const t0 = Date.parse(P.od.replace(" ", "T")) / 1000 || 0;
+  const pts = (d.points||[]).filter(p=>p.t >= Math.max(t0, Date.now()/1000 - 48*3600) && p.tp && p.tp[P.id]!=null).map(p=>({t:p.t, w:p.tp[P.id]}));
+  if(pts.length >= 2) lineChart($("pr_w"), pts, "w", css("--s1"), {unit:"W", dec:0, zero:true, hours:48}); else empty($("pr_w"), "Zatím málo dat – zapisuje se po 10 min.");
+  const D = Object.entries(P.days||{}).sort();
+  if(D.length) barChart($("pr_d"), D.map(([k, v])=>({k, v: (v||0)/1000})), "v", css("--s1"), {unit:"kWh", dec:2});
+  else empty($("pr_d"), "Zatím žádný celý den.");
 }
 function sceneLine(s){
   const rf = s.flows.find(f=>f.k==="rh"), r = rf ? s.R[rf.i] : null;
@@ -6666,6 +6694,8 @@ const SETTINGS = [
   ]],
   ["Generátor", [
     ["gen_rizeni","Řídit nabíjení z generátoru","Rozdělí výkon mezi velké River, ať se nabijí zároveň a generátor jede co nejkratší dobu","","", "sw"],
+    ["zasuvka_prace","Zásuvka Práce (PC, nabíjení)","Číslo zásuvky – vlastní statistiky v 🏠 V chatě, v obrázku v pokoji jako 💻. Prázdné = není.","","", "str"],
+    ["prace_od","Práce se počítá od","Datum a čas (2026-12-05 17:15) – dřívější energie na zásuvce se do Práce nepočítá","","", "str"],
     ["opakovac_limit","Opakovač pustí nejvýš","Kolik zařízení se vejde na opakovač (síť EXT). TP-Link pro TL-WA850RE V6 uvádí 8; u V7 neověřeno – diagnostika ukazuje, kolik jich tam najednou opravdu bylo. Po výměně za dvoupásmový opakovač 16.","zař.",1,"num"],
     ["nabijeni_wifi","Co při nabíjení přibude (výchozí)","Jen dokud se hlídač nenaučí sám z nabíjení (pak má naučené přednost). Formát: 7:ext, generator:ext, river:hlavni","","", "str"],
     ["opakovac_mac","MAC opakovače","Jak ho ukazuje router (např. AA-42-A1-05-73-3B) – diagnostika podle ní najde jeho adresu","","", "str"],
