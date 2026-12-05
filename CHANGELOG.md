@@ -29,7 +29,7 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 ## 6.238 – 5. 12. 2026
-- ☀️ Plán na 7 dní – solár (jen info): když ho do odjezdu nezapojíš (chata doma na River), kdy bude podle předpovědi plný, kolik # bude mít při odjezdu a jestli úsek utáhne. I v upozornění „žádná River nevydrží“.
+- ☀️ Plán na 7 dní – solár (jen info): když ho do odjezdu nezapojíš (chata doma na River), kdy bude podle předpovědi plný, kolik # bude mít při odjezdu a jestli úsek utáhne. I v upozornění „žádná River nevydrží“. Předpověď se vyžaduje jen na dny, kdy do konce úseku svítí slunce.
 
 ## 6.237 – 5. 12. 2026
 - 📅 Plán na 7 dní: dlouhé úseky pryč (aspoň 4 h) za 2–7 dní – vydrží plně nabitá River? Graf potřeba × River v Plánu (Jsem pryč), dlaždice ⚠, jednou upozornění na úsek, kterému nic nestačí.

@@ -8092,7 +8092,12 @@ def away7(data, st, now, topic, cfg):
         if sol_ok_in:
             top = M["ah_now"] + M["room"]
             pct = lambda L: round(M["alarm_soc"] + L / M["cap"] * 100)
-            have = all((now.date() + timedelta(days=i)).isoformat() in preds for i in range((b.date() - now.date()).days + 1))
+            have = True                                # předpověď musí být na dny, kdy do konce úseku svítí slunce
+            for i in range((b.date() - now.date()).days + 1):
+                d_ = now.date() + timedelta(days=i)
+                r_, _z = sun_times(cfg["sirka"], cfg["delka"], d_)
+                if r_ and r_ < b and d_.isoformat() not in preds:
+                    have = False
             L, t, full_t = M["ah_now"], now.timestamp(), None
             while t < a.timestamp():                   # doma chata na River, solár se jen nabíjí (měnič naprázdno)
                 dt = min(600, a.timestamp() - t)
