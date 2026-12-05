@@ -12,6 +12,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.22: data jen přes internet (čítače nftables mimo místní síť); bez nftables jako dřív („chybí“ n)
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -65,7 +66,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.21"
+VER = "0.22"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -159,7 +160,47 @@ def ntfy_post(topic, msg, title="pi"):
 
 
 # ---------- data ----------
+# 0.22 (Petr: „počítadlo dat jen pro internet“ – /proc/net/dev počítá i provoz uvnitř chaty: zásuvky, Bluetooth klíče,
+# kamery): čítače nftables jen pro adresy MIMO místní síť (tedy přes mobilní internet M7000). Bez nftables jako dřív.
+NFT_RULES = """
+table inet chata_net {
+  counter rx { }
+  counter tx { }
+  set lan4 { type ipv4_addr; flags interval; elements = { 10.0.0.0/8, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 255.255.255.255/32 } }
+  set lan6 { type ipv6_addr; flags interval; elements = { ::1/128, fc00::/7, fe80::/10, ff00::/8 } }
+  chain cin { type filter hook input priority -150; policy accept; ip saddr != @lan4 counter name "rx"; ip6 saddr != @lan6 counter name "rx"; }
+  chain cout { type filter hook output priority -150; policy accept; ip daddr != @lan4 counter name "tx"; ip6 daddr != @lan6 counter name "tx"; }
+}
+"""
+NET_INET = None                                         # True = čítače jen internetu běží, False = nejde (nftables chybí)
+
+
+def nft_counters():
+    import subprocess
+    global NET_INET
+    try:
+        if NET_INET is None:
+            if subprocess.run(["nft", "list", "table", "inet", "chata_net"], capture_output=True, timeout=10).returncode != 0:
+                r = subprocess.run(["nft", "-f", "-"], input=NFT_RULES, capture_output=True, text=True, timeout=10)
+                if r.returncode != 0:
+                    raise OSError(r.stderr.strip()[:120])
+            NET_INET = True
+            log("Data: počítám jen internet (nftables)")
+        r = subprocess.run(["nft", "-j", "list", "counters", "table", "inet", "chata_net"], capture_output=True, text=True, timeout=10)
+        c = {x["counter"]["name"]: int(x["counter"].get("bytes") or 0) for x in json.loads(r.stdout).get("nftables", []) if "counter" in x}
+        return c.get("rx", 0), c.get("tx", 0)
+    except Exception as e:
+        if NET_INET is not False:
+            log("Data: čítače jen internetu nejdou (" + type(e).__name__ + " " + str(e)[:80] + ") – počítám celé Wi‑Fi")
+        NET_INET = False
+        return None
+
+
 def net_bytes():
+    if NET_INET is not False:
+        r = nft_counters()
+        if r is not None:
+            return r
     rx = tx = 0
     try:
         for ln in open("/proc/net/dev").read().splitlines()[2:]:
@@ -187,6 +228,8 @@ def count_data(st, now):
     rx, tx = net_bytes()
     with LOCK:
         d = st.setdefault("net", {})
+        if d.get("src") != ("i" if NET_INET else "w"):        # 0.22: změna zdroje čítačů → navázat od teď (žádný skok)
+            d["src"], d["lrx"], d["ltx"] = ("i" if NET_INET else "w"), rx, tx
         lrx, ltx = d.get("lrx"), d.get("ltx")
         drx = rx - lrx if lrx is not None and rx >= lrx else (rx if lrx is not None else 0)   # po restartu od nuly
         dtx = tx - ltx if ltx is not None and tx >= ltx else (tx if ltx is not None else 0)
@@ -2326,7 +2369,7 @@ def heartbeat(c, st, now, tapo=None, relay=None):
     up = int(float(open("/proc/uptime").read().split()[0]))
     miss = ("c" if not HAVE_CRYPTO else "") + ("w" if not HAVE_WS else "") + ("t" if not c.get("TAPO_EMAIL") else "") \
         + ("m" if not HAVE_MQTT else "") + ("e" if not c.get("ECOFLOW_EMAIL") else "") \
-        + ("b" if not HAVE_BLE else "") + ("k" if not os.path.exists(BLE_FILE) else "")
+        + ("b" if not HAVE_BLE else "") + ("k" if not os.path.exists(BLE_FILE) else "") + ("n" if NET_INET is False else "")
     msg = "|".join(str(x) for x in ("zije", VER, up, day[0], day[1], d.get("prx", 0), d.get("ptx", 0), d.get("pk", ""),
                                      cpu_temp(), st.get("disp_ok", 0), st.get("disp_fail", 0),
                                      len(tapo.dev) if tapo else 0, 1 if relay and relay.open else 0,

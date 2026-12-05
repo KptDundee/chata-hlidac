@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.236 – 5. 12. 2026
+- 📶 Raspberry 0.22: počítadlo dat jen pro internet (nftables) – provoz v síti chaty (Tapo, River, kamery) se nepočítá; web ukazuje „Data přes internet“. Když nftables chybí, počítá dál celé Wi‑Fi a hlásí to (písmeno n).
+
 ## 6.235 – Raspberry 0.21 (5. 12. 2026)
 - 🍓 Světlo „(S2) ložnice“ je jen jedno – při přepnutí River dostalo jinou IP (.150 → .151), proto se řídíme jménem (Petr). Balík dat z Raspberry: když zařízení na své adrese neodpovídá, hned prohledá síť (nejvýš 1× za 5 min) a přečte znovu podle jména – jako Flip.
 

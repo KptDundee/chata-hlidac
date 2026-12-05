@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.235", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.236", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3547,6 +3547,9 @@ function netCard(d){
     ${n.info ? `<details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Co router posílá (pro kontrolu)</summary><div class="sub" style="font-size:11.5px;word-break:break-all;margin-top:4px">wan: ${escH(n.info.wk||"–")}<br>stav: ${escH(n.info.k||"–")}${vals ? `<br>${escH(vals)}` : ""}</div></details>` : ""}
   </div>`;
 }
+/* porovnání verzí „0.22“ ≥ „0.9“ (po částech, ne jako text) */
+const verGE = (a, b) => { const A = String(a||"0").split(".").map(Number), B = String(b).split(".").map(Number);
+  for(let i = 0; i < Math.max(A.length, B.length); i++){ const x = A[i]||0, y = B[i]||0; if(x !== y) return x > y; } return true; };
 /* 6.227 (krok 4): co Raspberry slyší přes Bluetooth – teploměry Xiaomi a Victron; pro srovnání hodnota z Flipu */
 function piBleRow(d){
   const B = d.pi_ble; if(!B) return "";
@@ -3563,7 +3566,7 @@ function piDet(d, tab){
   const P = d.pi; if(!P) return "";
   const old = Date.now()/1000 - P.t > 3600, MB = b => `${nf((b||0)/1e6, (b||0) < 1e7 ? 1 : 0)} MB`;
   const up = P.up!=null ? (P.up >= 86400 ? `${Math.floor(P.up/86400)} d ${Math.floor(P.up%86400/3600)} h` : hmH(P.up/3600)) : "–";
-  const miss = {c:"šifrování", w:"spojení s prostředníkem", t:"účet Tapo", m:"balíček MQTT (EcoFlow)", e:"účet EcoFlow", b:"balíček Bluetooth (python3-bleak)", k:"klíče teploměrů a Victronu (Brána → Předat klíče Raspberry)"};
+  const miss = {c:"šifrování", w:"spojení s prostředníkem", t:"účet Tapo", m:"balíček MQTT (EcoFlow)", e:"účet EcoFlow", b:"balíček Bluetooth (python3-bleak)", k:"klíče teploměrů a Victronu (Brána → Předat klíče Raspberry)", n:"nftables – data počítá i provoz uvnitř chaty (sudo apt install -y nftables)"};
   return `<div id="df_pi" style="${tab==="pi"?"":"display:none"}">`
     + `<div class="card chart"><h2>Co Raspberry dělalo</h2>
       <div class="cs"><span style="color:var(--good)">■</span> povedlo se · <span style="color:var(--crit)">■</span> nepovedlo · <span style="color:#9aa0a8">■</span> nevím</div>
@@ -3587,7 +3590,7 @@ function piDet(d, tab){
       ${(()=>{ const B = d.pi_ble || {}, C = B.cams || []; if(!C.length && B.cam_ok !== false && !B.cam_err) return "";
         return rowI("Kamery", C.length ? C.map(c=>`${escH(c.n)} ${c.priv ? `<span class="sub">soukromí</span>` : c.priv === false ? "<b>zapnutá</b>" : "?"}`).join(" · ") : (B.cam_ok === false ? "chybí balíček pytapo (návod v chatu)" : "nenalezeny" + (B.cam_err ? ` – ${escH(B.cam_err)}` : ""))); })()}
       ${rowI("Spouští hlídač", `${nf(P.ok||0)}× · nepovedlo se ${nf(P.fail||0)}× <span class="sub">(od posledního startu)</span>`)}
-      ${rowI("Data", `dnes ${MB((P.rx||0) + (P.tx||0))} · od 12. ${MB((P.prx||0) + (P.ptx||0))}`)}
+      ${rowI(verGE(P.ver, "0.22") && !/n/.test(P.miss||"") ? "Data přes internet" : "Data (celé Wi‑Fi)", `dnes ${MB((P.rx||0) + (P.tx||0))} · od 12. ${MB((P.prx||0) + (P.ptx||0))}`)}
     </div>
     <div class="sub" style="margin:0 4px 12px;line-height:1.5">Raspberry na chatě spouští hlídač každých 10 min, zapíná zásuvky a světla Tapo přímo v síti chaty a hlásí se každých 15 min. Když se přes hodinu neozve, přijde upozornění a světla zase obstará hlídač přes Flip. Nové verze si stahuje samo.</div></div>`;
 }
