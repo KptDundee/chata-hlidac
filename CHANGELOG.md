@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.255 – 5. 12. 2026
+- Diagnostika: opakovač (EXT) zeleno‑tyrkysově místo oranžové (byla skoro stejná jako červená „neodpovídalo“).
+
 ## 6.254 – 5. 12. 2026
 - 📶 Diagnostika: „Ve které síti“ – hlavní síť (v seznamu routeru, počet z 10) a opakovač EXT (odpovídá, v seznamu routeru není), se jmény; časová osa „Kdo byl kdy ve které síti“ (24 h, jako světla) a graf počtu zařízení v obou sítích.
 
