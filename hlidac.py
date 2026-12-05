@@ -7641,6 +7641,8 @@ def window_plan(data, st, now, topic, cfg):
                         ch.discard(k_)
                         continue
                     s_[k_] = min(100.0, s_[k_] + RV[k_]["chg_w"] / 6 / max(1.0, RV[k_]["per100"]) * 100)
+                    if s_[k_] >= 99:                    # nabitá – konec hned (ne až další krok po odběru chaty)
+                        ch.discard(k_)
 
             def put(t_, c_, pr, la, ia, lw, dt=600):
                 nonlocal L_
