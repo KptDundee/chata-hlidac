@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.261", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.262", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -904,7 +904,10 @@ function render(){
   } else { $("t_a").innerHTML = "–"; $("t_a_n").textContent = "čeká na data ze zásuvky"; }
   const age = last.age_min;
   { const g = d.inverter, ph = g && g.ph, fb = $("flipbat");      // baterie Flipu – klíčová pro celou bránu
-    if(ph && ph.b!=null){
+    /* 6.262 (Petr: „nahoře info o Flipu nahraď info o Raspberry“): data z Raspberry → Raspberry, kdy se ozvalo, verze */
+    if((g && g.src_pi) || (!ph && d.pi)){ const P = d.pi || {}, last = Math.max(P.t || 0, (g && g.t) || 0), old = Date.now()/1000 - last > 2400;
+      fb.innerHTML = `<span${old ? ' style="color:var(--crit);font-weight:700"' : ""}>Raspberry ${agoS(last)}${old ? " ⚠" : ""}</span>${P.ver ? ` · ${escH(P.ver)}` : ""}${P.temp != null ? ` <span style="color:var(--text2)">· CPU ${nf(P.temp)} °C</span>` : ""}`; }
+    else if(ph && ph.b!=null){
       const old = Date.now()/1000 - g.t > 1800, col = ph.b <= 20 ? "--crit" : ph.b <= 50 && !ph.c ? "--warn" : ph.c ? "--good" : "--text2";
       const bc = ph.b <= 20 ? "--crit" : ph.c ? "--good" : "--text";       // nabíjí = zelená + ⚡, nenabíjí = bílá, málo = červená
       const ff = d.flip_fc;   // 4.51: kdy se vybije (nenabíjí se)
@@ -1137,9 +1140,11 @@ let PROD = "d";
 function renderVers(d){
   const cmp = (a,b) => { const x=String(a).split(".").map(Number), y=String(b).split(".").map(Number); return (x[0]-y[0]) || ((x[1]||0)-(y[1]||0)) || ((x[2]||0)-(y[2]||0)); };
   const av = d.inverter && d.inverter.av;
-  const flip = !d.inverter ? "Flip –" : !av ? `<span class="vbad">Flip stará verze – nahraj ${FLIP_VER}</span>`
+  const flip = (d.inverter && d.inverter.src_pi) || (!av && d.pi) ? `Raspberry ${escH((d.pi||{}).ver || "?")}`    /* 6.262: data z Raspberry */
+    : !d.inverter ? "Flip –" : !av ? `<span class="vbad">Flip stará verze – nahraj ${FLIP_VER}</span>`
     : cmp(av, FLIP_VER) < 0 ? `<span class="vbad">Flip ${av} – nahraj ${FLIP_VER}</span>` : `Flip ${av}`;
-  const hl = d.ver ? (d.ver !== WEB_VER ? `<span class="vbad">hlídač ${d.ver}</span>` : `hlídač ${d.ver}`) : "hlídač ?";
+  /* 6.262 (Petr: „proč je hlídač červeně?“): web bývá o běh napřed – červeně jen když hlídač zůstává pozadu přes 20 min */
+  const hl = d.ver ? (d.ver !== WEB_VER && Date.now()/1000 - (d.checked || 0) > 1200 ? `<span class="vbad">hlídač ${d.ver}</span>` : `hlídač ${d.ver}`) : "hlídač ?";
   $("vers").innerHTML = `Verze: web ${WEB_VER} · ${hl} · ${flip}`;
   $("ver").textContent = "v" + WEB_VER;
   try{ $("sunhd").innerHTML = sunNextHtml(d); }catch(e){}         // 5.222: nejbližší západ / východ slunce v záhlaví
@@ -3470,7 +3475,9 @@ function tileUseRiver(d, h){
 /* ---- spotřebiče: každá zásuvka, která není zdroj (měnič, River, generátor, nabíjení River) ---- */
 /* 4.53: Flip (brána) – baterie, nabíjení zásuvkou, teplota, výdrž */
 function tileFlip(d, h){
-  const g = d.inverter, ph = g && g.ph; if(!ph || ph.b==null) return null;
+  /* 6.262 (krok 7c – data z Raspberry): bez dat z Flipu (telefon) jen záložky Wi‑Fi a Raspberry */
+  const g = d.inverter || {}, ph0 = g.ph, noFlip = !ph0 || ph0.b == null || g.src_pi; if(noFlip && !d.pi) return null;
+  const ph = noFlip ? {} : ph0;
   const old = h.now - g.t > 1800, ff = d.flip_fc, fc = g.fc && !g.fc.miss ? g.fc : null, ch = d.flip_chg || {};
   const hot = ph.t!=null && ph.t >= (d.cfg?.flip_teplota_max_C ?? 40);
   const rt = g.rt, rc = g.rc && !g.rc.miss ? g.rc : null;
@@ -3481,7 +3488,8 @@ function tileFlip(d, h){
   // 5.61: přepínač Flip / Wi‑Fi přímo na dlaždici (stejná volba jako v detailu)
   let tab = "flip"; try{ tab = localStorage.getItem("df_tab") || "flip"; }catch(_){}
   const PI = d.pi, piOld = PI && h.now - PI.t > 3600;          /* 6.207: Raspberry na chatě – třetí záložka */
-  const tabs = `<div class="rtabs"><button data-ftab="flip" class="${tab==="flip"?"sel":""}">📱 Flip ${nf(ph.b)} %</button><button data-ftab="wifi" class="${tab==="wifi"?"sel":""}">📶 Wi‑Fi${rt && rt.b!=null ? ` ${nf(rt.b)} %` : ""}</button>${PI ? `<button data-ftab="pi" class="${tab==="pi"?"sel":""}">🍓 Raspberry${piOld ? " !" : ""}</button>` : ""}</div>`;
+  if(noFlip && tab === "flip") tab = "pi";
+  const tabs = `<div class="rtabs">${noFlip ? "" : `<button data-ftab="flip" class="${tab==="flip"?"sel":""}">📱 Flip ${nf(ph.b)} %</button>`}<button data-ftab="wifi" class="${tab==="wifi"?"sel":""}">📶 Wi‑Fi${rt && rt.b!=null ? ` ${nf(rt.b)} %` : ""}</button>${PI ? `<button data-ftab="pi" class="${tab==="pi"?"sel":""}">🍓 Raspberry${piOld ? " !" : ""}</button>` : ""}</div>`;
   const rows = [];
   let v;
   if(tab === "pi" && PI){
@@ -3510,7 +3518,7 @@ function tileFlip(d, h){
     if(WR){ const c = (n, l) => `<b style="color:var(${n >= l ? "--crit" : n >= l - 1 ? "--warn" : "--good"})">${n}/${l}</b>`;
       rows.unshift(["📶 Wi‑Fi", `router ${c(WR.r[0], WR.r[2])} · opakovač ${c(WR.x[0], WR.x[2])}${WR.ok ? "" : ` · <span style="color:var(--crit)">na nabíjení se nevejde</span>`}`]); } }
   const cls2 = tab === "pi" && PI ? (piOld ? "warn" : "ok") : cls;
-  return {k:"flip", icon:"📱", label:"Brána na chatě a Wi‑Fi", wide:true, cls: cls2, top: tabs, v, st: tab === "pi" && PI ? (piOld ? `ticho ${agoS(PI.t)}` : "teď") : old ? `bez dat ${agoS(g.t)}` : "teď", rows};
+  return {k:"flip", icon: noFlip ? "🍓" : "📱", label: noFlip ? "Raspberry na chatě a Wi‑Fi" : "Brána na chatě a Wi‑Fi", wide:true, cls: cls2, top: tabs, v, st: tab === "pi" && PI ? (piOld ? `ticho ${agoS(PI.t)}` : "teď") : old ? `bez dat ${agoS(g.t)}` : "teď", rows};
 }
 /* 4.53: lednice – kompresor (zásuvka) + teploměr, pokud je */
 function fridgeStats(d, hrs){

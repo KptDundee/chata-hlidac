@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.262 – 5. 12. 2026
+- 🍓 S daty z Raspberry: v záhlaví „Raspberry před X min · verze · CPU °C“ místo Flipu; dlaždice „Raspberry na chatě a Wi‑Fi“ (záložky Wi‑Fi a Raspberry – bez Flipu dřív zmizela celá); dole verze Raspberry místo „Flip stará verze“ (červeně).
+- Verze hlídače dole červeně jen když zůstává pozadu přes 20 min (web bývá o jeden běh napřed).
+
 ## 6.261 – 5. 12. 2026
 - 📶 Dlaždice Brána a Wi‑Fi: řádek „router X/10 · opakovač Y/8“ (oranžově 1 místo, červeně plno; „na nabíjení se nevejde“).
 - Hlídač se sám učí, co se při nabíjení připojí a kam (zařízení, která před Startem v síti nebyla; počítá se, v kolika nabíjeních) – naučené má přednost před nastavením nabijeni_wifi.
