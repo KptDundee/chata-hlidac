@@ -28,6 +28,15 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.273 – 5. 12. 2026
+- Obrázek „přepoj na ČERV“ × dlaždice „před spaním“. Příčina: dva výpočty. Plán okna chtěl přepnout z ŽLUT na ČERV hned
+  (obě River víc vybité k oknu generátoru), rada „ŽLUT dojde ~02:38, to spíš“ říkala nejpozději před spaním, a „Výhled dne“
+  z plánu udělal „přepni na River ČERV“ teď. Obrázek ukazuje radu „teď“, dlaždice tu s nejvyšší prioritou.
+- Oprava v plánu (jedno místo pro všechno): z River, na které chata jede, na jinou River plán přepíná až na začátku spaní /
+  odjezdu (= „před spaním“) – podle dřívějších pravidel 5.280 a 6.68. Jen když to tak nevyjde, smí dřív. Obrázek, animace,
+  dlaždice i upozornění pak berou stejný čas.
+- Pojistka: když plán radí přepnutí s časem, „Výhled dne“ totéž neradí „teď“.
+
 ## 6.272 – 5. 12. 2026
 - „Vejde se nabíjení?“: když je poslední kontrola Wi‑Fi z Raspberry starší než 25 min (např. při aktualizaci Raspberry), nepočítá se – dřív to vyšlo „opakovač 0 ✓“, což nebyla pravda.
 

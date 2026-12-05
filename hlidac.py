@@ -6867,7 +6867,10 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     # 5.217 (Petr: dlaždice a rady musí sedět s plánem): plán říká teď jiný zdroj, než na kterém chata jede → přepni
     conn_ = (data.get("river_sup") or {}).get("sn")
     keep_ = (data.get("wplan") or {}).get("keep")          # 6.68: napájecí River vydrží do návratu s rezervou → nepřepínat
-    if home_ and W2_ and W2_["cur"] != "s" and W2_["cur"] in RVl and (on_solar or (on_river and conn_ and conn_ != W2_["cur"] and conn_ != keep_)):
+    sw_to_ = (data.get("wplan") or {}).get("sw_to")       # 6.273: přepnutí na tuhle River už radí plán s časem (před spaním / odjezdem)
+    if sw_to_ and W2_ and sw_to_ == W2_["cur"]:
+        print(f"Výhled dne: přepnutí na {pn_(RVl.get(W2_['cur'], {}).get('name', W2_['cur']))} radí plán s časem – „teď“ se neradí")
+    if home_ and W2_ and W2_["cur"] != "s" and W2_["cur"] in RVl and sw_to_ != W2_["cur"] and (on_solar or (on_river and conn_ and conn_ != W2_["cur"] and conn_ != keep_)):
         todo_add(data, 5, (f"šetrně přepni na River {rv_short(RVl[W2_['cur']]['name'])}" if res.get("ok") and on_solar else      # 5.225: solár vydrží – jen šetření
                            f"přepni na River {rv_short(RVl[W2_['cur']]['name'])} ({fmt(RVl[W2_['cur']]['soc'])} %)"), "warn",
                  "sol" if on_solar else "rv")      # 6.10 (Petr): z River na jinou River patří na dlaždici EcoFlow, ne k soláru
@@ -7637,6 +7640,7 @@ def window_plan(data, st, now, topic, cfg):
     návrat, západ / východ slunce). Když nějaké rozdělení vyjde → žádný poplach (rozpis pro web). Když ne → kterou River
     a na kolik % nabít a do kdy nejpozději začít, aby nabíjení skončilo v okně: zpráva 2 h předem, v nejpozdější čas
     (nejpozději ve 20:00) akutně. Mimo okno a při nabíjení nic. data["wplan"] pro web."""
+    (data.get("wplan") or {}).pop("sw_to", None)        # 6.273: rada s časem jen z tohoto běhu
     import math
     ts = now.timestamp()
     data["todo_x"] = []                                  # 5.215: rady pro dlaždici (sbírá se během běhu)
@@ -7790,7 +7794,7 @@ def window_plan(data, st, now, topic, cfg):
     late_to = sa_.get("to") if (sa_ and sa_.get("a", 0) <= ts < sa_.get("b", 0) and cur in srcs
                                 and sa_.get("to") in srcs and sa_.get("to") != cur) else None
 
-    def search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True, chg=None):
+    def search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True, chg=None, rrl=False):
         # 6.242 (Petr: „animovaný plán vůbec nesimuluje realitu“ – rada „nabij obě, začni nejpozději ve 20:00“, ale ŽLUT
         # 13 % došla ve 12:57): chg = (River, od kdy, na kolik %) – nabíjení se počítá v čase (doma, 6–22, chg_w), do té
         # doby chata River vybíjí. Dřív se River „nabila“ hned na začátku plánu a nejpozdější začátek byl jen konec okna − doba.
@@ -7853,6 +7857,11 @@ def window_plan(data, st, now, topic, cfg):
                 choices = [c_ for c_ in choices if c_ != "s"] or choices      # 6.7: z River na solár až od solar_start_pct
             if sun and i == 0 and (on_s or not st0 or L >= start_L):
                 choices = ["s"]                          # 5.217: dokud solár stačí, jede solár
+            # 6.273 (Petr: „obrázek říká přepoj na ČERV, dlaždice až půjdeš spát“; pravidla 5.280 / 6.68: z River na jinou
+            # River až nejpozději před spaním / odjezdem): rrl = dokud chata jede z River, na kterou je napojená, přepnout na
+            # jinou River jde až na začátku spaní / odjezdu (= „před spaním“). Když to tak nevyjde, hledá se bez toho.
+            if rrl and cur in RV and all(p_ == cur for p_ in plan) and not fixed[i]:
+                choices = [c_ for c_ in choices if c_ == "s" or c_ == cur] or choices
             for c in choices:
                 L2, s2, ok, wh, dr2 = L, dict(soc), True, 0.0, dr
                 for j_s, (pr, la, ia, lw) in enumerate(steps[i]):
@@ -7937,7 +7946,8 @@ def window_plan(data, st, now, topic, cfg):
     # 5.249 (Petr: River skoro prázdné a plán „vyšel“ jen díky vybití solární baterie v noci – v zimě nesmysl):
     # 1) bez hlubšího vybíjení (jen zítřejší přebytek); 2) jsem doma v okně generátoru → radši nabít River (tak, aby to
     #    vyšlo bez hlubšího vybíjení); 3) teprve když nabíjet nejde (mimo okno, pryč, nestihne se), šetrná hranice a alarm
-    found = (sun0 and search(soc0, floor_s, True, dis=floor_x)) or search(soc0, floor_s, dis=floor_x)
+    found = (sun0 and (search(soc0, floor_s, True, dis=floor_x, rrl=True) or search(soc0, floor_s, True, dis=floor_x))) \
+        or search(soc0, floor_s, dis=floor_x, rrl=True) or search(soc0, floor_s, dis=floor_x)     # 6.273: rrl viz search
     need = None
     if not found and in_win and RV:
         need = find_need(True)
@@ -8189,6 +8199,9 @@ def window_plan(data, st, now, topic, cfg):
               + " · nedostupné: " + ", ".join(f"{rd(a)} {hm(a)}–{hm(b)}" for a, b in blk_[:5]))
     if need_sw:
         todo_add(data, 8, f"{when_} přepni na River {rv_short(seg0['name'])} – {rv_short(sup_.get('name', ''))} dojde ~{hm(U_)}", "warn", "rv", at=cut_[0])
+        # 6.273 (Petr: „obrázek říká přepoj na ČERV, dlaždice až půjdeš spát – pořád tyhle chyby“): o přepnutí s časem
+        # rozhoduje jen tahle rada – Výhled dne pak neradí totéž „teď“
+        data["wplan"]["sw_to"] = seg0["src"]
     alarm(st, topic, "wp_sw", need_sw and ts >= cut_[0] - 1800,
           f"🔄 Přepni chatu na River {rv_short(seg0['name']) if seg0 else ''} – {when_}",
           f"River {sup_.get('name', '')} ({sup_.get('soc')} %) vydrží jen do ~{hm(U_) if U_ else '?'}, "
@@ -8218,6 +8231,7 @@ def window_plan(data, st, now, topic, cfg):
     if plan_sw:
         print(f"Přepnutí podle plánu: {when2} na {to_} (teď {'solár' if cur_w == 's' else sup_.get('name')}), upozornění od {hm(nb_[0] - 1800)}")
         todo_add(data, 6, f"{when2} přepni na {to_}", "warn", "sol" if tgt_["src"] == "s" or cur_w == "s" else "rv", at=nb_[0])
+        data["wplan"]["sw_to"] = tgt_["src"]               # 6.273: viz výš
     sw2_ = plan_sw and ts >= nb_[0] - 1800
     if sw2_ and cur_w == "s" and tgt_["src"] != "s" and sw_dup(st, "wp_sw2"):
         print(f"Přepnutí podle plánu: už běží upozornění na přepnutí ({sw_dup(st, 'wp_sw2')}) – druhé se neposílá")
@@ -8240,6 +8254,7 @@ def window_plan(data, st, now, topic, cfg):
                 st.pop("sleep_adv", None)
             else:
                 print(f"Rada před spaním: měl jsi přepnout na {sa_['name']} do {hm(sa_['a'])} – platí dál do {hm(sa_['b'])}")
+                data["wplan"]["sw_to"] = sa_["to"]         # 6.273: viz výš
                 todo_add(data, 8, f"přepni na {sa_['name']} – mělo být před spaním ({hm(sa_['a'])})", "warn",
                          "sol" if sa_["to"] == "s" or cur_w == "s" else "rv")
     print(f"Plán okna: okno {'ano' if in_win else 'ne'} do {hm(w0_end)}, další {rd(w1)} {hm(w1)}, zítra přebytek ~{sur_:.0f} Ah → bez slunce nejníž "
