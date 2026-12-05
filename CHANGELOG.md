@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.252 – 5. 12. 2026
+- Raspberry 0.27: opakovač pro diagnostiku podle MAC z nastavení (opakovac_mac = AA-42-A1-05-73-3B) – jeho IP ze seznamu routeru nebo ARP; v seznamu zařízení jako „opakovač“.
+
 ## 6.251 – 5. 12. 2026
 - 🔎 Diagnostika Wi‑Fi (Raspberry 0.26): signál zásuvek a světel Tapo (RSSI), dosažitelnost všech zařízení po 5 min (Tapo port 80, ostatní ping), po 30 min signál hlavní sítě a EXT, ztráta paketů k routeru a opakovači, okolní sítě a kanály. Flip → Wi‑Fi a data: závěry (slabý signál, teď neodpovídá, víc zařízení vypadlo najednou, rušení, router plný), zařízení s pruhem 7 dní, grafy ztráty a signálu, tabulka sítí. Činnost „Kontrola Wi‑Fi“ v grafu Raspberry.
 

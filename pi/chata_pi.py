@@ -18,6 +18,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.24: zařízení odpovídá, ale přihlášení nejde (např. 403) → do výpisu
   - 0.25: router – i seznam připojených zařízení (jméno, MAC, IP) v balíku dat
   - 0.26: diagnostika Wi‑Fi – signál zásuvek (RSSI), dosažitelnost všech zařízení po 5 min, kvalita sítí a okolní sítě po 30 min
+  - 0.27: opakovač podle MAC z nastavení (opakovac_mac)
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -71,7 +72,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.26"
+VER = "0.27"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2425,6 +2426,14 @@ class WDiag:
                 T[ips[ip]]["mac"] = mac
             else:
                 T["m:" + (mac or ip)] = {"n": x.get("n") or "", "ip": ip, "mac": mac}
+        with LOCK:
+            rem = str(((self.st.get("sched") or {}).get("wd") or {}).get("rem") or "").upper().replace(":", "-")
+        q_ = self.q or {}
+        if q_.get("xip") and not any(v["ip"] == q_["xip"] for v in T.values()):
+            T["m:" + (rem or q_["xip"])] = {"n": "opakovač", "ip": q_["xip"], "mac": rem}
+        for v in T.values():
+            if rem and str(v.get("mac") or "").upper().replace(":", "-") == rem:
+                v["n"] = "opakovač"
         return T
 
     def check(self):
@@ -2469,7 +2478,19 @@ class WDiag:
         base = (my.get("ssid") or "").strip()
         ext = next((x for x in nets if base and x["ss"].startswith(base) and x["ss"] != base), None)
         ext_ip = None
-        if ext:
+        # 0.27 (Petr: MAC opakovače z routeru AA-42-A1-05-73-3B – jiná než vysílač EXT): podle MAC z nastavení – seznam
+        # zařízení z routeru, jinak ARP
+        with LOCK:
+            rem = str(((self.st.get("sched") or {}).get("wd") or {}).get("rem") or "").upper().replace(":", "-")
+        if rem:
+            rt = (PKT.rt if PKT is not None and PKT.rt else {}) or {}
+            ext_ip = next((x.get("ip") for x in rt.get("devs") or [] if str(x.get("mac") or "").upper().replace(":", "-") == rem), None)
+            if not ext_ip:
+                for ln in self.sh(["ip", "neigh"], 5).splitlines():
+                    m = re.match(r"(\d+\.\d+\.\d+\.\d+) .*lladdr ([0-9a-f:]{17})", ln)
+                    if m and m.group(2).upper().replace(":", "-") == rem:
+                        ext_ip = m.group(1)
+        if ext and not ext_ip:
             pre = ext["mac"].lower()[:14]
             for ln in self.sh(["ip", "neigh"], 5).splitlines():
                 m = re.match(r"(\d+\.\d+\.\d+\.\d+) .*lladdr ([0-9a-f:]{17})", ln)
