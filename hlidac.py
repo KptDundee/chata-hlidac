@@ -35,7 +35,7 @@ DEFAULTS = {
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True, "nabijeni_od_vychodu_min": 90,
     "kapacita_Ah": 200, "kapacita_odhad_Ah": 76, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
-    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
+    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_ip": "", "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
@@ -2657,6 +2657,8 @@ def wd_merge(data, L):
             e = A["d"].setdefault(k, {"h": ""})
             e.update({kk: v.get(kk) for kk in ("n", "ip", "mac") if v.get(kk)})
             e["rep"] = 1 if v.get("rep") else 0
+            if v.get("net"):                                   # 6.270 (Pi 0.33): síť podle MAC v ARP – m hlavní, x opakovač
+                e["net"] = v["net"]
             if k.startswith("a:IP:") and v.get("mac"):         # 6.269: starý záznam podle sdílené MAC opakovače pryč
                 A["d"].pop("a:" + str(v["mac"]), None)
         for t, res in W.get("av") or []:
@@ -2668,6 +2670,8 @@ def wd_merge(data, L):
                 sh = min(N, sl - A["e"]) if A["e"] else 0
                 for e in A["d"].values():
                     e["h"] = (e.get("h", "") + "." * sh)[-N:]
+                    if "nh" in e:
+                        e["nh"] = (e["nh"] + "." * sh)[-N:]
                 A["e"] = sl
             for k, ok in res.items():
                 e = A["d"].setdefault(k, {"h": ""})
@@ -2680,6 +2684,12 @@ def wd_merge(data, L):
                 c = h[pos]
                 nc = ("1" if ok else "0") if c == "." else c if c == ("1" if ok else "0") else "5"
                 e["h"] = h[:pos] + nc + h[pos + 1:]
+        for k, v in (W.get("nm") or {}).items():              # 6.270: síť po 15 min (nh vedle h, poslední znak = úsek e)
+            e = A["d"].get(k)
+            if e is not None and v.get("net") in ("m", "x") and W.get("av"):
+                nh = e.get("nh", "").rjust(len(e.get("h", "")), ".")[-N:]
+                if nh:
+                    e["nh"] = nh[:-1] + v["net"]
         for x in P.get("tp") or []:
             if x.get("rs") is None:
                 continue
@@ -2904,7 +2914,8 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
     # 6.233 (Raspberry krok 6 – rychlá upozornění): zásuvky River → chata (bez 230 V) a zásuvka generátoru
     S["al"] = {"rv": [str(x) for x in ips(cfg.get("zasuvky_river"))], "gp": str(cfg.get("zasuvka_generator") or "7")}
     S["mp"] = str(cfg.get("zasuvka_menic") or "1")     # 6.268: zásuvka měniče (Bluetooth: Victron jen když měnič běží)
-    S["wd"] = {"rem": str(cfg.get("opakovac_mac") or "").strip().upper().replace(":", "-")}   # 6.252: MAC opakovače (diagnostika)
+    S["wd"] = {"rem": str(cfg.get("opakovac_mac") or "").strip().upper().replace(":", "-"),
+               "rip": str(cfg.get("opakovac_ip") or "").strip()}   # 6.270: adresa opakovače (Pi 0.33)   # 6.252: MAC opakovače (diagnostika)
     # 6.258 (krok 7c): nabíjení routeru na Raspberry – zásuvka (prázdná = neřídit), „slunce navíc“, act = Raspberry opravdu
     # přepíná (jen když je zdrojem dat; dokud jede Flip, řídí Flip a Raspberry jen zkusmo)
     rc_ = data.get("router_chg") or {}
@@ -3942,7 +3953,8 @@ def wifi_room(data, st, now, topic, cfg):
     rm = {str(x.get("mac") or "").upper() for x in rl if x.get("mac")}
     ri = {x.get("ip") for x in rl if x.get("ip")}
     # 6.269: zařízení za opakovačem mají jeho MAC – u nich jen podle IP
-    on_r = lambda e: e.get("ip") in ri if e.get("rep") else ((e.get("mac") and str(e["mac"]).upper() in rm) or e.get("ip") in ri)
+    # 6.270 (Pi 0.33): když Raspberry zná síť podle MAC v ARP (net), platí ta
+    on_r = lambda e: e["net"] == "m" if e.get("net") in ("m", "x") else e.get("ip") in ri if e.get("rep") else ((e.get("mac") and str(e["mac"]).upper() in rm) or e.get("ip") in ri)
     now_ok = lambda e: str(e.get("h") or "")[-1:] in ("1", "5") and ts - A.get("lt", 0) < 1200
     own = {}
     for part in str(cfg.get("rt_jmena") or "").split(";"):

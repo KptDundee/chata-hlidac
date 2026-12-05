@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.269", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.270", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -502,7 +502,7 @@ const DETCFG = {
   temps: ["chladnuti_min_C","chladnuti_predstih_min","chladnuti_spat","chladnuti_cil_C","chladnuti_rano","chladnuti_teplomer","chladnuti_venku_teplomer","chladnuti_vyjimky","teplomery","teplomery_ticho_min","mraz_hlidat","mraz_C","vlhkost_hlidat","vlhkost_min"],
   river: ["river_rezerva_pct","river_vymenit","river_vymenit_pod","river_nabita","river_sn","zasuvky_river","nutne_river_v"],
   use: ["zasuvka_prace","prace_od","zasuvka_menic","zasuvky_river","ostatni_hlidat","odber_hlidat","odber_navic_W"],
-  flip: ["opakovac_limit","nabijeni_wifi","opakovac_mac","zasuvka_flip","flip_nabijeni_rizeni","flip_min_pct","flip_teplota_max_C","zasuvka_router","router_nabijeni_rizeni","brana_hlidat","brana_restart"],
+  flip: ["opakovac_limit","nabijeni_wifi","opakovac_ip","opakovac_mac","zasuvka_flip","flip_nabijeni_rizeni","flip_min_pct","flip_teplota_max_C","zasuvka_router","router_nabijeni_rizeni","brana_hlidat","brana_restart"],
   fridge: ["lednice_hlidat","lednice_ticho_h","lednice_bezi_h","lednice_max_C","zasuvka_lednice","teplomer_lednice"],
   health: ["kapacita_Ah","kapacita_odhad_Ah","plne_nabiti_od_dni","plne_nabiti_dni"],
   pan: ["panely_pocet","panely_doporucit","pojistka_A","panel_Wp","panely_min_W"],
@@ -3748,9 +3748,12 @@ function wdNet(d){
   const known = t => segs.some(([a,b])=>t >= a - 900 && t <= b + 2100);
   const byKey = e => (!e.rep && S[String(e.mac||"").toUpperCase()]) || Object.values(S).find(z=>z.ip && z.ip === e.ip);
   const onR = (e, t) => { const z = byKey(e); return !!z && (z.s||[]).some(([a,b])=>t >= a - 900 && t <= b + 2100); };
-  const at = (e, t, ok) => !known(t) ? null : onR(e, t) ? "m" : ok ? "x" : null;
+  /* 6.270 (Pi 0.33): síť podle MAC v ARP po 15 min (nh) – má přednost před seznamem routeru */
+  const A_ = d.wdav || {}, N_ = 672;
+  const nhAt = (e, t) => { if(!e.nh) return null; const i = N_ - 1 - (A_.e - Math.floor(t/900)); const c = i >= 0 ? String(e.nh).padStart(N_, ".")[i] : "."; return c === "m" || c === "x" ? c : null; };
+  const at = (e, t, ok) => { const n = ok ? nhAt(e, t) : null; if(n) return n; return !known(t) ? null : onR(e, t) ? "m" : ok ? "x" : null; };
   const D = d.rt_devs, fresh = D && Date.now()/1000 - D.t < 3600;
-  const cur = e => { const ok = String(e.h||"").slice(-1) !== "0"; if(!fresh) return null;
+  const cur = e => { const ok = String(e.h||"").slice(-1) !== "0"; if(ok && (e.net === "m" || e.net === "x") && Date.now()/1000 - (A_.lt||0) < 1200) return e.net; if(!fresh) return null;
     const inL = (D.l||[]).some(x=>(!e.rep && x.mac && e.mac && String(x.mac).toUpperCase() === String(e.mac).toUpperCase()) || (x.ip && x.ip === e.ip));
     return inL ? "m" : ok ? "x" : null; };
   return {at, cur, known};
@@ -6707,8 +6710,9 @@ const SETTINGS = [
     ["gen_rizeni","Řídit nabíjení z generátoru","Rozdělí výkon mezi velké River, ať se nabijí zároveň a generátor jede co nejkratší dobu","","", "sw"],
     ["zasuvka_prace","Zásuvka Práce (PC, nabíjení)","Číslo zásuvky – vlastní statistiky v 🏠 V chatě, v obrázku v pokoji jako 💻. Prázdné = není.","","", "str"],
     ["prace_od","Práce se počítá od","Datum a čas (2026-12-05 17:15) – dřívější energie na zásuvce se do Práce nepočítá","","", "str"],
-    ["opakovac_limit","Opakovač pustí nejvýš","Kolik zařízení se vejde na opakovač (síť EXT). TP-Link pro TL-WA850RE V6 uvádí 8; u V7 neověřeno – diagnostika ukazuje, kolik jich tam najednou opravdu bylo. Po výměně za dvoupásmový opakovač 16.","zař.",1,"num"],
+    ["opakovac_limit","Opakovač pustí nejvýš","Kolik zařízení se vejde na opakovač (síť EXT). TP-Link pro TL-WA850RE V6 uvádí 8, ale tvůj (V7) jich měl najednou 11 – diagnostika ukazuje, kolik jich tam najednou opravdu bylo. Po výměně za dvoupásmový opakovač 16.","zař.",1,"num"],
     ["nabijeni_wifi","Co při nabíjení přibude (výchozí)","Jen dokud se hlídač nenaučí sám z nabíjení (pak má naučené přednost). Formát: 7:ext, generator:ext, river:hlavni","","", "str"],
+    ["opakovac_ip","Adresa opakovače","Na které adrese se otevírá stránka opakovače (např. 192.168.0.120). Zařízení za opakovačem mají v síti jeho MAC – podle adresy se pozná, který z nich je opakovač sám.","","", "str"],
     ["opakovac_mac","MAC opakovače","Jak ho ukazuje router (např. AA-42-A1-05-73-3B) – diagnostika podle ní najde jeho adresu","","", "str"],
     ["zdroj_dat","Data z chaty bere hlídač z","Krok 7c – přechod z Flipu na Raspberry. Raspberry = balík dat Raspberry (zásuvky, teploměry, Victron, router), Flip se nečte; nabíjení routeru pak řídí Raspberry. Jde kdykoli vrátit.",["flip","raspberry"],["Flip (Brána)","Raspberry"],"sel"],
     ["gen_rizeni_pi","Řídí Raspberry","Výkon River nastavuje Raspberry na chatě (každých 10 s, i když GitHub zrovna neběží). Vypnuto = řídí hlídač (po 30 s až 3 min).","","", "sw"],

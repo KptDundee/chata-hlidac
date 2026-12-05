@@ -24,6 +24,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.30: ⚡ Načíst na webu (ntfy -wake) → balík dat hned
   - 0.31: Bluetooth – Victron neslyší = chyba jen když měnič běží (zásuvka měniče bere proud)
   - 0.32: zařízení za opakovačem mají jeho MAC (.120 i .147 = aa:42:…) – rozlišují se podle IP; opakovač = adresa ze seznamu routeru
+  - 0.33: síť zařízení podle MAC v tabulce sousedů (MAC opakovače = přes opakovač); adresa opakovače z nastavení (opakovac_ip)
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -77,7 +78,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.32"
+VER = "0.33"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2503,8 +2504,10 @@ class WDiag:
         with LOCK:
             rem = str(((self.st.get("sched") or {}).get("wd") or {}).get("rem") or "").upper().replace(":", "-")
         rt = (PKT.rt if PKT is not None and PKT.rt else {}) or {}
-        rep_ip = next((x.get("ip") for x in rt.get("devs") or [] if rem and str(x.get("mac") or "").upper().replace(":", "-") == rem), None) \
-            or (self.q or {}).get("xip")
+        with LOCK:
+            rip_ = str(((self.st.get("sched") or {}).get("wd") or {}).get("rip") or "").strip()
+        # 0.33: adresa opakovače z nastavení (opakovac_ip) – router pod jeho MAC ukazuje i zařízení za ním (.147 = EcoFlow)
+        rep_ip = rip_ or (self.q or {}).get("xip")
         for ip, v in self.arp.items():                     # 0.28: neznámá zařízení z průchodu sítí
             if ip in known_ips:
                 continue
@@ -2543,7 +2546,17 @@ class WDiag:
                 if not res[k] and not T[k].get("tp") and T[k]["ip"] in N:
                     res[k] = 1
         with self.lk:
-            self.names.update({k: {kk: v.get(kk) for kk in ("n", "ip", "mac", "rep")} for k, v in T.items()})
+            # 0.33 (Petr – mapa sítě z opakovače: připojených 11, i .147 = EcoFlow): ve které síti je zařízení, poznám podle MAC
+            # v tabulce sousedů – co jde přes opakovač, má MAC opakovače (opakovac_mac), ostatní svou vlastní
+            with LOCK:
+                wdc = (self.st.get("sched") or {}).get("wd") or {}
+            rem = str(wdc.get("rem") or "").upper().replace(":", "-")
+            NB = self.neigh()
+            for k, v in T.items():
+                am = NB.get(v["ip"])
+                if am and rem:
+                    v["net"] = "x" if am == rem and v["ip"] != wdc.get("rip") else "m"
+            self.names.update({k: {kk: v.get(kk) for kk in ("n", "ip", "mac", "rep", "net")} for k, v in T.items()})
             self.av.append([int(time.time()), res])
             self.av = [a for a in self.av if a[0] >= time.time() - 5400]
         bad = [T[k]["n"] or T[k]["ip"] for k, v in res.items() if not v]
@@ -2575,7 +2588,10 @@ class WDiag:
         # zařízení z routeru, jinak ARP
         with LOCK:
             rem = str(((self.st.get("sched") or {}).get("wd") or {}).get("rem") or "").upper().replace(":", "-")
-        if rem:
+        with LOCK:
+            rip_ = str(((self.st.get("sched") or {}).get("wd") or {}).get("rip") or "").strip()
+        ext_ip = rip_ or None                              # 0.33: adresa opakovače z nastavení má přednost
+        if rem and not ext_ip:
             rt = (PKT.rt if PKT is not None and PKT.rt else {}) or {}
             ext_ip = next((x.get("ip") for x in rt.get("devs") or [] if str(x.get("mac") or "").upper().replace(":", "-") == rem), None)
             if not ext_ip:

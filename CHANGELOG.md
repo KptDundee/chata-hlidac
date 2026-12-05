@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.270 – 5. 12. 2026
+- Wi‑Fi: opakovač byl v seznamu dvakrát (.120 a .147). Příčina: opakovač vydává všechna zařízení za sebou pod svou MAC (AA-42-A1-05-73-3B), takže .147 není opakovač, ale EcoFlow River za ním (mapa sítě opakovače: ecoflow 24-EC-4A-80-8A-B4).
+- Raspberry 0.33: síť každého zařízení podle MAC v tabulce sousedů (MAC opakovače = za opakovačem, jinak hlavní síť) – už se nehádá jen ze seznamu routeru. Adresa opakovače z nového nastavení `opakovac_ip`.
+- Hlídač a web: síť po 15 min (`nh`) z Raspberry má přednost; počty, graf „ve které síti“ a „Vejde se nabíjení?“ ji používají.
+- `opakovac_limit` 8 → 11: opakovač měl najednou 11 zařízení, údaj 8 (TP-Link pro V6) pro tento kus neplatí.
+
 ## 6.269 – 5. 12. 2026
 - 📶 Raspberry 0.32: zařízení za opakovačem se v síti ukazují pod jeho MAC (Petr: .120 i .147 = aa:42:a1:05:73:3b) – rozlišují se podle IP (dřív splynula do jednoho a obě se jmenovala „opakovač“). Opakovač = adresa, kterou pro jeho MAC hlásí router. Jméno ✎ u nich podle IP; do hlavní sítě se počítají jen podle IP.
 
