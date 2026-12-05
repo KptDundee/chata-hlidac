@@ -27,7 +27,7 @@ solar_setrit_rezerva_pct = 40   # 6.240: šetření soláru na dlouhý odjezd �
 rt_jmena =                      28-9C-6E-9C-3D-80=Epever; AA-42-A1-05-73-3B=Opakovač# 6.250: vlastní jména zařízení na routeru „MAC=jméno; MAC=jméno“ (web: Flip → Wi‑Fi a data → ✎)
 opakovac_mac = AA-42-A1-05-73-3B   # 6.252: MAC opakovače TL-WA850RE (jak ho ukazuje router) – diagnostika Wi‑Fi najde jeho IP
 opakovac_limit = 11               # 6.270: mapa sítě opakovače 5. 12. ukázala 11 připojených najednou (TP-Link pro V6 uvádí 8 – pro tvůj V7 neplatí); skutečné maximum zatím nevíme
-opakovac_ip =                     # 6.270: adresa, na které se otevírá stránka opakovače (asi 192.168.0.120 – doplní se po potvrzení)
+opakovac_ip = 192.168.0.120       # 6.270: adresa, na které se otevírá stránka opakovače (Petr potvrdil 5. 12.)
 nabijeni_wifi = 7:ext, generator:ext, river:hlavni   # 6.257: co se při nabíjení připojí a kam (Petr 5. 12.)
 zdroj_dat = raspberry                 # 6.258: odkud hlídač bere data z chaty: flip / raspberry (krok 7c – přepnutí z Flipu na Raspberry)
 zasuvka_prace = 9                # 6.263: zásuvka „Práce“ (PC a nabíjení) – vlastní statistiky
