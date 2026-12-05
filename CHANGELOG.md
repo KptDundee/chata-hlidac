@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.235 – Raspberry 0.20 (5. 12. 2026)
+- 🍓 Porovnání balíku dat s Flipem (ráno): Raspberry nevidělo světlo „(S1) pokoj“ a z dvou světel „(S2) ložnice“ (.150 a .151) jen jedno. Hledání zařízení Tapo teď zkusí přihlášení dvakrát (světlo zrovna obsluhuje Flip / odpovídá pomalu), zařízení se stejnou značkou ponechá obě (povel přepne všechna) a zařízení, které jednou neodpoví, ponechá ještě 2 h (dřív zmizelo do dalšího hledání).
+- Victron: Raspberry i Flip měří naprázdno 0 VA (špička 0) – 66 W u Flipu doplňuje hlídač ze zásuvky; porovnání teď ukazuje i špičku.
+
 ## 6.235 – 4. 12. 2026 (Raspberry 0.19)
 - 🍓 Krok 7a: Raspberry každých 10 min (při generátoru po 2 min) skládá stejný balík dat jako Flip – zásuvky a světla Tapo (zapnuto, W, Wh dnes, nedostupné), teploměry, Victron (průměr / špička od minulého balíku, napětí, stav, alarm) – a posílá ho přes prostředníka (posledních 20). Hlídač ho zatím jen porovnává s Flipem (výpis v běhu, na webu v kartě Raspberry řádek „Balík dat (proti Flipu)“).
 - Krok 7b: router M7000 – Raspberry se přihlašuje jako Flip (šifrované rozhraní, ověřeno na napodobeném routeru), baterie, nabíjení, data; heslo správce zadá Petr „curl … | sudo bash -s router“. Zatím 1× za 30 min (router dovolí jen jedno přihlášení správce).

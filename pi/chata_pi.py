@@ -12,6 +12,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
   - 0.18: Bluetooth – souhrn až po 10 min poslouchání; aktualizace – 3 pokusy, výpadek sítě šedě
   - 0.17 (krok 6): rychlá upozornění – bez 230 V, alarm měniče (záloha Flipu), generátor se zastavil
@@ -63,7 +64,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.19"
+VER = "0.20"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -361,10 +362,15 @@ class Tapo:
                 pass
         except OSError:
             return None
-        try:
-            r = self.k(ip).call("get_device_info").get("result") or {}
-        except Exception:
-            self.klap.pop(ip, None)
+        r = None
+        for a_ in (0, 1):                                   # 0.20: druhý pokus (zařízení zrovna obsluhuje Flip / pomalé světlo)
+            try:
+                r = self.k(ip).call("get_device_info").get("result") or {}
+                break
+            except Exception:
+                self.klap.pop(ip, None)
+                time.sleep(1.5)
+        if r is None:
             return None
         nick = r.get("nickname") or ""
         try:
@@ -387,7 +393,17 @@ class Tapo:
             with ThreadPoolExecutor(32) as ex:
                 for r in ex.map(self.probe, [pre + str(i) for i in range(2, 255)]):
                     if r:
-                        found[dev_key(r["name"])] = r
+                        k_ = dev_key(r["name"])
+                        if k_ in found:                     # 0.20: dvě zařízení se stejnou značkou (2 žárovky „(S2)“) – obě
+                            k_ = f"{k_}@{r['ip'].rsplit('.', 1)[-1]}"
+                        r["t"] = time.time()
+                        found[k_] = r
+            # 0.20 (5. 12.: světlo „(S1) pokoj“ při prohledání neodpovědělo a z Raspberry zmizelo): zařízení, které tentokrát
+            # neodpovědělo, ale jeho adresa není obsazená jiným, ponechat ještě 2 h
+            ips_ = {d["ip"] for d in found.values()}
+            for k_, d in (self.dev or {}).items():
+                if k_ not in found and d["ip"] not in ips_ and time.time() - d.get("t", time.time()) < 7200:
+                    found[k_] = d
             self.scan_t = time.time()
             if found:
                 ch = sorted(k for k in found if (self.dev.get(k) or {}).get("ip") != found[k]["ip"])
@@ -409,8 +425,17 @@ class Tapo:
         return d
 
     def set(self, name_or_id, on, why=""):
-        """Zapne / vypne zařízení a vrátí skutečný stav (1/0) nebo None (nejde)."""
-        d = self.find(name_or_id)
+        """Zapne / vypne zařízení a vrátí skutečný stav (1/0) nebo None (nejde). Víc zařízení se stejnou značkou
+        (např. dvě žárovky „(S2)“) → přepne všechna (0.20), vrátí stav prvního."""
+        k0 = dev_key(name_or_id)
+        twins = [(kk, d) for kk, d in (self.dev or {}).items() if kk.startswith(k0 + "@")]
+        res = self.set_one(name_or_id, on, why)
+        for kk, d in twins:
+            self.set_one(kk, on, why, d)
+        return res
+
+    def set_one(self, name_or_id, on, why="", d=None):
+        d = d or self.find(name_or_id)
         if d is None and time.time() - self.scan_t > 60:
             self.scan("neznám " + str(name_or_id))
             d = self.find(name_or_id)
