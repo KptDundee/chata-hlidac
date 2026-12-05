@@ -2203,6 +2203,7 @@ def main():
                          ("Kdy na River", lambda: eve_plan(data, st, now, topic, cfg)),
                          ("Plán nepřítomnosti", lambda: away_plan(data, st, now, topic, cfg)),
                          ("Plán na 7 dní", lambda: away7(data, st, now, topic, cfg)),
+                         ("Měnič při River", lambda: inv_on_river(data, st, now, topic, cfg)),
                          ("Přebytek při odjezdu", lambda: away_surplus(data, st, now, topic, cfg)),
                          ("Nabij River", lambda: river_charge_hint(data, st, now, topic, cfg)),
                          ("Připomínka plánu", lambda: plan_reminder(data, st, now, topic, cfg)),
@@ -3774,6 +3775,26 @@ def cabin_on_river(data, cfg, now, st=None):
             st.pop("onriv_t", None)                   # měnič dodává = chata na soláru – hned
         on = on or ts - st.get("onriv_t", 0) < 1800
     return on
+
+
+def inv_on_river(data, st, now, topic, cfg):
+    """6.243 (Petr: „když jede chata z River, měnič má být vypnutý – zapomněl jsem ho vypnout; stačí jednou za hodinu,
+    je to výjimečné“): chata jede z River a Victron hlásí, že měnič běží (stav ≠ OFF) → po hodině upozornění
+    (kategorie 2). Měnič naprázdno bere ze solární baterie ~6 W (~12 Ah za den) a ranní kontrola # pak není v klidu."""
+    inv = data.get("inverter") or {}
+    ts = now.timestamp()
+    vs = vic_state(inv) if inv and ts - inv.get("t", 0) < 1800 else None
+    bad = bool(vs) and vs != "OFF" and cabin_on_river(data, cfg, now)
+    if bad:
+        st.setdefault("inv_riv_t", int(ts))
+    else:
+        st.pop("inv_riv_t", None)
+    since = st.get("inv_riv_t")
+    alarm(st, topic, "inv_riv", bool(since) and ts - since >= 3600,
+          "🔌 Chata jede z River, ale měnič je zapnutý – vypni ho",
+          f"Měnič Victron běží naprázdno od ~{datetime.fromtimestamp(since or ts, TZ):%H:%M} (stav {vs}) a bere ze solární baterie "
+          "~6 W (~12 Ah za den). Když chata jede z River, má být vypnutý – i kvůli ranní kontrole nabití (baterie pak není v klidu).",
+          3, "electric_plug", ok_title="✓ Měnič vypnutý", cat=2)
 
 
 def cabin_state(data, st, cfg, now):
