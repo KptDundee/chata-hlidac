@@ -3927,12 +3927,36 @@ def wifi_room(data, st, now, topic, cfg):
     r_now = (data.get("net") or {}).get("dev")
     if r_now is None:
         r_now = len(rl)
+    # 6.261 (Petr: „ano, ať se to učí samo“): při každém nabíjení zapsat, co se připojilo navíc a kam – zařízení, která před
+    # Startem v síti nebyla a během nabíjení se objevila. Počítá se, v kolika nabíjeních se objevilo (náhodný telefon ne).
+    gs = st.get("gen_ctl") or {}
+    CJ = data.setdefault("chg_join", {"n": 0, "d": {}})
+    if gs.get("active") and gs.get("t_on"):
+        sess = st.setdefault("wjoin", {})
+        if sess.get("t") != gs["t_on"]:
+            sl0 = int(gs["t_on"] // 900)
+            base = {k for k, e in A["d"].items() if "1" in str(e.get("h") or "")[max(0, len(e.get("h") or "") - 1 - (A["e"] - sl0) - 2):len(e.get("h") or "") - (A["e"] - sl0)]}
+            sess.clear()
+            sess.update(t=gs["t_on"], base=sorted(base), seen=[])
+            CJ["n"] = CJ.get("n", 0) + 1
+        for k, e in A["d"].items():
+            if k not in sess["base"] and k not in sess["seen"] and now_ok(e):
+                sess["seen"].append(k)
+                j = CJ["d"].setdefault(k, {"c": 0})
+                j.update(n=nm(e), net="m" if on_r(e) else "x", t=int(ts), c=j.get("c", 0) + 1)
+                print(f"Wi‑Fi: při nabíjení se připojilo {nm(e)} ({'hlavní síť' if on_r(e) else 'opakovač'})")
+    learned = [(k, j) for k, j in CJ["d"].items() if CJ.get("n") and j.get("c", 0) / CJ["n"] >= 0.5]
     # co při nabíjení přibude (jen to, co teď v síti není)
     pk = (data.get("pi_pkts") or [{}])[-1]
     tp_on = {str(x.get("ip")) for x in pk.get("tp") or [] if not x.get("off") and not x.get("err")}
     gen_on = any(g.get("online") for g in data.get("ef_gens") or [])
     add_r, add_x = [], []
-    for part in str(cfg.get("nabijeni_wifi") or "7:ext, generator:ext, river:hlavni").split(","):
+    if learned:                                       # 6.261: naučené z nabíjení má přednost před nastavením
+        for k, j in learned:
+            e = A["d"].get(k) or {}
+            if not now_ok(e):
+                (add_r if j.get("net") == "m" else add_x).append(j.get("n") or k)
+    for part in ([] if learned else str(cfg.get("nabijeni_wifi") or "7:ext, generator:ext, river:hlavni").split(",")):
         what, _, net = part.strip().partition(":")
         what, tgt = what.strip().lower(), (add_x if net.strip().lower().startswith("e") else add_r)
         if what == "generator":
@@ -3957,6 +3981,7 @@ def wifi_room(data, st, now, topic, cfg):
         if not essential(k_, e_):
             cand_r.append(nm(e_))
     data["wroom"] = {"t": int(ts), "r": [r_now, len(add_r), 10], "x": [len(ext), len(add_x), x_lim], "ok": ok_r and ok_x,
+                     "src": f"naučeno z {CJ['n']} nabíjení" if learned else "podle nastavení (nabijeni_wifi)",
                      "add_r": add_r, "add_x": add_x, "cand_r": cand_r[:5], "cand_x": cand_x[:5]}
     wp = data.get("wplan") or {}
     gp_ = str(cfg.get("gen_povel") or "").split(":")

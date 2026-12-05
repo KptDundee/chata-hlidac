@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.261 – 5. 12. 2026
+- 📶 Dlaždice Brána a Wi‑Fi: řádek „router X/10 · opakovač Y/8“ (oranžově 1 místo, červeně plno; „na nabíjení se nevejde“).
+- Hlídač se sám učí, co se při nabíjení připojí a kam (zařízení, která před Startem v síti nebyla; počítá se, v kolika nabíjeních) – naučené má přednost před nastavením nabijeni_wifi.
+- Nastavení → Brána a Wi‑Fi: limit opakovače, co při nabíjení přibude, MAC opakovače. Rámeček „Vejde se nabíjení?“: odkud to ví a kolik zařízení bylo na opakovači najednou nejvíc (7 dní).
+
 ## 6.260 – 5. 12. 2026
 - 📶 Generátor → Start: nad tlačítky Benzín / Plyn stav Wi‑Fi – „vejde se ✓“, nebo červené „nejdřív uvolni místo!“ s proklikem rovnou na rámeček „Vejde se nabíjení?“ (Wi‑Fi a data, zvýrazněný).
 - Bublina generátoru říká, co udělat (pusť / vypni / dolij / vyměň lahev), ne jen „generátor“.
