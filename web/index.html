@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.275", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.276", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2494,6 +2494,11 @@ function sceneState(d, h){
   R.forEach(x=>{ const e = x.ef || {}, ac = e.online ? (e.ac_out_w||0) : 0, all = e.online ? (e.out_w||0) : 0;
     x.small = (e.wh||768) < 500 || /mal|small|mini/i.test(x.name); x.acw = ac; x.dcw = e.online && e.car_w!=null ? e.car_w : e.ac_out_w!=null ? Math.max(0, all - ac) : (small12(x) ? all : 0);   // 6.117: 12 V přímo z EcoFlow (autozásuvka), jinak výstup − 230 V
     x.v12 = all > 2 && x.dcw > 2; x.v230 = all > 2 && ac > 2; });   // 6.119: jen když River opravdu něco dává (celkový výstup)
+  /* 6.276 (Petr: „na kartě ŽLUTÁ vypnutá, na obrázku ne“): po přepnutí hlídač pozná napájecí River až při dalším běhu (river_sup),
+     EcoFlow to ví hned. Když dává 230 V právě jedna River, chata jede z ní – obrázek jako karta. */
+  const acOn = R.filter(x=>!x.small && x.ef && x.ef.online && (x.ef.ac_out_w||0) > 5);
+  if(h.rvOn && acOn.length === 1) R.forEach(x=>{ x.sup = x === acOn[0]; });
+  else R.forEach(x=>{ if(x.sup && x.ef && !x.ef.online) x.sup = false; });   /* vypnutá River chatu nenapájí */
   if(h.rvOn && R.length && !R.some(x=>x.sup)){ const b = R.slice().sort((a,b)=>b.outw-a.outw)[0]; if(b) b.sup = true; }
   const th = (d.inverter && d.inverter.th) || [], cfg = d.cfg || {};
   const tOut = th.find(x=>norm0(x.n)===norm0(cfg.chladnuti_venku_teplomer||"") || /outdoor|venku/.test(norm0(x.n)));

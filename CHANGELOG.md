@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.276 – 6. 12. 2026
+- Živý obrázek: po přepnutí na ČERV ukazoval napájení ze ŽLUTÉ (karta EcoFlow už ŽLUTOU ukazovala vypnutou). Příčina: obrázek
+  bral napájecí River z hlídače (pozná ji až při dalším běhu), karta z EcoFlow hned. Teď: když dává 230 V právě jedna River,
+  napájí chatu ona; vypnutá River chatu nikdy nenapájí. Spolu s 6.275 (230 V jiné River se nekreslí do chaty) to vypadalo
+  jako „obě“.
+
 ## 6.275 – 5. 12. 2026
 - Živý obrázek: chata přepnutá na ČERV, ale tok do chaty šel i ze ŽLUTÉ. Příčina: River, ze které chata nejede, ale hlásí
   výstup 230 V (> 2 W), se kreslila stejnou cestou jako River → chata. Teď do chaty vede jen River, ze které chata jede;
