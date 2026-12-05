@@ -15,6 +15,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.22: data jen přes internet (čítače nftables mimo místní síť); bez nftables jako dřív („chybí“ n)
   - 0.23: zásuvka generátoru – po Startu jen nové adresy 1× za minutu (dřív celá síť po 20 s), pak jen její adresa; bez proudu
            prohledání nespouští; prohledání sítě 8 najednou (dřív 32)
+  - 0.24: zařízení odpovídá, ale přihlášení nejde (např. 403) → do výpisu
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -68,7 +69,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.23"
+VER = "0.24"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -413,10 +414,19 @@ class Tapo:
             try:
                 r = self.k(ip).call("get_device_info").get("result") or {}
                 break
-            except Exception:
+            except Exception as e:
                 self.klap.pop(ip, None)
+                err = f"{type(e).__name__} {str(e)[:60]}"
                 time.sleep(1.5)
         if r is None:
+            # 0.24 (5. 12.: zásuvka 7 v síti, ale přihlášení odmítala – nikde to nebylo vidět): zařízení odpovídá, ale
+            # přihlásit se nejde → do výpisu (stejná adresa a chyba nejvýš 1× za 30 min)
+            pe = getattr(self, "perr", None)
+            if pe is None:
+                pe = self.perr = {}
+            if pe.get(ip, ("", 0))[0] != err or time.time() - pe[ip][1] > 1800:
+                pe[ip] = (err, time.time())
+                log(f"Tapo .{ip.rsplit('.', 1)[-1]}: odpovídá, ale přihlášení nejde ({err})")
             return None
         nick = r.get("nickname") or ""
         try:
