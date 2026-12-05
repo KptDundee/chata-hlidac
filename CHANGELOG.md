@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.235 – Raspberry 0.21 (5. 12. 2026)
+- 🍓 Světlo „(S2) ložnice“ je jen jedno – při přepnutí River dostalo jinou IP (.150 → .151), proto se řídíme jménem (Petr). Balík dat z Raspberry: když zařízení na své adrese neodpovídá, hned prohledá síť (nejvýš 1× za 5 min) a přečte znovu podle jména – jako Flip.
+
 ## 6.235 – Raspberry 0.20 (5. 12. 2026)
 - 🍓 Porovnání balíku dat s Flipem (ráno): Raspberry nevidělo světlo „(S1) pokoj“ a z dvou světel „(S2) ložnice“ (.150 a .151) jen jedno. Hledání zařízení Tapo teď zkusí přihlášení dvakrát (světlo zrovna obsluhuje Flip / odpovídá pomalu), zařízení se stejnou značkou ponechá obě (povel přepne všechna) a zařízení, které jednou neodpoví, ponechá ještě 2 h (dřív zmizelo do dalšího hledání).
 - Victron: Raspberry i Flip měří naprázdno 0 VA (špička 0) – 66 W u Flipu doplňuje hlídač ze zásuvky; porovnání teď ukazuje i špičku.

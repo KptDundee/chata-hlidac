@@ -12,6 +12,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - povely pro zásuvky od hlídače (ntfy <téma>-cmd, např. zásuvka 7 při nabíjení z generátoru)
   - světla podle rozvrhu od hlídače (ntfy <téma>-pis): zdání přítomnosti (4× za hodinu v náhodnou dobu) – přesně na čas,
     nečeká na běh hlídače; co udělalo, hlásí do <téma>-pie
+  - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
   - 0.18: Bluetooth – souhrn až po 10 min poslouchání; aktualizace – 3 pokusy, výpadek sítě šedě
@@ -64,7 +65,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.20"
+VER = "0.21"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2200,6 +2201,13 @@ class Pkt:
         if devs:
             with ThreadPoolExecutor(6) as ex:
                 tp = list(ex.map(self.plug, devs))
+            # 0.21 (Petr: „světlo při přepnutí River dostane jinou IP – proto se řídíme jménem“): zařízení neodpovídá na
+            # své adrese → hned prohledat síť (nejvýš 1× za 5 min) a přečíst znovu – jako Flip (1.7.4)
+            if any(p.get("off") for p in tp) and now - self.tapo.scan_t > 300:
+                self.tapo.scan("neodpovídá " + ", ".join(str(p.get("n") or p.get("ip")) for p in tp if p.get("off"))[:80])
+                devs = list((self.tapo.dev or {}).values())
+                with ThreadPoolExecutor(6) as ex:
+                    tp = list(ex.map(self.plug, devs))
             o["tp"] = tp
             with LOCK:
                 gp = str(((self.st.get("sched") or {}).get("al") or {}).get("gp") or "7")
