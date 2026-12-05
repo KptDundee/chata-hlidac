@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.271 – 5. 12. 2026
+- Oprava: limit opakovače z nastavení se četl jako „11.0“ a převod na celé číslo selhal → vždy se použilo 8 (stejně i dřív). Teď platí číslo z nastavení.
+- Hlídač vypisuje stáří poslední kontroly Wi‑Fi a kolik zařízení odpovídá (pro hledání, proč opakovač ukazoval 0).
+
 ## 6.270 – 5. 12. 2026
 - Wi‑Fi: opakovač byl v seznamu dvakrát (.120 a .147). Příčina: opakovač vydává všechna zařízení za sebou pod svou MAC (AA-42-A1-05-73-3B), takže .147 není opakovač, ale EcoFlow River za ním (mapa sítě opakovače: ecoflow 24-EC-4A-80-8A-B4).
 - Raspberry 0.33: síť každého zařízení podle MAC v tabulce sousedů (MAC opakovače = za opakovačem, jinak hlavní síť) – už se nehádá jen ze seznamu routeru. Adresa opakovače z nového nastavení `opakovac_ip`.

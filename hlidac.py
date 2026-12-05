@@ -4006,7 +4006,7 @@ def wifi_room(data, st, now, topic, cfg):
         elif what and what not in tp_on:
             tgt.append(f"zásuvka ({what})")
     try:
-        x_lim = int(str(cfg.get("opakovac_limit") or "8").strip())
+        x_lim = int(float(str(cfg.get("opakovac_limit") or "8").strip()))   # 6.271: číslo z nastavení je 11.0 – int("11.0") padal na 8
     except ValueError:
         x_lim = 8
     r_after, x_after = r_now + len(add_r), len(ext) + len(add_x)
@@ -4026,6 +4026,9 @@ def wifi_room(data, st, now, topic, cfg):
     gp_ = str(cfg.get("gen_povel") or "").split(":")
     started = len(gp_) >= 2 and gp_[0] == "start" and gp_[-1].isdigit() and ts - int(gp_[-1]) < 1800
     soon = bool(wp.get("need")) and wp.get("win") or started
+    _alive = sum(1 for e in A["d"].values() if str(e.get("h") or "")[-1:] in ("1", "5"))
+    print(f"Wi‑Fi diagnostika: poslední kontrola před {int((ts - A.get('lt', 0)) / 60)} min, odpovídá {_alive}/{len(A['d'])}, "
+          f"síť z Raspberry u {sum(1 for e in A['d'].values() if e.get('net'))}")
     print(f"Wi‑Fi při nabíjení: router {r_now} + {len(add_r)} / 10, opakovač {len(ext)} + {len(add_x)} / {x_lim}"
           + (" ✓" if ok_r and ok_x else " ✗ nevejde se") + (" (nabíjení se blíží)" if soon else ""))
     parts = []
