@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.255", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.256", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3594,7 +3594,8 @@ document.addEventListener("click", async e => {
   if(clean) N[m] = clean; else delete N[m];
   b.disabled = true; b.textContent = "…";
   try{ await setCfgKey(tok, "rt_jmena", Object.entries(N).map(([k, x])=>`${k}=${x}`).join("; "));
-    const host = b.closest(".card"); if(host) host.outerHTML = rtDevCard(DATA); }
+    b.disabled = false; b.textContent = "✎";
+    const nmEl = b.parentElement && b.parentElement.querySelector("[data-nm]"); if(nmEl) nmEl.textContent = clean || nmEl.dataset.nm; }
   catch(err){ b.disabled = false; b.textContent = "✎"; alert(err.message); }
 });
 function rtDevCard(d){
@@ -3609,7 +3610,7 @@ function rtDevCard(d){
   const cur = new Set((D && now - D.t < 3600 ? D.l : []).map(x=>x.mac||x.ip||x.n));
   const rows = Object.entries(S).sort((a,b)=>(cur.has(b[0]) - cur.has(a[0])) || String(a[1].n).localeCompare(String(b[1].n))).map(([m, e])=>{
     const nm = our(e, m), bars = (e.s||[]).map(([a,b])=>{ const x = Math.max(0,(a - t0)/(now - t0)*W), w = Math.max(0.6, (Math.min(now,b + 1800) - Math.max(t0,a))/(now - t0)*W); return `<rect x="${x.toFixed(2)}" y="0" width="${w.toFixed(2)}" height="8" rx="1.5" fill="${cur.has(m) ? "var(--s1)" : "var(--muted)"}"/>`; }).join("");
-    return `<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px"><div style="display:flex;justify-content:space-between;gap:8px"><span>${cur.has(m) ? "🟢" : "⚪"} <b>${escH(nm || e.n || "neznámé")}</b>${nm && e.n ? ` <span class="sub">(${escH(e.n)})</span>` : ""} <button type="button" data-rtn="${escH(m)}" aria-label="Pojmenovat" style="font:inherit;font-size:12px;padding:1px 7px;margin-left:4px;border-radius:8px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">✎</button></span><span class="sub" style="white-space:nowrap">.${escH(String(e.ip||"").split(".").pop())}</span></div>
+    return `<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px"><div style="display:flex;justify-content:space-between;gap:8px"><span>${cur.has(m) ? "🟢" : "⚪"} <b data-nm="${escH(e.n || "neznámé")}">${escH(nm || e.n || "neznámé")}</b>${nm && e.n ? ` <span class="sub">(${escH(e.n)})</span>` : ""} <button type="button" data-rtn="${escH(m)}" aria-label="Pojmenovat" style="font:inherit;font-size:12px;padding:1px 7px;margin-left:4px;border-radius:8px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">✎</button></span><span class="sub" style="white-space:nowrap">.${escH(String(e.ip||"").split(".").pop())}</span></div>
       <div class="sub" style="font-size:11px">${escH(m)}</div><svg viewBox="0 0 ${W} 8" preserveAspectRatio="none" style="width:100%;height:8px;display:block;margin-top:3px;background:var(--grid);border-radius:2px">${bars}</svg></div>`; }).join("");
   return `<div class="card"><h2 style="margin:0 0 4px">Co je připojené k routeru</h2>
     <div class="cs" style="font-size:13px">🟢 připojené teď · ⚪ dřív · <span style="color:var(--s1)">■</span> kdy bylo připojené (7 dní, vlevo nejstarší)${D ? ` · seznam ${relDay(D.t)} ${hmT(D.t)}` : ""}</div>
@@ -3624,12 +3625,12 @@ function wdDiag(d){
   const A = d.wdav, Q = d.wdq || [], RS = d.wdrs || {}, NT = d.wdnets;
   if(!A || !Object.keys(A.d||{}).length) return `<div class="card"><h2 style="margin:0 0 6px">🔎 Diagnostika Wi‑Fi</h2><span class="sub">Měří Raspberry od verze 0.26 – první výsledky asi 5 min po nahrání, sítě po 30 min.</span></div>`;
   const own = rtNames(d), q = Q[Q.length-1] || null, now = Date.now()/1000, N = 672;
-  const name = (k, e) => (e.mac && own[String(e.mac).toUpperCase()]) || String(e.n || "").replace(" (TP)","") || ("." + String(e.ip||"").split(".").pop());
+  const name = (k, e) => (e.mac && own[String(e.mac).toUpperCase()]) || String(e.n || "").replace(" (TP)","") || "neznámé";
   const rows = Object.entries(A.d).map(([k, e]) => { const nm = name(k, e), r = RS[e.n] || RS[String(e.n||"").replace(" (TP)","")] || [];
     const h = (e.h || "").padStart(N, "."), ok = [...h].filter(c=>c==="1").length, bad = [...h].filter(c=>c==="0"||c==="5").length;
     /* 6.253 (Petr: „signál nehlásí“): signál hlásí jen zásuvky a světla Tapo; Raspberry svůj signál měří samo (iw) */
     const isPi = /chata-pi|raspberry/i.test(String(e.n||"") + nm), own_ = isPi && q && q.sig != null ? q.sig : null;
-    return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : own_, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0", tp: String(k).startsWith("t:"), pi: isPi}; })
+    return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : own_, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0", tp: String(k).startsWith("t:"), pi: isPi, mac: e.mac || null}; })
     .sort((a,b)=>(b.last0 - a.last0) || ((a.av ?? 101) - (b.av ?? 101)) || ((a.sig ?? 0) - (b.sig ?? 0)));
   /* 6.254 (Petr: „rozdělit, ve které síti je co přihlášené, počet, i graficky jako zapínání světel“): hlavní síť = zařízení je
      v seznamu routeru (Raspberry čte 1× za 30 min); co odpovídá a v seznamu routeru není, je za opakovačem (EXT) */
@@ -3667,7 +3668,7 @@ function wdDiag(d){
     <div class="card"><h2 style="margin:0 0 4px">Zařízení – signál a dosažitelnost</h2>
       <div class="cs" style="font-size:12.5px">signál dBm: <span style="color:var(--good)">■</span> ≥ −60 výborný · <span style="color:var(--s3)">■</span> −70 dobrý · <span style="color:var(--warn)">■</span> −78 slabý · <span style="color:var(--crit)">■</span> horší · pruh 7 dní: <span style="color:var(--good)">■</span> odpovídá <span style="color:var(--warn)">■</span> občas <span style="color:var(--crit)">■</span> neodpovídá</div>
       <div class="sub" style="font-size:12px;margin:4px 0 2px">Sílu signálu hlásí jen zásuvky a světla Tapo (a Raspberry svou vlastní). Ostatní zařízení (kamery, telefon, opakovač, moduly) ji nikomu neposílají – u nich je vidět jen, jestli odpovídají.</div>
-      ${rows.map(r=>`<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px"><div style="display:flex;justify-content:space-between;gap:8px"><span>${r.last0 ? "🔴" : "🟢"} <b>${escH(r.nm)}</b> <span class="sub">.${escH(String(r.ip||"").split(".").pop())}</span></span>
+      ${rows.map(r=>`<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px"><div style="display:flex;justify-content:space-between;gap:8px"><span>${r.last0 ? "🔴" : "🟢"} <b data-nm="${escH(r.nm)}">${escH(r.nm)}</b> <span class="sub">.${escH(String(r.ip||"").split(".").pop())}</span>${r.mac ? ` <button type="button" data-rtn="${escH(r.mac)}" aria-label="Pojmenovat" style="font:inherit;font-size:12px;padding:1px 7px;margin-left:4px;border-radius:8px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">✎</button>` : ""}</span>
         <span style="white-space:nowrap">${r.sig != null ? `<b style="color:${sigCol(r.sig)}">${r.sig} dBm</b> <span class="sub">${sigTxt(r.sig)}${r.smin != null && r.smin < r.sig - 3 ? `, nejhůř ${r.smin}` : ""}</span>` : `<span class="sub">${r.tp ? "signál nehlásí" : "signál neposílá"}</span>`}${r.av != null ? ` · <span class="sub">${nf(r.av,0)} %</span>` : ""}</span></div>${bar(r.h)}</div>`).join("")}</div>
     ${chartCard("df_wdq", "Ztráta paketů – router a opakovač", `z 10 · 7 dní · <span style="color:var(--s1)">■</span> k routeru · <span style="color:var(--s3)">■</span> k opakovači${q ? ` · teď odezva ${q.rr != null ? nf(q.rr,0) + " ms" : "–"} / ${q.xr != null ? nf(q.xr,0) + " ms" : "–"}` : ""}`)}
     ${chartCard("df_wds", "Signál obou sítí z místa Raspberry", `dBm · 7 dní · <span style="color:var(--s1)">■</span> ${escH(q && q.ss || "hlavní")} · <span style="color:var(--s3)">■</span> ${escH(q && q.xs || "EXT")}`)}
@@ -3690,7 +3691,7 @@ function wdNet(d){
 function wdNetCharts(d){
   const A = d.wdav; if(!A || !$("df_wdtl")) return;
   const NW = wdNet(d), own = rtNames(d), N = 672, hrs = 24, t1 = Date.now()/1000, t0 = t1 - hrs*3600;
-  const nm = e => (e.mac && own[String(e.mac).toUpperCase()]) || String(e.n||"").replace(" (TP)","").replace(/^\((\w+)\)\s*/,"$1 ") || "." + String(e.ip||"").split(".").pop();
+  const nm = e => (e.mac && own[String(e.mac).toUpperCase()]) || String(e.n||"").replace(" (TP)","").replace(/^\((\w+)\)\s*/,"$1 ") || "neznámé ." + String(e.ip||"").split(".").pop();
   const slotT = i => (A.e - (N - 1 - i)) * 900;
   const R = Object.entries(A.d).map(([k, e])=>{ const h = String(e.h||"").padStart(N, "."), st = [];
     for(let i = 0; i < N; i++){ const t = slotT(i); if(t < t0 - 900) continue; const c = h[i]; if(c === ".") { st.push([t, null]); continue; }

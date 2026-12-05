@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.256 – 5. 12. 2026
+- 🔎 Raspberry 0.28: každých 30 min projde celou síť (ARP) – najde i zařízení, která neznáme (např. telefon jen na EXT); kdo nereaguje na ping, ověří se ARP. Web: „neznámé .x“, pojmenování ✎ i přímo v diagnostice.
+
 ## 6.255 – 5. 12. 2026
 - Diagnostika: opakovač (EXT) zeleno‑tyrkysově místo oranžové (byla skoro stejná jako červená „neodpovídalo“).
 

@@ -19,6 +19,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.25: router – i seznam připojených zařízení (jméno, MAC, IP) v balíku dat
   - 0.26: diagnostika Wi‑Fi – signál zásuvek (RSSI), dosažitelnost všech zařízení po 5 min, kvalita sítí a okolní sítě po 30 min
   - 0.27: opakovač podle MAC z nastavení (opakovac_mac)
+  - 0.28: průchod celé sítě (ARP) po 30 min – i neznámá zařízení (např. na EXT); kdo nereaguje na ping, zkusí se ARP
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -72,7 +73,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.27"
+VER = "0.28"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2390,6 +2391,7 @@ class WDiag:
         self.names = {}                   # klíč → {n, ip, mac}
         self.q = None                     # poslední kvalita sítí
         self.lk = threading.Lock()
+        self.arp = {}                     # 0.28: zařízení nalezená průchodem sítě (ARP): ip → {mac, t}
 
     @staticmethod
     def sh(cmd, t=25):
@@ -2412,6 +2414,41 @@ class WDiag:
         except OSError:
             return False
 
+    def neigh(self):
+        """ip → mac z tabulky sousedů (jen platné záznamy)."""
+        out = {}
+        for ln in self.sh(["ip", "neigh"], 5).splitlines():
+            m = re.match(r"(\d+\.\d+\.\d+\.\d+) .*lladdr ([0-9a-f:]{17}) (\w+)", ln)
+            if m and m.group(3) not in ("FAILED", "INCOMPLETE"):
+                out[m.group(1)] = m.group(2).upper().replace(":", "-")
+        return out
+
+    def poke(self, ips):
+        """Malý UDP paket na každou adresu – jádro se zeptá ARP; odpoví každé připojené zařízení (i bez pingu)."""
+        so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        for ip in ips:
+            try:
+                so.sendto(b"\0", (ip, 9))
+            except OSError:
+                pass
+            time.sleep(0.01)
+        so.close()
+
+    def sweep(self):
+        """0.28 (Petr: „co je na EXT – i zařízení, která neznáme“): projde celou síť (ARP), najde každé připojené zařízení."""
+        pre = self.tapo.subnet()
+        ips = [pre + str(i) for i in range(1, 255)]
+        for _ in (0, 1):
+            self.poke(ips)
+            time.sleep(3)
+        N = self.neigh()
+        now = time.time()
+        for ip, mac in N.items():
+            if ip.startswith(pre):
+                self.arp[ip] = {"mac": mac, "t": now}
+        self.arp = {ip: v for ip, v in self.arp.items() if now - v["t"] < 6 * 3600}
+        log(f"Wi‑Fi: v síti {len(N)} zařízení (průchod ARP)")
+
     def targets(self):
         T = {}
         for k, d in list((self.tapo.dev or {}).items()):
@@ -2426,6 +2463,10 @@ class WDiag:
                 T[ips[ip]]["mac"] = mac
             else:
                 T["m:" + (mac or ip)] = {"n": x.get("n") or "", "ip": ip, "mac": mac}
+        known_ips = {v["ip"] for v in T.values()}
+        for ip, v in self.arp.items():                     # 0.28: neznámá zařízení z průchodu sítí
+            if ip not in known_ips:
+                T["a:" + v["mac"]] = {"n": "router" if ip == self.tapo.subnet() + "1" else "", "ip": ip, "mac": v["mac"], "arp": 1}
         with LOCK:
             rem = str(((self.st.get("sched") or {}).get("wd") or {}).get("rem") or "").upper().replace(":", "-")
         q_ = self.q or {}
@@ -2449,6 +2490,17 @@ class WDiag:
             return k, 1 if ok else 0
         with ThreadPoolExecutor(6) as ex:
             res = dict(ex.map(one, T.items()))
+        # 0.28: kdo neodpověděl a není Tapo → zkusit ARP (telefony a moduly na ping často mlčí); starý záznam nejdřív smazat
+        miss = [T[k]["ip"] for k, v in res.items() if not v and not T[k].get("tp")]
+        if miss:
+            for ip in miss:
+                self.sh(["ip", "neigh", "flush", "to", ip], 3)
+            self.poke(miss)
+            time.sleep(2)
+            N = self.neigh()
+            for k in res:
+                if not res[k] and not T[k].get("tp") and T[k]["ip"] in N:
+                    res[k] = 1
         with self.lk:
             self.names.update({k: {kk: v.get(kk) for kk in ("n", "ip", "mac")} for k, v in T.items()})
             self.av.append([int(time.time()), res])
@@ -2516,6 +2568,8 @@ class WDiag:
         last_q = 0
         while True:
             try:
+                if time.time() - last_q >= 1800:
+                    self.sweep()
                 self.check()
                 if time.time() - last_q >= 1800:
                     last_q = time.time()
