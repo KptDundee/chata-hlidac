@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.258", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.259", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2391,6 +2391,9 @@ function sceneTask(d, h, R){
     const pos = r => key(r).length >= 3 ? words.findIndex((w, i) => w.slice(0, 4) === key(r) && i > vi) : -1;
     const rv = R.filter(r => pos(r) >= 0).sort((a, b) => pos(a) - pos(b))[0] || (vi >= 0 ? null : R.find(r => key(r).length >= 3 && words.some(w => w.slice(0, 4) === key(r))));
     let kind = null, short = "", det = "";
+    /* 6.259 (Petr: „bublina generátor – neříká co a jinde nabíjení není“): rada o místě na Wi‑Fi jen zmiňuje generátor –
+       není to úkol pro generátor, v obrázku se neukazuje (je v „Co teď udělat“) */
+    if(/wi.?fi|uvolni misto/.test(lo)) continue;
     if(/generat|benzin|natank|dolij/.test(lo)){ kind = "gen"; short = /benzin|dolij|natank/.test(lo) ? "⛽ dolij benzín" : "⛽ generátor"; det = "gen"; }
     else if(/solar/.test(lo) && /prepni|zapoj|na solar/.test(lo)){ kind = "sol"; short = "⇄ zapoj solár"; det = "bat"; }
     else if(rv && /river|nabij|prepni|zapoj|zpatky/.test(lo)){ kind = "rv"; const nm = String(rv.name||"").split(/[\s.]+/).find(w => !/^river$/i.test(w)) || rv.name;

@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.259 – 5. 12. 2026
+- 🐞 Bublina „generátor“ v obrázku: byla to rada „před nabíjením uvolni místo na Wi‑Fi“ (zmiňuje generátor) a obrázek ji četl jako úkol pro generátor; navíc se ukazovala, i když se nabíjet nemělo. Rada jen když se nabíjení blíží; obrázek ji neukazuje (je v „Co teď udělat“).
+
 ## 6.258 – 5. 12. 2026
 - 🍓 Krok 7c (přechod z Flipu): Raspberry 0.29 – nabíjení routeru (zásuvka 5, pravidla Brány, pojistka 2 h; dokud jede Flip jen zkusmo) a hodinová historie zásuvek do -tp-hist (1× denně). Hlídač: nastavení „zdroj_dat“ (Flip / Raspberry, Nastavení → Systém) – s Raspberry čte hlídač balíky Raspberry místo Flipu, upozornění „Brána neposílá“ vypnuté (hlídá „Raspberry se neozývá“), porovnání s Flipem se vypne. Činnosti „Nabíjení routeru“ a „Historie zásuvek“ v grafu Raspberry.
 

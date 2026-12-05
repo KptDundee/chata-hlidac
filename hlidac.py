@@ -3969,7 +3969,7 @@ def wifi_room(data, st, now, topic, cfg):
         parts.append(f"router {r_now} z 10 + přibude {len(add_r)} ({', '.join(add_r)})" + (f" – můžeš odpojit: {', '.join(cand_r[:4])}" if cand_r else ""))
     if not ok_x:
         parts.append(f"opakovač {len(ext)} z {x_lim} + přibude {len(add_x)} ({', '.join(add_x)})" + (f" – můžeš odpojit: {', '.join(cand_x[:4])}" if cand_x else ""))
-    if parts:
+    if parts and soon:                                  # 6.259: rada jen když se nabíjení opravdu blíží (ne pořád)
         todo_add(data, 5, "před nabíjením uvolni místo na Wi‑Fi – " + "; ".join(p.split(" – ")[0] for p in parts), "warn", "rv")
     alarm(st, topic, "wroom", bool(parts) and soon, "🔌 Před nabíjením uvolni místo na Wi‑Fi",
           "Při nabíjení se nevejde: " + "; ".join(parts) + ". Bez místa se zásuvka 7 / generátor nepřipojí.",
