@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.259", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.260", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2394,7 +2394,10 @@ function sceneTask(d, h, R){
     /* 6.259 (Petr: „bublina generátor – neříká co a jinde nabíjení není“): rada o místě na Wi‑Fi jen zmiňuje generátor –
        není to úkol pro generátor, v obrázku se neukazuje (je v „Co teď udělat“) */
     if(/wi.?fi|uvolni misto/.test(lo)) continue;
-    if(/generat|benzin|natank|dolij/.test(lo)){ kind = "gen"; short = /benzin|dolij|natank/.test(lo) ? "⛽ dolij benzín" : "⛽ generátor"; det = "gen"; }
+    /* 6.260 (Petr: „slovo generátor není rada“): bublina říká, co udělat – pusť / vypni / dolij */
+    if(/generat|benzin|natank|dolij/.test(lo)){ kind = "gen"; det = "gen";
+      short = /benzin|dolij|natank/.test(lo) ? "⛽ dolij benzín" : /vypni|zastav|ukonci|stop/.test(lo) ? "⏹ vypni generátor" : /zmen|prepni.*plyn|lahev/.test(lo) ? "🔥 vyměň lahev"
+        : /pust|nastartuj|spust|nabij|zapni/.test(lo) ? "⛽ pusť generátor" : "⛽ " + tx.trim().split(/\s+/).slice(0, 3).join(" ").toLowerCase(); }
     else if(/solar/.test(lo) && /prepni|zapoj|na solar/.test(lo)){ kind = "sol"; short = "⇄ zapoj solár"; det = "bat"; }
     else if(rv && /river|nabij|prepni|zapoj|zpatky/.test(lo)){ kind = "rv"; const nm = String(rv.name||"").split(/[\s.]+/).find(w => !/^river$/i.test(w)) || rv.name;
       short = /nabij/.test(lo) ? `🔋 nabij ${nm}` : `⇄ zapoj ${nm}`; det = "river:" + rv.id; }
@@ -3662,7 +3665,7 @@ function wdDiag(d){
     <div class="card"><h2 style="margin:0 0 4px">Ve které síti</h2>
       ${(()=>{ const R = d.wroom; if(!R || Date.now()/1000 - R.t > 3600) return "";
         const one = (lab, [n, a, lim], add, cand) => { const ok = n + a <= lim; return `<div style="font-size:13.5px;padding:2px 0"><b style="color:var(${ok ? "--good" : "--crit"})">${ok ? "✓" : "✗"}</b> ${lab}: teď <b>${n}</b>${a ? ` + při nabíjení ${a} <span class="sub">(${add.map(escH).join(", ")})</span>` : ""} = <b>${n + a} z ${lim}</b>${ok ? "" : ` – chybí ${n + a - lim} ${n + a - lim === 1 ? "místo" : "místa"}${cand.length ? `, jde odpojit: ${cand.map(escH).join(", ")}` : ""}`}</div>`; };
-        return `<div style="margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:var(--bg);border-left:3px solid var(${R.ok ? "--good" : "--crit"})"><b>Vejde se nabíjení?</b>
+        return `<div id="wroomBox" style="margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:var(--bg);border-left:3px solid var(${R.ok ? "--good" : "--crit"})"><b>Vejde se nabíjení?</b>
           ${one("Hlavní síť (router)", R.r, R.add_r, R.cand_r)}${one("Opakovač (EXT)", R.x, R.add_x, R.cand_x)}
           <div class="sub" style="font-size:11.5px">Limit opakovače ${R.x[2]}: TP-Link ho uvádí pro TL-WA850RE V6, u tvé V7 neověřeno (nastavení opakovac_limit). Co při nabíjení přibude: nastavení nabijeni_wifi.</div></div>`; })()}
       ${(()=>{ const m = rows.filter(r=>r.net==="m"), x = rows.filter(r=>r.net==="x"), u = rows.filter(r=>!r.net);
@@ -3721,6 +3724,13 @@ function wdNetCharts(d){
     if(any && NW.known(t + 450)) P.push({t: t + 450, m, x}); }
   if(P.length >= 2) lineChart($("df_wdn"), P, "m", css("--s1"), {unit:"", dec:0, zero:true, hours:hrs, refs:[[10,"--crit"]], k2:{key:"x", color:css("--s3"), name:"opakovač"}});
   else empty($("df_wdn"), "Zatím málo dat – počítá se po 15 min, jakmile přijde seznam z routeru.");
+}
+/* proklik: Brána a Wi‑Fi → záložka Wi‑Fi a data → rámeček „Vejde se nabíjení?“ (zvýrazněný) */
+function goWifiRoom(){
+  try{ localStorage.setItem("df_tab", "wifi"); }catch(_){}
+  openDet("flip");
+  setTimeout(()=>{ const b = document.getElementById("wroomBox"); if(!b) return; b.scrollIntoView({behavior:"smooth", block:"center"});
+    b.style.transition = "box-shadow .4s"; b.style.boxShadow = "0 0 0 3px var(--crit)"; setTimeout(()=>{ b.style.boxShadow = ""; }, 2500); }, 250);
 }
 function wdCharts(d){
   try{ wdNetCharts(d); }catch(e){ console.log(e); }
@@ -4058,7 +4068,14 @@ function genPlanHtml(d){
   const stat = run ? `<div style="padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--good) 18%,transparent);font-size:14.5px"><b>● Nabíjí</b> – ${fl}, max ${nf(gmax)} W${P.gw!=null ? ` · teď ${nf(P.gw)} W` : ""}</div>`
     : `<div style="padding:8px 10px;border-radius:10px;border:1px solid var(--line);font-size:14.5px"><b>○ Generátor neběží</b>${P && P.end ? ` <span class="sub">· naposledy ${relDay(P.t_on||P.t)} ${hmT(P.t_on||P.t)}–${hmT(P.end)}</span>` : ""}</div>`;
   const warn = stopNew ? `<div style="margin-top:8px;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--warn) 25%,transparent);font-weight:600">⚠️ Generátor se zastavil ${relDay(GS.t)} v ${hmT(GS.t)}. Došla ${GS.fuel==="lpg" ? "lahev" : "nádrž"}? Po výměně zapiš dole v Lahev a palivo.<div style="font-weight:400;font-size:13px;margin-top:3px">Zastavil se z jiného důvodu? Stačí ho nastartovat – nabíjení pokračuje samo.</div></div>` : "";
-  const ctl = `<div class="sub" style="margin:10px 0 4px">${run ? "Přepnout palivo:" : "Spustit nabíjení na:"}</div><div style="display:flex;gap:8px">${FB("benzin","⛽ Benzín")}${FB("lpg","🔥 Plyn")}</div>`
+  /* 6.260 (Petr: „stav Wi‑Fi potřebuju vidět hned u zadávání nabíjení – jestli je potřeba něco udělat, a když ano, proklik
+     do karty Wi‑Fi přímo na místo“) */
+  const WR = d.wroom && Date.now()/1000 - d.wroom.t < 3600 ? d.wroom : null;
+  const wline = !WR || run ? "" : WR.ok
+    ? `<div style="margin-top:10px;font-size:13.5px"><b style="color:var(--good)">📶 Wi‑Fi: vejde se ✓</b> <span class="sub">router ${WR.r[0] + WR.r[1]} z ${WR.r[2]}, opakovač ${WR.x[0] + WR.x[1]} z ${WR.x[2]} (i s tím, co při nabíjení přibude)</span></div>`
+    : `<button type="button" onclick="goWifiRoom()" style="margin-top:10px;width:100%;text-align:left;font:inherit;font-size:14px;padding:9px 11px;border-radius:12px;border:2px solid var(--crit);background:color-mix(in srgb,var(--crit) 12%,transparent);color:var(--text);cursor:pointer">
+        <b>📶 Wi‑Fi: nejdřív uvolni místo!</b> ${[WR.r[0] + WR.r[1] > WR.r[2] ? `router ${WR.r[0] + WR.r[1]} z ${WR.r[2]}` : "", WR.x[0] + WR.x[1] > WR.x[2] ? `opakovač ${WR.x[0] + WR.x[1]} z ${WR.x[2]}` : ""].filter(Boolean).join(", ")} – jinak se ${[...WR.add_r, ...WR.add_x].join(", ")} nepřipojí. <u>Co odpojit →</u></button>`;
+  const ctl = wline + `<div class="sub" style="margin:10px 0 4px">${run ? "Přepnout palivo:" : "Spustit nabíjení na:"}</div><div style="display:flex;gap:8px">${FB("benzin","⛽ Benzín")}${FB("lpg","🔥 Plyn")}</div>`
     + (run ? `<button onclick="genCmd('stop', this)" style="${sty(false)};width:100%;flex:none;font-weight:600;margin-top:8px">⏹ Ukončit nabíjení</button>` : "");
   const how = `<details style="margin-top:10px"><summary class="sub" style="cursor:pointer">Jak na to</summary><div class="sub" style="margin-top:6px;line-height:1.5">
       <b>Postup:</b> 1) zmáčkni palivo (Benzín / Plyn) – tím se nabíjení spustí, klidně před startem · 2) nastartuj generátor a zapoj River, nech ho 1–2 min zahřát · 3) v aplikaci Tapo zapni zásuvku (7) · 4) za 30 s hlídač nastaví výkony sám · konec: vypni generátor. Po novém startu generátoru zmáčkni palivo, na které jede – spustí se znovu.<br><br>zmáčkni Spustit → nastartuj generátor a zapoj River. Mimo nabíjení mají velké River ${cfgV("gen_po_behu_W", `${nf(c.gen_po_behu_W ?? 200)} W`)} a malá ${cfgV("gen_mala_po_behu_W", `${nf(c.gen_mala_po_behu_W ?? 100)} W`)}, takže start generátoru nic nepřetíží. 30 s po začátku nabíjení hlídač nastaví výkony: palivo <b>${fl}</b> – max. ${cfgV(fuel==="lpg" ? "gen_max_lpg_W" : "gen_max_benzin_W", `${nf(gmax)} W`)} − rezerva ${cfgV("gen_rezerva_W", `${nf(c.gen_rezerva_W ?? 100)} W`)} − co bere malá River, rozdělí mezi River podle toho, kolik které chybí, aby se nabily zároveň (velká 200–870 W, malá 100–360 W). Jakmile je některá plná (přestane brát), vrátí jí klidový výkon. Konec: tlačítko, nebo 10 min nic nenabíjí. Palivo změníš v Nastavení → Generátor.</div></details>`;

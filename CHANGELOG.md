@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.260 – 5. 12. 2026
+- 📶 Generátor → Start: nad tlačítky Benzín / Plyn stav Wi‑Fi – „vejde se ✓“, nebo červené „nejdřív uvolni místo!“ s proklikem rovnou na rámeček „Vejde se nabíjení?“ (Wi‑Fi a data, zvýrazněný).
+- Bublina generátoru říká, co udělat (pusť / vypni / dolij / vyměň lahev), ne jen „generátor“.
+
 ## 6.259 – 5. 12. 2026
 - 🐞 Bublina „generátor“ v obrázku: byla to rada „před nabíjením uvolni místo na Wi‑Fi“ (zmiňuje generátor) a obrázek ji četl jako úkol pro generátor; navíc se ukazovala, i když se nabíjet nemělo. Rada jen když se nabíjení blíží; obrázek ji neukazuje (je v „Co teď udělat“).
 
