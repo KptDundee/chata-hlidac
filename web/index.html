@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.244", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.245", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3056,7 +3056,8 @@ function planFrames(d){
   const W_ = d.wtl; if(!W_ || !W_.t || W_.t.length < 2) return null;
   const nm = k => k === "s" ? "solár" : String((W_.nm||{})[k] || "River").split(/[\s.]+/).filter(w=>!/^river$/i.test(w))[0];
   const F = W_.t.map((t, i)=>({t, src:W_.src[i], sol:W_.sol[i], st:W_.st[i], pv:W_.pv ? W_.pv[i] : 0, rv:Object.fromEntries(Object.entries(W_.rv||{}).map(([k,a])=>[k, a[i]])), act:null,
-    g: W_.g && W_.g[i] ? String(W_.g[i]).split(",").filter(Boolean) : [], est: W_.est != null && i >= W_.est}));   /* 6.194: g = nabíjené River, est = odhad po okně generátoru */
+    g: W_.g && W_.g[i] ? String(W_.g[i]).split(",").filter(Boolean) : [], est: W_.est != null && i >= W_.est,
+    sm: W_.sm ? {k: W_.sm.k, soc: W_.sm.soc[i], w: W_.sm.w[i]} : null}));   /* 6.245: malá River (12V světla) – obvyklý odběr */   /* 6.194: g = nabíjené River, est = odhad po okně generátoru */
   const cur = (d.cabin && d.cabin.cs === "s") ? "s" : ((d.river_sup||{}).sn ? String(d.river_sup.sn).slice(-6) : null);
   if(cur && F[0].src !== cur) F[0].act = {src:F[0].src, txt:`⇄ teď přepni na ${nm(F[0].src)}`};
   for(let i = 1; i < F.length; i++){ if(F[i].src === F[i-1].src) continue;
@@ -3105,6 +3106,10 @@ function frameState(d, h, f){
   if(f.src === "s") s.flows.push({k:"bh", w:null}); else { const i = s.R.findIndex(r=>r.sup); if(i >= 0) s.flows.push({k:"rh", i, w:null}); }
   s.lit = {pokoj:null, loznice:null, chodba:null, terasa:null}; s.gen = false; s.genW = null; s.genFin = null; s.chk = null;
   if(f.g && f.g.length){ s.gen = true; f.g.forEach(k=>{ const i = s.R.findIndex(r=>r.sn === k); if(i >= 0){ s.R[i] = {...s.R[i], inw: 1}; s.flows.push({k:"gr", i, w:null}); } }); }
+  if(f.sm){ const i = s.R.findIndex(r=>r.sn === f.sm.k || (r.small && !f.rv[r.sn]));
+    if(i >= 0){ s.R[i] = {...s.R[i], soc: f.sm.soc, v12: f.sm.w > 0, dcw: f.sm.w, outw: f.sm.w};
+      if(f.sm.w > 0) s.flows.push({k:"v12", i, w:f.sm.w});
+      if(s.gen && f.sm.soc < 99.5 && !s.flows.some(x=>x.k==="gr" && x.i===i)){ s.R[i] = {...s.R[i], inw: 1}; s.flows.push({k:"gr", i, w:null}); } } }
   s.home = f.st !== "a"; s.sleep = f.st === "s"; s.play = true;
   s.task = null;
   if(f.act && s.home){ const r = f.act.src && f.act.src !== "s" ? s.R.find(x=>x.sn === f.act.src) : null;

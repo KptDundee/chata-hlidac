@@ -7075,6 +7075,50 @@ def river_models(data, cfg, now):
     return out
 
 
+def small_plan(data, cfg, now, T_, ST_, G_):
+    """6.245: malá River (12V světla) v průběhu plánu – {k, name, soc: [%], w: [W]} po krocích T_ (10 min).
+    Odběr = medián denního výstupu za 14 dní (days[*].rv[k].o, Wh), rozložený rovnoměrně na kroky, kdy je tma
+    a jsem doma vzhůru (ST_ == "h"); nabíjení (~200 W, jinak naměřené) v krocích, kdy plán nabíjí z generátoru."""
+    sm = next((r for r in data.get("rivers") or [] if (r.get("wh") or 768) < 500), None)
+    if not sm or not T_:
+        return None
+    k6 = str(sm.get("sn", ""))[-6:]
+    soc = sm.get("soc") if sm.get("online") and sm.get("soc") is not None else ((data.get("rv_last") or {}).get(k6) or {}).get("soc")
+    if soc is None:
+        return None
+    d0 = (now - timedelta(days=14)).strftime("%Y-%m-%d")
+    outs = sorted(e["o"] for k, day in (data.get("days") or {}).items() if k >= d0 and k < now.strftime("%Y-%m-%d")
+                  for kk, e in (day.get("rv") or {}).items() if kk == k6 and e.get("o") is not None)
+    day_wh = outs[len(outs) // 2] if outs else 0.0
+    wh100 = (sm.get("wh") or 256) * 0.9
+    c = (data.get("rv_cap") or {}).get(k6) or {}
+    ses = [x for x in (c.get("chg") or {}).get("ses") or [] if x.get("t1", 0) > x.get("t0", 0) and x.get("wh")]
+    ws = sorted(x["wh"] / ((x["t1"] - x["t0"]) / 3600) for x in ses)
+    chg_w = ws[len(ws) // 2] if ws else 200.0
+    per100 = (c.get("chg") or {}).get("per100") or wh100 / 0.9
+
+    def dark(t):
+        d = datetime.fromtimestamp(t, TZ).date()
+        r_, z_ = sun_times(cfg["sirka"], cfg["delka"], d)
+        return not (r_ and z_ and r_.timestamp() <= t < z_.timestamp())
+    lit = [ST_[i] == "h" and dark(T_[i]) for i in range(len(T_))]
+    # na kolik kroků za den se odběr rozloží: průměr svítivých kroků na den v průběhu (aspoň 6 = 1 h)
+    days_ = max(1.0, (T_[-1] - T_[0]) / 86400)
+    per_step = day_wh / max(6.0, sum(lit) / days_) if day_wh else 0.0
+    S, W = [], []
+    for i in range(len(T_)):
+        w = per_step * 6 if lit[i] else 0.0
+        soc -= w / 6 / wh100 * 100
+        if G_[i] and soc < 99:
+            soc = min(100.0, soc + chg_w / 6 / max(1.0, per100) * 100)
+        soc = max(0.0, soc)
+        S.append(round(soc, 1))
+        W.append(round(w))
+    print(f"Malá River v plánu: {sm.get('name')} teď {sm.get('soc')} %, obvykle ~{day_wh:.0f} Wh za den ({len(outs)} dní), "
+          f"svítí ~{sum(lit) / days_ / 6:.1f} h za den po ~{per_step * 6:.0f} W, za 24 h ~{S[-1]:.0f} %")
+    return {"k": k6, "name": sm.get("name") or "malá", "soc": S, "w": W}
+
+
 def gen_windows(t0, t1):
     """Úseky [od, do] v intervalu t0–t1, kdy smí běžet generátor (6:00–22:00, noční klid)."""
     out, d = [], t0.date()
@@ -7706,6 +7750,14 @@ def window_plan(data, st, now, topic, cfg):
                 t_ += 600
             data["wtl"] = {"t": T_, "src": C_, "sol": SOL_, "st": ST_, "pv": PV_, "rv": RVS_, "g": G_, "est": est_,
                            "nok": not ok_, "nm": {k_: RV[k_]["name"] for k_ in RV}, "w1": int(w1)}
+            # 6.245 (Petr: „malá River napájí světla 12 V a v animaci není vidět; v plánu nějaký průměr“): obvyklý odběr malé
+            # River za den (medián 14 dní) rozložený na tmu, kdy jsem doma a vzhůru; nabíjí se, když běží generátor
+            try:
+                sm_ = small_plan(data, cfg, now, T_, ST_, G_)
+                if sm_:
+                    data["wtl"]["sm"] = sm_
+            except Exception as e2_:
+                print("Malá River v průběhu plánu:", e2_)
             print(f"Průběh plánu: {len(T_)} kroků do {datetime.fromtimestamp(T_[-1], TZ).strftime('%d. %m. %H:%M')} (plán do "
                   f"{datetime.fromtimestamp(T_[max(0, est_ - 1)], TZ).strftime('%H:%M') if ok_ else 'nevychází – celé odhad'}, dál odhad), zdroje "
                   f"{''.join('s' if c == 's' else 'R' for c in C_[::6])}, nabíjení {sum(1 for g in G_ if g)} kroků")

@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.245 – 5. 12. 2026
+- 💡 Animovaný plán: malá River (12V světla) – obvyklý denní odběr (medián 14 dní) rozložený na tmu, kdy jsi doma a vzhůru; % klesá, tok „12 V“ svítí; nabíjí se, když běží generátor. Živý obrázek dál ukazuje skutečný stav.
+
 ## 6.244 – 5. 12. 2026
 - 🐞 Animovaný plán: nabíjení z generátoru „běželo“ hodiny – nabíjená River napájela chatu, držela se na 99,x % a konec nabíjení čekal na 100 %. Plná = 99 %.
 - Animovaný plán: s radou nabít se nabíjejí všechny velké River, které nejsou plné (Petr: „vždy nabíjíme obě“).
