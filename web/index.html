@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.253", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.254", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3631,6 +3631,10 @@ function wdDiag(d){
     const isPi = /chata-pi|raspberry/i.test(String(e.n||"") + nm), own_ = isPi && q && q.sig != null ? q.sig : null;
     return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : own_, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0", tp: String(k).startsWith("t:"), pi: isPi}; })
     .sort((a,b)=>(b.last0 - a.last0) || ((a.av ?? 101) - (b.av ?? 101)) || ((a.sig ?? 0) - (b.sig ?? 0)));
+  /* 6.254 (Petr: „rozdělit, ve které síti je co přihlášené, počet, i graficky jako zapínání světel“): hlavní síť = zařízení je
+     v seznamu routeru (Raspberry čte 1× za 30 min); co odpovídá a v seznamu routeru není, je za opakovačem (EXT) */
+  const NW = wdNet(d);
+  for(const r of rows){ const e = A.d[r.k]; r.net = NW.cur(e); }
   /* závěry */
   const C = [];
   const weak = rows.filter(r=>r.sig != null && r.sig < -75); if(weak.length) C.push(["warn", `Slabý signál: ${weak.map(r=>`${escH(r.nm)} ${r.sig} dBm`).join(", ")}`]);
@@ -3651,6 +3655,15 @@ function wdDiag(d){
   return `<div class="card"><h2 style="margin:0 0 6px">🔎 Diagnostika Wi‑Fi – závěry</h2>
       ${C.map(([l, t])=>`<div style="padding:4px 0;font-size:13.5px"><span style="color:var(--${l})">■</span> ${t}</div>`).join("")}
       <div class="sub" style="font-size:12px;margin-top:4px">Měří Raspberry: každé zařízení po 5 min (odpovídá?), signál zásuvek a světel Tapo po 10 min, sítě a okolí po 30 min.</div></div>
+    <div class="card"><h2 style="margin:0 0 4px">Ve které síti</h2>
+      ${(()=>{ const m = rows.filter(r=>r.net==="m"), x = rows.filter(r=>r.net==="x"), u = rows.filter(r=>!r.net);
+        const li = L => L.map(r=>`<span style="white-space:nowrap">${r.last0 ? "🔴" : ""}${escH(r.nm)}</span>`).join(" · ") || `<span class="sub">nic</span>`;
+        return `<div style="padding:5px 0;font-size:13.5px"><span style="color:var(--s1)">■</span> <b>Hlavní síť (router): ${m.length}${d.net && d.net.dev!=null ? ` · router hlásí ${d.net.dev} z 10` : " z 10"}</b><div style="margin-top:2px">${li(m)}</div></div>
+          <div style="padding:5px 0;font-size:13.5px;border-top:1px solid var(--line)"><span style="color:var(--s2)">■</span> <b>Opakovač (EXT): ${x.length}</b><div style="margin-top:2px">${li(x)}</div></div>
+          ${u.length ? `<div style="padding:5px 0;font-size:13.5px;border-top:1px solid var(--line)"><span style="color:var(--muted)">■</span> <b>Nevím: ${u.length}</b> <span class="sub">(seznam routeru zatím nepřišel / zařízení neodpovídá)</span><div style="margin-top:2px">${li(u)}</div></div>` : ""}`; })()}
+      <div class="sub" style="font-size:12px;margin-top:4px">Hlavní síť = zařízení je v seznamu routeru (opakovač sám je taky v hlavní síti). Co odpovídá, ale v seznamu routeru není, je připojené přes opakovač.</div></div>
+    ${chartCard("df_wdtl", "Kdo byl kdy ve které síti", `24 h · <span style="color:var(--s1)">■</span> hlavní síť · <span style="color:var(--s2)">■</span> opakovač (EXT) · <span style="color:var(--crit)">■</span> neodpovídalo · <span style="color:var(--muted)">■</span> nevím`)}
+    ${chartCard("df_wdn", "Počet zařízení v sítích", `24 h · <span style="color:var(--s1)">■</span> hlavní síť (router, max 10) · <span style="color:var(--s2)">■</span> opakovač (EXT)`)}
     <div class="card"><h2 style="margin:0 0 4px">Zařízení – signál a dosažitelnost</h2>
       <div class="cs" style="font-size:12.5px">signál dBm: <span style="color:var(--good)">■</span> ≥ −60 výborný · <span style="color:var(--s3)">■</span> −70 dobrý · <span style="color:var(--warn)">■</span> −78 slabý · <span style="color:var(--crit)">■</span> horší · pruh 7 dní: <span style="color:var(--good)">■</span> odpovídá <span style="color:var(--warn)">■</span> občas <span style="color:var(--crit)">■</span> neodpovídá</div>
       <div class="sub" style="font-size:12px;margin:4px 0 2px">Sílu signálu hlásí jen zásuvky a světla Tapo (a Raspberry svou vlastní). Ostatní zařízení (kamery, telefon, opakovač, moduly) ji nikomu neposílají – u nich je vidět jen, jestli odpovídají.</div>
@@ -3661,7 +3674,47 @@ function wdDiag(d){
     ${nets ? `<div class="card"><h2 style="margin:0 0 4px">Sítě v okolí</h2><div class="cs" style="font-size:12.5px">tučně naše · <span style="color:var(--warn)">kanál oranžově</span> = cizí síť blízko našeho kanálu (ruší) · ${relDay(NT.t)} ${hmT(NT.t)}</div>
       <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:4px"><tr class="sub"><td>síť</td><td style="text-align:center">kanál</td><td style="text-align:right">dBm</td></tr>${nets}</table></div>` : ""}`;
 }
+/* síť zařízení v čase: m = hlavní (v seznamu routeru), x = opakovač (odpovídá, v seznamu routeru není), null = nevím */
+function wdNet(d){
+  const S = d.rt_seen || {}, segs = Object.values(S).flatMap(e=>e.s||[]);
+  const known = t => segs.some(([a,b])=>t >= a - 900 && t <= b + 2100);
+  const byKey = e => S[String(e.mac||"").toUpperCase()] || Object.values(S).find(z=>z.ip && z.ip === e.ip);
+  const onR = (e, t) => { const z = byKey(e); return !!z && (z.s||[]).some(([a,b])=>t >= a - 900 && t <= b + 2100); };
+  const at = (e, t, ok) => !known(t) ? null : onR(e, t) ? "m" : ok ? "x" : null;
+  const D = d.rt_devs, fresh = D && Date.now()/1000 - D.t < 3600;
+  const cur = e => { const ok = String(e.h||"").slice(-1) !== "0"; if(!fresh) return null;
+    const inL = (D.l||[]).some(x=>(x.mac && e.mac && String(x.mac).toUpperCase() === String(e.mac).toUpperCase()) || (x.ip && x.ip === e.ip));
+    return inL ? "m" : ok ? "x" : null; };
+  return {at, cur, known};
+}
+function wdNetCharts(d){
+  const A = d.wdav; if(!A || !$("df_wdtl")) return;
+  const NW = wdNet(d), own = rtNames(d), N = 672, hrs = 24, t1 = Date.now()/1000, t0 = t1 - hrs*3600;
+  const nm = e => (e.mac && own[String(e.mac).toUpperCase()]) || String(e.n||"").replace(" (TP)","").replace(/^\((\w+)\)\s*/,"$1 ") || "." + String(e.ip||"").split(".").pop();
+  const slotT = i => (A.e - (N - 1 - i)) * 900;
+  const R = Object.entries(A.d).map(([k, e])=>{ const h = String(e.h||"").padStart(N, "."), st = [];
+    for(let i = 0; i < N; i++){ const t = slotT(i); if(t < t0 - 900) continue; const c = h[i]; if(c === ".") { st.push([t, null]); continue; }
+      st.push([t, c === "0" ? "o" : (NW.at(e, t + 450, true) || "u")]); }
+    const last = st.filter(z=>z[1]).pop(); return {nm: nm(e), st, last: last ? last[1] : null}; })
+    .sort((a,b)=>({m:0,x:1,u:2,o:3,null:4}[a.last] - {m:0,x:1,u:2,o:3,null:4}[b.last]) || a.nm.localeCompare(b.nm));
+  const W = 360, L = 92, lh = 16, top = 4, H = top + R.length*lh + 18, X = t => L + (W - L - 4)*(t - t0)/(t1 - t0);
+  const col = {m:"var(--s1)", x:"var(--s2)", o:"var(--crit)", u:"var(--muted)"};
+  let s = "";
+  R.forEach((r, i) => { const y = top + i*lh;
+    s += `<text x="2" y="${y+11}" style="font-size:10.5px;fill:var(--text2)">${escH(r.nm.slice(0,16))}</text><line x1="${L}" x2="${W-4}" y1="${y+lh/2}" y2="${y+lh/2}" stroke="var(--grid)"/>`;
+    for(const [t, k] of r.st){ if(!k) continue; const xa = Math.max(L, X(t)), xb = Math.min(W-4, X(t + 900));
+      if(xb > xa) s += `<rect x="${xa.toFixed(1)}" y="${y+3}" width="${(xb-xa+0.3).toFixed(1)}" height="${lh-6}" fill="${col[k]}"><title>${escH(r.nm)} ${hmT(t)}: ${({m:"hlavní síť",x:"opakovač",o:"neodpovídalo",u:"nevím"})[k]}</title></rect>`; } });
+  for(let t = Math.ceil(t0/21600)*21600; t < t1; t += 21600) s += `<line x1="${X(t)}" x2="${X(t)}" y1="${top}" y2="${H-16}" stroke="var(--grid)"/><text x="${X(t)}" y="${H-4}" text-anchor="middle" style="font-size:10px;fill:var(--text2)">${hmT(t)}</text>`;
+  $("df_wdtl").innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${s}</svg>`;
+  /* počet po 15 min */
+  const P = []; for(let i = 0; i < N; i++){ const t = slotT(i); if(t < t0) continue; let m = 0, x = 0, any = false;
+    for(const e of Object.values(A.d)){ const c = String(e.h||"").padStart(N, ".")[i]; if(c === "." ) continue; any = true; const k = c === "0" ? null : NW.at(e, t + 450, true); if(k === "m") m++; else if(k === "x") x++; }
+    if(any && NW.known(t + 450)) P.push({t: t + 450, m, x}); }
+  if(P.length >= 2) lineChart($("df_wdn"), P, "m", css("--s1"), {unit:"", dec:0, zero:true, hours:hrs, refs:[[10,"--crit"]], k2:{key:"x", color:css("--s2"), name:"opakovač"}});
+  else empty($("df_wdn"), "Zatím málo dat – počítá se po 15 min, jakmile přijde seznam z routeru.");
+}
 function wdCharts(d){
+  try{ wdNetCharts(d); }catch(e){ console.log(e); }
   const Q = (d.wdq || []).filter(x=>x.t >= Date.now()/1000 - 7*86400);
   if($("df_wdq")){ if(Q.length >= 2) lineChart($("df_wdq"), Q.map(x=>({t:x.t, a:x.rl, b:x.xl})), "a", css("--s1"), {unit:"", dec:0, zero:true, hours:168, k2:{key:"b", color:css("--s2"), name:"opakovač"}}); else empty($("df_wdq"), "Zatím málo měření – po 30 min."); }
   if($("df_wds")){ if(Q.length >= 2) lineChart($("df_wds"), Q.map(x=>({t:x.t, a:x.sig, b:x.xsig})), "a", css("--s1"), {unit:"dBm", dec:0, hours:168, refs:[[-70,"--warn"]], k2:{key:"b", color:css("--s2"), name:"EXT"}}); else empty($("df_wds"), "Zatím málo měření – po 30 min."); }
