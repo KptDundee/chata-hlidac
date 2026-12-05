@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.244 – 5. 12. 2026
+- 🐞 Animovaný plán: nabíjení z generátoru „běželo“ hodiny – nabíjená River napájela chatu, držela se na 99,x % a konec nabíjení čekal na 100 %. Plná = 99 %.
+- Animovaný plán: s radou nabít se nabíjejí všechny velké River, které nejsou plné (Petr: „vždy nabíjíme obě“).
+- Log: rychlost nabíjení River a průběh plánu po 30 min (kontrola).
+
 ## 6.243 – 5. 12. 2026
 - 🔌 Upozornění: chata jede z River a měnič Victron je přes hodinu zapnutý → „vypni ho“ (bere ~12 Ah/den ze solární baterie, kazí ranní kontrolu).
 - Bublina v animaci: červená (akutní) výrazněji odlišená od oranžové.

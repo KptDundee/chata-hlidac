@@ -7623,7 +7623,8 @@ def window_plan(data, st, now, topic, cfg):
                     chg_.add(k6_)
             c0_ = 0                                   # 6.242: rada „nabij“ – průběh nabíjí od nejpozdějšího začátku, ne hned
             if need and not found and in_win:
-                nk_ = set(RV) if need["k"] == "all" else {need["k"]}
+                # 6.244 (Petr: „vždy nabíjíme obě“): s radou nabít se nabíjejí všechny velké River, které nejsou plné
+                nk_ = {k for k in RV if soc0[k] < 95} | (set(RV) if need["k"] == "all" else {need["k"]})
                 if not (nk_ & chg_):
                     c0_ = need["latest"]
                 chg_ |= nk_
@@ -7634,7 +7635,9 @@ def window_plan(data, st, now, topic, cfg):
                 if t < c0_:
                     return
                 for k_ in list(ch):
-                    if not end_ok(t) or s_[k_] >= 100:
+                    # 6.244 (Petr: „nabíjení z generátoru několik hodin“): chata z nabíjené River bere, takže % se po
+                    # nabití drželo na 99,x a podmínka „≥ 100“ nikdy neplatila – generátor „běžel“ do večera. Plná = 99 %.
+                    if not end_ok(t) or s_[k_] >= 99:
                         ch.discard(k_)
                         continue
                     s_[k_] = min(100.0, s_[k_] + RV[k_]["chg_w"] / 6 / max(1.0, RV[k_]["per100"]) * 100)
