@@ -2735,6 +2735,7 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
         alarm(st, topic, "pi_hot", hot_, f"🍓 Raspberry se přehřívá – procesor {P_['temp']:.0f} °C",
               "Při 80 °C začne samo zpomalovat. Zkontroluj větrání krabičky (otvory, nic na ní neleží, není na slunci).",
               prio=4, tags="strawberry,fire", cat=2, ok_title="✓ Raspberry už se nepřehřívá")
+    sim_on, vit_on = on_("svetla_simulace"), on_("svetla_vitani")      # 6.241: omylem smazáno v 6.234
     names = [x.strip().lower() for x in str(cfg.get("svetla_simulace_svetla") or "pokoj").split(",") if x.strip()]
     lts = [str(p.get("n") or "") for p in lights_by(data, names)]
     od_ = float(cfg.get("svetla_simulace_od_h") or 1)

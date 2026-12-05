@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.241 – 5. 12. 2026
+- 🐞 Rozvrh pro Raspberry (světla, vítání, generátor, kamery, upozornění) se od 6.234 (4. 12. 21:07) neposílal – omylem smazaný řádek. Opraveno.
+
 ## 6.240 – 5. 12. 2026
 - ☀️ Šetření soláru na dlouhý odjezd (Petr: „základní funkce dlouhého plánu“): odjezd za 2–7 dní, kterému žádná River nestačí → hlídač začne solár šetřit nejpozději, jak to jde, aby se do odjezdu nabil do plna i při výrobě o 40 % nižší než předpověď (solar_setrit_rezerva_pct). Do odjezdu plán doma solár nepoužívá, rady „přepni na solár“ mlčí, na soláru → „přepni na River“. Dlaždice Plán + Solár: „šetříme solár na … – nezapojuj ho“, jedna zpráva při začátku.
 
