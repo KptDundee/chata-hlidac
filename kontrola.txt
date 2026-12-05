@@ -93,3 +93,13 @@ Našel jsem 8 věcí – pro tebe: 1.
 6. ℹ Jen info: **Nabíjení 2×** – první jsi ve 13:38 zastavil z webu při ČERV 64 % (minimum 75 %), proto druhý start 14:54–15:23; celkem 1,78 kWh. Pokles na ~880 W ve 13:23–13:35 už řeší 6.222. ŽLUT byla 12:55–13:23 offline a přejmenovala se.
 7. ℹ Jen info: **Wi‑Fi v noci** – 23:46–2:40 opakovaně nedostupný router (5), lednice (4) a River offline v EcoFlow; samo se vrátilo (domněnka: mobilní router). Equalize i dnes 8:13–15:30 až 15,02 V (trvá z 29. 11.). Pokoj večer 31,9 °C a stoupá.
 8. ℹ Jen info: 318 běhů – 301 úspěšných, 17 zrušených = fronta, bez tracebacku. Počasí 27×, Solar Guardian 4×, kalendář 4× selhaly – obejito.
+
+=== 2026-12-05 19:39 ===
+Našel jsem 7 věcí – pro tebe: 2.
+1. 🔴 Udělej ty: **Benzín** – kanystry 0 l, generátor po dnešním nabíjení hlásí 15 % (~0,5 l), dnes spálil ~0,64 l. Plán počítá s nabíjením zítra. Zítra před nabíjením (třeba cestou 17–20 h) kup aspoň 5 l, dolij a zapiš v Palivu „do plna“ i s litry.
+2. 🔴 Udělej ty: **Wi‑Fi opakovač je plný** – od 15:17 „opakovač 7–8 + 2 / 8 ✗ nevejde se“ (router má volno). Dnes byl generátor 12:31–13:03 offline v EcoFlow (domněnka: stejná příčina). Před zítřejším nabíjením otevři Wi‑Fi a data → „Vejde se nabíjení?“ a 1–2 zařízení z opakovače odpoj nebo přepoj na router, až Start ukáže „vejde se ✓“.
+3. 🔧 Oprava v hlídači: **Termín nabíjení v 9:03** – „začni nejpozději v 20:00“, ale ŽLUT (36 %) měla dojít ~12:23, ČERV 20 % a solár se dobíjel. Až ve 12:03 (ŽLUT 12 %) „nejpozději 12:43“, ŽLUT spadla na 8 %. Návrh: počítat jen se zdroji, které plán smí použít. Vliv: rady ve dny dobití/šetření soláru.
+4. 🔧 Oprava v hlídači: **Falešný 🚨 „~200 W“** ve 13:23 u ČERV s 99 % (trvá z 3. 12., bod 3). Návrh: od ~95 % nehlásit. Vliv: jen tato zpráva.
+5. 🔧 Oprava v hlídači: **Opakovač „0 + 2 / 8 ✓“** v 16:03 a 18:53 mezi hodnotami 7–8 – domněnka: neúplné měření, pak falešné „vejde se“. Návrh: 0 brát jako neznámo. Vliv: jen kontrola Wi‑Fi.
+6. ℹ Jen info: **Noc** – ŽLUT 58 % vydrží do ~4:13, ve 23:30 přijde rada přepnout před spaním na ČERV (100 %). Odjezd 12. 12. 3:00–0:55 žádná River neutáhne, proto se šetří solár – ověř v kalendáři, že čas sedí.
+7. ℹ Jen info: 311 běhů – 307 úspěšných, 4 zrušené = fronta, bez tracebacku. **vit_on** (do 11:53) opraveno v 6.241, zásuvka 9 v 6.263. Počasí 5× selhalo. Victron Bluetooth od ~12:40 neslyší (domněnka: měnič vypnutý, chata na River).
