@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.237 – 5. 12. 2026
+- 📅 Plán na 7 dní: dlouhé úseky pryč (aspoň 4 h) za 2–7 dní – vydrží plně nabitá River? Graf potřeba × River v Plánu (Jsem pryč), dlaždice ⚠, jednou upozornění na úsek, kterému nic nestačí.
+- 🏠 Vlastní spotřeba, když jsem pryč: medián odběru chaty v úsecích pryč za 30 dní (bez první hodiny po odjezdu); plán ji používá ve všech úsecích pryč (8 dní). Málo dat → jako doma.
+
 ## 6.236 – 5. 12. 2026
 - 📶 Raspberry 0.22: počítadlo dat jen pro internet (nftables) – provoz v síti chaty (Tapo, River, kamery) se nepočítá; web ukazuje „Data přes internet“. Když nftables chybí, počítá dál celé Wi‑Fi a hlásí to (písmeno n).
 

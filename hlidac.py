@@ -1846,6 +1846,32 @@ def night_w(data, cfg, ts):
     return nmw[len(nmw) // 2] if len(nmw) >= 12 else (cfg.get("noc_spotreba_W") or 30)
 
 
+def away_w(data, cfg, ts):
+    """6.237 (Petr: „vlastní spotřeba, když nejsi na chatě“): obvyklý odběr chaty ve W, když jsem pryč – medián bodů
+    v úsecích nepřítomnosti za 30 dní (z plánu / kalendáře), bez první hodiny po odjezdu (dobíhá topení, světla…).
+    Málo dat (< 4 h) → None (plán počítá jako doma)."""
+    rids = ips(cfg.get("zasuvky_river"))
+    now_ = datetime.fromtimestamp(ts, TZ)
+    try:
+        AWp = [(a.timestamp() + 3600, b.timestamp()) for a, b, f in away_list(cfg, PLAN, now_ - timedelta(days=30), days=31)
+               if b.timestamp() <= ts and b.timestamp() - a.timestamp() >= 2 * 3600]
+    except Exception:
+        return None
+    if not AWp:
+        return None
+
+    def _w(p):
+        cs_ = pt_src(p, cfg)
+        if cs_ == "s":
+            return p.get("mw") if p.get("mw") is not None else (p.get("tp") or {}).get(str(cfg.get("zasuvka_menic") or "1"))
+        if cs_ == "r":
+            return river_w(p.get("tp") or {}, rids)
+        return None
+    W = sorted(w_ for p in data.get("points", []) if p["t"] >= ts - 30 * 86400
+               and any(a <= p["t"] < b for a, b in AWp) and (w_ := _w(p)) is not None)
+    return W[len(W) // 2] if len(W) >= 24 else None
+
+
 def forecast(data, now, cfg):
     """Vydrží solární baterie do rána? 5.101: jeden model se stejnými vstupy jako výhled dne – nabití # (počítané
     ampérhodiny), kapacita eff_cap (× chlad), obvyklý noční odběr (night_load_a). Bez naučeného převodu napětí
@@ -2176,6 +2202,7 @@ def main():
                          ("Výhled dne", lambda: day_outlook(data, st, now, topic, cfg, rise, set_)),
                          ("Kdy na River", lambda: eve_plan(data, st, now, topic, cfg)),
                          ("Plán nepřítomnosti", lambda: away_plan(data, st, now, topic, cfg)),
+                         ("Plán na 7 dní", lambda: away7(data, st, now, topic, cfg)),
                          ("Přebytek při odjezdu", lambda: away_surplus(data, st, now, topic, cfg)),
                          ("Nabij River", lambda: river_charge_hint(data, st, now, topic, cfg)),
                          ("Připomínka plánu", lambda: plan_reminder(data, st, now, topic, cfg)),
@@ -6759,17 +6786,30 @@ def energy_model(data, cfg, now):
             kwh *= ratio or 1.0
         return kwh * 0.8 * 1000 * max(0.0, frac(t + dt) - frac(t)) / 13.0 * 0.9
 
+    nw_ = night_w(data, cfg, now.timestamp())
+    # 6.237 (Petr: „vlastní spotřeba, když nejsi na chatě“): v úsecích nepřítomnosti obvyklý odběr, když jsem pryč
+    aw_ = away_w(data, cfg, now.timestamp())
+    try:
+        AWm = [(a.timestamp(), b.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=8) if b > now] if aw_ is not None else []
+    except Exception:
+        AWm = []
+    away_ = lambda t: any(a <= t < b for a, b in AWm)
+    aw_a = ((aw_ or 0) / 0.88 + idle) / 12.4 * 1.1
+
     def load_a(t):
+        if away_(t):
+            return aw_a
         _, (r, z) = sun_of(t)
         return day_a if r and z and r.timestamp() <= t < z.timestamp() else night_a
 
-    nw_ = night_w(data, cfg, now.timestamp())
-
     def load_w(t):                                    # 5.118: odběr chaty na 230 V (pro výdrž River)
+        if away_(t):
+            return aw_
         _, (r, z) = sun_of(t)
         return day_w if r and z and r.timestamp() <= t < z.timestamp() else nw_
 
     return {"cap": cap, "alarm_soc": alarm_soc, "idle_a": idle / 12.4, "prod_ah": prod_ah, "load_a": load_a, "load_w": load_w,
+            "away_w": aw_, "day_w": day_w, "night_w": nw_,
             "ah_now": ((hq.get("pct") - alarm_soc) / 100 * cap) if hq.get("pct") is not None else None,
             "room": ((100 - hq["pct"]) / 100 * cap) if hq.get("pct") is not None else None}
 
@@ -8023,6 +8063,55 @@ def away_plan(data, st, now, topic, cfg):
                 ntfy(topic, f"✓ Můžeš jet – solár vydrží do {hm(b)}", "Podle předpovědi výroby a obvyklého odběru.", 2, "white_check_mark")
     if not cur:
         alarm(st, topic, "dep", False, ok_title=False)
+
+
+def away7(data, st, now, topic, cfg):
+    """6.237 (Petr: „plán na 7 dní dopředu pro dlouhé odjezdy, kdy žádná River nevydrží“): úseky nepřítomnosti za 30 h
+    až 7 dní, dlouhé aspoň 4 h. Potřeba = obvyklý odběr chaty v tom úseku (load_w – když jsem pryč, vlastní spotřeba
+    away_w). Každá velká River plně nabitá před odjezdem dá cap × (100 − rezerva − 5) %. Vydrží aspoň jedna → ✓,
+    jinak ⚠ a jednou za úsek upozornění (ať je čas to vyřešit). Solár se nepočítá (na týden dopředu ho neumím
+    spolehlivě) – je to tedy horší případ. data["away7"] pro web."""
+    data.pop("away7", None)
+    M = energy_model(data, cfg, now)
+    RV = river_models(data, cfg, now)
+    if not RV:
+        return
+    res_pct = (cfg.get("river_rezerva_pct") or 5) + 5
+    t30, t7 = now + timedelta(hours=30), now + timedelta(days=7)
+    blocks = [(a, b) for a, b, f in away_list(cfg, PLAN, now, days=8)
+              if t30 <= a < t7 and (b - a).total_seconds() >= 4 * 3600]
+    out, sent = [], st.setdefault("away7_sent", [])
+    hm = lambda x: x.strftime("%H:%M")
+    for a, b in blocks:
+        wh, t, curve = 0.0, a.timestamp(), []
+        while t < b.timestamp():
+            dt = min(600, b.timestamp() - t)
+            wh += (M["load_w"](t) or 0) * dt / 3600
+            t += dt
+            curve.append([int(t), round(wh)])
+        rv = {}
+        for k, v in RV.items():
+            use = v["cap"] * (100 - res_pct) / 100
+            h_ = (use / wh * (b - a).total_seconds() / 3600) if wh > 0 else 99
+            rv[k] = {"name": v["name"], "use": round(use), "ok": use >= wh, "h": round(h_, 1), "est": v["est"]}
+        ok = any(x["ok"] for x in rv.values())
+        e = {"a": int(a.timestamp()), "b": int(b.timestamp()), "wh": round(wh), "ok": ok, "rv": rv,
+             "c": curve[::3] + ([curve[-1]] if curve and len(curve) % 3 != 1 else [])}
+        out.append(e)
+        if not ok and e["a"] not in sent:
+            best = max(rv.values(), key=lambda x: x["use"])
+            ntfy(topic, f"📅 {rel_day(e['a'], now).capitalize()} {hm(a)}–{hm(b)}: žádná River nevydrží",
+                 f"Budeš pryč {fmt_h((b - a).total_seconds() / 3600)}, chata vezme ~{round(wh)} Wh (obvyklý odběr, když jsi pryč). "
+                 f"Nejvíc dá {pn_(best['name'])} ~{best['use']} Wh – vydrží ~{fmt_h(best['h'])}. "
+                 f"Je čas to vyřešit: zkrátit pobyt pryč, část dne nechat na soláru, nebo omezit spotřebu.",
+                 3, "calendar,warning")
+            sent.append(e["a"])
+    st["away7_sent"] = [x for x in sent if x > now.timestamp() - 86400][-20:]
+    data["away7"] = {"t": int(now.timestamp()), "res": res_pct, "aw": M.get("away_w"), "blk": out}
+    for e in out:
+        print(f"  7 dní: {datetime.fromtimestamp(e['a'], TZ):%d.%m. %H:%M}–{datetime.fromtimestamp(e['b'], TZ):%H:%M} "
+              f"potřeba ~{e['wh']} Wh – " + ("✓ " if e["ok"] else "⚠ nic nevydrží: ")
+              + ", ".join(f"{x['name']} {x['use']} Wh" for x in e["rv"].values()))
 
 
 def battery_sim(data, st, now, cfg):
