@@ -2629,6 +2629,29 @@ def pi_pkt_cmp(data):
     if not L:
         return
     P = L[-1]
+    # 6.249 (Petr: „nejen počet, ale konkrétní zařízení“): seznam zařízení na routeru (Raspberry ho čte 1× za 30 min)
+    # → data["rt_devs"] (teď) a data["rt_seen"] {MAC: {n, ip, s: [[od, do], …]}} za 7 dní
+    seen = data.setdefault("rt_seen", {})
+    for Q in L:
+        R_ = Q.get("rt") or {}
+        if not R_.get("devs") or not R_.get("dt") or R_["dt"] <= (data.get("rt_devs") or {}).get("t", 0):
+            continue
+        t_ = int(R_["dt"])
+        data["rt_devs"] = {"t": t_, "l": R_["devs"]}
+        for x in R_["devs"]:
+            m_ = x.get("mac") or x.get("ip") or x.get("n")
+            if not m_:
+                continue
+            e_ = seen.setdefault(m_, {"s": []})
+            e_["n"], e_["ip"] = x.get("n") or e_.get("n") or "", x.get("ip") or e_.get("ip") or ""
+            if e_["s"] and t_ - e_["s"][-1][1] <= 2700:
+                e_["s"][-1][1] = t_
+            else:
+                e_["s"].append([t_, t_])
+    for m_ in list(seen):
+        seen[m_]["s"] = [z for z in seen[m_]["s"] if z[1] >= time.time() - 7 * 86400]
+        if not seen[m_]["s"]:
+            del seen[m_]
     rdv_ = ((P.get("rt") or {}).get("net") or {}).get("dev")
     if rdv_ is not None:                                # 6.248: počet zařízení na routeru i z Raspberry (až odejde Flip)
         data["pi_rdev"] = [P.get("ts"), rdv_]

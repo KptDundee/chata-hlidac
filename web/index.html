@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.248", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.249", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3579,6 +3579,25 @@ function netCard(d){
     ${n.info ? `<details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Co router posílá (pro kontrolu)</summary><div class="sub" style="font-size:11.5px;word-break:break-all;margin-top:4px">wan: ${escH(n.info.wk||"–")}<br>stav: ${escH(n.info.k||"–")}${vals ? `<br>${escH(vals)}` : ""}</div></details>` : ""}
   </div>`;
 }
+/* 6.249 (Petr: „hlídat nejen počet, ale konkrétní zařízení“): co je připojené k routeru (Raspberry čte 1× za 30 min) –
+   seznam teď (jméno z routeru, naše jméno podle IP – zásuvky a světla Tapo z balíku Raspberry) a kdy bylo které připojené (7 dní) */
+function rtDevCard(d){
+  const D = d.rt_devs, S = d.rt_seen || {};
+  if(!D && !Object.keys(S).length) return `<div class="card"><h2 style="margin:0 0 6px">Co je připojené k routeru</h2><span class="sub">Seznam čte Raspberry (od verze 0.25) jednou za 30 min – zatím nic nepřišlo.</span></div>`;
+  const pk = (d.pi_pkts||[]).slice(-1)[0] || {}, byIp = {};
+  for(const x of pk.tp||[]) if(x.a) byIp[String(x.a)] = String(x.n||"").replace(" (TP)","");
+  const our = x => { const o = String(x.ip||"").split(".").pop(); return byIp[o] || (/chata-pi|raspberry/i.test(x.n||"") ? "Raspberry" : ""); };
+  const now = Date.now()/1000, t0 = now - 7*86400, W = 100;
+  const cur = new Set((D && now - D.t < 3600 ? D.l : []).map(x=>x.mac||x.ip||x.n));
+  const rows = Object.entries(S).sort((a,b)=>(cur.has(b[0]) - cur.has(a[0])) || String(a[1].n).localeCompare(String(b[1].n))).map(([m, e])=>{
+    const nm = our(e), bars = (e.s||[]).map(([a,b])=>{ const x = Math.max(0,(a - t0)/(now - t0)*W), w = Math.max(0.6, (Math.min(now,b + 1800) - Math.max(t0,a))/(now - t0)*W); return `<rect x="${x.toFixed(2)}" y="0" width="${w.toFixed(2)}" height="8" rx="1.5" fill="${cur.has(m) ? "var(--s1)" : "var(--muted)"}"/>`; }).join("");
+    return `<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px"><div style="display:flex;justify-content:space-between;gap:8px"><span>${cur.has(m) ? "🟢" : "⚪"} <b>${escH(nm || e.n || "neznámé")}</b>${nm && e.n ? ` <span class="sub">(${escH(e.n)})</span>` : ""}</span><span class="sub" style="white-space:nowrap">.${escH(String(e.ip||"").split(".").pop())}</span></div>
+      <div class="sub" style="font-size:11px">${escH(m)}</div><svg viewBox="0 0 ${W} 8" preserveAspectRatio="none" style="width:100%;height:8px;display:block;margin-top:3px;background:var(--grid);border-radius:2px">${bars}</svg></div>`; }).join("");
+  return `<div class="card"><h2 style="margin:0 0 4px">Co je připojené k routeru</h2>
+    <div class="cs" style="font-size:13px">🟢 připojené teď · ⚪ dřív · <span style="color:var(--s1)">■</span> kdy bylo připojené (7 dní, vlevo nejstarší)${D ? ` · seznam ${relDay(D.t)} ${hmT(D.t)}` : ""}</div>
+    ${rows || `<div class="sub">Zatím nic.</div>`}
+    <div class="sub" style="font-size:12px;margin-top:6px">Router M7000 pustí nejvýš 10 zařízení. Neznámé zařízení s MAC na „x2/x6/xA/xE“ (např. FE‑…) je telefon, tablet nebo počítač se soukromou adresou.</div></div>`;
+}
 /* porovnání verzí „0.22“ ≥ „0.9“ (po částech, ne jako text) */
 const verGE = (a, b) => { const A = String(a||"0").split(".").map(Number), B = String(b).split(".").map(Number);
   for(let i = 0; i < Math.max(A.length, B.length); i++){ const x = A[i]||0, y = B[i]||0; if(x !== y) return x > y; } return true; };
@@ -3775,6 +3794,7 @@ function detFlip(body){
     </div>`
     + chartCard("df_r", "Baterie routeru", "% · 48 h · šedé pozadí = zásuvka routeru zapnutá (nabíjí se)")
     + netCard(d)
+    + rtDevCard(d)
     + chartCard("df_rdev", "Zařízení připojená k routeru", `počet · 7 dní · <span style="color:var(--crit)">■</span> 10 = router M7000 je plný (víc nepustí)`)
     + chartCard("df_nh", "Data po hodinách – router", "MB za hodinu · 48 h · kdy se data přenáší (stahování, kamery…)")
     + chartCard("df_net", "Data za den – router", "MB · 14 dní · po klepnutí na sloupec i kolik z toho Flip")

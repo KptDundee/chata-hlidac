@@ -16,6 +16,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.23: zásuvka generátoru – po Startu jen nové adresy 1× za minutu (dřív celá síť po 20 s), pak jen její adresa; bez proudu
            prohledání nespouští; prohledání sítě 8 najednou (dřív 32)
   - 0.24: zařízení odpovídá, ale přihlášení nejde (např. 403) → do výpisu
+  - 0.25: router – i seznam připojených zařízení (jméno, MAC, IP) v balíku dat
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -69,7 +70,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.24"
+VER = "0.25"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2180,6 +2181,39 @@ def router_read(host, password):
                 r["b"] = round(pv)
             if "charging" in bat:
                 r["c"] = 1 if bat["charging"] in (True, 1, "1", "true") else 0
+            # 0.25 (Petr: „hlídat nejen počet připojení, ale i konkrétní zařízení“): seznam zařízení na routeru
+            try:
+                cd_ = call("/cgi-bin/web_cgi", {"module": "connectedDevices", "action": 0, "token": tok}, False)
+
+                def lists(o):
+                    if isinstance(o, list) and o and all(isinstance(x, dict) for x in o):
+                        yield o
+                    elif isinstance(o, dict):
+                        for v in o.values():
+                            yield from lists(v)
+                L = max(lists(cd_), key=len, default=[])
+                pick = lambda x, *ks: next((str(x[k]) for k in ks if x.get(k) not in (None, "")), "")
+                devs = []
+                for x in L[:20]:
+                    nm = pick(x, "name", "hostName", "hostname", "deviceName", "devName")
+                    try:
+                        if nm and not nm.isascii():
+                            pass
+                        elif nm and len(nm) % 4 == 0 and re.fullmatch(r"[A-Za-z0-9+/=]+", nm) and nm.endswith("="):
+                            nm = base64.b64decode(nm).decode()
+                    except Exception:
+                        pass
+                    devs.append({"n": nm[:40], "mac": pick(x, "mac", "macAddress", "macAddr").upper().replace(":", "-"),
+                                 "ip": pick(x, "ip", "ipAddress", "ipAddr")})
+                if devs:
+                    r["devs"], r["dt"] = devs, int(time.time())
+                elif not getattr(router_read, "keys_logged", False):
+                    router_read.keys_logged = True
+                    log("Router: seznam zařízení – nečekaná odpověď:", json.dumps(cd_, ensure_ascii=False)[:300])
+            except Exception as e:
+                if not getattr(router_read, "keys_logged", False):
+                    router_read.keys_logged = True
+                    log("Router: seznam zařízení nejde –", type(e).__name__, str(e)[:100])
         finally:
             try:
                 call("/cgi-bin/auth_cgi", {"module": "authenticator", "action": 3, "token": tok}, False)

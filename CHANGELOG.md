@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.249 – 5. 12. 2026
+- 📶 Raspberry 0.25 čte z routeru i seznam připojených zařízení (jméno, MAC, IP; 1× za 30 min). Flip → Wi‑Fi a data → „Co je připojené k routeru“: 🟢 teď / ⚪ dřív, naše jméno podle IP (zásuvky a světla Tapo), pruh kdy bylo které připojené (7 dní).
+
 ## 6.248 – 5. 12. 2026
 - 📶 Zařízení připojená k routeru M7000 (limit 10): Flip → Wi‑Fi a data → řádek „X z 10“ (10 = plný, generátor ani zásuvka 7 se nepřipojí) a graf za 7 dní. Počet z Flipu, jinak z Raspberry.
 
