@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.239", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.240", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1910,11 +1910,11 @@ function tilePlan(d, h){
   const src = !iv ? "" : iv.src==="solar" ? "solár" : iv.src==="river" ? `River ${pn((rv[iv.k]||{}).name||"")}` : "nic nevydrží";
   const away = nxt[0] <= h.now;
   const WP = d.wplan && h.now - d.wplan.t < 3600 ? d.wplan : null;   // 5.203: plán podle okna generátoru
-  const A7 = a7bad(d, h.now);                                         /* 6.237: dlouhý odjezd za 2–7 dní, kterému nic nestačí */
+  const A7 = a7bad(d, h.now), SV = d.sol_save && d.sol_save.dep > h.now ? d.sol_save : null;   /* 6.240: šetření soláru */                                         /* 6.237: dlouhý odjezd za 2–7 dní, kterému nic nestačí */
   const SU = !away && d.away_sur && h.now - d.away_sur.t < 3600 && d.away_sur.dep === nxt[0] ? d.away_sur : null;   // 5.228: propadne výroba
   return {...t, cls: WP ? (WP.ok ? (A7 ? "warn" : "ok") : WP.need ? "warn" : "bad") : A7 ? "warn" : "ok", v: `${hmT(away ? nxt[1] : nxt[0])}<small>${away ? "návrat" : relDay(nxt[0])}</small>`,
     st: away ? `Pryč do ${relDay(nxt[1])} ${hmT(nxt[1])}` : `Odjezd ${relDay(nxt[0])} ${hmT(nxt[0])}–${hmT(nxt[1])}`,
-    a: SU ? `☀️ před odjezdem zapoj nabíjení River ze soláru` : WP && !WP.ok ? wplanShort(WP) : A7 ? `⚠ ${wdD(A7.a)} ${hmT(A7.a)}–${hmT(A7.b)}: žádná River nevydrží` : WP ? wplanShort(WP) : src ? `Pojede: ${src}` : ""};
+    a: SU ? `☀️ před odjezdem zapoj nabíjení River ze soláru` : WP && !WP.ok ? wplanShort(WP) : SV ? `☀️ šetříme solár na ${wdD(SV.dep)} ${hmT(SV.dep)} – nezapojuj ho` : A7 ? `⚠ ${wdD(A7.a)} ${hmT(A7.a)}–${hmT(A7.b)}: žádná River nevydrží` : WP ? wplanShort(WP) : src ? `Pojede: ${src}` : ""};
 }
 /* 6.237 (Petr: „plán na 7 dní dopředu pro dlouhé odjezdy“): úseky pryč za 30 h – 7 dní, aspoň 4 h; vydrží plně nabitá River? */
 const wdD = t => { const x = new Date(t*1000); return `${WDN[x.getDay()]} ${x.getDate()}. ${x.getMonth()+1}.`; };
@@ -1924,15 +1924,17 @@ const solA7 = S => { if(!S) return "";
   return `<div style="display:grid;grid-template-columns:76px 1fr;gap:6px;align-items:center;font-size:12.5px;margin:2px 0"><span><span style="color:${c}">■</span> solár</span><span class="sub">${txt}</span></div>`; };
 const a7bad = (d, now) => { const A = d.away7; return A && now - A.t < 6*3600 ? (A.blk||[]).find(e => !e.ok && e.b > now) : null; };
 function away7Html(d){
-  const A = d.away7; if(!A || !(A.blk||[]).length) return "";
-  return `<div class="sub" style="margin-bottom:6px">Dlouhé úseky pryč (aspoň 4 h) za 2–7 dní. Potřeba = obvyklý odběr chaty${A.aw!=null?`, když jsi pryč (~${nf(A.aw)} W)`:" (zatím málo dat z doby, kdy jsi pryč – počítá se jako doma)"}. River plně nabitá před odjezdem, na konci aspoň ${nf(A.res)} %.</div>`
+  const A = d.away7, SV = d.sol_save && d.sol_save.dep > Date.now()/1000 ? d.sol_save : null;
+  if(!A || (!(A.blk||[]).length && !SV)) return "";
+  return (SV ? `<div style="margin-bottom:8px;padding:8px 10px;border-radius:10px;border-left:3px solid var(--good);background:var(--bg);font-size:13.5px">☀️ <b>Šetříme solár na ${wdD(SV.dep)} ${hmT(SV.dep)}</b> (od ${wdD(SV.from)} ${hmT(SV.from)}) – nezapojuj ho. Doma jede chata z River, solár se nabíjí do plna; plán i rady s ním do odjezdu nepočítají.</div>` : "")
+    + `<div class="sub" style="margin-bottom:6px">Dlouhé úseky pryč (aspoň 4 h) za 2–7 dní. Potřeba = obvyklý odběr chaty${A.aw!=null?`, když jsi pryč (~${nf(A.aw)} W)`:" (zatím málo dat z doby, kdy jsi pryč – počítá se jako doma)"}. River plně nabitá před odjezdem, na konci aspoň ${nf(A.res)} %.</div>`
     + A.blk.map(e=>{ const R = Object.values(e.rv||{}), mx = Math.max(e.wh, ...R.map(x=>x.use), 1);
       const bar = (lab, v, c, txt) => `<div style="display:grid;grid-template-columns:76px 1fr;gap:6px;align-items:center;font-size:12.5px;margin:2px 0"><span><span style="color:${c}">■</span> ${lab}</span><span style="display:flex;align-items:center;gap:6px"><span style="display:inline-block;height:10px;border-radius:0 4px 4px 0;width:${Math.max(2, v/mx*100*0.7)}%;background:${c}"></span><span class="sub" style="white-space:nowrap">${txt}</span></span></div>`;
       return `<div style="padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px"><b>${wdD(e.a)} ${hmT(e.a)}–${hmT(e.b)}</b> (${durHM(e.b-e.a)}) → ${e.ok?`<b style="color:var(--good)">✓ vydrží</b> ${R.filter(x=>x.ok).map(x=>escH(rvN(x.name))).join(", ")}`:`<b style="color:var(--crit)">⚠ žádná River nevydrží</b>`}
         ${bar("potřeba", e.wh, "var(--text2)", `~${nf(e.wh)} Wh`)}
         ${solA7(e.sol)}
         ${R.map(x=>bar(escH(rvN(x.name)), x.use, x.ok ? "var(--good)" : "var(--warn)", `~${nf(x.use)} Wh${x.est?" (štítek)":""} · ${x.ok?"vydrží":`jen ~${durHM(x.h*3600)}`}`)).join("")}</div>`; }).join("")
-    + `<div class="sub" style="margin-top:4px">■ solár: když ho od teď do odjezdu nezapojíš (chata doma na River, baterie se jen nabíjí), kdy bude podle předpovědi plný a jestli pak úsek utáhne – jen pro informaci.</div>`
+    + `<div class="sub" style="margin-top:4px">■ solár: když ho od teď do odjezdu nezapojíš (chata doma na River, baterie se jen nabíjí), kdy bude podle předpovědi plný a jestli pak úsek utáhne. Když žádná River nevydrží, hlídač začne solár šetřit tak pozdě, jak to jde – aby se stihl nabít do plna i při výrobě o ${nf((d.cfg||{}).solar_setrit_rezerva_pct??40)} % nižší, než říká předpověď.</div>`
     + `<div class="sub" style="margin-top:4px">Spočítáno ${relDay(A.t)} ${hmT(A.t)}. Když nic nevydrží, hlídač pošle jednou upozornění – je čas zkrátit pobyt pryč, nechat část dne na soláru, nebo omezit spotřebu.</div>`;
 }
 /* 5.203 (Petr): co pojede do příští možnosti pustit generátor – rozpis z hlídače (window_plan) */

@@ -35,7 +35,7 @@ DEFAULTS = {
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True, "nabijeni_od_vychodu_min": 90,
     "kapacita_Ah": 200, "kapacita_odhad_Ah": 76, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
-    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "chladnuti_vyjimky": "",
+    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
@@ -6442,6 +6442,16 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     day_ok_ = bool(rise and set_ and rise <= now < set_ - timedelta(hours=2))
     fp_ = data.get("fullplan") or {}
     fullchg_ = bool(fp_.get("cur")) and (data.get("last_full") or 0) < ts - 12 * 3600   # dnes se dobíjí do plna (ještě nebyl Float)
+    # 6.240 (Petr): šetření soláru na dlouhý odjezd – jako den dobíjení do plna: solár se nenabízí, na soláru → zpátky na River
+    sv_ = st.get("sol_save") or {}
+    save_ = bool(sv_) and ts < sv_.get("dep", 0)
+    if save_:
+        _dep = datetime.fromtimestamp(sv_["dep"], TZ)
+        sv_txt = f"{('po', 'út', 'st', 'čt', 'pá', 'so', 'ne')[_dep.weekday()]} {_dep.day}. {_dep.month}. {_dep:%H:%M}"
+        if on_solar and home_:
+            todo_add(data, 5, f"šetříme solár na dlouhý odjezd ({sv_txt}) – přepni chatu na River", "warn", "sol")
+        else:
+            todo_add(data, 2, f"šetříme solár na dlouhý odjezd ({sv_txt}) – nezapojuj ho", "ok", "sol")
     # 6.75 (Petr: plán počítal s přepnutím, rada zněla „můžeš“): když plán s solárem TEĎ počítá, je to rada, ne nabídka
     plan_s_ = ((wp_now(data, now) or {}).get("cur") == "s") and on_river and home_
     # 6.77 (Petr: „doma přes den na solár i pod 90 # – panely krmí chatu přímo, při 50 # přepnu“): rada podle plánu
@@ -6451,7 +6461,7 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     # Místo „2 h před západem“: panely teď vyrábějí (≥ 10 W). Ve dny dobíjení do plna nic, pryč nic.
     den_pct = round(cfg.get("solar_den_od_pct") or 70)
     sun_ = bool(rise and set_ and rise <= now < set_) and (pv_ or 0) >= 10
-    full_offer = on_river and home_ and ((day_ok_ and plan_s_) or (sun_ and hq["pct"] >= den_pct)) and not fullchg_
+    full_offer = on_river and home_ and ((day_ok_ and plan_s_) or (sun_ and hq["pct"] >= den_pct)) and not fullchg_ and not save_
     if full_offer:
         # 6.129 (Petr: „při 97 # jen zelená nabídka – musí to být výrazné, šetří to peníze“): plná baterie přes den doma =
         # rada „přepni“ (ne nabídka) a výrazné upozornění – výroba by se zahazovala a vybíjí se River (palivo)
@@ -6502,7 +6512,7 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     rvt_ = f"River {rv_short(RVl[bk2_]['name'])} ({fmt(RVl[bk2_]['soc'])} %)" if bk2_ else "River"
     W2_ = wp_now(data, now)
     start_pct = cfg.get("solar_start_pct") or 90                  # 6.7: z River na solár až skoro plná
-    if not full_offer and on_river and home_ and covers and (W2_["cur"] == "s" if W2_ else hq["pct"] >= start_pct):
+    if not full_offer and not save_ and on_river and home_ and covers and (W2_["cur"] == "s" if W2_ else hq["pct"] >= start_pct):
         todo_add(data, 4, "přepni na solár – vyrábí víc, než chata bere", "ok")
     # 5.217 (Petr: dlaždice a rady musí sedět s plánem): plán říká teď jiný zdroj, než na kterém chata jede → přepni
     conn_ = (data.get("river_sup") or {}).get("sn")
@@ -6511,10 +6521,10 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
         todo_add(data, 5, (f"šetrně přepni na River {rv_short(RVl[W2_['cur']]['name'])}" if res.get("ok") and on_solar else      # 5.225: solár vydrží – jen šetření
                            f"přepni na River {rv_short(RVl[W2_['cur']]['name'])} ({fmt(RVl[W2_['cur']]['soc'])} %)"), "warn",
                  "sol" if on_solar else "rv")      # 6.10 (Petr): z River na jinou River patří na dlaždici EcoFlow, ne k soláru
-    elif not full_offer and home_ and W2_ and W2_["cur"] == "s" and on_river and not covers:
+    elif not full_offer and not save_ and home_ and W2_ and W2_["cur"] == "s" and on_river and not covers:
         todo_add(data, 3, "přepni na solár – plán s tím počítá", "warn")      # 6.75: plán s tím počítá → rada, ne nabídka
     if on_river and home_ and covers and (W2_["cur"] == "s" if W2_ else hq["pct"] >= start_pct) and hq["pct"] >= alarm_soc and rise and set_ and rise <= now < set_ - timedelta(hours=1) \
-            and st.get("sol_use_d") != now.strftime("%Y-%m-%d") and sf.get("d") != now.strftime("%Y-%m-%d") and not fullchg_ and st.get("do_conn") != (str(int(AW[0].timestamp())) if AW else now.strftime("%Y-%m-%d")):
+            and st.get("sol_use_d") != now.strftime("%Y-%m-%d") and sf.get("d") != now.strftime("%Y-%m-%d") and not fullchg_ and not save_ and st.get("do_conn") != (str(int(AW[0].timestamp())) if AW else now.strftime("%Y-%m-%d")):
         ntfy(topic, "☀️ Přepni chatu na solár – vyrábí víc, než chata bere",
              f"Panely teď dávají ~{fmt(pv_)} W, chata bere ~{fmt(cab_w)} W (z baterie by šlo ~{fmt(need_w)} W). Spotřeba pojede rovnou z panelů "
              f"– šetří River (plyn) a baterie se při tom nevybíjí. Solární baterie {hq['pct']} #.\n"
@@ -6540,7 +6550,7 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
         # (po západu by se baterie jen vybíjela a večer by se stejně přepínalo zpátky na River)
         free_ok = not tk and rise and now >= rise and set_ and now < set_ - timedelta(hours=2) and st.get("do_conn") != akey
         W_ = wp_now(data, now)
-        plan_sol = (W_["cur"] == "s" if W_ else hq["pct"] >= (cfg.get("solar_start_pct") or 90)) and (hq["pct"] >= (cfg.get("baterie_setrna_pct") or 50) or covers)   # 5.215/5.216, 6.7
+        plan_sol = not save_ and (W_["cur"] == "s" if W_ else hq["pct"] >= (cfg.get("solar_start_pct") or 90)) and (hq["pct"] >= (cfg.get("baterie_setrna_pct") or 50) or covers)   # 5.215/5.216, 6.7
         # 6.39 (Petr: v 6:03, už po odjezdu, „Dnes můžeš chatu přepnout na solár“): nabídka a rada jen doma a vzhůru.
         # Odjezd z kalendáře (due) už nabídku neposílá – „před odjezdem (do …) přepni“ dává 30 min předem plán (6.37)
         awake_now = home_ and not asleep(cfg, now)
@@ -7362,6 +7372,7 @@ def window_plan(data, st, now, topic, cfg):
     fullchg_w = bool((data.get("fullplan") or {}).get("cur")) and (data.get("last_full") or 0) < ts - 12 * 3600
     _r_, _z_ = sun_times(cfg["sirka"], cfg["delka"], now.date())
     fc_end = _z_.timestamp() if (fullchg_w and _z_) else 0
+    sv_end = (st.get("sol_save") or {}).get("dep") or 0                    # 6.240: šetření soláru do odjezdu
     # 6.75 (Petr: „ráno odjedu na solár, přijedu pozdě a baterie bude třeba na 49 # – to je v pořádku, jinak by výroba
     # propadla; pod ~20 # se ale dostat nesmí“): když jsem pryč, smí solár až na solar_pryc_pct (25 # = alarm + rezerva),
     # bez noční hranice – přepnout stejně nejde a každá Wh ze soláru je Wh, kterou neplatí River
@@ -7432,6 +7443,8 @@ def window_plan(data, st, now, topic, cfg):
             on_s = (plan[-1] == "s") if plan else (cur == "s")
             if fc_end and not away_seg[i] and segs[i][0] < fc_end:
                 choices = [c_ for c_ in choices if c_ != "s"] or choices            # 6.77: den dobíjení do plna
+            if sv_end and not away_seg[i] and segs[i][0] < sv_end:
+                choices = [c_ for c_ in choices if c_ != "s"] or choices            # 6.240: šetření soláru na dlouhý odjezd
             # 6.191 (Petr 0:48: „solár je na polovině a mám přepínat na solár?“ – rada „přepni na ŽLUT“ se hodinu neplnila,
             # plán ji pak nesměl použít ani před spaním a zbyl jen solár): nesplněná rada neplatí poslední hodinu před
             # spaním / odjezdem – tehdy plán zase smí radit kteroukoli River
@@ -8136,6 +8149,38 @@ def away7(data, st, now, topic, cfg):
                  3, "calendar,warning")
             sent.append(e["a"])
     st["away7_sent"] = [x for x in sent if x > now.timestamp() - 86400][-20:]
+    # 6.240 (Petr: „základní funkce – nezapojovat solár, když bude potřeba na dlouhý odjezd, aby se stihl doplnit; rezerva
+    # i na změnu počasí, ale ne neadekvátně dlouhá“): dlouhý odjezd, kterému žádná River nestačí → šetření soláru.
+    # Začne nejpozději, jak to jde: kdyby chata jela ze soláru ještě dalších 6 h a pak už ne, stihne se do odjezdu
+    # nabít do plna i při výrobě o solar_setrit_rezerva_pct (40 %) nižší než předpověď? Když ne → šetří se od teď do
+    # odjezdu (chata doma jen na River, plán a rady solár nenabízejí). Jednou zapnuté platí do odjezdu (dokud úsek trvá).
+    sv = st.get("sol_save") or {}
+    bad = next((e for e in out if not e["ok"]), None)
+    deps_ = {int(a.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=8)}
+    if sv and not (sv.get("dep", 0) > now.timestamp() and sv.get("dep") in deps_
+                   and (sv["dep"] - now.timestamp() < 30 * 3600 or any(e["a"] == sv["dep"] and not e["ok"] for e in out))):
+        print(f"Šetření soláru na {datetime.fromtimestamp(sv['dep'], TZ):%d.%m. %H:%M} končí (odjezd proběhl nebo úsek už není)")
+        st.pop("sol_save", None)
+        sv = {}
+    if bad and sol_ok_in and not sv:
+        top = M["ah_now"] + M["room"]
+        pf = 1 - (cfg.get("solar_setrit_rezerva_pct") if cfg.get("solar_setrit_rezerva_pct") is not None else 40) / 100
+        L, t, t6 = M["ah_now"], now.timestamp(), now.timestamp() + 6 * 3600
+        while t < bad["a"]:
+            dt = min(600, bad["a"] - t)
+            L = max(0.0, min(L + M["prod_ah"](t, dt) * pf, top) - (M["load_a"](t) if t < t6 else M["idle_a"]) * dt / 3600)
+            t += dt
+        if L < top - 0.02 * M["cap"]:
+            sv = {"dep": bad["a"], "ret": bad["b"], "from": int(now.timestamp())}
+            st["sol_save"] = sv
+            print(f"Šetření soláru začíná – odjezd {datetime.fromtimestamp(bad['a'], TZ):%d.%m. %H:%M} (s rezervou by se jinak "
+                  f"nestihl nabít, jen ~{round(M['alarm_soc'] + L / M['cap'] * 100)} #)")
+            if not in_quiet():
+                ntfy(topic, f"☀️ Šetříme solár na {rel_day(bad['a'], now)} {hm(datetime.fromtimestamp(bad['a'], TZ))} – nezapojuj ho",
+                     f"Dlouhý odjezd ({rel_day(bad['a'], now)} {hm(datetime.fromtimestamp(bad['a'], TZ))}–{hm(datetime.fromtimestamp(bad['b'], TZ))}), "
+                     "žádná River sama nevydrží. Do odjezdu nech chatu doma na River (měnič vypnutý), solár se nabíjí do plna. "
+                     "Plán i rady s ním do odjezdu nepočítají.", 3, "sunny,battery")
+    data["sol_save"] = {"dep": sv["dep"], "ret": sv["ret"], "from": sv["from"]} if sv else None
     data["away7"] = {"t": int(now.timestamp()), "res": res_pct, "aw": M.get("away_w"), "blk": out}
     for e in out:
         print(f"  7 dní: {datetime.fromtimestamp(e['a'], TZ):%d.%m. %H:%M}–{datetime.fromtimestamp(e['b'], TZ):%H:%M} "
