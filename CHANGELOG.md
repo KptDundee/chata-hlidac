@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.253 – 5. 12. 2026
+- Diagnostika Wi‑Fi: Raspberry ukazuje svůj vlastní signál; vysvětlení, že sílu signálu hlásí jen zásuvky a světla Tapo (ostatní „signál neposílá“).
+
 ## 6.252 – 5. 12. 2026
 - Raspberry 0.27: opakovač pro diagnostiku podle MAC z nastavení (opakovac_mac = AA-42-A1-05-73-3B) – jeho IP ze seznamu routeru nebo ARP; v seznamu zařízení jako „opakovač“.
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.252", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.253", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3627,7 +3627,9 @@ function wdDiag(d){
   const name = (k, e) => (e.mac && own[String(e.mac).toUpperCase()]) || String(e.n || "").replace(" (TP)","") || ("." + String(e.ip||"").split(".").pop());
   const rows = Object.entries(A.d).map(([k, e]) => { const nm = name(k, e), r = RS[e.n] || RS[String(e.n||"").replace(" (TP)","")] || [];
     const h = (e.h || "").padStart(N, "."), ok = [...h].filter(c=>c==="1").length, bad = [...h].filter(c=>c==="0"||c==="5").length;
-    return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : null, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0"}; })
+    /* 6.253 (Petr: „signál nehlásí“): signál hlásí jen zásuvky a světla Tapo; Raspberry svůj signál měří samo (iw) */
+    const isPi = /chata-pi|raspberry/i.test(String(e.n||"") + nm), own_ = isPi && q && q.sig != null ? q.sig : null;
+    return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : own_, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0", tp: String(k).startsWith("t:"), pi: isPi}; })
     .sort((a,b)=>(b.last0 - a.last0) || ((a.av ?? 101) - (b.av ?? 101)) || ((a.sig ?? 0) - (b.sig ?? 0)));
   /* závěry */
   const C = [];
@@ -3651,8 +3653,9 @@ function wdDiag(d){
       <div class="sub" style="font-size:12px;margin-top:4px">Měří Raspberry: každé zařízení po 5 min (odpovídá?), signál zásuvek a světel Tapo po 10 min, sítě a okolí po 30 min.</div></div>
     <div class="card"><h2 style="margin:0 0 4px">Zařízení – signál a dosažitelnost</h2>
       <div class="cs" style="font-size:12.5px">signál dBm: <span style="color:var(--good)">■</span> ≥ −60 výborný · <span style="color:var(--s3)">■</span> −70 dobrý · <span style="color:var(--warn)">■</span> −78 slabý · <span style="color:var(--crit)">■</span> horší · pruh 7 dní: <span style="color:var(--good)">■</span> odpovídá <span style="color:var(--warn)">■</span> občas <span style="color:var(--crit)">■</span> neodpovídá</div>
+      <div class="sub" style="font-size:12px;margin:4px 0 2px">Sílu signálu hlásí jen zásuvky a světla Tapo (a Raspberry svou vlastní). Ostatní zařízení (kamery, telefon, opakovač, moduly) ji nikomu neposílají – u nich je vidět jen, jestli odpovídají.</div>
       ${rows.map(r=>`<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px"><div style="display:flex;justify-content:space-between;gap:8px"><span>${r.last0 ? "🔴" : "🟢"} <b>${escH(r.nm)}</b> <span class="sub">.${escH(String(r.ip||"").split(".").pop())}</span></span>
-        <span style="white-space:nowrap">${r.sig != null ? `<b style="color:${sigCol(r.sig)}">${r.sig} dBm</b> <span class="sub">${sigTxt(r.sig)}${r.smin != null && r.smin < r.sig - 3 ? `, nejhůř ${r.smin}` : ""}</span>` : `<span class="sub">signál nehlásí</span>`}${r.av != null ? ` · <span class="sub">${nf(r.av,0)} %</span>` : ""}</span></div>${bar(r.h)}</div>`).join("")}</div>
+        <span style="white-space:nowrap">${r.sig != null ? `<b style="color:${sigCol(r.sig)}">${r.sig} dBm</b> <span class="sub">${sigTxt(r.sig)}${r.smin != null && r.smin < r.sig - 3 ? `, nejhůř ${r.smin}` : ""}</span>` : `<span class="sub">${r.tp ? "signál nehlásí" : "signál neposílá"}</span>`}${r.av != null ? ` · <span class="sub">${nf(r.av,0)} %</span>` : ""}</span></div>${bar(r.h)}</div>`).join("")}</div>
     ${chartCard("df_wdq", "Ztráta paketů – router a opakovač", `z 10 · 7 dní · <span style="color:var(--s1)">■</span> k routeru · <span style="color:var(--s2)">■</span> k opakovači${q ? ` · teď odezva ${q.rr != null ? nf(q.rr,0) + " ms" : "–"} / ${q.xr != null ? nf(q.xr,0) + " ms" : "–"}` : ""}`)}
     ${chartCard("df_wds", "Signál obou sítí z místa Raspberry", `dBm · 7 dní · <span style="color:var(--s1)">■</span> ${escH(q && q.ss || "hlavní")} · <span style="color:var(--s2)">■</span> ${escH(q && q.xs || "EXT")}`)}
     ${nets ? `<div class="card"><h2 style="margin:0 0 4px">Sítě v okolí</h2><div class="cs" style="font-size:12.5px">tučně naše · <span style="color:var(--warn)">kanál oranžově</span> = cizí síť blízko našeho kanálu (ruší) · ${relDay(NT.t)} ${hmT(NT.t)}</div>
