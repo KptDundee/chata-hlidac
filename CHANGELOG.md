@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.272 – 5. 12. 2026
+- „Vejde se nabíjení?“: když je poslední kontrola Wi‑Fi z Raspberry starší než 25 min (např. při aktualizaci Raspberry), nepočítá se – dřív to vyšlo „opakovač 0 ✓“, což nebyla pravda.
+
 ## 6.271 – 5. 12. 2026
 - Oprava: limit opakovače z nastavení se četl jako „11.0“ a převod na celé číslo selhal → vždy se použilo 8 (stejně i dřív). Teď platí číslo z nastavení.
 - Hlídač vypisuje stáří poslední kontroly Wi‑Fi a kolik zařízení odpovídá (pro hledání, proč opakovač ukazoval 0).

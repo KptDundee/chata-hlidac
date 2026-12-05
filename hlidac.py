@@ -3949,13 +3949,16 @@ def wifi_room(data, st, now, topic, cfg):
     D = data.get("rt_devs") or {}
     if not A.get("d") or ts - D.get("t", 0) > 3600:
         return
+    if ts - A.get("lt", 0) > 1500:                     # 6.272: stará kontrola → nevím (dřív vyšlo „opakovač 0“)
+        print(f"Wi‑Fi při nabíjení: poslední kontrola před {int((ts - A.get('lt', 0)) / 60)} min – nepočítám")
+        return
     rl = D.get("l") or []
     rm = {str(x.get("mac") or "").upper() for x in rl if x.get("mac")}
     ri = {x.get("ip") for x in rl if x.get("ip")}
     # 6.269: zařízení za opakovačem mají jeho MAC – u nich jen podle IP
     # 6.270 (Pi 0.33): když Raspberry zná síť podle MAC v ARP (net), platí ta
     on_r = lambda e: e["net"] == "m" if e.get("net") in ("m", "x") else e.get("ip") in ri if e.get("rep") else ((e.get("mac") and str(e["mac"]).upper() in rm) or e.get("ip") in ri)
-    now_ok = lambda e: str(e.get("h") or "")[-1:] in ("1", "5") and ts - A.get("lt", 0) < 1200
+    now_ok = lambda e: str(e.get("h") or "")[-1:] in ("1", "5")
     own = {}
     for part in str(cfg.get("rt_jmena") or "").split(";"):
         k_, _, v_ = part.partition("=")
