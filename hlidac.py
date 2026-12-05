@@ -7397,7 +7397,10 @@ def window_plan(data, st, now, topic, cfg):
     late_to = sa_.get("to") if (sa_ and sa_.get("a", 0) <= ts < sa_.get("b", 0) and cur in srcs
                                 and sa_.get("to") in srcs and sa_.get("to") != cur) else None
 
-    def search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True):
+    def search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True, chg=None):
+        # 6.242 (Petr: „animovaný plán vůbec nesimuluje realitu“ – rada „nabij obě, začni nejpozději ve 20:00“, ale ŽLUT
+        # 13 % došla ve 12:57): chg = (River, od kdy, na kolik %) – nabíjení se počítá v čase (doma, 6–22, chg_w), do té
+        # doby chata River vybíjí. Dřív se River „nabila“ hned na začátku plánu a nejpozdější začátek byl jen konec okna − doba.
         cands, cmin = [], [float("inf")]
 
         def rec(i, L, soc, plan, used_wh, mg=100.0, dr=0.0):
@@ -7459,7 +7462,13 @@ def window_plan(data, st, now, topic, cfg):
                 choices = ["s"]                          # 5.217: dokud solár stačí, jede solár
             for c in choices:
                 L2, s2, ok, wh, dr2 = L, dict(soc), True, 0.0, dr
-                for pr, la, ia, lw in steps[i]:
+                for j_s, (pr, la, ia, lw) in enumerate(steps[i]):
+                    if chg:
+                        t_c = segs[i][0] + j_s * 600
+                        if t_c >= chg[1] and home(t_c) and gen_ok(t_c):
+                            for k_c in chg[0]:
+                                if s2[k_c] < chg[2]:
+                                    s2[k_c] = min(chg[2], s2[k_c] + RV[k_c]["chg_w"] / 6 / max(1.0, RV[k_c]["per100"]) * 100)
                     if c == "s":
                         dr2 += min(pr, la)
                         Lp_ = L2
@@ -7492,26 +7501,42 @@ def window_plan(data, st, now, topic, cfg):
     soc0 = {k: v["soc"] for k, v in RV.items()}
 
     def find_need(strict):
-        """Kterou River nabít a na kolik, aby plán vyšel (strict = jen se zítřejším přebytkem, bez hlubšího vybíjení)."""
-        srch = (lambda so: search(so, floor_s, dis=floor_x)) if strict else \
-            (lambda so: search(so, floor_s, dis=floor_x) or search(so, floor_s) or search(so))
+        """Kterou River nabít a na kolik, aby plán vyšel (strict = jen se zítřejším přebytkem, bez hlubšího vybíjení).
+        6.242: nabíjení v čase – nejdřív nejmenší cíl, který vyjde se začátkem hned, pak nejpozdější začátek (po 10 min),
+        se kterým plán pořád vyjde (do té doby chata River vybíjí)."""
+        srch = (lambda so, ch: search(so, floor_s, dis=floor_x, chg=ch)) if strict else \
+            (lambda so, ch: search(so, floor_s, dis=floor_x, chg=ch) or search(so, floor_s, chg=ch) or search(so, chg=ch))
+
+        def latest(ks, tgt, f_now):
+            lo, hi, best = 0, max(0, int((w0_end - ts) // 600)), (int(ts), f_now)
+            while lo < hi:                             # největší posun začátku (po 10 min), se kterým plán vyjde
+                mid = (lo + hi + 1) // 2
+                f_ = srch(soc0, (ks, ts + mid * 600, tgt))
+                if f_:
+                    lo, best = mid, (int(ts + mid * 600), f_)
+                else:
+                    hi = mid - 1
+            return best
+
         nd = None
         for k in sorted(RV, key=lambda k: (use.get(k, 0.0), -RV[k]["soc"])):
             for tgt in range(int(math.ceil(RV[k]["soc"] / 5.0) * 5), 101, 5):
                 if tgt <= RV[k]["soc"]:
                     continue
-                f2 = srch({**soc0, k: tgt})
+                f2 = srch(soc0, ({k}, ts, tgt))
                 if f2:
+                    t0_, f2 = latest({k}, tgt, f2)
                     dur = (tgt - RV[k]["soc"]) / 100 * RV[k]["per100"] / max(100.0, RV[k]["chg_w"]) * 3600
-                    nd = {"k": k, "name": RV[k]["name"], "target": tgt, "dur": int(dur), "latest": int(w0_end - dur), "plan": f2}
+                    nd = {"k": k, "name": RV[k]["name"], "target": tgt, "dur": int(dur), "latest": t0_, "plan": f2}
                     break
-            if nd and nd["latest"] >= ts:
+            if nd:
                 break
         if not nd and len(RV) >= 2:
-            f2 = srch({k: 100.0 for k in RV})
+            f2 = srch(soc0, (set(RV), ts, 100.0))
             if f2:
+                t0_, f2 = latest(set(RV), 100.0, f2)
                 dur = max((100 - RV[k]["soc"]) / 100 * RV[k]["per100"] / max(100.0, RV[k]["chg_w"]) * 3600 for k in RV)
-                nd = {"k": "all", "name": "obě River", "target": 100, "dur": int(dur), "latest": int(w0_end - dur), "plan": f2}
+                nd = {"k": "all", "name": "obě River", "target": 100, "dur": int(dur), "latest": t0_, "plan": f2}
         return nd
 
     # 5.249 (Petr: River skoro prázdné a plán „vyšel“ jen díky vybití solární baterie v noci – v zimě nesmysl):
@@ -7573,12 +7598,18 @@ def window_plan(data, st, now, topic, cfg):
                 if k6_ in RV and r_.get("online") and not r_.get("gen") and \
                         ((r_.get("ac_in_w") if r_.get("ac_in_w") is not None else r_.get("in_w")) or 0) > 20:
                     chg_.add(k6_)
+            c0_ = 0                                   # 6.242: rada „nabij“ – průběh nabíjí od nejpozdějšího začátku, ne hned
             if need and not found and in_win:
-                chg_ |= set(RV) if need["k"] == "all" else {need["k"]}
-                s_ = dict(soc0)                       # plán počítal s nabitím – průběh ho ukáže postupně
+                nk_ = set(RV) if need["k"] == "all" else {need["k"]}
+                if not (nk_ & chg_):
+                    c0_ = need["latest"]
+                chg_ |= nk_
+                s_ = dict(soc0)
             stv = lambda t: "s" if any(x <= t < y for x, y in SL) else "h" if home(t) else "a"
 
             def charge(t, ch, end_ok):
+                if t < c0_:
+                    return
                 for k_ in list(ch):
                     if not end_ok(t) or s_[k_] >= 100:
                         ch.discard(k_)
@@ -9814,13 +9845,20 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
                    and (o.get("soc") or 0) >= soc + 20), key=lambda o: o.get("soc") or 0, default=None)
         hq_ = (data or {}).get("hq") or {}
         sol_ = (hq_.get("pct") or 0) >= (cfg.get("baterie_setrna_pct") or 50)
+        # 6.242: šetření soláru na dlouhý odjezd → solár jen v nouzi (hlavní rada generátor)
+        sv_ = (st or {}).get("sol_save") or {}
+        sav_ = sol_ and bool(sv_) and time.time() < sv_.get("dep", 0)
+        if sav_:
+            sol_ = False
         what = (f"Přepoj chatu na River {oth['name']} ({fmt(oth.get('soc'))} %) a tuhle nabij." if oth
                 else "Přepni chatu na solár a River nabij." if sol_
+                else "Pusť generátor a nabij River – solár šetříme na dlouhý odjezd (v nouzi přepni na solár)." if sav_
                 else "Druhá River je taky skoro prázdná – pusť generátor a nabij je.")
         # 6.35 (Petr: „červené, ale neuvádí řešení“): i „vypnula se“ hned s tím, co udělat
         title = (f"🔴 River {name} se vypnula ({fmt(soc)} %) – " + (f"přepoj chatu na River {oth['name']}" if oth
                  else "přepni chatu na solár" if sol_ else "pusť generátor a nabij River")) if died \
-            else f"🔄 River {name} má jen {fmt(soc)} % – " + ("přepoj chatu" if oth or sol_ else "nabij")
+            else f"🔄 River {name} má jen {fmt(soc)} % – " + (f"přepoj chatu na River {oth['name']}" if oth
+                                                              else "přepni chatu na solár" if sol_ else "pusť generátor a nabij River")
         msg = (f"{io}.\nRiver přestala dodávat – pokud z ní jela chata, je teď bez 230 V (lednice, Wi‑Fi, Flip)." if died
                else f"{io}.{rest}\n{what}")
         # 5.251: generátor právě startuje na nabíjení (povel do 15 min) → nehlásit, nabíjení se řeší
