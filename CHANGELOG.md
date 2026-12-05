@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.275 – 5. 12. 2026
+- Živý obrázek: chata přepnutá na ČERV, ale tok do chaty šel i ze ŽLUTÉ. Příčina: River, ze které chata nejede, ale hlásí
+  výstup 230 V (> 2 W), se kreslila stejnou cestou jako River → chata. Teď do chaty vede jen River, ze které chata jede;
+  u druhé zůstane jen štítek „230 V … W“.
+
 ## 6.274 – 5. 12. 2026
 - Vráceno z 6.273: plán zase smí přepnout z River na River hned, když tím budou River k oknu generátoru vybité podobně
   (nabíjí se obě najednou = levnější). Petr: „je mi jedno, jestli přepnu teď nebo za 3 h“. Žádné pravidlo tomu nebránilo –
