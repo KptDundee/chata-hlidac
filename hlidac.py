@@ -6808,7 +6808,9 @@ def energy_model(data, cfg, now):
         _, (r, z) = sun_of(t)
         return day_w if r and z and r.timestamp() <= t < z.timestamp() else nw_
 
-    return {"cap": cap, "alarm_soc": alarm_soc, "idle_a": idle / 12.4, "prod_ah": prod_ah, "load_a": load_a, "load_w": load_w,
+    # idle_a = co bere solární baterie, když chata jede z River. 6.239 (Petr: „měnič je při chatě na River vždy vypnutý“):
+    # jen desulfátor (jako noční předpověď od 5.124), dřív i měnič naprázdno (6 W ≈ 150 Wh denně navíc)
+    return {"cap": cap, "alarm_soc": alarm_soc, "idle_a": (cfg.get("desulfator_W") or 0) / 12.4, "prod_ah": prod_ah, "load_a": load_a, "load_w": load_w,
             "away_w": aw_, "day_w": day_w, "night_w": nw_,
             "ah_now": ((hq.get("pct") - alarm_soc) / 100 * cap) if hq.get("pct") is not None else None,
             "room": ((100 - hq["pct"]) / 100 * cap) if hq.get("pct") is not None else None}
@@ -6850,7 +6852,7 @@ def strict_floor(M, cfg, now, floor_s):
 
 
 def sim_level(M, t0, t1, lvl, top, solar_until=None, step=600):
-    """Ah nad alarmem od t0 do t1 (po 10 min). Do solar_until chata bere ze solární baterie, potom jen měnič naprázdno
+    """Ah nad alarmem od t0 do t1 (po 10 min). Do solar_until chata bere ze solární baterie, potom jen desulfátor (měnič při chatě na River vypnutý, 6.239)
     (chata na River). top = nejvýš (plná). Vrací (nejnižší úroveň, úroveň na konci)."""
     lo, t = lvl, t0
     while t < t1:
@@ -8099,7 +8101,7 @@ def away7(data, st, now, topic, cfg):
                 if r_ and r_ < b and d_.isoformat() not in preds:
                     have = False
             L, t, full_t = M["ah_now"], now.timestamp(), None
-            while t < a.timestamp():                   # doma chata na River, solár se jen nabíjí (měnič naprázdno)
+            while t < a.timestamp():                   # doma chata na River, solár se jen nabíjí (měnič vypnutý)
                 dt = min(600, a.timestamp() - t)
                 L = max(0.0, min(L + M["prod_ah"](t, dt), top) - M["idle_a"] * dt / 3600)
                 t += dt

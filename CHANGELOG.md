@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.239 – 5. 12. 2026
+- 🔌 Chata na River = měnič na solární baterii vypnutý (Petr: „vždy“): plány (okno generátoru, nepřítomnost, přebytek při odjezdu, 7 dní) už při chatě na River neodečítají měnič naprázdno (6 W ≈ 150 Wh/den), jen desulfátor – stejně jako noční předpověď.
+
 ## 6.238 – 5. 12. 2026
 - ☀️ Plán na 7 dní – solár (jen info): když ho do odjezdu nezapojíš (chata doma na River), kdy bude podle předpovědi plný, kolik # bude mít při odjezdu a jestli úsek utáhne. I v upozornění „žádná River nevydrží“. Předpověď se vyžaduje jen na dny, kdy do konce úseku svítí slunce.
 
