@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.265 – 5. 12. 2026
+- Systém bez Flipu: žádné „nahraj Flip 1.9.30“; „Raspberry mlčí“ místo „Flip (brána) mlčí“; u zásuvek a routeru „Raspberry“ a bez rad k verzi Flipu.
+
 ## 6.264 – 5. 12. 2026
 - ⚡ Načíst bez Flipu: Raspberry 0.30 po zprávě -wake pošle balík dat hned; hlídač na něj počká (nejvýš 60 s) a počítá z čerstvých dat.
 
