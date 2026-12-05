@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.267 – 5. 12. 2026
+- 🍓 Nahoře vedle ⚡ tlačítko Raspberry → Raspberry na chatě a Wi‑Fi, záložka Raspberry. ⚡ Načíst je jen ikonka (stejně velké jako ostatní tlačítka). Detail se jmenuje „🍓 Raspberry na chatě a Wi‑Fi“.
+
 ## 6.266 – 5. 12. 2026
 - 🔥 Bublina „zatop“ (i „hrnec na kamna“) v obrázku otevře Teploty → Chladnutí přímo na kartě Topení s tlačítkem „Zatopil jsem“ (zvýrazněná). Dřív otevřela záložku Data, kde tlačítko není.
 

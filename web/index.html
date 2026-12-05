@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.266", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.267", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -291,7 +291,7 @@ details.sec>.in{margin-top:8px}
   <header>
     <h1>🏡 Chata<span class="ver" id="ver">v3.6</span><span id="sunhd"></span></h1>
     <div class="hrow"><div class="sub"><span id="upd">…</span><div id="flipbat"></div></div>
-    <div style="display:flex;gap:8px;margin-left:auto"><button id="depart" title="Odjíždím – zkontrolovat, jestli zdroj vydrží do návratu">🚗</button><button id="live" title="Načíst čerstvá data z chaty">⚡ Načíst</button><button id="refresh" title="Obnovit stránku">↻</button><button id="openset2" title="Nastavení">⚙</button></div></div>
+    <div style="display:flex;gap:8px;margin-left:auto"><button id="depart" title="Odjíždím – zkontrolovat, jestli zdroj vydrží do návratu">🚗</button><button id="pibtn" title="Raspberry na chatě – co dělá, Wi‑Fi">🍓</button><button id="live" title="Načíst čerstvá data z chaty">⚡</button><button id="refresh" title="Obnovit stránku">↻</button><button id="openset2" title="Nastavení">⚙</button></div></div>
   </header>
   <div class="card hide" id="tokbox" style="margin-bottom:12px">
     <b>Načítání na povel</b>
@@ -5864,7 +5864,8 @@ const DET = {
   river: {t:"🔋 EcoFlow", s:"Přehled River – kolik mají, co dělají, jak dlouho vydrží", build:detRiver},
   plugs: {t:"🔌 River a zásuvky (původní)", s:"Automatika nabíjení River, zásuvky Tapo", ids:["riverInfo","rivers","s_plugs"]},
   use:   {t:"🏠 Spotřeba chaty", s:"Co bralo a kdy – ze soláru i z River", build:b=>detUse(b,"a")},
-  flip:  {t:"📱 Brána na chatě a Wi‑Fi", s:"Flip, Raspberry, router – baterie, nabíjení, data", build:detFlip},
+  flip:  {t:"📱 Brána na chatě a Wi‑Fi", s:"Raspberry, router, Wi‑Fi – co dělá, data, sítě", build:detFlip,
+          title:()=>DATA && DATA.inverter && DATA.inverter.src_pi ? "🍓 Raspberry na chatě a Wi‑Fi" : "📱 Brána na chatě a Wi‑Fi"},
   fridge:{t:"🧊 Lednice", s:"Kompresor, teplota, spotřeba", build:detFridge},
   use_s: {t:"🔆 Spotřeba ze solární baterie", s:"Jen doba, kdy chatu napájela solární baterie (přes měnič)", build:b=>detUse(b,"s")},
   use_r: {t:"🔋 Spotřeba z River", s:"Jen doba, kdy chatu (nebo něco) napájela River", build:b=>detUse(b,"r")},
@@ -6646,7 +6647,7 @@ async function triggerLive(){
       body:JSON.stringify({ref:"main",inputs:{test:false,wake:true}})});   // 6.264: Raspberry pošle balík dat hned (dřív Flip)
     if(r.status===401||r.status===403||r.status===404){store.del("ghtok");throw new Error("Token nefunguje – zadej ho znovu.");}
     if(!r.ok) throw new Error("GitHub odpověděl "+r.status);
-  }catch(e){ btn.disabled=false; btn.textContent="⚡ Načíst"; $("upd").textContent=e.message; if(!store.get("ghtok"))$("tokbox").classList.remove("hide"); return; }
+  }catch(e){ btn.disabled=false; btn.textContent="⚡"; $("upd").textContent=e.message; if(!store.get("ghtok"))$("tokbox").classList.remove("hide"); return; }
   clearInterval(liveTimer); triggerLive.lp = 0;
   liveTimer = setInterval(async()=>{
     const s = Math.round(Date.now()/1000 - since);
@@ -6654,9 +6655,11 @@ async function triggerLive(){
     if(s - (triggerLive.lp||0) >= 10){ triggerLive.lp = s; try{ const d = await load(PW); if(d.checked > since){ DATA=d; render(); done("Hotovo – čerstvá data"); } }catch(e){} }
     if(s > 330) done("Trvá to déle – data se doplní sama");
   },1000);
-  function done(msg){ clearInterval(liveTimer); btn.disabled=false; btn.textContent="⚡ Načíst"; $("upd").textContent = msg + " · " + $("upd").textContent; }
+  function done(msg){ clearInterval(liveTimer); btn.disabled=false; btn.textContent="⚡"; $("upd").textContent = msg + " · " + $("upd").textContent; }
 }
 $("live").addEventListener("click",triggerLive);
+/* 6.267 (Petr: „Raspberry pořád hledám – dej ho úplně nahoru“): 🍓 vedle ⚡ → Raspberry na chatě, záložka Raspberry */
+$("pibtn").addEventListener("click",()=>{ try{ localStorage.setItem("df_tab", "pi"); }catch(_){} openDet("flip"); });
 $("depart").addEventListener("click",departNow);
 $("toksave").addEventListener("click",()=>{const t=$("tok").value.trim();if(!t)return;store.set("ghtok",t);$("tok").value="";$("tokbox").classList.add("hide");triggerLive();});
 $("tokcancel").addEventListener("click",()=>$("tokbox").classList.add("hide"));
