@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.273", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.274", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2413,7 +2413,7 @@ function sceneTask(d, h, R){
       short = /nabij/.test(lo) ? `🔋 nabij ${nm}` : `⇄ zapoj ${nm}`; det = "river:" + rv.id; }
     if(!kind) continue;
     const it = {kind, rid: rv ? rv.id : null, lvl: x.lvl, short, det};
-    if(tm || cond){ if(!out.soon){ it.short = (tm ? "⏰ " + tm + " " : "⏰ ") + short.replace(/^\S+ /, ""); out.soon = it; } }
+    if(tm || cond){ if(!out.soon){ it.short = (tm ? "⏰ do " + tm + " " : "⏰ ") + short.replace(/^\S+ /, ""); out.soon = it; } }
     else if(!out.now) out.now = it;
   }
   return out.now || out.soon ? out : null;
@@ -3103,7 +3103,9 @@ function planFrames(d){
     g: W_.g && W_.g[i] ? String(W_.g[i]).split(",").filter(Boolean) : [], est: W_.est != null && i >= W_.est,
     sm: W_.sm ? {k: W_.sm.k, soc: W_.sm.soc[i], w: W_.sm.w[i]} : null}));   /* 6.245: malá River (12V světla) – obvyklý odběr */   /* 6.194: g = nabíjené River, est = odhad po okně generátoru */
   const cur = (d.cabin && d.cabin.cs === "s") ? "s" : ((d.river_sup||{}).sn ? String(d.river_sup.sn).slice(-6) : null);
-  if(cur && F[0].src !== cur) F[0].act = {src:F[0].src, txt:`⇄ teď přepni na ${nm(F[0].src)}`};
+  /* 6.274 (Petr: „je mi jedno, jestli přepnu teď nebo za 3 h“): plán chce jinou River hned, ale stačí do spaní / odjezdu → stejný čas jako dlaždice */
+  const swAt = d.wplan && d.wplan.sw_at && d.wplan.sw_at > Date.now()/1000 + 300 ? d.wplan.sw_at : 0;
+  if(cur && F[0].src !== cur) F[0].act = {src:F[0].src, txt: swAt ? `⇄ přepni na ${nm(F[0].src)} – kdykoli do ${hmT(swAt)}` : `⇄ teď přepni na ${nm(F[0].src)}`};
   for(let i = 1; i < F.length; i++){ if(F[i].src === F[i-1].src) continue;
     if(F[i].st === "h") F[i].act = {src:F[i].src, txt:`⇄ ${hmT(F[i].t)} přepni na ${nm(F[i].src)}`};
     else { let j = i - 1; while(j > 0 && F[j].st !== "h") j--; if(F[j].st === "h" && !F[j].act) F[j].act = {src:F[i].src, txt:`⇄ ${F[j+1].st === "s" ? "před spaním" : "před odjezdem"} přepni na ${nm(F[i].src)}`}; } }

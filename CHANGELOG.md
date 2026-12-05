@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.274 – 5. 12. 2026
+- Vráceno z 6.273: plán zase smí přepnout z River na River hned, když tím budou River k oknu generátoru vybité podobně
+  (nabíjí se obě najednou = levnější). Petr: „je mi jedno, jestli přepnu teď nebo za 3 h“. Žádné pravidlo tomu nebránilo –
+  bránila jen změna 6.273.
+- Jedna rada místo dvou: „kdykoli do 00:00 přepni na River ČERV – ŽLUT dojde ~02:24“. „Výhled dne“ totéž „teď“ neradí
+  (pojistka z 6.273 zůstává). Obrázek ukazuje „⏰ do 00:00 zapoj ČERV“, animace „přepni na ČERV – kdykoli do 00:00“.
+
 ## 6.273 – 5. 12. 2026
 - Obrázek „přepoj na ČERV“ × dlaždice „před spaním“. Příčina: dva výpočty. Plán okna chtěl přepnout z ŽLUT na ČERV hned
   (obě River víc vybité k oknu generátoru), rada „ŽLUT dojde ~02:38, to spíš“ říkala nejpozději před spaním, a „Výhled dne“
