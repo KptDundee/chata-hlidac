@@ -8069,8 +8069,11 @@ def away7(data, st, now, topic, cfg):
     """6.237 (Petr: „plán na 7 dní dopředu pro dlouhé odjezdy, kdy žádná River nevydrží“): úseky nepřítomnosti za 30 h
     až 7 dní, dlouhé aspoň 4 h. Potřeba = obvyklý odběr chaty v tom úseku (load_w – když jsem pryč, vlastní spotřeba
     away_w). Každá velká River plně nabitá před odjezdem dá cap × (100 − rezerva − 5) %. Vydrží aspoň jedna → ✓,
-    jinak ⚠ a jednou za úsek upozornění (ať je čas to vyřešit). Solár se nepočítá (na týden dopředu ho neumím
-    spolehlivě) – je to tedy horší případ. data["away7"] pro web."""
+    jinak ⚠ a jednou za úsek upozornění (ať je čas to vyřešit). data["away7"] pro web.
+    6.238 (Petr: „dlouhý plán je hlavně proto, aby byl solár v tu chvíli úplně na max – na to je třeba několik dní ho
+    nezapojovat + rezerva; jestli vydrží, je jen info“): solár – když ho od teď do odjezdu nezapojíš (chata doma na River,
+    baterie se jen nabíjí), kdy bude podle předpovědi plný (≥ 98 #), kolik # bude mít při odjezdu a jestli pak úsek
+    utáhne nad alarmem. Bez předpovědi na ty dny → „předpověď ještě není“."""
     data.pop("away7", None)
     M = energy_model(data, cfg, now)
     RV = river_models(data, cfg, now)
@@ -8082,7 +8085,23 @@ def away7(data, st, now, topic, cfg):
               if t30 <= a < t7 and (b - a).total_seconds() >= 4 * 3600]
     out, sent = [], st.setdefault("away7_sent", [])
     hm = lambda x: x.strftime("%H:%M")
+    preds = {p.get("d") for p in ((data.get("wxo") or {}).get("preds") or []) if p.get("kwh") is not None}
+    sol_ok_in = M.get("ah_now") is not None and M.get("room") is not None and M.get("cap")
     for a, b in blocks:
+        sol = None
+        if sol_ok_in:
+            top = M["ah_now"] + M["room"]
+            pct = lambda L: round(M["alarm_soc"] + L / M["cap"] * 100)
+            have = all((now.date() + timedelta(days=i)).isoformat() in preds for i in range((b.date() - now.date()).days + 1))
+            L, t, full_t = M["ah_now"], now.timestamp(), None
+            while t < a.timestamp():                   # doma chata na River, solár se jen nabíjí (měnič naprázdno)
+                dt = min(600, a.timestamp() - t)
+                L = max(0.0, min(L + M["prod_ah"](t, dt), top) - M["idle_a"] * dt / 3600)
+                t += dt
+                if full_t is None and L >= top - 0.02 * M["cap"]:
+                    full_t = int(t)
+            lo, _ = sim_level(M, a.timestamp(), b.timestamp(), L, top)
+            sol = {"dep": pct(L), "full": full_t, "ok": lo > 0, "lo": pct(max(0.0, lo)), "fc": have}
         wh, t, curve = 0.0, a.timestamp(), []
         while t < b.timestamp():
             dt = min(600, b.timestamp() - t)
@@ -8095,7 +8114,7 @@ def away7(data, st, now, topic, cfg):
             h_ = (use / wh * (b - a).total_seconds() / 3600) if wh > 0 else 99
             rv[k] = {"name": v["name"], "use": round(use), "ok": use >= wh, "h": round(h_, 1), "est": v["est"]}
         ok = any(x["ok"] for x in rv.values())
-        e = {"a": int(a.timestamp()), "b": int(b.timestamp()), "wh": round(wh), "ok": ok, "rv": rv,
+        e = {"a": int(a.timestamp()), "b": int(b.timestamp()), "wh": round(wh), "ok": ok, "rv": rv, "sol": sol,
              "c": curve[::3] + ([curve[-1]] if curve and len(curve) % 3 != 1 else [])}
         out.append(e)
         if not ok and e["a"] not in sent:
@@ -8103,7 +8122,10 @@ def away7(data, st, now, topic, cfg):
             ntfy(topic, f"📅 {rel_day(e['a'], now).capitalize()} {hm(a)}–{hm(b)}: žádná River nevydrží",
                  f"Budeš pryč {fmt_h((b - a).total_seconds() / 3600)}, chata vezme ~{round(wh)} Wh (obvyklý odběr, když jsi pryč). "
                  f"Nejvíc dá {pn_(best['name'])} ~{best['use']} Wh – vydrží ~{fmt_h(best['h'])}. "
-                 f"Je čas to vyřešit: zkrátit pobyt pryč, část dne nechat na soláru, nebo omezit spotřebu.",
+                 + (("Solár: když ho do odjezdu nezapojíš, bude podle předpovědi "
+                     + (f"plný {rel_day(sol['full'], now)} ~{datetime.fromtimestamp(sol['full'], TZ):%H:%M}" if sol["full"] else f"při odjezdu jen na ~{sol['dep']} #")
+                     + (" a úsek utáhne ✓." if sol["ok"] else " a úsek neutáhne (dojde pod alarm).")) if sol and sol["fc"] else
+                    "Solár: předpověď na ten den ještě není."),
                  3, "calendar,warning")
             sent.append(e["a"])
     st["away7_sent"] = [x for x in sent if x > now.timestamp() - 86400][-20:]
@@ -8111,7 +8133,10 @@ def away7(data, st, now, topic, cfg):
     for e in out:
         print(f"  7 dní: {datetime.fromtimestamp(e['a'], TZ):%d.%m. %H:%M}–{datetime.fromtimestamp(e['b'], TZ):%H:%M} "
               f"potřeba ~{e['wh']} Wh – " + ("✓ " if e["ok"] else "⚠ nic nevydrží: ")
-              + ", ".join(f"{x['name']} {x['use']} Wh" for x in e["rv"].values()))
+              + ", ".join(f"{x['name']} {x['use']} Wh" for x in e["rv"].values())
+              + (f"; solár (nezapojený do odjezdu): plný {datetime.fromtimestamp(e['sol']['full'], TZ):%d.%m. %H:%M}" if e["sol"] and e["sol"]["full"]
+                 else f"; solár při odjezdu ~{e['sol']['dep']} #" if e["sol"] else "")
+              + (f", úsek {'utáhne' if e['sol']['ok'] else 'neutáhne'}" + ("" if e["sol"]["fc"] else " (bez předpovědi)") if e["sol"] else ""))
 
 
 def battery_sim(data, st, now, cfg):

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.237", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.238", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1918,15 +1918,21 @@ function tilePlan(d, h){
 }
 /* 6.237 (Petr: „plán na 7 dní dopředu pro dlouhé odjezdy“): úseky pryč za 30 h – 7 dní, aspoň 4 h; vydrží plně nabitá River? */
 const wdD = t => { const x = new Date(t*1000); return `${WDN[x.getDay()]} ${x.getDate()}. ${x.getMonth()+1}.`; };
+const solA7 = S => { if(!S) return "";
+  const c = !S.fc ? "var(--text2)" : S.full ? "var(--good)" : "var(--warn)";
+  const txt = !S.fc ? "předpověď na ten den ještě není" : (S.full ? `plný ${wdD(S.full)} ${hmT(S.full)}` : `při odjezdu jen ~${S.dep} #`) + (S.ok ? " · úsek utáhne ✓" : " · úsek neutáhne");
+  return `<div style="display:grid;grid-template-columns:76px 1fr;gap:6px;align-items:center;font-size:12.5px;margin:2px 0"><span><span style="color:${c}">■</span> solár</span><span class="sub">${txt}</span></div>`; };
 const a7bad = (d, now) => { const A = d.away7; return A && now - A.t < 6*3600 ? (A.blk||[]).find(e => !e.ok && e.b > now) : null; };
 function away7Html(d){
   const A = d.away7; if(!A || !(A.blk||[]).length) return "";
-  return `<div class="sub" style="margin-bottom:6px">Dlouhé úseky pryč (aspoň 4 h) za 2–7 dní. Potřeba = obvyklý odběr chaty${A.aw!=null?`, když jsi pryč (~${nf(A.aw)} W)`:" (zatím málo dat z doby, kdy jsi pryč – počítá se jako doma)"}. River plně nabitá před odjezdem, na konci aspoň ${nf(A.res)} %. Solár se nepočítá – je to horší případ.</div>`
+  return `<div class="sub" style="margin-bottom:6px">Dlouhé úseky pryč (aspoň 4 h) za 2–7 dní. Potřeba = obvyklý odběr chaty${A.aw!=null?`, když jsi pryč (~${nf(A.aw)} W)`:" (zatím málo dat z doby, kdy jsi pryč – počítá se jako doma)"}. River plně nabitá před odjezdem, na konci aspoň ${nf(A.res)} %.</div>`
     + A.blk.map(e=>{ const R = Object.values(e.rv||{}), mx = Math.max(e.wh, ...R.map(x=>x.use), 1);
       const bar = (lab, v, c, txt) => `<div style="display:grid;grid-template-columns:76px 1fr;gap:6px;align-items:center;font-size:12.5px;margin:2px 0"><span><span style="color:${c}">■</span> ${lab}</span><span style="display:flex;align-items:center;gap:6px"><span style="display:inline-block;height:10px;border-radius:0 4px 4px 0;width:${Math.max(2, v/mx*100*0.7)}%;background:${c}"></span><span class="sub" style="white-space:nowrap">${txt}</span></span></div>`;
       return `<div style="padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px"><b>${wdD(e.a)} ${hmT(e.a)}–${hmT(e.b)}</b> (${durHM(e.b-e.a)}) → ${e.ok?`<b style="color:var(--good)">✓ vydrží</b> ${R.filter(x=>x.ok).map(x=>escH(rvN(x.name))).join(", ")}`:`<b style="color:var(--crit)">⚠ žádná River nevydrží</b>`}
         ${bar("potřeba", e.wh, "var(--text2)", `~${nf(e.wh)} Wh`)}
+        ${solA7(e.sol)}
         ${R.map(x=>bar(escH(rvN(x.name)), x.use, x.ok ? "var(--good)" : "var(--warn)", `~${nf(x.use)} Wh${x.est?" (štítek)":""} · ${x.ok?"vydrží":`jen ~${durHM(x.h*3600)}`}`)).join("")}</div>`; }).join("")
+    + `<div class="sub" style="margin-top:4px">■ solár: když ho od teď do odjezdu nezapojíš (chata doma na River, baterie se jen nabíjí), kdy bude podle předpovědi plný a jestli pak úsek utáhne – jen pro informaci.</div>`
     + `<div class="sub" style="margin-top:4px">Spočítáno ${relDay(A.t)} ${hmT(A.t)}. Když nic nevydrží, hlídač pošle jednou upozornění – je čas zkrátit pobyt pryč, nechat část dne na soláru, nebo omezit spotřebu.</div>`;
 }
 /* 5.203 (Petr): co pojede do příští možnosti pustit generátor – rozpis z hlídače (window_plan) */
