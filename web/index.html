@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.263", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.264", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -6636,7 +6636,7 @@ async function triggerLive(){
   try{
     const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/hlidac.yml/dispatches`,{
       method:"POST", headers:{Authorization:"Bearer "+tok, Accept:"application/vnd.github+json"},
-      body:JSON.stringify({ref:"main",inputs:{test:false,wake:true}})});   // probudí i Flip – změří hned
+      body:JSON.stringify({ref:"main",inputs:{test:false,wake:true}})});   // 6.264: Raspberry pošle balík dat hned (dřív Flip)
     if(r.status===401||r.status===403||r.status===404){store.del("ghtok");throw new Error("Token nefunguje – zadej ho znovu.");}
     if(!r.ok) throw new Error("GitHub odpověděl "+r.status);
   }catch(e){ btn.disabled=false; btn.textContent="⚡ Načíst"; $("upd").textContent=e.message; if(!store.get("ghtok"))$("tokbox").classList.remove("hide"); return; }

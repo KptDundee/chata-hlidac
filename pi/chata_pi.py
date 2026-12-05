@@ -21,6 +21,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.27: opakovač podle MAC z nastavení (opakovac_mac)
   - 0.28: průchod celé sítě (ARP) po 30 min – i neznámá zařízení (např. na EXT); kdo nereaguje na ping, zkusí se ARP
   - 0.29: krok 7c – nabíjení routeru (zásuvka 5, pravidla Brány; dokud řídí Flip jen zkusmo) a hodinová historie zásuvek (-tp-hist)
+  - 0.30: ⚡ Načíst na webu (ntfy -wake) → balík dat hned
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -74,7 +75,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.29"
+VER = "0.30"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -703,6 +704,11 @@ class Orders:
             log("Prostředník: adresa od hlídače")
 
     def handle(self, topic, msg, t=None):
+        if topic.endswith("-wake"):                       # 0.30: tlačítko ⚡ Načíst na webu → balík dat hned
+            if PKT is not None and time.time() - float(t or time.time()) < 300:
+                PKT.last = 0
+                log("Načíst z webu: posílám balík dat hned")
+            return
         if topic.endswith("-geo"):
             m = str(msg or "").lower()
             if ("prij" in m or "odj" in m) and time.time() - float(t or time.time()) < 12 * 3600:
@@ -745,7 +751,7 @@ class Orders:
                 time.sleep(60)
                 continue
             try:
-                req = urllib.request.Request(f"https://ntfy.sh/{t}-cmd,{t}-pis,{t}-geo/json" + (f"?since={since}" if since else ""))
+                req = urllib.request.Request(f"https://ntfy.sh/{t}-cmd,{t}-pis,{t}-geo,{t}-wake/json" + (f"?since={since}" if since else ""))
                 with urllib.request.urlopen(req, timeout=120) as r:
                     for ln in r:
                         m = json.loads(ln)

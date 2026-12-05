@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.264 – 5. 12. 2026
+- ⚡ Načíst bez Flipu: Raspberry 0.30 po zprávě -wake pošle balík dat hned; hlídač na něj počká (nejvýš 60 s) a počítá z čerstvých dat.
+
 ## 6.263 – 5. 12. 2026
 - 💻 Zásuvka 9 = „Práce“ (PC a nabíjení): vlastní statistiky od 5. 12. 17:15 (dřívější energie patřila nabíjení Flipu) – 🏠 V chatě: teď / dnes / celkem, graf 48 h a po dnech; v obrázku v pokoji místo Flipu monitor 💻 „Práce X W“. Nastavení zasuvka_prace, prace_od.
 - Konec Flipu: zásuvka Flipu prázdná (nabíjení Flipu se neřídí), hlídání Brány vypnuté, zásuvky, které musí být vidět: 1, 4, 5.

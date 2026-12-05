@@ -2035,7 +2035,26 @@ def main():
     rivers = read_ecoflow(data, st, now, topic, cfg)
     if os.environ.get("WAKE") == "1":
         # Flip 1.4+ posílá data přes GitHub (sám spustí další běh) → nečekat na ntfy, jen ho probudit
-        wake_flip(topic, 0 if now.timestamp() - (st.get("flip_gh") or 0) < 3600 else 110)
+        if pi_source(cfg):
+            # 6.264 (Petr: „tlačítko Načíst má teď stejnou funkci?“): Raspberry (0.30) pošle po -wake balík dat hned →
+            # počkat, až dorazí do prostředníka, a načíst ho znovu (nejvýš ~60 s)
+            t_w = time.time()
+            wake_flip(topic, 0)
+            last_ts = max([P.get("ts", 0) for P in data.get("pi_pkts") or []] or [0])
+            while time.time() - t_w < 60:
+                time.sleep(8)
+                try:
+                    relay_probe(data)
+                except Exception as e_:
+                    print("Načíst – prostředník:", e_)
+                    break
+                if max([P.get("ts", 0) for P in data.get("pi_pkts") or []] or [0]) > last_ts:
+                    print(f"Raspberry poslalo balík za {int(time.time() - t_w)} s")
+                    break
+            else:
+                print("Raspberry balík do 60 s neposlalo – beru poslední")
+        else:
+            wake_flip(topic, 0 if now.timestamp() - (st.get("flip_gh") or 0) < 3600 else 110)
     try:
         dev_alias_fix(data)                              # 5.198: stejné jméno = stejné zařízení (žárovky po změně adresy)
     except Exception as e:
