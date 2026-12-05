@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.256", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.257", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3657,6 +3657,11 @@ function wdDiag(d){
       ${C.map(([l, t])=>`<div style="padding:4px 0;font-size:13.5px"><span style="color:var(--${l})">■</span> ${t}</div>`).join("")}
       <div class="sub" style="font-size:12px;margin-top:4px">Měří Raspberry: každé zařízení po 5 min (odpovídá?), signál zásuvek a světel Tapo po 10 min, sítě a okolí po 30 min.</div></div>
     <div class="card"><h2 style="margin:0 0 4px">Ve které síti</h2>
+      ${(()=>{ const R = d.wroom; if(!R || Date.now()/1000 - R.t > 3600) return "";
+        const one = (lab, [n, a, lim], add, cand) => { const ok = n + a <= lim; return `<div style="font-size:13.5px;padding:2px 0"><b style="color:var(${ok ? "--good" : "--crit"})">${ok ? "✓" : "✗"}</b> ${lab}: teď <b>${n}</b>${a ? ` + při nabíjení ${a} <span class="sub">(${add.map(escH).join(", ")})</span>` : ""} = <b>${n + a} z ${lim}</b>${ok ? "" : ` – chybí ${n + a - lim} ${n + a - lim === 1 ? "místo" : "místa"}${cand.length ? `, jde odpojit: ${cand.map(escH).join(", ")}` : ""}`}</div>`; };
+        return `<div style="margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:var(--bg);border-left:3px solid var(${R.ok ? "--good" : "--crit"})"><b>Vejde se nabíjení?</b>
+          ${one("Hlavní síť (router)", R.r, R.add_r, R.cand_r)}${one("Opakovač (EXT)", R.x, R.add_x, R.cand_x)}
+          <div class="sub" style="font-size:11.5px">Limit opakovače ${R.x[2]}: TP-Link ho uvádí pro TL-WA850RE V6, u tvé V7 neověřeno (nastavení opakovac_limit). Co při nabíjení přibude: nastavení nabijeni_wifi.</div></div>`; })()}
       ${(()=>{ const m = rows.filter(r=>r.net==="m"), x = rows.filter(r=>r.net==="x"), u = rows.filter(r=>!r.net);
         const li = L => L.map(r=>`<span style="white-space:nowrap">${r.last0 ? "🔴" : ""}${escH(r.nm)}</span>`).join(" · ") || `<span class="sub">nic</span>`;
         return `<div style="padding:5px 0;font-size:13.5px"><span style="color:var(--s1)">■</span> <b>Hlavní síť (router): ${m.length}${d.net && d.net.dev!=null ? ` · router hlásí ${d.net.dev} z 10` : " z 10"}</b><div style="margin-top:2px">${li(m)}</div></div>

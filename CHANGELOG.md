@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.257 – 5. 12. 2026
+- 🔌 Vejde se nabíjení na Wi‑Fi? Teď v hlavní síti (router, max 10) a na opakovači (opakovac_limit 8 – TP-Link pro TL-WA850RE V6, u V7 neověřeno) + co při nabíjení přibude (nabijeni_wifi: zásuvka 7 a generátor na EXT, zásuvky River na hlavní – jen co teď v síti není). Když se nevejde a plán radí nabít / dal jsi Start → upozornění „Před nabíjením uvolni místo“ s tím, co jde odpojit; rada v „Co teď udělat“; karta v Wi‑Fi a data.
+
 ## 6.256 – 5. 12. 2026
 - 🔎 Raspberry 0.28: každých 30 min projde celou síť (ARP) – najde i zařízení, která neznáme (např. telefon jen na EXT); kdo nereaguje na ping, ověří se ARP. Web: „neznámé .x“, pojmenování ✎ i přímo v diagnostice.
 

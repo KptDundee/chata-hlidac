@@ -35,7 +35,7 @@ DEFAULTS = {
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True, "nabijeni_od_vychodu_min": 90,
     "kapacita_Ah": 200, "kapacita_odhad_Ah": 76, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
-    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "chladnuti_vyjimky": "",
+    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_limit": 8, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
@@ -2211,6 +2211,7 @@ def main():
                          ("Plán nepřítomnosti", lambda: away_plan(data, st, now, topic, cfg)),
                          ("Plán na 7 dní", lambda: away7(data, st, now, topic, cfg)),
                          ("Měnič při River", lambda: inv_on_river(data, st, now, topic, cfg)),
+                         ("Wi‑Fi při nabíjení", lambda: wifi_room(data, st, now, topic, cfg)),
                          ("Přebytek při odjezdu", lambda: away_surplus(data, st, now, topic, cfg)),
                          ("Nabij River", lambda: river_charge_hint(data, st, now, topic, cfg)),
                          ("Připomínka plánu", lambda: plan_reminder(data, st, now, topic, cfg)),
@@ -3890,6 +3891,82 @@ def inv_on_river(data, st, now, topic, cfg):
           f"Měnič Victron běží naprázdno od ~{datetime.fromtimestamp(since or ts, TZ):%H:%M} (stav {vs}) a bere ze solární baterie "
           "~6 W (~12 Ah za den). Když chata jede z River, má být vypnutý – i kvůli ranní kontrole nabití (baterie pak není v klidu).",
           3, "electric_plug", ok_title="✓ Měnič vypnutý", cat=2)
+
+
+def wifi_room(data, st, now, topic, cfg):
+    """6.257 (Petr: „při nabíjení přibude zásuvka 7, generátor, River a jejich zásuvky a už jsme přes – potřebuju to vědět
+    předem“): vejde se to při nabíjení na Wi‑Fi? Teď v hlavní síti (router, max 10) a na opakovači (EXT, limit
+    opakovac_limit – TP-Link pro TL-WA850RE V6 uvádí 8, u V7 neověřeno) + co při nabíjení přibude (nabijeni_wifi:
+    „7:ext, generator:ext, river:hlavni“ – jen to, co teď v síti není). Když se nevejde a nabíjení se blíží (plán radí
+    nabít, nebo Start a generátor ještě není na Wi‑Fi) → upozornění s tím, co jde odpojit. data["wroom"] pro web."""
+    ts = now.timestamp()
+    data.pop("wroom", None)
+    A = data.get("wdav") or {}
+    D = data.get("rt_devs") or {}
+    if not A.get("d") or ts - D.get("t", 0) > 3600:
+        return
+    rl = D.get("l") or []
+    rm = {str(x.get("mac") or "").upper() for x in rl if x.get("mac")}
+    ri = {x.get("ip") for x in rl if x.get("ip")}
+    on_r = lambda e: (e.get("mac") and str(e["mac"]).upper() in rm) or e.get("ip") in ri
+    now_ok = lambda e: str(e.get("h") or "")[-1:] in ("1", "5") and ts - A.get("lt", 0) < 1200
+    own = {}
+    for part in str(cfg.get("rt_jmena") or "").split(";"):
+        k_, _, v_ = part.partition("=")
+        if v_.strip():
+            own[k_.strip().upper()] = v_.strip()
+    nm = lambda e: own.get(str(e.get("mac") or "").upper()) or str(e.get("n") or "").replace(" (TP)", "") or f"neznámé .{str(e.get('ip') or '').rsplit('.', 1)[-1]}"
+    ext = [(k, e) for k, e in A["d"].items() if now_ok(e) and not on_r(e) and not str(e.get("ip") or "").endswith(".1")]
+    r_now = (data.get("net") or {}).get("dev")
+    if r_now is None:
+        r_now = len(rl)
+    # co při nabíjení přibude (jen to, co teď v síti není)
+    pk = (data.get("pi_pkts") or [{}])[-1]
+    tp_on = {str(x.get("ip")) for x in pk.get("tp") or [] if not x.get("off") and not x.get("err")}
+    gen_on = any(g.get("online") for g in data.get("ef_gens") or [])
+    add_r, add_x = [], []
+    for part in str(cfg.get("nabijeni_wifi") or "7:ext, generator:ext, river:hlavni").split(","):
+        what, _, net = part.strip().partition(":")
+        what, tgt = what.strip().lower(), (add_x if net.strip().lower().startswith("e") else add_r)
+        if what == "generator":
+            if not gen_on:
+                tgt.append("generátor")
+        elif what == "river":
+            tgt += [f"zásuvka ({i})" for i in ips(cfg.get("zasuvky_river")) if str(i) not in tp_on]
+        elif what and what not in tp_on:
+            tgt.append(f"zásuvka ({what})")
+    try:
+        x_lim = int(str(cfg.get("opakovac_limit") or "8").strip())
+    except ValueError:
+        x_lim = 8
+    r_after, x_after = r_now + len(add_r), len(ext) + len(add_x)
+    ok_r, ok_x = r_after <= 10, x_after <= x_lim
+    essential = lambda k, e: k.startswith("t:") or re.search(r"chata-pi|raspberry|opakova|flip|router", nm(e) + " " + str(e.get("n") or ""), re.I)
+    cand_x = [nm(e) for k, e in ext if not essential(k, e)]
+    cand_r = []
+    for x in rl:
+        e_ = next((e for k, e in A["d"].items() if (e.get("mac") and str(e["mac"]).upper() == str(x.get("mac") or "").upper()) or e.get("ip") == x.get("ip")), {"n": x.get("n"), "ip": x.get("ip"), "mac": x.get("mac")})
+        k_ = next((k for k, e in A["d"].items() if e is e_), "")
+        if not essential(k_, e_):
+            cand_r.append(nm(e_))
+    data["wroom"] = {"t": int(ts), "r": [r_now, len(add_r), 10], "x": [len(ext), len(add_x), x_lim], "ok": ok_r and ok_x,
+                     "add_r": add_r, "add_x": add_x, "cand_r": cand_r[:5], "cand_x": cand_x[:5]}
+    wp = data.get("wplan") or {}
+    gp_ = str(cfg.get("gen_povel") or "").split(":")
+    started = len(gp_) >= 2 and gp_[0] == "start" and gp_[-1].isdigit() and ts - int(gp_[-1]) < 1800
+    soon = bool(wp.get("need")) and wp.get("win") or started
+    print(f"Wi‑Fi při nabíjení: router {r_now} + {len(add_r)} / 10, opakovač {len(ext)} + {len(add_x)} / {x_lim}"
+          + (" ✓" if ok_r and ok_x else " ✗ nevejde se") + (" (nabíjení se blíží)" if soon else ""))
+    parts = []
+    if not ok_r:
+        parts.append(f"router {r_now} z 10 + přibude {len(add_r)} ({', '.join(add_r)})" + (f" – můžeš odpojit: {', '.join(cand_r[:4])}" if cand_r else ""))
+    if not ok_x:
+        parts.append(f"opakovač {len(ext)} z {x_lim} + přibude {len(add_x)} ({', '.join(add_x)})" + (f" – můžeš odpojit: {', '.join(cand_x[:4])}" if cand_x else ""))
+    if parts:
+        todo_add(data, 5, "před nabíjením uvolni místo na Wi‑Fi – " + "; ".join(p.split(" – ")[0] for p in parts), "warn", "rv")
+    alarm(st, topic, "wroom", bool(parts) and soon, "🔌 Před nabíjením uvolni místo na Wi‑Fi",
+          "Při nabíjení se nevejde: " + "; ".join(parts) + ". Bez místa se zásuvka 7 / generátor nepřipojí.",
+          4 if started else 3, "electric_plug,warning", ok_title=False, cat=2)
 
 
 def cabin_state(data, st, cfg, now):
