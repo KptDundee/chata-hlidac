@@ -17,6 +17,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
            prohledání nespouští; prohledání sítě 8 najednou (dřív 32)
   - 0.24: zařízení odpovídá, ale přihlášení nejde (např. 403) → do výpisu
   - 0.25: router – i seznam připojených zařízení (jméno, MAC, IP) v balíku dat
+  - 0.26: diagnostika Wi‑Fi – signál zásuvek (RSSI), dosažitelnost všech zařízení po 5 min, kvalita sítí a okolní sítě po 30 min
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -70,7 +71,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-VER = "0.25"
+VER = "0.26"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2252,6 +2253,8 @@ class Pkt:
             if "device_on" in inf:
                 p["on"] = 1 if inf["device_on"] else 0
                 d["on"] = p["on"]
+            if isinstance(inf.get("rssi"), (int, float)):      # 0.26: síla signálu Wi‑Fi (dBm) – diagnostika
+                p["rs"] = int(inf["rssi"])
             if model.upper().startswith("L"):
                 p["lt"] = 1
                 try:
@@ -2349,6 +2352,8 @@ class Pkt:
                 with ThreadPoolExecutor(6) as ex:
                     tp = list(ex.map(self.plug, devs))
             o["tp"] = tp
+        if WD is not None:                                     # 0.26: diagnostika Wi‑Fi
+            o["wd"] = WD.snapshot()
             with LOCK:
                 gp = str(((self.st.get("sched") or {}).get("al") or {}).get("gp") or "7")
             if any(p.get("ip") == gp and (p.get("w") or 0) > 5 for p in tp):
@@ -2370,6 +2375,136 @@ class Pkt:
 
 
 PKT = None
+
+
+# ---------- 0.26: diagnostika Wi‑Fi (Petr: „nástroj, který bude kontrolovat obě Wi‑Fi“) ----------
+class WDiag:
+    """Každých 5 min dosažitelnost všech známých zařízení (zásuvky a světla Tapo – port 80, ostatní ping; seznam z routeru),
+    každých 30 min kvalita sítí z místa Raspberry: signál hlavní sítě a „EXT“, ztráta a odezva k routeru a k opakovači,
+    okolní sítě a kanály (iw scan). Výsledky jdou s balíkem dat do hlídače (snapshot)."""
+
+    def __init__(self, st, tapo):
+        self.st, self.tapo = st, tapo
+        self.av = []                      # [[t, {klíč: 1/0}], …] – posledních 90 min
+        self.names = {}                   # klíč → {n, ip, mac}
+        self.q = None                     # poslední kvalita sítí
+        self.lk = threading.Lock()
+
+    @staticmethod
+    def sh(cmd, t=25):
+        import subprocess
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True, timeout=t).stdout
+        except Exception:
+            return ""
+
+    def ping(self, ip, n=1):
+        out = self.sh(["ping", "-c", str(n), "-i", "0.3", "-W", "1", ip], 5 + n)
+        m = re.search(r"(\d+) received", out)
+        rtt = re.search(r"= [\d.]+/([\d.]+)/", out)
+        return (int(m.group(1)) if m else 0), (float(rtt.group(1)) if rtt else None)
+
+    def tcp80(self, ip):
+        try:
+            with socket.create_connection((ip, 80), timeout=1.5):
+                return True
+        except OSError:
+            return False
+
+    def targets(self):
+        T = {}
+        for k, d in list((self.tapo.dev or {}).items()):
+            T["t:" + k] = {"n": d.get("name") or k, "ip": d["ip"], "tp": 1}
+        rt = (PKT.rt if PKT is not None and PKT.rt else {}) or {}
+        ips = {v["ip"]: k for k, v in T.items()}
+        for x in rt.get("devs") or []:
+            ip, mac = x.get("ip") or "", x.get("mac") or ""
+            if not ip:
+                continue
+            if ip in ips:
+                T[ips[ip]]["mac"] = mac
+            else:
+                T["m:" + (mac or ip)] = {"n": x.get("n") or "", "ip": ip, "mac": mac}
+        return T
+
+    def check(self):
+        T = self.targets()
+        if not T:
+            return
+
+        def one(it):
+            k, v = it
+            ok = self.tcp80(v["ip"]) if v.get("tp") else False
+            if not ok:
+                ok = self.ping(v["ip"])[0] > 0
+            return k, 1 if ok else 0
+        with ThreadPoolExecutor(6) as ex:
+            res = dict(ex.map(one, T.items()))
+        with self.lk:
+            self.names.update({k: {kk: v.get(kk) for kk in ("n", "ip", "mac")} for k, v in T.items()})
+            self.av.append([int(time.time()), res])
+            self.av = [a for a in self.av if a[0] >= time.time() - 5400]
+        bad = [T[k]["n"] or T[k]["ip"] for k, v in res.items() if not v]
+        ev("wd", None if bad else True, f"{len(res) - len(bad)}/{len(res)} odpovídá" + (": chybí " + ", ".join(bad)[:80] if bad else ""))
+
+    def quality(self):
+        gw = self.tapo.subnet() + "1"
+        link = self.sh(["iw", "dev", "wlan0", "link"], 10)
+        my = {"ssid": (re.search(r"SSID: (.*)", link) or [None, None])[1],
+              "sig": int(re.search(r"signal: (-?\d+)", link).group(1)) if re.search(r"signal: (-?\d+)", link) else None,
+              "bssid": (re.search(r"Connected to ([0-9a-f:]{17})", link) or [None, None])[1]}
+        nets = []
+        scan = self.sh(["iw", "dev", "wlan0", "scan"], 30)
+        for blk in re.split(r"\nBSS ", "\n" + scan)[1:]:
+            mac = blk[:17]
+            ss = re.search(r"\n\s*SSID: (.*)", blk)
+            fr = re.search(r"freq: (\d+)", blk)
+            sg = re.search(r"signal: (-?[\d.]+)", blk)
+            ch = re.search(r"primary channel: (\d+)", blk) or re.search(r"DS Parameter set: channel (\d+)", blk)
+            nets.append({"ss": (ss.group(1).strip() if ss else "")[:32], "mac": mac.upper(),
+                         "ch": int(ch.group(1)) if ch else None, "f": int(fr.group(1)) if fr else None,
+                         "sig": round(float(sg.group(1))) if sg else None})
+        nets.sort(key=lambda x: x["sig"] if x["sig"] is not None else -999, reverse=True)
+        # opakovač = síť se stejným jménem + „EXT“; jeho adresa v síti = MAC v ARP se shodnými prvními 5 bajty
+        base = (my.get("ssid") or "").strip()
+        ext = next((x for x in nets if base and x["ss"].startswith(base) and x["ss"] != base), None)
+        ext_ip = None
+        if ext:
+            pre = ext["mac"].lower()[:14]
+            for ln in self.sh(["ip", "neigh"], 5).splitlines():
+                m = re.match(r"(\d+\.\d+\.\d+\.\d+) .*lladdr ([0-9a-f:]{17})", ln)
+                if m and m.group(2)[:14] == pre:
+                    ext_ip = m.group(1)
+        r_ok, r_rtt = self.ping(gw, 10)
+        x_ok, x_rtt = self.ping(ext_ip, 10) if ext_ip else (None, None)
+        q = {"t": int(time.time()), "ss": base, "sig": my.get("sig"), "ch": next((x["ch"] for x in nets if x["mac"].lower() == (my.get("bssid") or "")), None),
+             "xs": ext["ss"] if ext else None, "xsig": ext["sig"] if ext else None, "xch": ext["ch"] if ext else None, "xip": ext_ip,
+             "rl": 10 - r_ok, "rr": r_rtt, "xl": (10 - x_ok) if x_ok is not None else None, "xr": x_rtt,
+             "nets": nets[:25]}
+        with self.lk:
+            self.q = q
+        log(f"Wi‑Fi: {base} {my.get('sig')} dBm, ztráta k routeru {q['rl']}/10" + (f", {q['xs']} {q['xsig']} dBm, ztráta k opakovači {q['xl']}/10" if ext else ", opakovač nevidím")
+            + f", okolních sítí {len(nets)}")
+
+    def snapshot(self):
+        with self.lk:
+            return {"t": int(time.time()), "av": self.av[-18:], "nm": self.names, "q": self.q}
+
+    def run(self):
+        time.sleep(180)
+        last_q = 0
+        while True:
+            try:
+                self.check()
+                if time.time() - last_q >= 1800:
+                    last_q = time.time()
+                    self.quality()
+            except Exception as e:
+                log("Wi‑Fi diagnostika:", type(e).__name__, str(e)[:120])
+            time.sleep(300)
+
+
+WD = None
 
 
 GEN = None
@@ -2539,9 +2674,11 @@ def main():
         threading.Thread(target=orders.run, daemon=True).start()
     if HAVE_MQTT:
         threading.Thread(target=PWR.run, daemon=True).start()
-    global BLE, CAMS, ALERTS, PKT
+    global BLE, CAMS, ALERTS, PKT, WD
     ALERTS = Alerts(st, tapo, relay)                      # 0.17: krok 6 – rychlá upozornění
     PKT = Pkt(st, tapo, relay)                            # 0.19: krok 7a – balík dat pro hlídače
+    WD = WDiag(st, tapo)                                  # 0.26: diagnostika Wi‑Fi
+    threading.Thread(target=WD.run, daemon=True).start()
     if HAVE_CRYPTO:
         threading.Thread(target=PKT.run, daemon=True).start()
     threading.Thread(target=ALERTS.run, daemon=True).start()

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.250", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.251", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3616,6 +3616,53 @@ function rtDevCard(d){
     ${rows || `<div class="sub">Zatím nic.</div>`}
     <div class="sub" style="font-size:12px;margin-top:6px">✎ = vlastní jméno (pamatuje se podle MAC). Router M7000 pustí nejvýš 10 zařízení. Neznámé zařízení s MAC na „x2/x6/xA/xE“ (např. FE‑…) je telefon, tablet nebo počítač se soukromou adresou.</div></div>`;
 }
+/* 6.251 (Petr: „nástroj, který bude kontrolovat obě Wi‑Fi – zjistit, proč se nechtějí připojovat další zařízení“):
+   diagnostika z Raspberry 0.26 – závěry, každé zařízení (signál, dosažitelnost 7 dní), kvalita sítí, okolní sítě a kanály */
+const sigCol = v => v == null ? "var(--muted)" : v >= -60 ? "var(--good)" : v >= -70 ? "var(--s3)" : v >= -78 ? "var(--warn)" : "var(--crit)";
+const sigTxt = v => v == null ? "–" : v >= -60 ? "výborný" : v >= -70 ? "dobrý" : v >= -78 ? "slabý" : "velmi slabý";
+function wdDiag(d){
+  const A = d.wdav, Q = d.wdq || [], RS = d.wdrs || {}, NT = d.wdnets;
+  if(!A || !Object.keys(A.d||{}).length) return `<div class="card"><h2 style="margin:0 0 6px">🔎 Diagnostika Wi‑Fi</h2><span class="sub">Měří Raspberry od verze 0.26 – první výsledky asi 5 min po nahrání, sítě po 30 min.</span></div>`;
+  const own = rtNames(d), q = Q[Q.length-1] || null, now = Date.now()/1000, N = 672;
+  const name = (k, e) => (e.mac && own[String(e.mac).toUpperCase()]) || String(e.n || "").replace(" (TP)","") || ("." + String(e.ip||"").split(".").pop());
+  const rows = Object.entries(A.d).map(([k, e]) => { const nm = name(k, e), r = RS[e.n] || RS[String(e.n||"").replace(" (TP)","")] || [];
+    const h = (e.h || "").padStart(N, "."), ok = [...h].filter(c=>c==="1").length, bad = [...h].filter(c=>c==="0"||c==="5").length;
+    return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : null, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0"}; })
+    .sort((a,b)=>(b.last0 - a.last0) || ((a.av ?? 101) - (b.av ?? 101)) || ((a.sig ?? 0) - (b.sig ?? 0)));
+  /* závěry */
+  const C = [];
+  const weak = rows.filter(r=>r.sig != null && r.sig < -75); if(weak.length) C.push(["warn", `Slabý signál: ${weak.map(r=>`${escH(r.nm)} ${r.sig} dBm`).join(", ")}`]);
+  const off = rows.filter(r=>r.last0); if(off.length) C.push(["crit", `Teď neodpovídá: ${off.map(r=>escH(r.nm)).join(", ")}`]);
+  { const ev = []; for(let i = 0; i < N; i++){ const n0 = rows.filter(r=>r.h[i]==="0").length; if(n0 >= 3 && (!ev.length || i - ev[ev.length-1][0] > 2)) ev.push([i, n0]); }
+    if(ev.length){ const tt = i => (A.e - (N - 1 - i)) * 900;
+      C.push(["crit", `Víc zařízení vypadlo najednou (= problém sítě, ne zařízení): ${ev.slice(-5).map(([i, n0])=>`${relDay(tt(i))} ${hmT(tt(i))} (${n0}×)`).join(", ")}`]); } }
+  if(q && q.rl >= 2) C.push(["warn", `Ztráta paketů k routeru ${q.rl}/10`]);
+  if(q && q.xl != null && q.xl >= 2) C.push(["warn", `Ztráta paketů k opakovači ${q.xl}/10`]);
+  if(q && q.xsig != null && q.xsig < -70) C.push(["warn", `Opakovač je z místa Raspberry slabý (${q.xsig} dBm)`]);
+  if(NT && q && q.ch && q.ch <= 14){ const own2 = new Set([q.ss, q.xs]); const cl = (NT.l||[]).filter(x=>!own2.has(x.ss) && x.ch && x.ch <= 14 && Math.abs(x.ch - q.ch) < 5 && x.sig != null && x.sig > -82);
+    if(cl.length) C.push(["warn", `Rušení: ${cl.length} cizí ${cl.length === 1 ? "síť" : "sítě"} na kanálu blízko našeho ${q.ch} (${cl.slice(0,4).map(x=>`${escH(x.ss || "skrytá")} k.${x.ch} ${x.sig} dBm`).join(", ")})`]); }
+  if(d.net && d.net.dev >= 10) C.push(["crit", "Router je plný (10 z 10) – další zařízení se nepřipojí"]);
+  if(!C.length) C.push(["good", "Zatím nic podezřelého."]);
+  const bar = h => `<svg viewBox="0 0 ${N} 6" preserveAspectRatio="none" style="width:100%;height:7px;display:block;margin-top:3px;border-radius:2px">${[...h].map((c,i)=>c==="."?"":`<rect x="${i}" y="0" width="1.05" height="6" fill="${c==="1"?"var(--good)":c==="0"?"var(--crit)":"var(--warn)"}"/>`).join("")}</svg>`;
+  const nets = NT ? (NT.l||[]).slice(0, 15).map(x=>{ const ours = q && (x.ss === q.ss || x.ss === q.xs), near = q && q.ch && x.ch && Math.abs(x.ch - q.ch) < 5 && x.ch <= 14;
+    return `<tr><td style="padding:3px 4px">${ours ? "<b>" : ""}${escH(x.ss || "(skrytá)")}${ours ? "</b>" : ""}</td><td style="text-align:center;${!ours && near ? "color:var(--warn);font-weight:700" : ""}">${x.ch ?? "–"}</td><td style="text-align:right;color:${sigCol(x.sig)}">${x.sig ?? "–"}</td></tr>`; }).join("") : "";
+  return `<div class="card"><h2 style="margin:0 0 6px">🔎 Diagnostika Wi‑Fi – závěry</h2>
+      ${C.map(([l, t])=>`<div style="padding:4px 0;font-size:13.5px"><span style="color:var(--${l})">■</span> ${t}</div>`).join("")}
+      <div class="sub" style="font-size:12px;margin-top:4px">Měří Raspberry: každé zařízení po 5 min (odpovídá?), signál zásuvek a světel Tapo po 10 min, sítě a okolí po 30 min.</div></div>
+    <div class="card"><h2 style="margin:0 0 4px">Zařízení – signál a dosažitelnost</h2>
+      <div class="cs" style="font-size:12.5px">signál dBm: <span style="color:var(--good)">■</span> ≥ −60 výborný · <span style="color:var(--s3)">■</span> −70 dobrý · <span style="color:var(--warn)">■</span> −78 slabý · <span style="color:var(--crit)">■</span> horší · pruh 7 dní: <span style="color:var(--good)">■</span> odpovídá <span style="color:var(--warn)">■</span> občas <span style="color:var(--crit)">■</span> neodpovídá</div>
+      ${rows.map(r=>`<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px"><div style="display:flex;justify-content:space-between;gap:8px"><span>${r.last0 ? "🔴" : "🟢"} <b>${escH(r.nm)}</b> <span class="sub">.${escH(String(r.ip||"").split(".").pop())}</span></span>
+        <span style="white-space:nowrap">${r.sig != null ? `<b style="color:${sigCol(r.sig)}">${r.sig} dBm</b> <span class="sub">${sigTxt(r.sig)}${r.smin != null && r.smin < r.sig - 3 ? `, nejhůř ${r.smin}` : ""}</span>` : `<span class="sub">signál nehlásí</span>`}${r.av != null ? ` · <span class="sub">${nf(r.av,0)} %</span>` : ""}</span></div>${bar(r.h)}</div>`).join("")}</div>
+    ${chartCard("df_wdq", "Ztráta paketů – router a opakovač", `z 10 · 7 dní · <span style="color:var(--s1)">■</span> k routeru · <span style="color:var(--s2)">■</span> k opakovači${q ? ` · teď odezva ${q.rr != null ? nf(q.rr,0) + " ms" : "–"} / ${q.xr != null ? nf(q.xr,0) + " ms" : "–"}` : ""}`)}
+    ${chartCard("df_wds", "Signál obou sítí z místa Raspberry", `dBm · 7 dní · <span style="color:var(--s1)">■</span> ${escH(q && q.ss || "hlavní")} · <span style="color:var(--s2)">■</span> ${escH(q && q.xs || "EXT")}`)}
+    ${nets ? `<div class="card"><h2 style="margin:0 0 4px">Sítě v okolí</h2><div class="cs" style="font-size:12.5px">tučně naše · <span style="color:var(--warn)">kanál oranžově</span> = cizí síť blízko našeho kanálu (ruší) · ${relDay(NT.t)} ${hmT(NT.t)}</div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:4px"><tr class="sub"><td>síť</td><td style="text-align:center">kanál</td><td style="text-align:right">dBm</td></tr>${nets}</table></div>` : ""}`;
+}
+function wdCharts(d){
+  const Q = (d.wdq || []).filter(x=>x.t >= Date.now()/1000 - 7*86400);
+  if($("df_wdq")){ if(Q.length >= 2) lineChart($("df_wdq"), Q.map(x=>({t:x.t, a:x.rl, b:x.xl})), "a", css("--s1"), {unit:"", dec:0, zero:true, hours:168, k2:{key:"b", color:css("--s2"), name:"opakovač"}}); else empty($("df_wdq"), "Zatím málo měření – po 30 min."); }
+  if($("df_wds")){ if(Q.length >= 2) lineChart($("df_wds"), Q.map(x=>({t:x.t, a:x.sig, b:x.xsig})), "a", css("--s1"), {unit:"dBm", dec:0, hours:168, refs:[[-70,"--warn"]], k2:{key:"b", color:css("--s2"), name:"EXT"}}); else empty($("df_wds"), "Zatím málo měření – po 30 min."); }
+}
 /* porovnání verzí „0.22“ ≥ „0.9“ (po částech, ne jako text) */
 const verGE = (a, b) => { const A = String(a||"0").split(".").map(Number), B = String(b).split(".").map(Number);
   for(let i = 0; i < Math.max(A.length, B.length); i++){ const x = A[i]||0, y = B[i]||0; if(x !== y) return x > y; } return true; };
@@ -3667,7 +3714,7 @@ function piDet(d, tab){
 const pigOn = d => !!(d && d.pig && d.pig.c && Date.now()/1000 - (d.pig.t||0) < 75);
 /* 6.210 (Petr: „graficky pro každou činnost Raspberry, jestli ji udělalo – zelený ano, červený ne, na první pohled“) */
 const PI_EV = [["disp","Spouští hlídač"], ["rl","Prostředník"], ["web","Povely z webu"], ["cmd","Zásuvky od hlídače"],
-  ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["gen","Start generátoru"], ["genmq","Spojení s EcoFlow"], ["gen7","Zásuvka 7 (generátor)"], ["genw","Výkon River"], ["ble","Bluetooth"], ["blekey","Klíče od Flipu"], ["cam","Kamery"], ["camscan","Hledání kamer"], ["alert","Upozornění"], ["pkt","Balík dat"], ["router","Router M7000"],
+  ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["gen","Start generátoru"], ["genmq","Spojení s EcoFlow"], ["gen7","Zásuvka 7 (generátor)"], ["genw","Výkon River"], ["ble","Bluetooth"], ["blekey","Klíče od Flipu"], ["cam","Kamery"], ["camscan","Hledání kamer"], ["alert","Upozornění"], ["pkt","Balík dat"], ["router","Router M7000"], ["wd","Kontrola Wi‑Fi"],
   ["scan","Hledá Tapo"], ["upd","Aktualizace"]];
 /* 6.212 (Petr: „u každé činnosti rozkliknout, co znamená a jaký je výstup – a u nových vždycky přidat“):
    [co dělá, co znamená zelená, co znamená červená]. PRAVIDLO: každá nová činnost Raspberry sem dostane popis. */
@@ -3696,6 +3743,8 @@ const PI_EV_INFO = {
        "Balík odešel prostředníkovi.", "Prostředník nebyl připojený – balík neodešel."],
   router:["Raspberry se jednou za 30 min přihlásí do routeru M7000 (heslo správce zadané na Raspberry) a přečte baterii, nabíjení a přenesená data – jako Flip. Router dovolí jen jedno přihlášení správce, proto zatím jen 1× za 30 min.",
           "Přečteno (u záznamu baterie).", "Nešlo přečíst (u záznamu proč – heslo, router neodpověděl)."],
+   wd:["Každých 5 min Raspberry zkusí všechna známá zařízení v síti (zásuvky a světla Tapo, zařízení ze seznamu routeru), jestli odpovídají – diagnostika Wi‑Fi (Flip → Wi‑Fi a data). Šedě = některé neodpovědělo (u záznamu které); může být jen vypnuté, např. zásuvka 7 bez generátoru.",
+       "Všechna zařízení odpověděla.", "–"],
   alert:["Rychlá upozornění přímo z Raspberry (krok 6) – přijdou do minuty, nečekají na hlídače: ⚡ chata bez 230 V (déle než 1 min) a ✓ zase má; ⚠️ měnič hlásí alarm a ✓ už nehlásí; ⛽ generátor se během nabíjení zastavil (bez Stop, River nejsou plné). 230 V a měnič hlásí, jen když Flip není připojený (jinak je pošle Flip); po kroku 7 vždy. U záznamu nadpis upozornění.",
          "Upozornění odešlo.", "Upozornění nešlo poslat (ntfy nedostupné nebo denní limit)."],
   cam:["Kamery Tapo podle přítomnosti (krok 5): když jsi pryč, všechny zapnuté; doma vzhůru režim soukromí (objektiv zakrytý, nesnímá); doma a spíš (spaní → vstávání) zapnuté jen noční (Nastavení → Kamery v noci). Příjezd / odjezd z polohy telefonu platí hned, jinak podle plánu. U záznamu: která kamera, zap / vyp a proč.",
@@ -3812,6 +3861,7 @@ function detFlip(body){
     </div>`
     + chartCard("df_r", "Baterie routeru", "% · 48 h · šedé pozadí = zásuvka routeru zapnutá (nabíjí se)")
     + netCard(d)
+    + wdDiag(d)
     + rtDevCard(d)
     + chartCard("df_rdev", "Zařízení připojená k routeru", `počet · 7 dní · <span style="color:var(--crit)">■</span> 10 = router M7000 je plný (víc nepustí)`)
     + chartCard("df_nh", "Data po hodinách – router", "MB za hodinu · 48 h · kdy se data přenáší (stahování, kamery…)")
@@ -3844,6 +3894,7 @@ function detFlip(body){
       {unit:"MB", dec:0, label:k=>dayLabel(k), tip:q=>`${dTxt(q.k)}<br><b>${nf(q.v,0)} MB</b> router · Flip ${nf(q.p,0)} MB`});
     else empty($("df_net"), "Zatím žádná data – po nahrání Flipu 1.9.3 se začnou počítat."); }
   lineChart($("df_t"), pts.map(p=>({t:p.t, c:p.pt ?? null})), "c", css("--s8"), {unit:"°C",dec:1,hours:48,refs:[[d.cfg?.flip_teplota_max_C ?? 40,"--crit"]]});
+  wdCharts(d);
   /* 6.248 (Petr: „hlídat počet připojení – v kartě i s grafem“): zařízení na routeru M7000, limit 10 */
   { const P7 = (d.points||[]).filter(p=>p.t >= Date.now()/1000 - 7*86400 && p.rdev!=null);
     if(P7.length >= 2) lineChart($("df_rdev"), P7.map(p=>({t:p.t, n:p.rdev})), "n", css("--s1"), {unit:"", dec:0, zero:true, hours:168, refs:[[10,"--crit"]]});

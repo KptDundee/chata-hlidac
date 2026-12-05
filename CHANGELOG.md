@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.251 – 5. 12. 2026
+- 🔎 Diagnostika Wi‑Fi (Raspberry 0.26): signál zásuvek a světel Tapo (RSSI), dosažitelnost všech zařízení po 5 min (Tapo port 80, ostatní ping), po 30 min signál hlavní sítě a EXT, ztráta paketů k routeru a opakovači, okolní sítě a kanály. Flip → Wi‑Fi a data: závěry (slabý signál, teď neodpovídá, víc zařízení vypadlo najednou, rušení, router plný), zařízení s pruhem 7 dní, grafy ztráty a signálu, tabulka sítí. Činnost „Kontrola Wi‑Fi“ v grafu Raspberry.
+
 ## 6.250 – 5. 12. 2026
 - ✎ Zařízení na routeru jdou pojmenovat (podle MAC, nastavení rt_jmena) – vlastní jméno má přednost.
 

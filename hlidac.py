@@ -2622,6 +2622,63 @@ def pi_ctl(data, now_ts=None):
     return bool(pg.get("c")) and (now_ts or time.time()) - float(pg.get("t") or 0) < 75
 
 
+def wd_merge(data, L):
+    """6.251 (Petr: „nástroj, který bude kontrolovat obě Wi‑Fi“): diagnostika z Raspberry (0.26) do historie za 7 dní.
+    data["wdav"] = {"e": poslední 15min úsek, "lt": poslední zpracovaná kontrola, "d": {klíč: {n, ip, mac, h}}} – h = znaky
+    po 15 min (1 odpovídalo, 0 neodpovídalo, 5 napůl, . nevím), poslední znak = úsek e; data["wdrs"] = {jméno: [[t, dBm]]}
+    (signál zásuvek a světel Tapo, po 30 min); data["wdq"] = [kvalita sítí po 30 min]; data["wdnets"] = okolní sítě."""
+    A = data.setdefault("wdav", {"e": 0, "lt": 0, "d": {}})
+    RS = data.setdefault("wdrs", {})
+    Q = data.setdefault("wdq", [])
+    N = 672
+    for P in L:
+        W = P.get("wd") or {}
+        for k, v in (W.get("nm") or {}).items():
+            e = A["d"].setdefault(k, {"h": ""})
+            e.update({kk: v.get(kk) for kk in ("n", "ip", "mac") if v.get(kk)})
+        for t, res in W.get("av") or []:
+            if t <= A["lt"]:
+                continue
+            A["lt"] = t
+            sl = int(t // 900)
+            if sl > A["e"]:
+                sh = min(N, sl - A["e"]) if A["e"] else 0
+                for e in A["d"].values():
+                    e["h"] = (e.get("h", "") + "." * sh)[-N:]
+                A["e"] = sl
+            for k, ok in res.items():
+                e = A["d"].setdefault(k, {"h": ""})
+                h = e.get("h", "")
+                if len(h) < 1:
+                    h = "."
+                pos = len(h) - 1 - (A["e"] - sl)
+                if pos < 0:
+                    continue
+                c = h[pos]
+                nc = ("1" if ok else "0") if c == "." else c if c == ("1" if ok else "0") else "5"
+                e["h"] = h[:pos] + nc + h[pos + 1:]
+        for x in P.get("tp") or []:
+            if x.get("rs") is None:
+                continue
+            nm = str(x.get("n") or x.get("ip"))
+            r_ = RS.setdefault(nm, [])
+            if not r_ or P.get("ts", 0) - r_[-1][0] >= 1800:
+                r_.append([P.get("ts"), x["rs"]])
+        q = W.get("q")
+        if q and (not Q or q["t"] > Q[-1]["t"]):
+            data["wdnets"] = {"t": q["t"], "l": q.get("nets") or []}
+            Q.append({k: v for k, v in q.items() if k != "nets"})
+    t7 = time.time() - 7 * 86400
+    for nm in list(RS):
+        RS[nm] = [z for z in RS[nm] if z[0] >= t7]
+        if not RS[nm]:
+            del RS[nm]
+    data["wdq"] = [z for z in Q if z["t"] >= t7]
+    for k in list(A["d"]):
+        if not A["d"][k].get("h", "").strip("."):
+            del A["d"][k]
+
+
 def pi_pkt_cmp(data):
     """6.235 (krok 7a): balík dat z Raspberry vedle posledního balíku z Flipu – zásuvky (W, Wh), teploty, Victron, router.
     Souběžný provoz: jen výpis do běhu a data["pi_cmp"] pro web; hlídač dál počítá z Flipu."""
@@ -2652,6 +2709,10 @@ def pi_pkt_cmp(data):
         seen[m_]["s"] = [z for z in seen[m_]["s"] if z[1] >= time.time() - 7 * 86400]
         if not seen[m_]["s"]:
             del seen[m_]
+    try:
+        wd_merge(data, L)
+    except Exception as e_:
+        print("Diagnostika Wi‑Fi:", type(e_).__name__, e_)
     rdv_ = ((P.get("rt") or {}).get("net") or {}).get("dev")
     if rdv_ is not None:                                # 6.248: počet zařízení na routeru i z Raspberry (až odejde Flip)
         data["pi_rdev"] = [P.get("ts"), rdv_]
