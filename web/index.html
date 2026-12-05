@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.268", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.269", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3678,12 +3678,13 @@ function wdDiag(d){
   const A = d.wdav, Q = d.wdq || [], RS = d.wdrs || {}, NT = d.wdnets;
   if(!A || !Object.keys(A.d||{}).length) return `<div class="card"><h2 style="margin:0 0 6px">🔎 Diagnostika Wi‑Fi</h2><span class="sub">Měří Raspberry od verze 0.26 – první výsledky asi 5 min po nahrání, sítě po 30 min.</span></div>`;
   const own = rtNames(d), q = Q[Q.length-1] || null, now = Date.now()/1000, N = 672;
-  const name = (k, e) => (e.mac && own[String(e.mac).toUpperCase()]) || String(e.n || "").replace(" (TP)","") || "neznámé";
+  /* 6.269: zařízení za opakovačem mají jeho MAC (rep) → jméno podle IP */
+  const name = (k, e) => (e.rep ? own[String(e.ip)] : (e.mac && own[String(e.mac).toUpperCase()])) || own[String(e.ip)] || String(e.n || "").replace(" (TP)","") || "neznámé";
   const rows = Object.entries(A.d).map(([k, e]) => { const nm = name(k, e), r = RS[e.n] || RS[String(e.n||"").replace(" (TP)","")] || [];
     const h = (e.h || "").padStart(N, "."), ok = [...h].filter(c=>c==="1").length, bad = [...h].filter(c=>c==="0"||c==="5").length;
     /* 6.253 (Petr: „signál nehlásí“): signál hlásí jen zásuvky a světla Tapo; Raspberry svůj signál měří samo (iw) */
     const isPi = /chata-pi|raspberry/i.test(String(e.n||"") + nm), own_ = isPi && q && q.sig != null ? q.sig : null;
-    return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : own_, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0", tp: String(k).startsWith("t:"), pi: isPi, mac: e.mac || null}; })
+    return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : own_, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0", tp: String(k).startsWith("t:"), pi: isPi, mac: e.rep ? (e.ip || null) : (e.mac || null)}; })
     .sort((a,b)=>(b.last0 - a.last0) || ((a.av ?? 101) - (b.av ?? 101)) || ((a.sig ?? 0) - (b.sig ?? 0)));
   /* 6.254 (Petr: „rozdělit, ve které síti je co přihlášené, počet, i graficky jako zapínání světel“): hlavní síť = zařízení je
      v seznamu routeru (Raspberry čte 1× za 30 min); co odpovídá a v seznamu routeru není, je za opakovačem (EXT) */
@@ -3745,19 +3746,19 @@ function wdExtMax(d){
 function wdNet(d){
   const S = d.rt_seen || {}, segs = Object.values(S).flatMap(e=>e.s||[]);
   const known = t => segs.some(([a,b])=>t >= a - 900 && t <= b + 2100);
-  const byKey = e => S[String(e.mac||"").toUpperCase()] || Object.values(S).find(z=>z.ip && z.ip === e.ip);
+  const byKey = e => (!e.rep && S[String(e.mac||"").toUpperCase()]) || Object.values(S).find(z=>z.ip && z.ip === e.ip);
   const onR = (e, t) => { const z = byKey(e); return !!z && (z.s||[]).some(([a,b])=>t >= a - 900 && t <= b + 2100); };
   const at = (e, t, ok) => !known(t) ? null : onR(e, t) ? "m" : ok ? "x" : null;
   const D = d.rt_devs, fresh = D && Date.now()/1000 - D.t < 3600;
   const cur = e => { const ok = String(e.h||"").slice(-1) !== "0"; if(!fresh) return null;
-    const inL = (D.l||[]).some(x=>(x.mac && e.mac && String(x.mac).toUpperCase() === String(e.mac).toUpperCase()) || (x.ip && x.ip === e.ip));
+    const inL = (D.l||[]).some(x=>(!e.rep && x.mac && e.mac && String(x.mac).toUpperCase() === String(e.mac).toUpperCase()) || (x.ip && x.ip === e.ip));
     return inL ? "m" : ok ? "x" : null; };
   return {at, cur, known};
 }
 function wdNetCharts(d){
   const A = d.wdav; if(!A || !$("df_wdtl")) return;
   const NW = wdNet(d), own = rtNames(d), N = 672, hrs = 24, t1 = Date.now()/1000, t0 = t1 - hrs*3600;
-  const nm = e => (e.mac && own[String(e.mac).toUpperCase()]) || String(e.n||"").replace(" (TP)","").replace(/^\((\w+)\)\s*/,"$1 ") || "neznámé ." + String(e.ip||"").split(".").pop();
+  const nm = e => (e.rep ? own[String(e.ip)] : (e.mac && own[String(e.mac).toUpperCase()])) || own[String(e.ip)] || String(e.n||"").replace(" (TP)","").replace(/^\((\w+)\)\s*/,"$1 ") || "neznámé ." + String(e.ip||"").split(".").pop();
   const slotT = i => (A.e - (N - 1 - i)) * 900;
   const R = Object.entries(A.d).map(([k, e])=>{ const h = String(e.h||"").padStart(N, "."), st = [];
     for(let i = 0; i < N; i++){ const t = slotT(i); if(t < t0 - 900) continue; const c = h[i]; if(c === ".") { st.push([t, null]); continue; }

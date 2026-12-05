@@ -2656,6 +2656,9 @@ def wd_merge(data, L):
         for k, v in (W.get("nm") or {}).items():
             e = A["d"].setdefault(k, {"h": ""})
             e.update({kk: v.get(kk) for kk in ("n", "ip", "mac") if v.get(kk)})
+            e["rep"] = 1 if v.get("rep") else 0
+            if k.startswith("a:IP:") and v.get("mac"):         # 6.269: starý záznam podle sdílené MAC opakovače pryč
+                A["d"].pop("a:" + str(v["mac"]), None)
         for t, res in W.get("av") or []:
             if t <= A["lt"]:
                 continue
@@ -3938,14 +3941,15 @@ def wifi_room(data, st, now, topic, cfg):
     rl = D.get("l") or []
     rm = {str(x.get("mac") or "").upper() for x in rl if x.get("mac")}
     ri = {x.get("ip") for x in rl if x.get("ip")}
-    on_r = lambda e: (e.get("mac") and str(e["mac"]).upper() in rm) or e.get("ip") in ri
+    # 6.269: zařízení za opakovačem mají jeho MAC – u nich jen podle IP
+    on_r = lambda e: e.get("ip") in ri if e.get("rep") else ((e.get("mac") and str(e["mac"]).upper() in rm) or e.get("ip") in ri)
     now_ok = lambda e: str(e.get("h") or "")[-1:] in ("1", "5") and ts - A.get("lt", 0) < 1200
     own = {}
     for part in str(cfg.get("rt_jmena") or "").split(";"):
         k_, _, v_ = part.partition("=")
         if v_.strip():
             own[k_.strip().upper()] = v_.strip()
-    nm = lambda e: own.get(str(e.get("mac") or "").upper()) or str(e.get("n") or "").replace(" (TP)", "") or f"neznámé .{str(e.get('ip') or '').rsplit('.', 1)[-1]}"
+    nm = lambda e: own.get(str(e.get("ip") if e.get("rep") else e.get("mac") or "").upper()) or own.get(str(e.get("ip") or "")) or str(e.get("n") or "").replace(" (TP)", "") or f"neznámé .{str(e.get('ip') or '').rsplit('.', 1)[-1]}"
     ext = [(k, e) for k, e in A["d"].items() if now_ok(e) and not on_r(e) and not str(e.get("ip") or "").endswith(".1")]
     r_now = (data.get("net") or {}).get("dev")
     if r_now is None:

@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.269 – 5. 12. 2026
+- 📶 Raspberry 0.32: zařízení za opakovačem se v síti ukazují pod jeho MAC (Petr: .120 i .147 = aa:42:a1:05:73:3b) – rozlišují se podle IP (dřív splynula do jednoho a obě se jmenovala „opakovač“). Opakovač = adresa, kterou pro jeho MAC hlásí router. Jméno ✎ u nich podle IP; do hlavní sítě se počítají jen podle IP.
+
 ## 6.268 – 5. 12. 2026
 - 🍓 Raspberry 0.31: Bluetooth v grafu činností červeně jen když chybí teploměr, nebo Victron, zatímco měnič běží (zásuvka měniče bere proud). Když chata jede z River a měnič je vypnutý, Victron nevysílá – to chyba není (dřív samá červená). Hlídač už Bluetooth neporovnává s Flipem.
 

@@ -23,6 +23,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.29: krok 7c – nabíjení routeru (zásuvka 5, pravidla Brány; dokud řídí Flip jen zkusmo) a hodinová historie zásuvek (-tp-hist)
   - 0.30: ⚡ Načíst na webu (ntfy -wake) → balík dat hned
   - 0.31: Bluetooth – Victron neslyší = chyba jen když měnič běží (zásuvka měniče bere proud)
+  - 0.32: zařízení za opakovačem mají jeho MAC (.120 i .147 = aa:42:…) – rozlišují se podle IP; opakovač = adresa ze seznamu routeru
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -76,7 +77,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.31"
+VER = "0.32"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2494,17 +2495,27 @@ class WDiag:
             else:
                 T["m:" + (mac or ip)] = {"n": x.get("n") or "", "ip": ip, "mac": mac}
         known_ips = {v["ip"] for v in T.values()}
-        for ip, v in self.arp.items():                     # 0.28: neznámá zařízení z průchodu sítí
-            if ip not in known_ips:
-                T["a:" + v["mac"]] = {"n": "router" if ip == self.tapo.subnet() + "1" else "", "ip": ip, "mac": v["mac"], "arp": 1}
+        # 0.32 (Petr 5. 12.: .120 i .147 mají stejnou MAC aa:42:a1:05:73:3b): opakovač „převléká“ zařízení za sebou za svou
+        # MAC → MAC, kterou má víc adres, není jedinečná: taková zařízení podle IP (klíč a:IP:…, rep = 1)
+        cnt = {}
+        for ip, v in self.arp.items():
+            cnt[v["mac"]] = cnt.get(v["mac"], 0) + 1
         with LOCK:
             rem = str(((self.st.get("sched") or {}).get("wd") or {}).get("rem") or "").upper().replace(":", "-")
-        q_ = self.q or {}
-        if q_.get("xip") and not any(v["ip"] == q_["xip"] for v in T.values()):
-            T["m:" + (rem or q_["xip"])] = {"n": "opakovač", "ip": q_["xip"], "mac": rem}
-        for v in T.values():
-            if rem and str(v.get("mac") or "").upper().replace(":", "-") == rem:
-                v["n"] = "opakovač"
+        rt = (PKT.rt if PKT is not None and PKT.rt else {}) or {}
+        rep_ip = next((x.get("ip") for x in rt.get("devs") or [] if rem and str(x.get("mac") or "").upper().replace(":", "-") == rem), None) \
+            or (self.q or {}).get("xip")
+        for ip, v in self.arp.items():                     # 0.28: neznámá zařízení z průchodu sítí
+            if ip in known_ips:
+                continue
+            shared = cnt.get(v["mac"], 0) > 1 or (rem and v["mac"] == rem and ip != rep_ip)
+            key = ("a:IP:" + ip) if shared else ("a:" + v["mac"])
+            T[key] = {"n": "router" if ip == self.tapo.subnet() + "1" else "", "ip": ip, "mac": v["mac"], "arp": 1, "rep": 1 if shared else 0}
+        if rep_ip and not any(v["ip"] == rep_ip for v in T.values()):
+            T["m:" + (rem or rep_ip)] = {"n": "opakovač", "ip": rep_ip, "mac": rem}
+        for v in T.values():                               # opakovač jen na jeho adrese (ne zařízení se stejnou MAC)
+            if v["ip"] == rep_ip:
+                v["n"], v["rep"] = "opakovač", 0
         return T
 
     def check(self):
@@ -2532,7 +2543,7 @@ class WDiag:
                 if not res[k] and not T[k].get("tp") and T[k]["ip"] in N:
                     res[k] = 1
         with self.lk:
-            self.names.update({k: {kk: v.get(kk) for kk in ("n", "ip", "mac")} for k, v in T.items()})
+            self.names.update({k: {kk: v.get(kk) for kk in ("n", "ip", "mac", "rep")} for k, v in T.items()})
             self.av.append([int(time.time()), res])
             self.av = [a for a in self.av if a[0] >= time.time() - 5400]
         bad = [T[k]["n"] or T[k]["ip"] for k, v in res.items() if not v]
@@ -2568,10 +2579,11 @@ class WDiag:
             rt = (PKT.rt if PKT is not None and PKT.rt else {}) or {}
             ext_ip = next((x.get("ip") for x in rt.get("devs") or [] if str(x.get("mac") or "").upper().replace(":", "-") == rem), None)
             if not ext_ip:
-                for ln in self.sh(["ip", "neigh"], 5).splitlines():
-                    m = re.match(r"(\d+\.\d+\.\d+\.\d+) .*lladdr ([0-9a-f:]{17})", ln)
-                    if m and m.group(2).upper().replace(":", "-") == rem:
-                        ext_ip = m.group(1)
+                hits = [m.group(1) for ln in self.sh(["ip", "neigh"], 5).splitlines()
+                        for m in [re.match(r"(\d+\.\d+\.\d+\.\d+) .*lladdr ([0-9a-f:]{17})", ln)]
+                        if m and m.group(2).upper().replace(":", "-") == rem]
+                if len(hits) == 1:                         # 0.32: víc adres se stejnou MAC → nevím, která je opakovač
+                    ext_ip = hits[0]
         if ext and not ext_ip:
             pre = ext["mac"].lower()[:14]
             for ln in self.sh(["ip", "neigh"], 5).splitlines():
