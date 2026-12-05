@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.265", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.266", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -659,6 +659,11 @@ function scOpen(k){
   const [a, b] = String(k).split(/:(.*)/s);
   if(a === "river"){ RVSEL = b; try{ localStorage.setItem("rv_tab", "data"); }catch(_){} try{ renderHome(DATA); }catch(_){} openDet("river"); return; }
   if(a === "batchk"){ try{ localStorage.setItem("bt_tab", "data"); }catch(_){} openDet("bat"); setTimeout(()=>{ const c = $("dc_chk"); if(c) c.scrollIntoView({block:"start"}); }, 60); return; }
+  /* 6.266 (Petr: „klik na bublinu zatop mě má poslat k tlačítku Zatopil jsem“): Teploty → Chladnutí → karta Topení */
+  if(a === "heat"){ try{ localStorage.setItem("tt_tab", "cool"); }catch(_){} openDet("temps");
+    setTimeout(()=>{ const c = $("heatCardBox"); if(!c) return; c.scrollIntoView({block:"center", behavior:"smooth"});
+      c.style.transition = "box-shadow .4s"; c.style.boxShadow = "0 0 0 3px var(--warn)"; setTimeout(()=>{ c.style.boxShadow = ""; }, 2500); }, 120);
+    return; }
   if(a === "temps"){ try{ localStorage.setItem("tt_tab", "data"); }catch(_){} openDet("temps");
     if(b){ const el = $("dt_" + String(b).replace(/[^a-z0-9]/gi, "_")); const c = el && (el.closest(".card") || el); if(c) setTimeout(()=>c.scrollIntoView({block:"start", behavior:"smooth"}), 60); }
     return; }
@@ -2458,9 +2463,9 @@ function heatTask(d, s){
   const H = d.heat || {}, c = d.cool || {}, now = s.now;
   let tk = null;
   const hst = heatSt(d);
-  if(hst === "below") tk = {kind:"heat", lvl:"crit", short:"🔥 zatop teď", det:"temps"};
-  else if(hst === "cool" && H.warn && now >= H.warn - 3600) tk = {kind:"heat", lvl:"warn", short:`🔥 zatop do ${hmT(H.warn)}`, det:"temps"};
-  else if(dryAdv(d)) tk = {kind:"dry", lvl:"warn", short:"💧 hrnec na kamna", det:"temps"};   /* 6.230 */
+  if(hst === "below") tk = {kind:"heat", lvl:"crit", short:"🔥 zatop teď", det:"heat"};
+  else if(hst === "cool" && H.warn && now >= H.warn - 3600) tk = {kind:"heat", lvl:"warn", short:`🔥 zatop do ${hmT(H.warn)}`, det:"heat"};
+  else if(dryAdv(d)) tk = {kind:"dry", lvl:"warn", short:"💧 hrnec na kamna", det:"heat"};   /* 6.230 */
   else if(c.need_bed != null && c.bed && now < c.bed && c.bed - now < 4*3600 && !s.day) tk = {kind:"temp", lvl:"warn", short:`🛏️ ve ${hmT(c.bed)} mít ${nf(c.need_bed,0)} °C`, det:"temps"};
   if(tk) s.task = {...(s.task||{}), now: tk};
   return s;
@@ -4889,7 +4894,7 @@ function heatCard(d){
     : st==="night" ? bigL("🌙", "Spíš", `na zatopení neupozorňuje${H.wake ? " – do " + hmT(H.wake) : ""}`)
     : bigL("🔥", st==="away" ? "Jsi pryč" : "–", st==="away" ? "na zatopení neupozorňuje" : "zatím se nedá spočítat");
   const bedBig = c.need_bed!=null && c.bed ? bigL("🛏️", `Ve ${hmT(c.bed)} mít aspoň ${nf(c.need_bed,1)} °C`, `aby ${relDay(c.bed_mor)} v ${hmT(c.bed_mor)} bylo ${nf(c.target,0)} °C${c.bias!=null && Math.abs(c.bias) >= 0.1 ? ` (s opravou podle ${c.bias_n} nocí ${c.bias < 0 ? "+" : "−"}${nf(Math.abs(c.need_bed - c.need_bed_raw),1)} °C)` : ""}`) : "";
-  return `<div class="card"><h2 style="margin:0 0 6px">🔥 Topení – ${escH(c.room||"pokoj")}${H.T!=null ? ` <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--text2)">· teď ${nf(H.T,1)} °C</span>` : ""}</h2>${(H.curve||[]).length ? "" : heatBig + bedBig}${litBtn(d)}${potBtn(d)}${svg}
+  return `<div class="card" id="heatCardBox"><h2 style="margin:0 0 6px">🔥 Topení – ${escH(c.room||"pokoj")}${H.T!=null ? ` <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--text2)">· teď ${nf(H.T,1)} °C</span>` : ""}</h2>${(H.curve||[]).length ? "" : heatBig + bedBig}${litBtn(d)}${potBtn(d)}${svg}
     <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Podrobnosti</summary><div class="sub" style="font-size:13.5px;margin-top:4px">${msg}</div>
     <div class="sub" style="margin-top:6px;line-height:1.5">Odhad chladnutí podle naučeného modelu a venkovní teploty (naměřené u chaty, dopředu předpovědi) – když se má ochladit, klesá rychleji, když oteplit, pomaleji. Upozornění (${cfgV("chladnuti_predstih_min", `${H.lead} min`)} předem, jednou za jedno chladnutí) jen když jsi na chatě a vzhůru (ne mezi spaním a vstáváním – to nastavíš v kartě 🗓 Jsem pryč a spím) a teplota za poslední hodinu klesá.</div>
     <div style="margin-top:8px;font-size:13.5px;line-height:1.9">Nastavení: hranice ${limT} · upozornit ${cfgV("chladnuti_predstih_min", `${H.lead} min`)} předem · ráno mít ${cfgV("chladnuti_cil_C", `${nf(c.target??21,0)} °C`)}</div></details></div>`;

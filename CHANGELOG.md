@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.266 – 5. 12. 2026
+- 🔥 Bublina „zatop“ (i „hrnec na kamna“) v obrázku otevře Teploty → Chladnutí přímo na kartě Topení s tlačítkem „Zatopil jsem“ (zvýrazněná). Dřív otevřela záložku Data, kde tlačítko není.
+
 ## 6.265 – 5. 12. 2026
 - Systém bez Flipu: žádné „nahraj Flip 1.9.30“; „Raspberry mlčí“ místo „Flip (brána) mlčí“; u zásuvek a routeru „Raspberry“ a bez rad k verzi Flipu.
 
