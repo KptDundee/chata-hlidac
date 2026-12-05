@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.268 – 5. 12. 2026
+- 🍓 Raspberry 0.31: Bluetooth v grafu činností červeně jen když chybí teploměr, nebo Victron, zatímco měnič běží (zásuvka měniče bere proud). Když chata jede z River a měnič je vypnutý, Victron nevysílá – to chyba není (dřív samá červená). Hlídač už Bluetooth neporovnává s Flipem.
+
 ## 6.267 – 5. 12. 2026
 - 🍓 Nahoře vedle ⚡ tlačítko Raspberry → Raspberry na chatě a Wi‑Fi, záložka Raspberry. ⚡ Načíst je jen ikonka (stejně velké jako ostatní tlačítka). Detail se jmenuje „🍓 Raspberry na chatě a Wi‑Fi“.
 

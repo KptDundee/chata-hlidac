@@ -22,6 +22,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.28: průchod celé sítě (ARP) po 30 min – i neznámá zařízení (např. na EXT); kdo nereaguje na ping, zkusí se ARP
   - 0.29: krok 7c – nabíjení routeru (zásuvka 5, pravidla Brány; dokud řídí Flip jen zkusmo) a hodinová historie zásuvek (-tp-hist)
   - 0.30: ⚡ Načíst na webu (ntfy -wake) → balík dat hned
+  - 0.31: Bluetooth – Victron neslyší = chyba jen když měnič běží (zásuvka měniče bere proud)
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -75,7 +76,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.30"
+VER = "0.31"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1707,7 +1708,14 @@ class Ble:
         if now - self.last_ev > 1800 and (th or vm) and now - getattr(self, "listen_t", now) >= 600:
             self.last_ev = now
             vic_ok = bool(vic and vic.get("tm") and now - vic["tm"] < 1800)
-            ev("ble", (ok_th == len(th)) and (vic_ok or not vm), f"teploměry {ok_th}/{len(th)}" + (f", Victron {'ano' if vic_ok else 'ne'}" if vm else ""))
+            # 0.31 (Petr: „Bluetooth samá červená okénka“ – Victron nevysílá, když je měnič vypnutý, a chata jede z River):
+            # Victron je chyba jen když měnič běží (zásuvka měniče 1 bere proud)
+            with LOCK:
+                mp = str((self.st.get("sched") or {}).get("mp") or "1")
+            tp_ = ((PKT.o_last or {}).get("tp") if PKT is not None else None) or []
+            inv_run = any(str(p.get("ip")) == mp and (p.get("w") or 0) > 5 for p in tp_)
+            ev("ble", (ok_th == len(th)) and (vic_ok or not vm or not inv_run), f"teploměry {ok_th}/{len(th)}"
+               + (f", Victron {'ano' if vic_ok else 'ne' + ('' if inv_run else ' (měnič vypnutý)')}" if vm else ""))
 
 
 BLE = None
@@ -2307,9 +2315,12 @@ class Pkt:
                 log("Balík dat:", type(e).__name__, str(e)[:120])
             time.sleep(15)
 
+    o_last = None
+
     def send(self):
         now = time.time()
         o = {"ver": 1, "ts": int(now), "src": "pi", "pv": VER}
+        self.o_last = o
         # Victron (Bluetooth) – průměr a špička od minulého balíku
         if BLE:
             V = BLE.take_pkt()

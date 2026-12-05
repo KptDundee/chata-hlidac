@@ -2782,6 +2782,9 @@ def pi_ble_cmp(data):
         print("Raspberry – Bluetooth: čeká na klíče (Brána → Předat klíče Raspberry)" + (f"; {B['err']}" if B.get("err") else ""))
         return
     key = lambda x: re.sub(r"[^a-z0-9]", "", str(x or "").lower())
+    if (data.get("inverter") or {}).get("src_pi"):
+        print("Raspberry – Bluetooth: " + ", ".join(f"{x.get('n')} {fmt(x.get('t'), 1)} °C" for x in B.get("th") or []))
+        return                                          # 6.268: Flip je pryč – není s čím porovnávat
     fl = {key(x.get("n")): x for x in (data.get("inverter") or {}).get("th") or []}
     parts = []
     for x in B.get("th") or []:
@@ -2897,6 +2900,7 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
     S = {"sim": {"win": win if sim_on else [], "lights": lts, "dur": int(cfg.get("svetla_simulace_s") or 90)}, "vit": vit or None}
     # 6.233 (Raspberry krok 6 – rychlá upozornění): zásuvky River → chata (bez 230 V) a zásuvka generátoru
     S["al"] = {"rv": [str(x) for x in ips(cfg.get("zasuvky_river"))], "gp": str(cfg.get("zasuvka_generator") or "7")}
+    S["mp"] = str(cfg.get("zasuvka_menic") or "1")     # 6.268: zásuvka měniče (Bluetooth: Victron jen když měnič běží)
     S["wd"] = {"rem": str(cfg.get("opakovac_mac") or "").strip().upper().replace(":", "-")}   # 6.252: MAC opakovače (diagnostika)
     # 6.258 (krok 7c): nabíjení routeru na Raspberry – zásuvka (prázdná = neřídit), „slunce navíc“, act = Raspberry opravdu
     # přepíná (jen když je zdrojem dat; dokud jede Flip, řídí Flip a Raspberry jen zkusmo)
