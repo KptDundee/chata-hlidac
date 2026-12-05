@@ -754,6 +754,13 @@ def attach_flip(data, st, inv, now, cfg, topic):
             pt["rbc"] = 1 if inv["rt"]["c"] else 0      # 5.42: router se nabíjí (hlásí router)
     if isinstance(inv.get("rc"), dict) and not inv["rc"].get("miss") and inv["rc"].get("on") is not None:
         pt["rcon"] = 1 if inv["rc"]["on"] else 0        # 5.42: zásuvka routeru zapnutá (Flip 1.9)
+    # 6.248 (Petr: „hlídat počet připojení – v kartě i s grafem“): zařízení připojená k routeru M7000 (limit 10)
+    rdv = ((inv.get("rt") or {}).get("net") or {}).get("dev")
+    pr_ = data.get("pi_rdev") if rdv is None else None
+    if rdv is None and pr_ and time.time() - (pr_[0] or 0) < 1800:
+        rdv = pr_[1]
+    if isinstance(rdv, (int, float)):
+        pt["rdev"] = int(rdv)
     ths = {x["n"]: x["t"] for x in inv.get("th", []) if x.get("t") is not None and now.timestamp() - x["tm"] < 1800}
     if ths:
         pt["th"] = ths                 # 1.5: teploty z teploměrů Xiaomi
@@ -2622,6 +2629,9 @@ def pi_pkt_cmp(data):
     if not L:
         return
     P = L[-1]
+    rdv_ = ((P.get("rt") or {}).get("net") or {}).get("dev")
+    if rdv_ is not None:                                # 6.248: počet zařízení na routeru i z Raspberry (až odejde Flip)
+        data["pi_rdev"] = [P.get("ts"), rdv_]
     F = data.get("inverter") or {}
     if not F.get("t"):
         print("Raspberry – balík dat: z Flipu nic k porovnání")

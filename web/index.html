@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.247", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.248", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3574,7 +3574,7 @@ function netCard(d){
     ${rowI("z toho Flip (telefon přes Wi‑Fi)", MB(x.ph))}
     ${rowI("&nbsp;&nbsp;z toho aplikace Brána", MB(x.app))}
     ${other!=null ? rowI("ostatní (kamery, jiná zařízení)", MB(other)) : ""}
-    ${n.dev!=null ? rowI("Připojená zařízení k Wi‑Fi", `${n.dev}`) : ""}
+    ${n.dev!=null ? rowI("Připojená zařízení k routeru", `<b style="color:var(${n.dev >= 10 ? "--crit" : n.dev >= 9 ? "--warn" : "--good"})">${n.dev} z 10</b>${n.dev >= 10 ? " – plný, další zařízení (generátor, zásuvka 7) se nepřipojí" : n.dev >= 9 ? " – zbývá 1 místo" : ""}`) : ""}
     ${n.info && n.info.vals ? Object.entries(n.info.vals).filter(([k])=>/statistic/i.test(k)).map(([k,v])=>rowI(`Router hlásí – ${k==="totalStatistics" ? "celkem (od vynulování)" : k==="dailyStatistics" ? "dnes" : k==="monthlyStatistics" ? "tento měsíc" : escH(k)}`, MB(v))).join("") : ""}
     ${n.info ? `<details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Co router posílá (pro kontrolu)</summary><div class="sub" style="font-size:11.5px;word-break:break-all;margin-top:4px">wan: ${escH(n.info.wk||"–")}<br>stav: ${escH(n.info.k||"–")}${vals ? `<br>${escH(vals)}` : ""}</div></details>` : ""}
   </div>`;
@@ -3775,6 +3775,7 @@ function detFlip(body){
     </div>`
     + chartCard("df_r", "Baterie routeru", "% · 48 h · šedé pozadí = zásuvka routeru zapnutá (nabíjí se)")
     + netCard(d)
+    + chartCard("df_rdev", "Zařízení připojená k routeru", `počet · 7 dní · <span style="color:var(--crit)">■</span> 10 = router M7000 je plný (víc nepustí)`)
     + chartCard("df_nh", "Data po hodinách – router", "MB za hodinu · 48 h · kdy se data přenáší (stahování, kamery…)")
     + chartCard("df_net", "Data za den – router", "MB · 14 dní · po klepnutí na sloupec i kolik z toho Flip")
     + `<div class="sub" style="margin:0 4px 12px;line-height:1.5"><b>Jak se nabíjení routeru řídí</b> (zásuvka (${(d.router_chg||{}).ip ?? d.cfg?.zasuvka_router ?? 5})). Router dělá Wi‑Fi, přes kterou Brána ovládá zásuvky – vybitý by už nikdo nezapnul, proto větší rezerva.<br>
@@ -3805,6 +3806,10 @@ function detFlip(body){
       {unit:"MB", dec:0, label:k=>dayLabel(k), tip:q=>`${dTxt(q.k)}<br><b>${nf(q.v,0)} MB</b> router · Flip ${nf(q.p,0)} MB`});
     else empty($("df_net"), "Zatím žádná data – po nahrání Flipu 1.9.3 se začnou počítat."); }
   lineChart($("df_t"), pts.map(p=>({t:p.t, c:p.pt ?? null})), "c", css("--s8"), {unit:"°C",dec:1,hours:48,refs:[[d.cfg?.flip_teplota_max_C ?? 40,"--crit"]]});
+  /* 6.248 (Petr: „hlídat počet připojení – v kartě i s grafem“): zařízení na routeru M7000, limit 10 */
+  { const P7 = (d.points||[]).filter(p=>p.t >= Date.now()/1000 - 7*86400 && p.rdev!=null);
+    if(P7.length >= 2) lineChart($("df_rdev"), P7.map(p=>({t:p.t, n:p.rdev})), "n", css("--s1"), {unit:"", dec:0, zero:true, hours:168, refs:[[10,"--crit"]]});
+    else empty($("df_rdev"), "Zatím málo dat – počet se zapisuje od teď (každých 10 min)."); }
 }
 function detFridge(body){
   const d = DATA, fid = String(d.cfg?.zasuvka_lednice ?? "4"), nm = d.cfg?.teplomer_lednice, fr = d.fridge || {};

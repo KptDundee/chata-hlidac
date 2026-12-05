@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.248 – 5. 12. 2026
+- 📶 Zařízení připojená k routeru M7000 (limit 10): Flip → Wi‑Fi a data → řádek „X z 10“ (10 = plný, generátor ani zásuvka 7 se nepřipojí) a graf za 7 dní. Počet z Flipu, jinak z Raspberry.
+
 ## 6.247 – 5. 12. 2026
 - Raspberry 0.24: zařízení Tapo odpovídá, ale přihlášení nejde (zásuvka 7: handshake1 HTTP 403) → zapíše se do výpisu (1× za 30 min).
 
