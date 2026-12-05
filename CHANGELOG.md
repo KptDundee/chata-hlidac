@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.250 – 5. 12. 2026
+- ✎ Zařízení na routeru jdou pojmenovat (podle MAC, nastavení rt_jmena) – vlastní jméno má přednost.
+
 ## 6.249 – 5. 12. 2026
 - 📶 Raspberry 0.25 čte z routeru i seznam připojených zařízení (jméno, MAC, IP; 1× za 30 min). Flip → Wi‑Fi a data → „Co je připojené k routeru“: 🟢 teď / ⚪ dřív, naše jméno podle IP (zásuvky a světla Tapo), pruh kdy bylo které připojené (7 dní).
 
