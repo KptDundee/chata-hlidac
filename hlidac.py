@@ -7520,6 +7520,8 @@ def window_plan(data, st, now, topic, cfg):
         return ((round(w_), ) + r_[:-1], p_, l_, s_)
 
     soc0 = {k: v["soc"] for k, v in RV.items()}
+    print("Plán – River pro nabíjení: " + "; ".join(f"{v['name']} {v['soc']:.0f} %, nabíjení ~{v['chg_w']:.0f} W, na 100 % ~{v['per100']:.0f} Wh"
+                                                  f" → 0–100 % ~{v['per100'] / max(100.0, v['chg_w']):.1f} h" for v in RV.values()))
 
     def find_need(strict):
         """Kterou River nabít a na kolik, aby plán vyšel (strict = jen se zítřejším přebytkem, bez hlubšího vybíjení).
