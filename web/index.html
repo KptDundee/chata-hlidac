@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.279", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.280", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3683,17 +3683,87 @@ function rtDevCard(d){
    diagnostika z Raspberry 0.26 – závěry, každé zařízení (signál, dosažitelnost 7 dní), kvalita sítí, okolní sítě a kanály */
 const sigCol = v => v == null ? "var(--muted)" : v >= -60 ? "var(--good)" : v >= -70 ? "var(--s3)" : v >= -78 ? "var(--warn)" : "var(--crit)";
 const sigTxt = v => v == null ? "–" : v >= -60 ? "výborný" : v >= -70 ? "dobrý" : v >= -78 ? "slabý" : "velmi slabý";
+/* 6.280 (Petr: „výpis všech MAC adres s názvy, rozdělit na hlavní wifi a opakovač, doplním jména – databáze“):
+   mapa opakovače (nastavení opak_mapa, vloží Petr) = skutečné MAC zařízení za opakovačem (Raspberry vidí jen MAC opakovače) */
+const macN = m => String(m||"").toUpperCase().replace(/:/g, "-");
+function opMap(d){ const o = {}, t = String((d.cfg||{}).opak_mapa||""), k = t.indexOf("|"), dt = k > 0 ? t.slice(0, k).trim() : "";
+  /* uložené jako „datum | IP MAC jméno; IP MAC jméno; …“ */
+  for(const part of (k >= 0 ? t.slice(k + 1) : t).split(";")){ const m = part.trim().match(/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\s+([0-9A-Fa-f]{2}(?:[-:][0-9A-Fa-f]{2}){5})\s*(.*)$/);
+    if(m) o[m[1]] = {n: m[3].trim(), mac: macN(m[2])}; }
+  return {ip: o, dt}; }
+function wdDb(d){
+  const A = d.wdav || {d:{}}, S = d.rt_seen || {}, own = rtNames(d), MP = opMap(d), N = 672, now = Date.now()/1000;
+  const rem = macN((d.cfg||{}).opakovac_mac), rip = String((d.cfg||{}).opakovac_ip||"").trim();
+  const D = d.rt_devs, rl = new Set((D && now - D.t < 3600 ? D.l : []).map(x=>macN(x.mac)));
+  const slotT = i => ((A.e||0) - (N - 1 - i)) * 900, L = [], seenM = new Set(), seenIp = new Set();
+  const priv = m => /^.[26AE]/.test(m) ? "soukromá MAC = telefon / tablet / PC" : "";
+  for(const [k, e] of Object.entries(A.d||{})){
+    const ip = String(e.ip||""), mp = MP.ip[ip], isRep = rip && ip === rip;
+    const mac = e.rep && !isRep ? (mp ? mp.mac : "") : macN(e.mac);
+    const h = (e.h||"").padStart(N, "."), li = h.lastIndexOf("1"), fi = h.search(/[^.]/);
+    const net = isRep ? "m" : e.net === "m" || e.net === "x" ? e.net : e.rep ? "x" : rl.has(macN(e.mac)) ? "m" : "";
+    L.push({key: mac || ip, mac, ip, host: String(e.n||"").replace(" (TP)",""), net, now: h.slice(-1) === "1" ? 1 : h.slice(-1) === "0" ? -1 : 0,
+      last: li >= 0 ? slotT(li) : 0, first: fi >= 0 ? slotT(fi) : 0, hid: e.rep && !isRep && !mp,
+      note: [isRep ? "opakovač sám" : "", String(k).startsWith("t:") ? "Tapo" : "", /chata-pi|raspberry/i.test(String(e.n||"")) ? "Raspberry" : "", priv(mac), mp ? `na mapě opakovače: ${mp.n}` : ""].filter(Boolean).join(" · ")});
+    if(mac) seenM.add(mac); if(ip) seenIp.add(ip);
+  }
+  for(const [m0, e] of Object.entries(S)){ const m = macN(m0), ip = String(e.ip||"");
+    if(seenM.has(m) || (m === rem && ip !== rip) || (ip && seenIp.has(ip) && !/^[0-9A-F]{2}-/.test(m))) continue;
+    const s = e.s || [], last = s.length ? s[s.length-1][1] : 0;
+    L.push({key: m || ip, mac: /^[0-9A-F]{2}-/.test(m) ? m : "", ip, host: e.n || "", net: "m", now: rl.has(m) ? 1 : 0, last, first: s.length ? s[0][0] : 0,
+      note: m === rem ? "opakovač sám" : ["jen v seznamu routeru (Raspberry ho nehlídá)", priv(m)].filter(Boolean).join(" · ")}); seenM.add(m); if(ip) seenIp.add(ip); }
+  for(const [ip, mp] of Object.entries(MP.ip)) if(!seenIp.has(ip) && !seenM.has(mp.mac))
+    L.push({key: mp.mac, mac: mp.mac, ip, host: mp.n, net: "x", now: 0, last: 0, first: 0, note: "jen na mapě opakovače – Raspberry ho teď nevidí"});
+  for(const r of L) r.nm = own[r.mac] || own[r.ip] || "";
+  const tm = t => t ? `${relDay(t)} ${hmT(t)}` : "–";
+  /* telefon: řádek = jméno ✎ + MAC, pod tím IP · naposledy · jak se hlásí · poznámka (široká tabulka se na šířku nevešla) */
+  const tbl = (lab, col, R) => `<div style="margin-top:10px"><b><span style="color:var(${col})">■</span> ${lab}: ${R.length}</b>
+    ${R.sort((a,b)=>(b.now - a.now) || (b.last - a.last)).map(r=>`<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><span>${r.now > 0 ? "🟢" : r.now < 0 ? "🔴" : "⚪"} <b data-nm="${escH(r.nm || "—")}">${escH(r.nm || "—")}</b>${r.key ? ` <button type="button" data-rtn="${escH(r.key)}" aria-label="Pojmenovat" style="font:inherit;font-size:12px;padding:1px 7px;border-radius:8px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">✎</button>` : ""}</span>
+      <span style="font-family:ui-monospace,monospace;font-size:12.5px;white-space:nowrap">${r.mac ? escH(r.mac) : `<span class="sub">${r.hid ? "MAC skrytá opakovačem" : "MAC neznámá"}</span>`}</span></div>
+      <div class="sub" style="font-size:12px;margin-top:1px">${[r.ip ? "IP ." + escH(r.ip.split(".").pop()) : "", "naposledy " + tm(r.last), r.host ? "hlásí se jako „" + escH(r.host) + "“" : "", escH(r.note || "")].filter(Boolean).join(" · ")}</div></div>`).join("") || `<div class="sub" style="padding:4px 0">nic</div>`}</div>`;
+  const m = L.filter(r=>r.net==="m"), x = L.filter(r=>r.net==="x"), u = L.filter(r=>!r.net);
+  return `<div class="card"><h2 style="margin:0 0 4px">📋 Databáze zařízení Wi‑Fi</h2>
+    <div class="cs" style="font-size:12.5px">🟢 odpovídá teď · 🔴 neodpovídá · ⚪ teď ne / nevíme · ✎ = vlastní jméno (pamatuje se podle MAC) · Naposledy = kdy naposledy odpovídalo (7 dní)</div>
+    ${tbl("Hlavní síť (router)", "--s1", m)}${tbl("Opakovač (EXT)", "--s3", x)}${u.length ? tbl("Nevím, ve které síti", "--muted", u) : ""}
+    <div class="sub" style="font-size:12px;margin-top:8px">Zařízení za opakovačem mají v síti MAC opakovače – skutečnou MAC ukáže jen mapa opakovače (stránka opakovače 192.168.0.120 → mapa sítě). ${MP.dt ? `Vložená mapa: ${escH(MP.dt)}.` : "Mapa zatím není vložená."}</div>
+    <button type="button" onclick="opMapEdit()" style="margin-top:8px;font:inherit;font-size:13.5px;padding:6px 12px;border-radius:10px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">📋 Vložit mapu opakovače</button></div>`;
+}
+function opMapEdit(){
+  const tok = store.get("ghtok"); if(!tok){ $("tokbox").classList.remove("hide"); return; }
+  const old = $("opMapDlg"); if(old) old.remove();
+  const w = document.createElement("div"); w.id = "opMapDlg";
+  w.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  w.innerHTML = `<div class="card" style="max-width:520px;width:100%;margin:0"><h2 style="margin:0 0 6px">Mapa opakovače</h2>
+    <div class="sub" style="font-size:12.5px">Na stránce opakovače (192.168.0.120) otevři mapu sítě, označ celý seznam klientů, zkopíruj a vlož sem. Stačí řádky „jméno IP MAC“.</div>
+    <textarea id="opMapTx" rows="10" style="width:100%;box-sizing:border-box;margin-top:8px;font:13px ui-monospace,monospace;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)"></textarea>
+    <div id="opMapMsg" class="sub" style="margin-top:4px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button type="button" id="opMapNo" style="font:inherit;padding:6px 12px;border-radius:10px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">Zrušit</button>
+    <button type="button" id="opMapOk" style="font:inherit;padding:6px 12px;border-radius:10px;border:1px solid var(--btnline);background:var(--btn);color:var(--text);font-weight:700">Uložit</button></div></div>`;
+  document.body.appendChild(w);
+  $("opMapNo").onclick = () => w.remove();
+  $("opMapOk").onclick = async () => {
+    const re = /(\S+)\s+(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\s+([0-9A-Fa-f]{2}(?:[-:][0-9A-Fa-f]{2}){5})/g; const out = []; let m;
+    const tx = $("opMapTx").value; while((m = re.exec(tx))) out.push(`${m[2]} ${macN(m[3])} ${m[1].replace(/[#;|=]/g, "")}`);
+    if(!out.length){ $("opMapMsg").textContent = "Nenašel jsem žádný řádek „jméno IP MAC“."; return; }
+    const x = new Date(), p = n => String(n).padStart(2, "0");
+    $("opMapOk").disabled = true; $("opMapMsg").textContent = `Ukládám ${out.length} zařízení…`;
+    try{ await setCfgKey(tok, "opak_mapa", `${x.getDate()}. ${x.getMonth()+1}. ${x.getFullYear()} ${p(x.getHours())}:${p(x.getMinutes())} | ${out.join("; ")}`); w.remove(); render && render(); }
+    catch(err){ $("opMapOk").disabled = false; $("opMapMsg").textContent = err.message; }
+  };
+}
 function wdDiag(d){
   const A = d.wdav, Q = d.wdq || [], RS = d.wdrs || {}, NT = d.wdnets;
   if(!A || !Object.keys(A.d||{}).length) return `<div class="card"><h2 style="margin:0 0 6px">🔎 Diagnostika Wi‑Fi</h2><span class="sub">Měří Raspberry od verze 0.26 – první výsledky asi 5 min po nahrání, sítě po 30 min.</span></div>`;
   const own = rtNames(d), q = Q[Q.length-1] || null, now = Date.now()/1000, N = 672;
   /* 6.269: zařízení za opakovačem mají jeho MAC (rep) → jméno podle IP */
-  const name = (k, e) => (e.rep ? own[String(e.ip)] : (e.mac && own[String(e.mac).toUpperCase()])) || own[String(e.ip)] || String(e.n || "").replace(" (TP)","") || "neznámé";
+  const MP_ = opMap(d).ip;   /* 6.280: za opakovačem skutečná MAC z mapy opakovače */
+  const name = (k, e) => (e.rep ? ((MP_[String(e.ip)] && own[MP_[String(e.ip)].mac]) || own[String(e.ip)]) : (e.mac && own[String(e.mac).toUpperCase()])) || own[String(e.ip)] || String(e.n || "").replace(" (TP)","") || "neznámé";
   const rows = Object.entries(A.d).map(([k, e]) => { const nm = name(k, e), r = RS[e.n] || RS[String(e.n||"").replace(" (TP)","")] || [];
     const h = (e.h || "").padStart(N, "."), ok = [...h].filter(c=>c==="1").length, bad = [...h].filter(c=>c==="0"||c==="5").length;
     /* 6.253 (Petr: „signál nehlásí“): signál hlásí jen zásuvky a světla Tapo; Raspberry svůj signál měří samo (iw) */
     const isPi = /chata-pi|raspberry/i.test(String(e.n||"") + nm), own_ = isPi && q && q.sig != null ? q.sig : null;
-    return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : own_, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0", tp: String(k).startsWith("t:"), pi: isPi, mac: e.rep ? (e.ip || null) : (e.mac || e.ip || null), rmac: e.rep ? null : (e.mac || null), rep: !!e.rep}; })
+    return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : own_, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0", tp: String(k).startsWith("t:"), pi: isPi, mac: e.rep ? ((MP_[String(e.ip)] || {}).mac || e.ip || null) : (e.mac || e.ip || null), rmac: e.rep ? ((MP_[String(e.ip)] || {}).mac || null) : (e.mac || null), rep: !!e.rep}; })
     .sort((a,b)=>(b.last0 - a.last0) || ((a.av ?? 101) - (b.av ?? 101)) || ((a.sig ?? 0) - (b.sig ?? 0)));
   /* 6.279 (Petr: „u všech seznamů Wi‑Fi vždy i MAC adresu, ať poznám co je co; jméno vždy editovatelné, MAC zůstává vidět“) */
   const macT = r => r.rmac ? `MAC ${escH(String(r.rmac).toUpperCase())}` : r.rep ? `MAC skrytá opakovačem (ukáže ji mapa opakovače u .${escH(String(r.ip||"").split(".").pop())})` : "MAC neznámá";
@@ -4013,6 +4083,7 @@ function detFlip(body){
     </div>`
     + chartCard("df_r", "Baterie routeru", "% · 48 h · šedé pozadí = zásuvka routeru zapnutá (nabíjí se)")
     + netCard(d)
+    + wdDb(d)
     + wdDiag(d)
     + rtDevCard(d)
     + chartCard("df_rdev", "Zařízení připojená k routeru", `počet · 7 dní · <span style="color:var(--crit)">■</span> 10 = router M7000 je plný (víc nepustí)`)

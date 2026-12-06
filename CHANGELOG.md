@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.280 – 6. 12. 2026
+- Wi‑Fi: nová karta „📋 Databáze zařízení Wi‑Fi“ – tabulka všech zařízení rozdělená na hlavní síť a opakovač: jméno (✎),
+  MAC, teď odpovídá / ne, naposledy viděno, IP, jak se hlásí, poznámka (Tapo, Raspberry, soukromá MAC = telefon/PC,
+  jen v seznamu routeru, jen na mapě opakovače).
+- Mapa opakovače (nastavení `opak_mapa`, tlačítko „📋 Vložit mapu opakovače“): skutečné MAC zařízení za opakovačem
+  (Raspberry vidí jen MAC opakovače). Předvyplněno z mapy z 5. 12. Jména se u nich pamatují podle skutečné MAC.
+
 ## 6.279 – 6. 12. 2026
 - Wi‑Fi seznamy (Ve které síti, Vejde se nabíjení?, Zařízení – signál a dosažitelnost, Co je připojené k routeru): u každého
   zařízení je vždy vidět MAC adresa pod jménem; jméno jde vždy přepsat ✎. Zařízení za opakovačem mají v síti MAC opakovače –
