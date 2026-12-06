@@ -2859,8 +2859,9 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
         rs_ = data.get("rl_st") or {}
         alive_ = ts - P_["t"] <= 3600 or (rs_.get("pi") and ts - (rs_.get("t") or 0) < 900)   # připojené k prostředníkovi = žije
         alarm(st, topic, "pi_down", not alive_, "🍓 Raspberry na chatě se neozývá",
-              f"Poslední hlášení {datetime.fromtimestamp(P_['t'], TZ).strftime('%d. %m. %H:%M')}. Světla a zásuvky zatím obstará "
-              "hlídač přes Flip. Zkontroluj powerbanku a zelenou LED na Raspberry.", prio=3, tags="strawberry", cat=2,
+              f"Poslední hlášení {datetime.fromtimestamp(P_['t'], TZ).strftime('%d. %m. %H:%M')}. Bez Raspberry nejdou data ze "
+              "soláru, teploměrů ani zásuvek. Zkontroluj napájení a zelenou LED na Raspberry; když nesvítí nebo nereaguje, "
+              "vytáhni a znovu zapoj napájení.", prio=4, tags="strawberry", cat=1,   # 6.277: Raspberry je jediný zdroj dat → i v nočním klidu
               ok_title="✓ Raspberry se zase ozývá")
     # 6.234 (Petr: Raspberry v krabičce): procesor přes 75 °C → upozornění, konec pod 65 °C (Zero 2 W zpomaluje při 80 °C)
     if P_.get("temp") is not None and ts - P_.get("t", 0) < 3600:

@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.277 – 6. 12. 2026
+- „🍓 Raspberry na chatě se neozývá“ bylo doporučení (kategorie 2) – v nočním klidu se neposílalo. Raspberry je teď jediný
+  zdroj dat (solár, teploměry, zásuvky), proto kategorie 1 – přijde i v noci. Text bez Flipu. (6. 12. Raspberry mlčelo
+  od ~00:06 a upozornění nepřišlo.)
+
 ## 6.276 – 6. 12. 2026
 - Živý obrázek: po přepnutí na ČERV ukazoval napájení ze ŽLUTÉ (karta EcoFlow už ŽLUTOU ukazovala vypnutou). Příčina: obrázek
   bral napájecí River z hlídače (pozná ji až při dalším běhu), karta z EcoFlow hned. Teď: když dává 230 V právě jedna River,
