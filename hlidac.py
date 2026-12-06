@@ -4034,7 +4034,7 @@ def wifi_room(data, st, now, topic, cfg):
     soon = bool(wp.get("need")) and wp.get("win") or started
     _alive = sum(1 for e in A["d"].values() if str(e.get("h") or "")[-1:] in ("1", "5"))
     print(f"Wi‑Fi diagnostika: poslední kontrola před {int((ts - A.get('lt', 0)) / 60)} min, odpovídá {_alive}/{len(A['d'])}, "
-          f"síť z Raspberry u {sum(1 for e in A['d'].values() if e.get('net'))}")
+          f"síť z Raspberry u {sum(1 for e in A['d'].values() if e.get('net'))}, MAC od Tapa u {sum(1 for e in A['d'].values() if e.get('tmac'))}")
     print(f"Wi‑Fi při nabíjení: router {r_now} + {len(add_r)} / 10, opakovač {len(ext)} + {len(add_x)} / {x_lim}"
           + (" ✓" if ok_r and ok_x else " ✗ nevejde se") + (" (nabíjení se blíží)" if soon else ""))
     parts = []
