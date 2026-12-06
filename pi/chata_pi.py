@@ -26,6 +26,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.32: zařízení za opakovačem mají jeho MAC (.120 i .147 = aa:42:…) – rozlišují se podle IP; opakovač = adresa ze seznamu routeru
   - 0.33: síť zařízení podle MAC v tabulce sousedů (MAC opakovače = přes opakovač); adresa opakovače z nastavení (opakovac_ip)
   - 0.34: skutečná MAC zásuvek a světel Tapo přímo od Tapa (tmac) – jména sedí i za opakovačem, bez mapy opakovače
+  - 0.35: černá skříňka (posledni.log každých 5 min, po restartu se pošle hlídači) + hlídání podpětí (vcgencmd)
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -79,7 +80,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.34"
+VER = "0.35"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -119,8 +120,60 @@ def ev(kind, ok, name="", dur=0):
         RELAY.flush()
 
 
+LOGBUF = []                                                # 0.35: černá skříňka – posledních ~200 řádků logu
+BBOX = "/var/lib/chata-pi/posledni.log"
+PREV_LOG = ""                                              # obsah černé skříňky z minulého běhu (pošle se v 1. balíku)
+
+
 def log(*a):
-    print(datetime.now().strftime("%d. %m. %H:%M:%S"), *a, flush=True)
+    ln = " ".join([datetime.now().strftime("%d. %m. %H:%M:%S")] + [str(x) for x in a])
+    print(ln, flush=True)
+    LOGBUF.append(ln)
+    if len(LOGBUF) > 400:
+        del LOGBUF[:200]
+
+
+def throttled():
+    """0.35: vcgencmd get_throttled → číslo (bit 0 = podpětí teď, bit 16 = podpětí od startu), None = nejde zjistit"""
+    import subprocess
+    try:
+        r = subprocess.run(["vcgencmd", "get_throttled"], capture_output=True, text=True, timeout=5).stdout
+        return int(r.strip().split("=")[1], 16)
+    except Exception:
+        return None
+
+
+def blackbox():
+    """0.35 (Petr 6. 12.: Raspberry zamrzlo, journal po restartu prázdný – ukládá se jen do paměti): každých 5 min přepíše
+    malý soubor posledními řádky logu, chybami jádra a stavem napájení. Po restartu se pošle hlídači (vidím, co bylo před
+    výpadkem). ~20 kB / 5 min – SD kartu to nezatíží."""
+    import subprocess
+    last_thr = 0
+    n = 0
+    while True:
+        thr = throttled()
+        if thr is not None and thr != last_thr:
+            if thr & 0x1:
+                log(f"⚡ Raspberry: PODPĚTÍ – napájení je slabé (throttled=0x{thr:x})")
+            elif thr & 0x10000 and not last_thr & 0x10000:
+                log(f"⚡ Raspberry: od startu bylo podpětí (throttled=0x{thr:x})")
+            last_thr = thr
+        if n % 5 == 0:
+            try:
+                dm = subprocess.run(["dmesg", "--level=emerg,alert,crit,err,warn", "-T"], capture_output=True, text=True,
+                                    timeout=10).stdout.strip().splitlines()[-25:]
+            except Exception:
+                dm = []
+            try:
+                tmp = BBOX + ".tmp"
+                with open(tmp, "w") as f:
+                    f.write("\n".join(LOGBUF[-150:]) + "\n--- jádro (dmesg) ---\n" + "\n".join(dm)
+                            + f"\n--- napájení: throttled=0x{(thr or 0):x} · uloženo {datetime.now().strftime('%d. %m. %H:%M')}\n")
+                os.replace(tmp, BBOX)
+            except OSError:
+                pass
+        n += 1
+        time.sleep(60)
 
 
 def conf():
@@ -2378,6 +2431,13 @@ class Pkt:
                 with ThreadPoolExecutor(6) as ex:
                     tp = list(ex.map(self.plug, devs))
             o["tp"] = tp
+        global PREV_LOG
+        if PREV_LOG:                                           # 0.35: černá skříňka z minulého běhu – jednou
+            o["prev"] = PREV_LOG[-6000:]
+            PREV_LOG = ""
+        thr_ = throttled()
+        if thr_ is not None:
+            o["thr"] = thr_
         if WD is not None:                                     # 0.26: diagnostika Wi‑Fi
             o["wd"] = WD.snapshot()
             with LOCK:
@@ -2989,6 +3049,14 @@ def main():
     WD = WDiag(st, tapo)                                  # 0.26: diagnostika Wi‑Fi
     RCTL, PHIST = RouterCtl(st, tapo), PlugHist(st, tapo)  # 0.29: krok 7c
     threading.Thread(target=WD.run, daemon=True).start()
+    global PREV_LOG
+    try:                                                   # 0.35: černá skříňka z minulého běhu
+        PREV_LOG = open(BBOX).read()
+        os.replace(BBOX, BBOX + ".minule")
+        log("Černá skříňka: minulý běh skončil " + (PREV_LOG.strip().splitlines() or ["?"])[-1].split("uloženo ")[-1])
+    except OSError:
+        pass
+    threading.Thread(target=blackbox, daemon=True).start()
     if HAVE_CRYPTO:
         threading.Thread(target=PKT.run, daemon=True).start()
     threading.Thread(target=ALERTS.run, daemon=True).start()

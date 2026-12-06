@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.287 – 6. 12. 2026 (Raspberry 0.35)
+- Raspberry 6. 12. kolem 16:55 zamrzlo (zelená LED pravidelně blikala) a po restartu nebylo vidět proč – záznam se kvůli
+  šetření SD karty drží jen v paměti. Raspberry 0.35 má „černou skříňku“: každých 5 min přepíše malý soubor posledními
+  řádky záznamu, chybami jádra a stavem napájení; po restartu ho pošle hlídači a ten ho vypíše.
+- Raspberry hlídá podpětí (slabé napájení) – nové upozornění „⚡ Raspberry má slabé napájení“ (i v noci).
+- „🍓 Raspberry se neozývá“ bere novější z hlášení a balíku dat (každých 10 min), ozve se po 25 min ticha a už neskáče
+  (6. 12.: 17:01 přišlo, 17:02 zmizelo, 17:05 znovu).
+
 ## 6.286 – 6. 12. 2026
 - Databáze: zařízení, které v posledních 15 min odpovědělo jen někdy (notebook – Windows často neodpovídá na ping), nebo je
   teď v seznamu routeru, je 🟢 a „naposledy“ odpovídá. Dřív bylo šedé, i když bylo v síti.

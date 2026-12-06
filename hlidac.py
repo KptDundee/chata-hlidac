@@ -2370,6 +2370,10 @@ def relay_probe(data):
                 data["pig"] = m["pig"]                         # 6.224: Raspberry řídí výkon River
             elif isinstance(m, dict) and isinstance(m.get("pkts"), list):
                 data["pi_pkts"] = [x for x in m["pkts"] if isinstance(x, dict)][-20:]   # 6.235: balíky dat z Raspberry
+                for x_ in data["pi_pkts"]:                      # 6.287 (Pi 0.35): černá skříňka z minulého běhu Raspberry
+                    if x_.get("prev") and (data.get("pi_prev") or {}).get("ts") != x_.get("ts"):
+                        data["pi_prev"] = {"ts": x_.get("ts"), "x": str(x_["prev"])[-6000:], "new": 1}
+                    x_.pop("prev", None)
                 pi_pkt_cmp(data)
             elif isinstance(m, dict) and isinstance(m.get("pib"), dict):
                 data["pi_ble"] = m["pib"]                      # 6.227: Raspberry – Bluetooth (krok 4)
@@ -2859,12 +2863,22 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
     P_ = data.get("pi") or {}
     if P_.get("t"):                                    # 6.207: Raspberry se přes hodinu neozvalo
         rs_ = data.get("rl_st") or {}
-        alive_ = ts - P_["t"] <= 3600 or (rs_.get("pi") and ts - (rs_.get("t") or 0) < 900)   # připojené k prostředníkovi = žije
+        # 6.287: poslední známka života = novější z hlášení (1× za hodinu) a balíku dat (1× za 10 min) – dřív se bralo jen
+        # hlášení, takže upozornění 6. 12. v 17:01 přišlo, hned zmizelo a v 17:05 přišlo znovu
+        pk_ = [x.get("ts") or 0 for x in data.get("pi_pkts") or [] if isinstance(x, dict)]
+        last_ = max([P_["t"]] + pk_)
+        alive_ = ts - last_ <= 1500 or (rs_.get("pi") and ts - (rs_.get("t") or 0) < 600)   # připojené k prostředníkovi = žije
         alarm(st, topic, "pi_down", not alive_, "🍓 Raspberry na chatě se neozývá",
-              f"Poslední hlášení {datetime.fromtimestamp(P_['t'], TZ).strftime('%d. %m. %H:%M')}. Bez Raspberry nejdou data ze "
+              f"Naposledy se ozvalo {datetime.fromtimestamp(last_, TZ).strftime('%d. %m. %H:%M')}. Bez Raspberry nejdou data ze "
               "soláru, teploměrů ani zásuvek. Zkontroluj napájení a zelenou LED na Raspberry; když nesvítí nebo nereaguje, "
               "vytáhni a znovu zapoj napájení.", prio=4, tags="strawberry", cat=1,   # 6.277: Raspberry je jediný zdroj dat → i v nočním klidu
               ok_title="✓ Raspberry se zase ozývá")
+    # 6.287 (Pi 0.35): podpětí = slabé napájení (baterie dochází, slabý kabel) – Raspberry pak může zamrznout
+    pk_last = next((x for x in reversed(data.get("pi_pkts") or []) if isinstance(x, dict) and x.get("thr") is not None), None)
+    if pk_last and ts - (pk_last.get("ts") or 0) < 1800:
+        alarm(st, topic, "pi_volt", bool(pk_last["thr"] & 0x1), "⚡ Raspberry má slabé napájení",
+              "Raspberry hlásí podpětí – dochází napájecí baterie nebo je slabý kabel / nabíječka. Při podpětí může zamrznout. "
+              "Vyměň nebo dobij baterii, ze které Raspberry jede.", prio=4, tags="zap", cat=1, ok_title="✓ Napájení Raspberry je zase v pořádku")
     # 6.234 (Petr: Raspberry v krabičce): procesor přes 75 °C → upozornění, konec pod 65 °C (Zero 2 W zpomaluje při 80 °C)
     if P_.get("temp") is not None and ts - P_.get("t", 0) < 3600:
         hot_ = P_["temp"] >= float(cfg.get("pi_teplota_max") or 75) or ("pi_hot" in (st.get("al") or {}) and P_["temp"] > float(cfg.get("pi_teplota_max") or 75) - 10)
@@ -3009,6 +3023,10 @@ def pi_poll(data, topic):
     _PI_SEEN = True
     mb = lambda x: f"{(x or 0) / 1e6:.1f} MB"
     pie_poll(data, topic)
+    PV_ = data.get("pi_prev") or {}
+    if PV_.get("new"):                                 # 6.287: černá skříňka – co bylo před restartem Raspberry (jednou)
+        print("Raspberry – černá skříňka (před posledním restartem):\n  " + "\n  ".join(PV_.get("x", "").splitlines()[-80:]))
+        PV_.pop("new", None)
     print(f"Raspberry: hlášení {datetime.fromtimestamp(P['t'], TZ).strftime('%d. %m. %H:%M')}, verze {P.get('ver')}, "
           f"Tapo {int(P.get('ntapo') or 0)}, prostředník {'ano' if P.get('rl') else 'ne'}, "
           f"{'světla obstarává ✓' if pi_active(data) else 'světla zatím ne'}{', chybí ' + P['miss'] if P.get('miss') else ''}, "
