@@ -103,3 +103,15 @@ Našel jsem 7 věcí – pro tebe: 2.
 5. 🔧 Oprava v hlídači: **Opakovač „0 + 2 / 8 ✓“** v 16:03 a 18:53 mezi hodnotami 7–8 – domněnka: neúplné měření, pak falešné „vejde se“. Návrh: 0 brát jako neznámo. Vliv: jen kontrola Wi‑Fi.
 6. ℹ Jen info: **Noc** – ŽLUT 58 % vydrží do ~4:13, ve 23:30 přijde rada přepnout před spaním na ČERV (100 %). Odjezd 12. 12. 3:00–0:55 žádná River neutáhne, proto se šetří solár – ověř v kalendáři, že čas sedí.
 7. ℹ Jen info: 311 běhů – 307 úspěšných, 4 zrušené = fronta, bez tracebacku. **vit_on** (do 11:53) opraveno v 6.241, zásuvka 9 v 6.263. Počasí 5× selhalo. Victron Bluetooth od ~12:40 neslyší (domněnka: měnič vypnutý, chata na River).
+
+=== 2026-12-06 19:45 ===
+Našel jsem 9 věcí – pro tebe: 3.
+1. 🔴 Udělej ty: **Zapiš benzín** – v 16:14 jsi dolil (generátor 0 → 100 %, po nabíjení 76 %), v Palivu je ale jen „prázdná“ z 16:11, takže hlídač počítá nádrž 0 % a bude radit plyn. Web → Palivo → benzín „do plna“, čas 16:14, litry (~4 l) a cenu; do zítřka, před dalším nabíjením.
+2. 🔴 Udělej ty: **Před spaním (do 00:00) přepoj chatu z ČERV (71 %) na ŽLUT (99 %)** – ČERV dojde ~6:23, spíš do 9:00.
+3. 🔴 Udělej ty: **Malá River se nenabíjí** – včera 67 %, teď 25 %, při obou dnešních nabíjeních brala 0 W. Při příštím běhu generátoru zkontroluj kabel a v aplikaci EcoFlow, že ukazuje vstup. Domněnka: dojde zítra dopoledne.
+4. 🔧 Oprava v hlídači: **Odhad nádrže** bere jen Palivo – dolití, které hlídač sám zjistil z generátoru („dolito ≈ 4 l“), nezapočte. Návrh: brát ho jako tankování. Vliv: nádrž, volba benzín/plyn, zásoba.
+5. 🔧 Oprava v hlídači: **Falešné „✓ už nedodává“** – 5. 12. ve 22:53 a 23:43 u ŽLUT, která dál napájela chatu (výstup 15–16 W), pak upozornění naskočilo znovu. Domněnka: práh 20 W. Vliv: jen toto upozornění.
+6. 🔧 Oprava v hlídači: **Protichůdná rada** – v 15:53 „🚗 před odjezdem přepni na solár“ a v textu „šetříme solár – nezapojuj ho“. Návrh: při šetření soláru „na solár“ neradit. Vliv: odjezdy.
+7. 🔧 Oprava v hlídači: **Zahlcení** (trvá z 2. 12.) – 11:03–13:18 25 zpráv: „🔋 Nabij ČERV – nejpozději v …“ s termínem posouvaným 12:23 → 13:42 a k tomu „🔄 má jen X %“. Návrh: jedna zpráva, po termínu „teď“.
+8. 🔧 Oprava v hlídači: **Malá River v plánu** – počítá ~12 Wh/den a nabití generátorem, ubylo ~42 %. Návrh: odběr z úbytku % jako u velkých (6.180).
+9. ℹ Jen info: 154 běhů – 152 úspěšných, 2 zrušené = fronta, bez tracebacku. **Equalize** i dnes až 15,02 V při ~0 °C (trvá z 29. 11.). Ticho Raspberry řeší 6.277–6.287.
