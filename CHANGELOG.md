@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.279 – 6. 12. 2026
+- Wi‑Fi seznamy (Ve které síti, Vejde se nabíjení?, Zařízení – signál a dosažitelnost, Co je připojené k routeru): u každého
+  zařízení je vždy vidět MAC adresa pod jménem; jméno jde vždy přepsat ✎. Zařízení za opakovačem mají v síti MAC opakovače –
+  u nich je napsané „MAC skrytá opakovačem“ s adresou, podle které je najdeš v mapě opakovače.
+
 ## 6.278 – 6. 12. 2026
 - Prostředník (Cloudflare) hlídá ticho Raspberry: každých 10 min; když Raspberry přes 15 min neposlalo balík, spustí hlídač
   sám. Dřív hlídač spouštělo jen Raspberry a rozvrh GitHubu (v noci 6. 12. 1× za 3,5 h) – upozornění chodila pozdě.

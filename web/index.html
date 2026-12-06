@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.278", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.279", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3693,8 +3693,13 @@ function wdDiag(d){
     const h = (e.h || "").padStart(N, "."), ok = [...h].filter(c=>c==="1").length, bad = [...h].filter(c=>c==="0"||c==="5").length;
     /* 6.253 (Petr: „signál nehlásí“): signál hlásí jen zásuvky a světla Tapo; Raspberry svůj signál měří samo (iw) */
     const isPi = /chata-pi|raspberry/i.test(String(e.n||"") + nm), own_ = isPi && q && q.sig != null ? q.sig : null;
-    return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : own_, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0", tp: String(k).startsWith("t:"), pi: isPi, mac: e.rep ? (e.ip || null) : (e.mac || null)}; })
+    return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : own_, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0", tp: String(k).startsWith("t:"), pi: isPi, mac: e.rep ? (e.ip || null) : (e.mac || e.ip || null), rmac: e.rep ? null : (e.mac || null), rep: !!e.rep}; })
     .sort((a,b)=>(b.last0 - a.last0) || ((a.av ?? 101) - (b.av ?? 101)) || ((a.sig ?? 0) - (b.sig ?? 0)));
+  /* 6.279 (Petr: „u všech seznamů Wi‑Fi vždy i MAC adresu, ať poznám co je co; jméno vždy editovatelné, MAC zůstává vidět“) */
+  const macT = r => r.rmac ? `MAC ${escH(String(r.rmac).toUpperCase())}` : r.rep ? `MAC skrytá opakovačem (ukáže ji mapa opakovače u .${escH(String(r.ip||"").split(".").pop())})` : "MAC neznámá";
+  const edB = r => r.mac ? `<button type="button" data-rtn="${escH(r.mac)}" aria-label="Pojmenovat" style="font:inherit;font-size:12px;padding:1px 7px;margin-left:4px;border-radius:8px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">✎</button>` : "";
+  const byNm = nm => rows.find(r=>r.nm === nm);
+  const nmM = nm => { const r = byNm(nm); return r ? `${escH(nm)} <span class="sub" style="font-size:11px">${r.rmac ? escH(String(r.rmac).toUpperCase()) : r.rep ? "za opakovačem ." + escH(String(r.ip||"").split(".").pop()) : ""}</span>` : escH(nm); };
   /* 6.254 (Petr: „rozdělit, ve které síti je co přihlášené, počet, i graficky jako zapínání světel“): hlavní síť = zařízení je
      v seznamu routeru (Raspberry čte 1× za 30 min); co odpovídá a v seznamu routeru není, je za opakovačem (EXT) */
   const NW = wdNet(d);
@@ -3721,12 +3726,12 @@ function wdDiag(d){
       <div class="sub" style="font-size:12px;margin-top:4px">Měří Raspberry: každé zařízení po 5 min (odpovídá?), signál zásuvek a světel Tapo po 10 min, sítě a okolí po 30 min.</div></div>
     <div class="card"><h2 style="margin:0 0 4px">Ve které síti</h2>
       ${(()=>{ const R = d.wroom; if(!R || Date.now()/1000 - R.t > 3600) return "";
-        const one = (lab, [n, a, lim], add, cand) => { const ok = n + a <= lim; return `<div style="font-size:13.5px;padding:2px 0"><b style="color:var(${ok ? "--good" : "--crit"})">${ok ? "✓" : "✗"}</b> ${lab}: teď <b>${n}</b>${a ? ` + při nabíjení ${a} <span class="sub">(${add.map(escH).join(", ")})</span>` : ""} = <b>${n + a} z ${lim}</b>${ok ? "" : ` – chybí ${n + a - lim} ${n + a - lim === 1 ? "místo" : "místa"}${cand.length ? `, jde odpojit: ${cand.map(escH).join(", ")}` : ""}`}</div>`; };
+        const one = (lab, [n, a, lim], add, cand) => { const ok = n + a <= lim; return `<div style="font-size:13.5px;padding:2px 0"><b style="color:var(${ok ? "--good" : "--crit"})">${ok ? "✓" : "✗"}</b> ${lab}: teď <b>${n}</b>${a ? ` + při nabíjení ${a} <span class="sub">(${add.map(nmM).join(", ")})</span>` : ""} = <b>${n + a} z ${lim}</b>${ok ? "" : ` – chybí ${n + a - lim} ${n + a - lim === 1 ? "místo" : "místa"}${cand.length ? `, jde odpojit: ${cand.map(nmM).join(", ")}` : ""}`}</div>`; };
         return `<div id="wroomBox" style="margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:var(--bg);border-left:3px solid var(${R.ok ? "--good" : "--crit"})"><b>Vejde se nabíjení?</b>
           ${one("Hlavní síť (router)", R.r, R.add_r, R.cand_r)}${one("Opakovač (EXT)", R.x, R.add_x, R.cand_x)}
-          <div class="sub" style="font-size:11.5px">Co při nabíjení přibude: ${escH(R.src || "podle nastavení")}. Limit opakovače ${R.x[2]}: TP-Link ho uvádí pro TL-WA850RE V6, u tvé V7 neověřeno – jde změnit v Nastavení → Brána a Wi‑Fi.${(()=>{ const mx = wdExtMax(d); return mx ? ` Na opakovači bylo najednou nejvíc ${mx} zařízení (7 dní).` : ""; })()}</div></div>`; })()}
+          <div class="sub" style="font-size:11.5px">Co při nabíjení přibude: ${escH(R.src || "podle nastavení")}. Limit opakovače ${R.x[2]} (z Nastavení → Brána a Wi‑Fi; tvůj opakovač měl 5. 12. najednou 11 zařízení, skutečné maximum nevíme).${(()=>{ const mx = wdExtMax(d); return mx ? ` Na opakovači bylo najednou nejvíc ${mx} zařízení (7 dní).` : ""; })()}</div></div>`; })()}
       ${(()=>{ const m = rows.filter(r=>r.net==="m"), x = rows.filter(r=>r.net==="x"), u = rows.filter(r=>!r.net);
-        const li = L => L.map(r=>`<span style="white-space:nowrap">${r.last0 ? "🔴" : ""}${escH(r.nm)}</span>`).join(" · ") || `<span class="sub">nic</span>`;
+        const li = L => L.map(r=>`<div style="padding:2px 0">${r.last0 ? "🔴 " : ""}<b data-nm="${escH(r.nm)}">${escH(r.nm)}</b> <span class="sub">.${escH(String(r.ip||"").split(".").pop())}</span>${edB(r)}<div class="sub" style="font-size:11px">${macT(r)}</div></div>`).join("") || `<span class="sub">nic</span>`;
         return `<div style="padding:5px 0;font-size:13.5px"><span style="color:var(--s1)">■</span> <b>Hlavní síť (router): ${m.length}${d.net && d.net.dev!=null ? ` · router hlásí ${d.net.dev} z 10` : " z 10"}</b><div style="margin-top:2px">${li(m)}</div></div>
           <div style="padding:5px 0;font-size:13.5px;border-top:1px solid var(--line)"><span style="color:var(--s3)">■</span> <b>Opakovač (EXT): ${x.length}</b><div style="margin-top:2px">${li(x)}</div></div>
           ${u.length ? `<div style="padding:5px 0;font-size:13.5px;border-top:1px solid var(--line)"><span style="color:var(--muted)">■</span> <b>Nevím: ${u.length}</b> <span class="sub">(seznam routeru zatím nepřišel / zařízení neodpovídá)</span><div style="margin-top:2px">${li(u)}</div></div>` : ""}`; })()}
@@ -3736,7 +3741,7 @@ function wdDiag(d){
     <div class="card"><h2 style="margin:0 0 4px">Zařízení – signál a dosažitelnost</h2>
       <div class="cs" style="font-size:12.5px">signál dBm: <span style="color:var(--good)">■</span> ≥ −60 výborný · <span style="color:var(--s3)">■</span> −70 dobrý · <span style="color:var(--warn)">■</span> −78 slabý · <span style="color:var(--crit)">■</span> horší · pruh 7 dní: <span style="color:var(--good)">■</span> odpovídá <span style="color:var(--warn)">■</span> občas <span style="color:var(--crit)">■</span> neodpovídá</div>
       <div class="sub" style="font-size:12px;margin:4px 0 2px">Sílu signálu hlásí jen zásuvky a světla Tapo (a Raspberry svou vlastní). Ostatní zařízení (kamery, telefon, opakovač, moduly) ji nikomu neposílají – u nich je vidět jen, jestli odpovídají.</div>
-      ${rows.map(r=>`<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px"><div style="display:flex;justify-content:space-between;gap:8px"><span>${r.last0 ? "🔴" : "🟢"} <b data-nm="${escH(r.nm)}">${escH(r.nm)}</b> <span class="sub">.${escH(String(r.ip||"").split(".").pop())}</span>${r.mac ? ` <button type="button" data-rtn="${escH(r.mac)}" aria-label="Pojmenovat" style="font:inherit;font-size:12px;padding:1px 7px;margin-left:4px;border-radius:8px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">✎</button>` : ""}</span>
+      ${rows.map(r=>`<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px"><div style="display:flex;justify-content:space-between;gap:8px"><span>${r.last0 ? "🔴" : "🟢"} <b data-nm="${escH(r.nm)}">${escH(r.nm)}</b> <span class="sub">.${escH(String(r.ip||"").split(".").pop())}</span>${edB(r)}<div class="sub" style="font-size:11px">${macT(r)}</div></span>
         <span style="white-space:nowrap">${r.sig != null ? `<b style="color:${sigCol(r.sig)}">${r.sig} dBm</b> <span class="sub">${sigTxt(r.sig)}${r.smin != null && r.smin < r.sig - 3 ? `, nejhůř ${r.smin}` : ""}</span>` : `<span class="sub">${r.tp ? "signál nehlásí" : "signál neposílá"}</span>`}${r.av != null ? ` · <span class="sub">${nf(r.av,0)} %</span>` : ""}</span></div>${bar(r.h)}</div>`).join("")}</div>
     ${chartCard("df_wdq", "Ztráta paketů – router a opakovač", `z 10 · 7 dní · <span style="color:var(--s1)">■</span> k routeru · <span style="color:var(--s3)">■</span> k opakovači${q ? ` · teď odezva ${q.rr != null ? nf(q.rr,0) + " ms" : "–"} / ${q.xr != null ? nf(q.xr,0) + " ms" : "–"}` : ""}`)}
     ${chartCard("df_wds", "Signál obou sítí z místa Raspberry", `dBm · 7 dní · <span style="color:var(--s1)">■</span> ${escH(q && q.ss || "hlavní")} · <span style="color:var(--s3)">■</span> ${escH(q && q.xs || "EXT")}`)}
