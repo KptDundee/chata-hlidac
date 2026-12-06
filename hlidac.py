@@ -3971,7 +3971,7 @@ def wifi_room(data, st, now, topic, cfg):
     ext = [(k, e) for k, e in A["d"].items() if now_ok(e) and not on_r(e) and not str(e.get("ip") or "").endswith(".1")]
     r_now = (data.get("net") or {}).get("dev")
     if r_now is None:
-        r_now = len(rl)
+        r_now = len([x for x in rl if not str(x.get("ip") or "").endswith(".1")])   # 6.284: router sám (.1) není klient
     # 6.261 (Petr: „ano, ať se to učí samo“): při každém nabíjení zapsat, co se připojilo navíc a kam – zařízení, která před
     # Startem v síti nebyla a během nabíjení se objevila. Počítá se, v kolika nabíjeních se objevilo (náhodný telefon ne).
     gs = st.get("gen_ctl") or {}

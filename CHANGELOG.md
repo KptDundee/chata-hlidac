@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.284 – 6. 12. 2026
+- Router sám (192.168.0.1) byl v databázi a v „Ve které síti“ mezi zařízeními hlavní sítě a ve všech počtech. Není to
+  připojené zařízení (v seznamu klientů routeru není) – teď je v databázi zvlášť jako „📡 Router M7000 sám“, do seznamů
+  sítí, grafů a počtů se nepočítá. V „Zařízení – signál a dosažitelnost“ zůstává (je dobré vědět, jestli odpovídá).
+
 ## 6.283 – 6. 12. 2026
 - Chyba: jména zařízení (✎) se ztrácela. Web ukládal celý seznam jmen z dat v telefonu; když se mezitím data obnovila
   z hlídače (starší seznam), přepsal jména zadaná mezitím. 6. 12. 11:25–11:32 tak zmizela 4 jména. Oprava: ✎ teď mění jen

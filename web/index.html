@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.283", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.284", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3688,6 +3688,9 @@ const sigTxt = v => v == null ? "–" : v >= -60 ? "výborný" : v >= -70 ? "dob
 /* 6.280 (Petr: „výpis všech MAC adres s názvy, rozdělit na hlavní wifi a opakovač, doplním jména – databáze“):
    mapa opakovače (nastavení opak_mapa, vloží Petr) = skutečné MAC zařízení za opakovačem (Raspberry vidí jen MAC opakovače) */
 const macN = m => String(m||"").toUpperCase().replace(/:/g, "-");
+/* 6.284 (Petr: „na hlavní síti v routeru .1 vůbec nevidím, ale app ho ukazuje“): .1 = router sám (brána) – není připojené
+   zařízení, do seznamů sítí ani počtů nepatří */
+const isGw = e => /\.1$/.test(String((e && e.ip) || ""));
 function opMap(d){ const o = {}, t = String((d.cfg||{}).opak_mapa||""), k = t.indexOf("|"), dt = k > 0 ? t.slice(0, k).trim() : "";
   /* uložené jako „datum | IP MAC jméno; IP MAC jméno; …“ */
   for(const part of (k >= 0 ? t.slice(k + 1) : t).split(";")){ const m = part.trim().match(/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\s+([0-9A-Fa-f]{2}(?:[-:][0-9A-Fa-f]{2}){5})\s*(.*)$/);
@@ -3731,9 +3734,11 @@ function wdDb(d){
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><span>${r.now > 0 ? "🟢" : r.now < 0 ? "🔴" : "⚪"} <b data-nm="${escH(r.nm || "—")}">${escH(r.nm || "—")}</b>${r.key ? ` <button type="button" data-rtn="${escH(r.key)}" aria-label="Pojmenovat" style="font:inherit;font-size:12px;padding:1px 7px;border-radius:8px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">✎</button>` : ""}</span>
       <span style="font-family:ui-monospace,monospace;font-size:12.5px;white-space:nowrap">${r.mac ? escH(r.mac) : `<span class="sub">${r.hid ? "MAC skrytá opakovačem" : "MAC neznámá"}</span>`} · <b>${r.ip ? escH(r.ip) : "IP ?"}</b></span></div>
       <div class="sub" style="font-size:12px;margin-top:1px">${["naposledy " + tm(r.last), r.host ? "hlásí se jako „" + escH(r.host) + "“" : "", escH(r.note || "")].filter(Boolean).join(" · ")}</div></div>`).join("") || `<div class="sub" style="padding:4px 0">nic</div>`}</div>`;
-  const m = L.filter(r=>r.net==="m"), x = L.filter(r=>r.net==="x"), u = L.filter(r=>!r.net);
+  const gw = L.filter(r=>isGw(r)), L2 = L.filter(r=>!isGw(r));
+  const m = L2.filter(r=>r.net==="m"), x = L2.filter(r=>r.net==="x"), u = L2.filter(r=>!r.net);
   return `<div class="card"><h2 style="margin:0 0 4px">📋 Databáze zařízení Wi‑Fi</h2>
     <div class="cs" style="font-size:12.5px">🟢 odpovídá teď · 🔴 neodpovídá · ⚪ teď ne / nevíme · ✎ = vlastní jméno (pamatuje se podle MAC) · Naposledy = kdy naposledy odpovídalo (7 dní)</div>
+    ${gw.map(r=>`<div class="sub" style="font-size:12.5px;margin-top:8px;padding:6px 8px;border-radius:8px;background:var(--bg)">📡 <b>Router M7000 sám</b> – ${escH(r.ip)}${r.mac ? " · MAC " + escH(r.mac) : ""}. Není to připojené zařízení (v seznamu klientů routeru ho proto nevidíš) a do počtu 10 se nepočítá – Raspberry ho jen hlídá, jestli odpovídá.</div>`).join("")}
     ${tbl("Hlavní síť (router)", "--s1", m)}${tbl("Opakovač (EXT)", "--s3", x)}${u.length ? tbl("Nevím, ve které síti", "--muted", u) : ""}
     <div class="sub" style="font-size:12px;margin-top:8px">Zařízení za opakovačem mají v síti MAC opakovače – skutečnou MAC ukáže jen mapa opakovače (stránka opakovače 192.168.0.120 → mapa sítě). ${MP.dt ? `Vložená mapa: ${escH(MP.dt)}.` : "Mapa zatím není vložená."}</div>
     <details style="margin-top:8px"><summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px"><button type="button" onclick="event.preventDefault();event.stopPropagation();opMapEdit()" style="font:inherit;font-size:13.5px;padding:6px 12px;border-radius:10px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">📋 Vložit mapu opakovače</button><span aria-label="Co to je" style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:1px solid var(--btnline);font-weight:700;font-size:13px">?</span></summary>
@@ -3812,7 +3817,7 @@ function wdDiag(d){
         return `<div id="wroomBox" style="margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:var(--bg);border-left:3px solid var(${R.ok ? "--good" : "--crit"})"><b>Vejde se nabíjení?</b>
           ${one("Hlavní síť (router)", R.r, R.add_r, R.cand_r)}${one("Opakovač (EXT)", R.x, R.add_x, R.cand_x)}
           <div class="sub" style="font-size:11.5px">Co při nabíjení přibude: ${escH(R.src || "podle nastavení")}. Limit opakovače ${R.x[2]} (z Nastavení → Brána a Wi‑Fi; tvůj opakovač měl 5. 12. najednou 11 zařízení, skutečné maximum nevíme).${(()=>{ const mx = wdExtMax(d); return mx ? ` Na opakovači bylo najednou nejvíc ${mx} zařízení (7 dní).` : ""; })()}</div></div>`; })()}
-      ${(()=>{ const m = rows.filter(r=>r.net==="m"), x = rows.filter(r=>r.net==="x"), u = rows.filter(r=>!r.net);
+      ${(()=>{ const rw = rows.filter(r=>!isGw(r)), m = rw.filter(r=>r.net==="m"), x = rw.filter(r=>r.net==="x"), u = rw.filter(r=>!r.net);
         const li = L => L.map(r=>`<div style="padding:2px 0">${r.last0 ? "🔴 " : ""}<b data-nm="${escH(r.nm)}">${escH(r.nm)}</b> <span class="sub">.${escH(String(r.ip||"").split(".").pop())}</span>${edB(r)}<div class="sub" style="font-size:11px">${macT(r)}</div></div>`).join("") || `<span class="sub">nic</span>`;
         return `<div style="padding:5px 0;font-size:13.5px"><span style="color:var(--s1)">■</span> <b>Hlavní síť (router): ${m.length}${d.net && d.net.dev!=null ? ` · router hlásí ${d.net.dev} z 10` : " z 10"}</b><div style="margin-top:2px">${li(m)}</div></div>
           <div style="padding:5px 0;font-size:13.5px;border-top:1px solid var(--line)"><span style="color:var(--s3)">■</span> <b>Opakovač (EXT): ${x.length}</b><div style="margin-top:2px">${li(x)}</div></div>
@@ -3834,7 +3839,7 @@ function wdDiag(d){
 function wdExtMax(d){
   const A = d.wdav; if(!A || !A.d) return 0; const NW = wdNet(d), N = 672; let mx = 0;
   for(let i = 0; i < N; i++){ const t = (A.e - (N - 1 - i)) * 900 + 450; if(!NW.known(t)) continue; let x = 0;
-    for(const e of Object.values(A.d)){ const c = String(e.h||"").padStart(N, ".")[i]; if(c === "1" || c === "5"){ if(NW.at(e, t, true) === "x") x++; } }
+    for(const e of Object.values(A.d)){ if(isGw(e)) continue; const c = String(e.h||"").padStart(N, ".")[i]; if(c === "1" || c === "5"){ if(NW.at(e, t, true) === "x") x++; } }
     mx = Math.max(mx, x); }
   return mx;
 }
@@ -3859,7 +3864,7 @@ function wdNetCharts(d){
   const NW = wdNet(d), own = rtNames(d), N = 672, hrs = 24, t1 = Date.now()/1000, t0 = t1 - hrs*3600;
   const nm = e => (e.rep ? own[String(e.ip)] : (e.mac && own[String(e.mac).toUpperCase()])) || own[String(e.ip)] || String(e.n||"").replace(" (TP)","").replace(/^\((\w+)\)\s*/,"$1 ") || "neznámé ." + String(e.ip||"").split(".").pop();
   const slotT = i => (A.e - (N - 1 - i)) * 900;
-  const R = Object.entries(A.d).map(([k, e])=>{ const h = String(e.h||"").padStart(N, "."), st = [];
+  const R = Object.entries(A.d).filter(([k, e])=>!isGw(e)).map(([k, e])=>{ const h = String(e.h||"").padStart(N, "."), st = [];
     for(let i = 0; i < N; i++){ const t = slotT(i); if(t < t0 - 900) continue; const c = h[i]; if(c === ".") { st.push([t, null]); continue; }
       st.push([t, c === "0" ? "o" : (NW.at(e, t + 450, true) || "u")]); }
     const last = st.filter(z=>z[1]).pop(); return {nm: nm(e), st, last: last ? last[1] : null}; })
