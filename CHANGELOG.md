@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.282 – 6. 12. 2026 (Raspberry 0.34)
+- Raspberry 0.34 čte skutečnou MAC zásuvek a světel Tapo přímo od Tapa – v databázi i v seznamech je pak správná MAC a jméno
+  i za opakovačem, bez mapy opakovače (poznámka „MAC hlásí Tapo samo“).
+- Tlačítko „📋 Vložit mapu opakovače“ má vedle „?“ – co to je, kdy a jak.
+
 ## 6.281 – 6. 12. 2026
 - Databáze zařízení: celá aktuální IP hned vedle MAC; poznámka sama pozná router (adresa .1), opakovač (adresa opakovače)
   a výrobce TP-Link (začátek MAC 10-5A-95).

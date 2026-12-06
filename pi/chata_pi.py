@@ -25,6 +25,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.31: Bluetooth – Victron neslyší = chyba jen když měnič běží (zásuvka měniče bere proud)
   - 0.32: zařízení za opakovačem mají jeho MAC (.120 i .147 = aa:42:…) – rozlišují se podle IP; opakovač = adresa ze seznamu routeru
   - 0.33: síť zařízení podle MAC v tabulce sousedů (MAC opakovače = přes opakovač); adresa opakovače z nastavení (opakovac_ip)
+  - 0.34: skutečná MAC zásuvek a světel Tapo přímo od Tapa (tmac) – jména sedí i za opakovačem, bez mapy opakovače
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -78,7 +79,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.33"
+VER = "0.34"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -446,7 +447,8 @@ class Tapo:
             return None
         model = str(r.get("model") or "")
         return {"ip": ip, "name": nick, "model": model, "lt": model.upper().startswith("L"),
-                "on": 1 if r.get("device_on") else 0 if "device_on" in r else None}
+                "on": 1 if r.get("device_on") else 0 if "device_on" in r else None,
+                "mac": str(r.get("mac") or "").upper().replace(":", "-")}   # 0.34: skutečná MAC od Tapa (i za opakovačem)
 
     def scan(self, why=""):
         """Projde síť chaty (port 80 → přihlášení → jméno). Trvá ~20 s, data mobilní sítě nestojí."""
@@ -2269,6 +2271,8 @@ class Pkt:
                 p["d"] = did[-6:]
             model = str(inf.get("model") or d.get("model") or "")
             p["m"] = model
+            if inf.get("mac"):                                 # 0.34: skutečná MAC od Tapa
+                d["mac"] = str(inf["mac"]).upper().replace(":", "-")
             if "device_on" in inf:
                 p["on"] = 1 if inf["device_on"] else 0
                 d["on"] = p["on"]
@@ -2484,7 +2488,7 @@ class WDiag:
     def targets(self):
         T = {}
         for k, d in list((self.tapo.dev or {}).items()):
-            T["t:" + k] = {"n": d.get("name") or k, "ip": d["ip"], "tp": 1}
+            T["t:" + k] = {"n": d.get("name") or k, "ip": d["ip"], "tp": 1, "tmac": d.get("mac") or ""}   # 0.34: tmac = MAC od Tapa
         rt = (PKT.rt if PKT is not None and PKT.rt else {}) or {}
         ips = {v["ip"]: k for k, v in T.items()}
         for x in rt.get("devs") or []:
@@ -2556,7 +2560,7 @@ class WDiag:
                 am = NB.get(v["ip"])
                 if am and rem:
                     v["net"] = "x" if am == rem and v["ip"] != wdc.get("rip") else "m"
-            self.names.update({k: {kk: v.get(kk) for kk in ("n", "ip", "mac", "rep", "net")} for k, v in T.items()})
+            self.names.update({k: {kk: v.get(kk) for kk in ("n", "ip", "mac", "rep", "net", "tmac")} for k, v in T.items()})
             self.av.append([int(time.time()), res])
             self.av = [a for a in self.av if a[0] >= time.time() - 5400]
         bad = [T[k]["n"] or T[k]["ip"] for k, v in res.items() if not v]

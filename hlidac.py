@@ -2659,6 +2659,8 @@ def wd_merge(data, L):
             e["rep"] = 1 if v.get("rep") else 0
             if v.get("net"):                                   # 6.270 (Pi 0.33): síť podle MAC v ARP – m hlavní, x opakovač
                 e["net"] = v["net"]
+            if v.get("tmac"):                                  # 6.282 (Pi 0.34): skutečná MAC od Tapa
+                e["tmac"] = v["tmac"]
             if k.startswith("a:IP:") and v.get("mac"):         # 6.269: starý záznam podle sdílené MAC opakovače pryč
                 A["d"].pop("a:" + str(v["mac"]), None)
         for t, res in W.get("av") or []:
