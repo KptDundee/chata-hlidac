@@ -4033,6 +4033,9 @@ def wifi_room(data, st, now, topic, cfg):
     started = len(gp_) >= 2 and gp_[0] == "start" and gp_[-1].isdigit() and ts - int(gp_[-1]) < 1800
     soon = bool(wp.get("need")) and wp.get("win") or started
     _alive = sum(1 for e in A["d"].values() if str(e.get("h") or "")[-1:] in ("1", "5"))
+    # 6.285: výpis pro kontrolu databáze zařízení (IP, MAC, síť) – zjistit, proč chybí opakovač AA-42-…
+    print("Wi‑Fi zařízení (Raspberry):", "; ".join(f"{e.get('ip')} {e.get('mac') or '-'} {e.get('tmac') or ''} net={e.get('net') or '?'} rep={e.get('rep') or 0} „{e.get('n') or ''}“ {str(e.get('h') or '')[-1:]}" for e in sorted(A["d"].values(), key=lambda x: str(x.get("ip")))))
+    print("Wi‑Fi seznam routeru:", "; ".join(f"{x.get('ip')} {x.get('mac')} „{x.get('n') or ''}“" for x in (D.get("l") or [])))
     print(f"Wi‑Fi diagnostika: poslední kontrola před {int((ts - A.get('lt', 0)) / 60)} min, odpovídá {_alive}/{len(A['d'])}, "
           f"síť z Raspberry u {sum(1 for e in A['d'].values() if e.get('net'))}, MAC od Tapa u {sum(1 for e in A['d'].values() if e.get('tmac'))}")
     print(f"Wi‑Fi při nabíjení: router {r_now} + {len(add_r)} / 10, opakovač {len(ext)} + {len(add_x)} / {x_lim}"
