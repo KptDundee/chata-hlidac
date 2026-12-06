@@ -27,6 +27,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.33: síť zařízení podle MAC v tabulce sousedů (MAC opakovače = přes opakovač); adresa opakovače z nastavení (opakovac_ip)
   - 0.34: skutečná MAC zásuvek a světel Tapo přímo od Tapa (tmac) – jména sedí i za opakovačem, bez mapy opakovače
   - 0.35: černá skříňka (posledni.log každých 5 min, po restartu se pošle hlídači) + hlídání podpětí (vcgencmd)
+  - 0.36: oprava Bluetooth (chyba „Ble nemá st“ každých 30 min z 0.31); černá skříňka zapisuje i paměť a zátěž
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -80,7 +81,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.35"
+VER = "0.36"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -143,6 +144,21 @@ def throttled():
         return None
 
 
+def mem_info():
+    """0.36: volná paměť, swap a paměť programu (MB)"""
+    try:
+        M = {}
+        for ln in open("/proc/meminfo"):
+            k, v = ln.split(":", 1)
+            M[k] = int(v.split()[0]) // 1024
+        rss = next((int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.startswith("VmRSS:")), 0)
+        la = open("/proc/loadavg").read().split()[0]
+        return (f"volno {M.get('MemAvailable', 0)} z {M.get('MemTotal', 0)} MB, swap obsazeno "
+                f"{M.get('SwapTotal', 0) - M.get('SwapFree', 0)} z {M.get('SwapTotal', 0)} MB, program {rss} MB, zátěž {la}, vláken {threading.active_count()}")
+    except Exception as e:
+        return f"? ({type(e).__name__})"
+
+
 def blackbox():
     """0.35 (Petr 6. 12.: Raspberry zamrzlo, journal po restartu prázdný – ukládá se jen do paměti): každých 5 min přepíše
     malý soubor posledními řádky logu, chybami jádra a stavem napájení. Po restartu se pošle hlídači (vidím, co bylo před
@@ -159,6 +175,7 @@ def blackbox():
                 log(f"⚡ Raspberry: od startu bylo podpětí (throttled=0x{thr:x})")
             last_thr = thr
         if n % 5 == 0:
+            log("Paměť: " + mem_info())                         # 0.36: hledání zamrznutí (dojde paměť?)
             try:
                 dm = subprocess.run(["dmesg", "--level=emerg,alert,crit,err,warn", "-T"], capture_output=True, text=True,
                                     timeout=10).stdout.strip().splitlines()[-25:]
@@ -3063,6 +3080,7 @@ def main():
     CAMS = Cams(st, tapo)                                 # 0.16: krok 5 – kamery
     threading.Thread(target=CAMS.run, daemon=True).start()
     BLE = Ble(relay)                                      # 0.13: krok 4 – Bluetooth
+    BLE.st = st                                           # 0.36: Ble potřebuje stav (0.31 ho používal bez něj → chyba každých 30 min)
     if HAVE_CRYPTO:
         threading.Thread(target=BLE.run, daemon=True).start()
         threading.Thread(target=ble_server, args=(relay,), daemon=True).start()

@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.288 – 6. 12. 2026 (Raspberry 0.36)
+- Černá skříňka po výpadku ve 20:4x: Raspberry se samo restartovalo (běží 0 h), napájení v pořádku (throttled 0x0), jádro
+  bez chyb. Před výpadkem: příkaz nft nestihl doběhnout (19:56), spadlo spojení s prostředníkem a GitHubem (20:23–20:28) –
+  systém zpomaloval. Příčina zatím neznámá.
+- Oprava chyby z Raspberry 0.31: Bluetooth každých 30 min padal na „Ble nemá st“ a znovu se spouštěl.
+- Černá skříňka teď každých 5 min zapisuje i volnou paměť, swap, paměť programu, zátěž a počet vláken – při dalším
+  výpadku uvidíme, jestli nedochází paměť.
+
 ## 6.287 – 6. 12. 2026 (Raspberry 0.35)
 - Raspberry 6. 12. kolem 16:55 zamrzlo (zelená LED pravidelně blikala) a po restartu nebylo vidět proč – záznam se kvůli
   šetření SD karty drží jen v paměti. Raspberry 0.35 má „černou skříňku“: každých 5 min přepíše malý soubor posledními
