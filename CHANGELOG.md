@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.281 – 6. 12. 2026
+- Databáze zařízení: celá aktuální IP hned vedle MAC; poznámka sama pozná router (adresa .1), opakovač (adresa opakovače)
+  a výrobce TP-Link (začátek MAC 10-5A-95).
+
 ## 6.280 – 6. 12. 2026
 - Wi‑Fi: nová karta „📋 Databáze zařízení Wi‑Fi“ – tabulka všech zařízení rozdělená na hlavní síť a opakovač: jméno (✎),
   MAC, teď odpovídá / ne, naposledy viděno, IP, jak se hlásí, poznámka (Tapo, Raspberry, soukromá MAC = telefon/PC,

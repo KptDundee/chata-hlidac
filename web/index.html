@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.280", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.281", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3714,14 +3714,21 @@ function wdDb(d){
       note: m === rem ? "opakovač sám" : ["jen v seznamu routeru (Raspberry ho nehlídá)", priv(m)].filter(Boolean).join(" · ")}); seenM.add(m); if(ip) seenIp.add(ip); }
   for(const [ip, mp] of Object.entries(MP.ip)) if(!seenIp.has(ip) && !seenM.has(mp.mac))
     L.push({key: mp.mac, mac: mp.mac, ip, host: mp.n, net: "x", now: 0, last: 0, first: 0, note: "jen na mapě opakovače – Raspberry ho teď nevidí"});
+  /* 6.281 (Petr: „porovnej to ty – rovnou aktuální IP a co z toho poznáš“): .1 = router sám (brána), adresa opakovače = opakovač
+     sám; 10-5A-95 = TP-Link (ověřeno na maclookup.app) */
+  for(const r of L){ const ad = [];
+    if(/\.1$/.test(r.ip) && !/router sám/.test(r.note)) ad.push("adresa .1 = router sám (M7000)");
+    if(rip && r.ip === rip && !/opakovač sám/.test(r.note)) ad.push("adresa opakovače = opakovač sám");
+    if(/^10-5A-95/.test(r.mac)) ad.push("výrobce TP-Link");
+    if(ad.length) r.note = [r.note, ...ad].filter(Boolean).join(" · "); }
   for(const r of L) r.nm = own[r.mac] || own[r.ip] || "";
   const tm = t => t ? `${relDay(t)} ${hmT(t)}` : "–";
   /* telefon: řádek = jméno ✎ + MAC, pod tím IP · naposledy · jak se hlásí · poznámka (široká tabulka se na šířku nevešla) */
   const tbl = (lab, col, R) => `<div style="margin-top:10px"><b><span style="color:var(${col})">■</span> ${lab}: ${R.length}</b>
     ${R.sort((a,b)=>(b.now - a.now) || (b.last - a.last)).map(r=>`<div style="padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><span>${r.now > 0 ? "🟢" : r.now < 0 ? "🔴" : "⚪"} <b data-nm="${escH(r.nm || "—")}">${escH(r.nm || "—")}</b>${r.key ? ` <button type="button" data-rtn="${escH(r.key)}" aria-label="Pojmenovat" style="font:inherit;font-size:12px;padding:1px 7px;border-radius:8px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">✎</button>` : ""}</span>
-      <span style="font-family:ui-monospace,monospace;font-size:12.5px;white-space:nowrap">${r.mac ? escH(r.mac) : `<span class="sub">${r.hid ? "MAC skrytá opakovačem" : "MAC neznámá"}</span>`}</span></div>
-      <div class="sub" style="font-size:12px;margin-top:1px">${[r.ip ? "IP ." + escH(r.ip.split(".").pop()) : "", "naposledy " + tm(r.last), r.host ? "hlásí se jako „" + escH(r.host) + "“" : "", escH(r.note || "")].filter(Boolean).join(" · ")}</div></div>`).join("") || `<div class="sub" style="padding:4px 0">nic</div>`}</div>`;
+      <span style="font-family:ui-monospace,monospace;font-size:12.5px;white-space:nowrap">${r.mac ? escH(r.mac) : `<span class="sub">${r.hid ? "MAC skrytá opakovačem" : "MAC neznámá"}</span>`} · <b>${r.ip ? escH(r.ip) : "IP ?"}</b></span></div>
+      <div class="sub" style="font-size:12px;margin-top:1px">${["naposledy " + tm(r.last), r.host ? "hlásí se jako „" + escH(r.host) + "“" : "", escH(r.note || "")].filter(Boolean).join(" · ")}</div></div>`).join("") || `<div class="sub" style="padding:4px 0">nic</div>`}</div>`;
   const m = L.filter(r=>r.net==="m"), x = L.filter(r=>r.net==="x"), u = L.filter(r=>!r.net);
   return `<div class="card"><h2 style="margin:0 0 4px">📋 Databáze zařízení Wi‑Fi</h2>
     <div class="cs" style="font-size:12.5px">🟢 odpovídá teď · 🔴 neodpovídá · ⚪ teď ne / nevíme · ✎ = vlastní jméno (pamatuje se podle MAC) · Naposledy = kdy naposledy odpovídalo (7 dní)</div>
