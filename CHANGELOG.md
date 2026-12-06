@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.283 – 6. 12. 2026
+- Chyba: jména zařízení (✎) se ztrácela. Web ukládal celý seznam jmen z dat v telefonu; když se mezitím data obnovila
+  z hlídače (starší seznam), přepsal jména zadaná mezitím. 6. 12. 11:25–11:32 tak zmizela 4 jména. Oprava: ✎ teď mění jen
+  to jedno jméno v aktuálním souboru nastavení. Ztracená jména obnovena: (3) CERV. ECFLW 220V (R), VCHOD camera,
+  chata-pi, IN CAMERA.
+
 ## 6.282 – 6. 12. 2026 (Raspberry 0.34)
 - Raspberry 0.34 čte skutečnou MAC zásuvek a světel Tapo přímo od Tapa – v databázi i v seznamech je pak správná MAC a jméno
   i za opakovačem, bez mapy opakovače (poznámka „MAC hlásí Tapo samo“).
