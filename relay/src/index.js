@@ -45,6 +45,7 @@ export class Room extends DurableObject {
       const L = (await this.ctx.storage.get("pkt")) || [];
       L.push(msg); while (L.length > 20) L.shift();
       await this.ctx.storage.put("pkt", L);
+      await this.ctx.storage.put("pkt_t", Date.now());   // 6.278: kdy naposledy přišel balík (hlídání ticha Raspberry)
       return;
     }
     if (role === "pi" && (msg.startsWith('{"pig"') || msg.startsWith('{"pib"'))) {
@@ -97,6 +98,9 @@ export class Room extends DurableObject {
 
   async webSocketError(ws) { return this.webSocketClose(ws); }
 
+  // 6.278: jak dlouho Raspberry neposlalo balík (ms) – volá cron Workeru
+  async quietMs() { return Date.now() - ((await this.ctx.storage.get("pkt_t")) || 0); }
+
   watch(gone) {
     const n = this.ctx.getWebSockets("web").filter(w => w !== gone).length;
     for (const f of [...this.ctx.getWebSockets("flip"), ...this.ctx.getWebSockets("pi")]) try { f.send(JSON.stringify({ watch: n })); } catch (_) {}
@@ -110,5 +114,21 @@ export default {
     if (!env.KEY || url.searchParams.get("k") !== env.KEY) return new Response("forbidden", { status: 403 });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426 });
     return env.ROOM.get(env.ROOM.idFromName("chata")).fetch(req);
+  },
+
+  // 6.278 (Petr 6. 12.: Raspberry v noci došla baterie – hlídač pak běžel jen 1× za 3,5 h, protože ho spouští Raspberry a
+  // rozvrh GitHubu je nespolehlivý): každých 10 min – když Raspberry přes 15 min neposlalo balík, spustí hlídač prostředník.
+  // Hlídač pak pozná ticho Raspberry a pošle „🍓 Raspberry se neozývá“. Token GH_TOKEN = tajemství Workeru (z RELAY_GH_TOKEN).
+  async scheduled(ev, env, ctx) {
+    if (!env.GH_TOKEN) return;
+    const q = await env.ROOM.get(env.ROOM.idFromName("chata")).quietMs();
+    if (q < 15 * 60 * 1000) return;
+    const r = await fetch("https://api.github.com/repos/KptDundee/chata-hlidac/actions/workflows/hlidac.yml/dispatches", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + env.GH_TOKEN, "Accept": "application/vnd.github+json",
+                 "User-Agent": "chata-relay", "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: "main", inputs: { test: "false", wake: "false" } }),
+    });
+    console.log("Raspberry mlčí " + Math.round(q / 60000) + " min → spouštím hlídač: HTTP " + r.status);
   },
 };

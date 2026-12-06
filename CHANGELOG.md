@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.278 – 6. 12. 2026
+- Prostředník (Cloudflare) hlídá ticho Raspberry: každých 10 min; když Raspberry přes 15 min neposlalo balík, spustí hlídač
+  sám. Dřív hlídač spouštělo jen Raspberry a rozvrh GitHubu (v noci 6. 12. 1× za 3,5 h) – upozornění chodila pozdě.
+  Potřebuje tajemství RELAY_GH_TOKEN (zadá Petr; jen „Actions: čtení a zápis“ pro chata-hlidac).
+
 ## 6.277 – 6. 12. 2026
 - „🍓 Raspberry na chatě se neozývá“ bylo doporučení (kategorie 2) – v nočním klidu se neposílalo. Raspberry je teď jediný
   zdroj dat (solár, teploměry, zásuvky), proto kategorie 1 – přijde i v noci. Text bez Flipu. (6. 12. Raspberry mlčelo

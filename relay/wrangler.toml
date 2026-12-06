@@ -11,3 +11,7 @@ class_name = "Room"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
+
+# 6.278: hlídání ticha Raspberry – každých 10 min (spustí hlídač, když Raspberry přes 15 min mlčí)
+[triggers]
+crons = ["*/10 * * * *"]
