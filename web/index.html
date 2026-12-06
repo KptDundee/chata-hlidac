@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.285", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.286", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3705,11 +3705,14 @@ function wdDb(d){
   for(const [k, e] of Object.entries(A.d||{})){
     const ip = String(e.ip||""), mp = MP.ip[ip], isRep = rip && ip === rip;
     const mac = e.tmac ? macN(e.tmac) : e.rep && !isRep ? (mp ? mp.mac : "") : macN(e.mac);   /* 6.282: MAC od Tapa má přednost */
-    const h = (e.h||"").padStart(N, "."), li = h.lastIndexOf("1"), fi = h.search(/[^.]/);
+    /* 6.286 (Petr: „notebook je v síti, app ho ukazuje šedě“): „5“ = v tom 15min úseku odpověděl jen někdy – pořád připojený;
+       a co je teď v seznamu routeru, je připojené */
+    const h = (e.h||"").padStart(N, "."), li = Math.max(h.lastIndexOf("1"), h.lastIndexOf("5")), fi = h.search(/[^.]/);
+    const inRl = rl.has(macN(e.mac)) && !e.rep;
     const net = isRep ? "m" : e.net === "m" || e.net === "x" ? e.net : e.rep ? "x" : rl.has(macN(e.mac)) ? "m" : "";
-    L.push({key: mac || ip, mac, ip, host: String(e.n||"").replace(" (TP)",""), net, now: h.slice(-1) === "1" ? 1 : h.slice(-1) === "0" ? -1 : 0,
-      last: li >= 0 ? slotT(li) : 0, first: fi >= 0 ? slotT(fi) : 0, hid: e.rep && !isRep && !mp && !e.tmac,
-      note: [isRep ? "opakovač sám" : "", String(k).startsWith("t:") ? "Tapo" : "", /chata-pi|raspberry/i.test(String(e.n||"")) ? "Raspberry" : "", priv(mac), e.tmac ? "MAC hlásí Tapo samo" : mp ? `MAC z mapy opakovače (${mp.n})` : ""].filter(Boolean).join(" · ")});
+    L.push({key: mac || ip, mac, ip, host: String(e.n||"").replace(" (TP)",""), net, now: h.slice(-1) === "1" || h.slice(-1) === "5" || inRl ? 1 : h.slice(-1) === "0" ? -1 : 0,
+      last: Math.max(li >= 0 ? slotT(li) : 0, inRl ? D.t : 0), first: fi >= 0 ? slotT(fi) : 0, hid: e.rep && !isRep && !mp && !e.tmac,
+      note: [isRep ? "opakovač sám" : "", String(k).startsWith("t:") ? "Tapo" : "", /chata-pi|raspberry/i.test(String(e.n||"")) ? "Raspberry" : "", isRep || mac === rem ? "" : priv(mac), e.tmac ? "MAC hlásí Tapo samo" : mp ? `MAC z mapy opakovače (${mp.n})` : ""].filter(Boolean).join(" · ")});
     if(mac) seenM.add(mac); if(ip) seenIp.add(ip);
   }
   for(const [m0, e] of Object.entries(S)){ const m = macN(m0), ip = String(e.ip||"");

@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.286 – 6. 12. 2026
+- Databáze: zařízení, které v posledních 15 min odpovědělo jen někdy (notebook – Windows často neodpovídá na ping), nebo je
+  teď v seznamu routeru, je 🟢 a „naposledy“ odpovídá. Dřív bylo šedé, i když bylo v síti.
+- Opakovač (AA-42-…) už nemá poznámku „soukromá MAC = telefon / tablet / PC“ – jeho MAC tak jen vypadá.
+
 ## 6.285 – 6. 12. 2026
 - Databáze a seznamy Wi‑Fi: některá zařízení byla dvakrát i třikrát (opakovač .120, Flip .116, notebook .195) – Raspberry
   dřív zařízení vedlo pod jinými klíči a staré záznamy zůstaly. Teď se stejné zařízení (IP + MAC) ukáže jen jednou,
