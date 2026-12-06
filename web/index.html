@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.284", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.285", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3726,6 +3726,9 @@ function wdDb(d){
     if(rip && r.ip === rip && !/opakovač sám/.test(r.note)) ad.push("adresa opakovače = opakovač sám");
     if(/^10-5A-95/.test(r.mac)) ad.push("výrobce TP-Link");
     if(ad.length) r.note = [r.note, ...ad].filter(Boolean).join(" · "); }
+  /* 6.285: stejné zařízení pod starším klíčem (Raspberry měnilo klíče 0.28 → 0.32) → jen jednou, ten čerstvější */
+  { const best = {}; for(const r of L){ const k = r.ip + "|" + (r.mac || ""); const b = best[k]; if(!b || (r.now > b.now) || (r.now === b.now && r.last > b.last)) best[k] = r; }
+    L.splice(0, L.length, ...Object.values(best)); }
   for(const r of L) r.nm = own[r.mac] || own[r.ip] || "";
   const tm = t => t ? `${relDay(t)} ${hmT(t)}` : "–";
   /* telefon: řádek = jméno ✎ + MAC, pod tím IP · naposledy · jak se hlásí · poznámka (široká tabulka se na šířku nevešla) */
@@ -3781,6 +3784,8 @@ function wdDiag(d){
     /* 6.253 (Petr: „signál nehlásí“): signál hlásí jen zásuvky a světla Tapo; Raspberry svůj signál měří samo (iw) */
     const isPi = /chata-pi|raspberry/i.test(String(e.n||"") + nm), own_ = isPi && q && q.sig != null ? q.sig : null;
     return {k, nm, ip: e.ip, h, av: ok + bad ? ok/(ok + bad)*100 : null, bad, sig: r.length ? r[r.length-1][1] : own_, smin: r.length ? Math.min(...r.map(z=>z[1])) : null, last0: h.slice(-1) === "0", tp: String(k).startsWith("t:"), pi: isPi, mac: e.tmac || (e.rep ? ((MP_[String(e.ip)] || {}).mac || e.ip || null) : (e.mac || e.ip || null)), rmac: e.tmac || (e.rep ? ((MP_[String(e.ip)] || {}).mac || null) : (e.mac || null)), rep: !!e.rep}; })
+    .filter((r, i, R)=>{ const tw = R.filter(z=>z.ip === r.ip && z.mac === r.mac); if(tw.length < 2) return true;   /* 6.285: duplicita ze staršího klíče */
+      const sc = z => [...z.h].reverse().findIndex(c=>c !== "."); const b = tw.reduce((a, z)=>{ const sa = sc(a), sz = sc(z); return (sz >= 0 && (sa < 0 || sz < sa)) ? z : a; }); return b === r; })
     .sort((a,b)=>(b.last0 - a.last0) || ((a.av ?? 101) - (b.av ?? 101)) || ((a.sig ?? 0) - (b.sig ?? 0)));
   /* 6.279 (Petr: „u všech seznamů Wi‑Fi vždy i MAC adresu, ať poznám co je co; jméno vždy editovatelné, MAC zůstává vidět“) */
   const macT = r => r.rmac ? `MAC ${escH(String(r.rmac).toUpperCase())}` : r.rep ? `MAC skrytá opakovačem (ukáže ji mapa opakovače u .${escH(String(r.ip||"").split(".").pop())})` : "MAC neznámá";

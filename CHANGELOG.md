@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.285 – 6. 12. 2026
+- Databáze a seznamy Wi‑Fi: některá zařízení byla dvakrát i třikrát (opakovač .120, Flip .116, notebook .195) – Raspberry
+  dřív zařízení vedlo pod jinými klíči a staré záznamy zůstaly. Teď se stejné zařízení (IP + MAC) ukáže jen jednou,
+  ten čerstvější záznam.
+
 ## 6.284 – 6. 12. 2026
 - Router sám (192.168.0.1) byl v databázi a v „Ve které síti“ mezi zařízeními hlavní sítě a ve všech počtech. Není to
   připojené zařízení (v seznamu klientů routeru není) – teď je v databázi zvlášť jako „📡 Router M7000 sám“, do seznamů
