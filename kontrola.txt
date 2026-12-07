@@ -115,3 +115,16 @@ Našel jsem 9 věcí – pro tebe: 3.
 7. 🔧 Oprava v hlídači: **Zahlcení** (trvá z 2. 12.) – 11:03–13:18 25 zpráv: „🔋 Nabij ČERV – nejpozději v …“ s termínem posouvaným 12:23 → 13:42 a k tomu „🔄 má jen X %“. Návrh: jedna zpráva, po termínu „teď“.
 8. 🔧 Oprava v hlídači: **Malá River v plánu** – počítá ~12 Wh/den a nabití generátorem, ubylo ~42 %. Návrh: odběr z úbytku % jako u velkých (6.180).
 9. ℹ Jen info: 154 běhů – 152 úspěšných, 2 zrušené = fronta, bez tracebacku. **Equalize** i dnes až 15,02 V při ~0 °C (trvá z 29. 11.). Ticho Raspberry řeší 6.277–6.287.
+
+=== 2026-12-07 19:38 ===
+Našel jsem 10 věcí – pro tebe: 4.
+1. 🔴 Udělej ty: **Malá River 5 %** – ani dnes při nabíjení nebrala nic (0 W). Dnes po příjezdu zkontroluj její nabíjecí kabel a v aplikaci EcoFlow vstup; jinak brzy zhasnou světla.
+2. 🔴 Udělej ty: **Plná Wi‑Fi** – generátor byl při nabíjení 11:05–11:42 offline v EcoFlow (domněnka: plná síť, router 7–8 + 5 / 10, opakovač 11 / 11 ✗). Před zítřejším nabíjením (od 17:30) odpoj ve Wi‑Fi → „Vejde se nabíjení?“ navržená zařízení, až bude ✓.
+3. 🔴 Udělej ty: **Zapiš benzín** (trvá ze 6. 12.) – hlídač počítá nádrž 0 % a ráno radil 🔥 plyn, generátor hlásil 55 %. Palivo → benzín „do plna“, 6. 12. 16:14, ~4 l.
+4. 🔴 Udělej ty: **Před spaním přepoj z ČERV (50 %) na ŽLUT (100 %)** – ČERV dojde ~3:33.
+5. 🔧 Oprava v hlídači: **21× 🚨 „generátor bez spojení“** za 37 min, i když River braly ~850 W. Návrh: když River berou, 1× a pak po 15 min. Vliv: žádný – konec nabíjení se pozná z River.
+6. 🔧 Oprava v hlídači: **Protichůdná rada** (trvá ze 6. 12.) – v 9:03 „přepni na solár | na ČERV“, v 11:53 🚗 „přepni na solár“ a zároveň „šetříme solár“. Vliv: odjezdy.
+7. 🔧 Oprava v hlídači: **Nádrž** (trvá ze 6. 12.) – brát palivo hlášené generátorem jako kontrolu odhadu. Vliv: volba benzín/plyn.
+8. 🔧 Oprava v hlídači: **💡 Malá – čas zhasnutí skáče** (23:03 → 4:58 → 0:40 → 7:50) podle okamžitého odběru. Návrh: hodinový průměr. Vliv: jen tato zpráva.
+9. ℹ Jen info: **Raspberry** se znovu restartovalo ~11:00; paměť, napájení i jádro v pořádku (domněnka: ruční restart). Chyba Ble.st po 6.288 zmizela.
+10. ℹ Jen info: 157 běhů úspěšně, bez tracebacku. Nabíjení 1,19 kWh / 0,64 l. **Equalize** i dnes až 15,07 V při ~2 °C (trvá).
