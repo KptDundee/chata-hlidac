@@ -5958,7 +5958,10 @@ def fuel_stats(data, st, now, cfg):
         e0_, e1_ = c_at("benzin", t0_), c_at("benzin", t1_ or nowt)
         wh_ = max(0.0, (e1_ or 0) - (e0_ or 0)) if e0_ is not None and e1_ is not None else 0.0
         te_ = t1_ or nowt
-        rs_ = [r for r in data.get("fuel_runs") or [] if t0_ <= (r.get("t0") or r.get("t1") or 0) < te_ and (r.get("wh_f") or {}).get("benzin", 0) > 50]
+        # nabíjení patří k tankování podle konce (dolití pozná generátor až po startu – nabíjení začalo o chvíli dřív)
+        rs_ = [r for r in data.get("fuel_runs") or [] if t0_ <= (r.get("t1") or r.get("t0") or 0) < te_ and (r.get("wh_f") or {}).get("benzin", 0) > 50]
+        if rs_:
+            wh_ = float(sum((r.get("wh_f") or {}).get("benzin", 0) for r in rs_))
         d0_, d1_ = datetime.fromtimestamp(t0_, TZ).strftime("%Y-%m-%d"), datetime.fromtimestamp(te_, TZ).strftime("%Y-%m-%d")
         ch_ = sum((e.get("o") or 0) for k_, dd_ in days_.items() if d0_ <= k_ <= d1_ for e in (dd_.get("rv") or {}).values()) if rs_ else 0
         rv_ = sum(sum((r.get("rv") or {}).values()) for r in rs_)
