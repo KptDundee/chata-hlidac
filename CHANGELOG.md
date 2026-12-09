@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.308 – 9. 12. 2026
+- Raspberry má vlastní ikonu maliny místo 🍓 (to je jahoda – emoji maliny neexistuje): tlačítko nahoře, záložky, dlaždice.
+
 ## 6.307 – 9. 12. 2026
 - Hlavní stránka, záložka 🌡️ Chata: místo dlaždic plných čísel semafor (chata v pořádku / hlavní problém – zatopit, lednice, teploměr neslyší, Raspberry, Wi‑Fi…) a jednoduché dlaždice: pokoj (a venku), lednice, Raspberry a Wi‑Fi, světla, plyn a voda. Ťuknutím se otevře detail se všemi čísly.
 

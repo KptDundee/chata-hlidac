@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.307", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.308", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -295,7 +295,7 @@ details.pidet .pichev{font-size:22px;color:var(--text2);transition:transform .2s
   <header>
     <h1>🏡 Chata<span class="ver" id="ver">v3.6</span><span id="sunhd"></span></h1>
     <div class="hrow"><div class="sub"><span id="upd">…</span><div id="flipbat"></div></div>
-    <div style="display:flex;gap:8px;margin-left:auto"><button id="depart" title="Odjíždím – zkontrolovat, jestli zdroj vydrží do návratu">🚗</button><button id="pibtn" title="Raspberry na chatě – co dělá, Wi‑Fi">🍓</button><button id="live" title="Načíst čerstvá data z chaty">⚡</button><button id="refresh" title="Obnovit stránku">↻</button><button id="openset2" title="Nastavení">⚙</button></div></div>
+    <div style="display:flex;gap:8px;margin-left:auto"><button id="depart" title="Odjíždím – zkontrolovat, jestli zdroj vydrží do návratu">🚗</button><button id="pibtn" title="Raspberry na chatě – co dělá, Wi‑Fi" aria-label="Raspberry na chatě"><svg class="rasp" width="1.15em" height="1.15em" viewBox="0 0 24 24" style="vertical-align:-0.2em" aria-hidden="true"><path d="M12 7.2 8.6 3.6l2.5.9L12 2.2l.9 2.3 2.5-.9z" fill="#3f9b3f"/><circle cx="8.5" cy="9" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="12" cy="9" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="15.5" cy="9" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="6.8" cy="12.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="10.3" cy="12.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="13.7" cy="12.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="17.2" cy="12.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="8.5" cy="16.2" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="12" cy="16.2" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="15.5" cy="16.2" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="10.3" cy="19.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="13.7" cy="19.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="11.2" cy="8.3" r=".7" fill="#fff" opacity=".7"/></svg></button><button id="live" title="Načíst čerstvá data z chaty">⚡</button><button id="refresh" title="Obnovit stránku">↻</button><button id="openset2" title="Nastavení">⚙</button></div></div>
   </header>
   <div class="card hide" id="tokbox" style="margin-bottom:12px">
     <b>Načítání na povel</b>
@@ -3566,7 +3566,7 @@ function tileFlip(d, h){
   let tab = d.pi ? "pi" : "wifi"; try{ tab = localStorage.getItem("df_tab") || tab; }catch(_){}   /* 6.306: Flip až vpravo a šedě */
   const PI = d.pi, piOld = PI && h.now - PI.t > 3600;          /* 6.207: Raspberry na chatě – třetí záložka */
   if(noFlip && tab === "flip") tab = "pi";
-  const tabs = `<div class="rtabs">${PI ? `<button data-ftab="pi" class="${tab==="pi"?"sel":""}">🍓 Raspberry${piOld ? " !" : ""}</button>` : ""}<button data-ftab="wifi" class="${tab==="wifi"?"sel":""}">📶 Wi‑Fi${rt && rt.b!=null ? ` ${nf(rt.b)} %` : ""}</button>${noFlip ? "" : `<button data-ftab="flip" class="${tab==="flip"?"sel":""}" style="opacity:.45">📱 Flip ${nf(ph.b)} %</button>`}</div>`;
+  const tabs = `<div class="rtabs">${PI ? `<button data-ftab="pi" class="${tab==="pi"?"sel":""}">${RASP} Raspberry${piOld ? " !" : ""}</button>` : ""}<button data-ftab="wifi" class="${tab==="wifi"?"sel":""}">📶 Wi‑Fi${rt && rt.b!=null ? ` ${nf(rt.b)} %` : ""}</button>${noFlip ? "" : `<button data-ftab="flip" class="${tab==="flip"?"sel":""}" style="opacity:.45">📱 Flip ${nf(ph.b)} %</button>`}</div>`;
   const rows = [];
   let v;
   if(tab === "pi" && PI){
@@ -3595,7 +3595,7 @@ function tileFlip(d, h){
     if(WR){ const c = (n, l) => `<b style="color:var(${n >= l ? "--crit" : n >= l - 1 ? "--warn" : "--good"})">${n}/${l}</b>`;
       rows.unshift(["📶 Wi‑Fi", `router ${c(WR.r[0], WR.r[2])} · opakovač ${c(WR.x[0], WR.x[2])}${WR.ok ? "" : ` · <span style="color:var(--crit)">na nabíjení se nevejde</span>`}`]); } }
   const cls2 = tab === "pi" && PI ? (piOld ? "warn" : "ok") : cls;
-  return {k:"flip", icon: noFlip ? "🍓" : "📱", label: noFlip ? "Raspberry na chatě a Wi‑Fi" : "Brána na chatě a Wi‑Fi", wide:true, cls: cls2, top: tabs, v, st: tab === "pi" && PI ? (piOld ? `ticho ${agoS(PI.t)}` : "teď") : old ? `bez dat ${agoS(g.t)}` : "teď", rows};
+  return {k:"flip", icon: noFlip ? RASP : "📱", label: noFlip ? "Raspberry na chatě a Wi‑Fi" : "Brána na chatě a Wi‑Fi", wide:true, cls: cls2, top: tabs, v, st: tab === "pi" && PI ? (piOld ? `ticho ${agoS(PI.t)}` : "teď") : old ? `bez dat ${agoS(g.t)}` : "teď", rows};
 }
 /* 4.53: lednice – kompresor (zásuvka) + teploměr, pokud je */
 function fridgeStats(d, hrs){
@@ -4150,6 +4150,8 @@ function piHumanList(lines, raw){
 }
 /* 6.301: přehled Raspberry na první pohled – semafor, 6 dlaždic, pruhy za 24 h, malé grafy, co se dělo, ovládání; podrobnosti sbalené.
    Bere živá data (PI_DIAG, když je stránka otevřená a Raspberry odpovídá), jinak poslední hlášení z hlídače (d.pi, d.pi_pkts, d.pi_ev). */
+/* 6.308 (Petr: „obrázek Raspberry je spíš jahoda než malina“): vlastní malina (emoji maliny neexistuje) */
+const RASP = `<svg class="rasp" width="1.15em" height="1.15em" viewBox="0 0 24 24" style="vertical-align:-0.2em" aria-hidden="true"><path d="M12 7.2 8.6 3.6l2.5.9L12 2.2l.9 2.3 2.5-.9z" fill="#3f9b3f"/><circle cx="8.5" cy="9" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="12" cy="9" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="15.5" cy="9" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="6.8" cy="12.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="10.3" cy="12.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="13.7" cy="12.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="17.2" cy="12.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="8.5" cy="16.2" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="12" cy="16.2" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="15.5" cy="16.2" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="10.3" cy="19.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="13.7" cy="19.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="11.2" cy="8.3" r=".7" fill="#fff" opacity=".7"/></svg>`;
 const PI_IC = {
   ok:'<polyline points="20 6 9 17 4 12"/>',
   net:'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
@@ -4628,7 +4630,7 @@ function detFlip(body){
   const pts = (d.points||[]).filter(p=>p.t >= Date.now()/1000 - 48*3600);
   // 5.52: dvě záložky – Flip a Wi‑Fi (router, data internetu)
   let tab = d.pi ? "pi" : "wifi"; try{ tab = localStorage.getItem("df_tab") || tab; }catch(_){}
-  body.insertAdjacentHTML("beforeend", `<div class="seg" id="df_seg" style="margin-bottom:12px">${d.pi ? `<button data-t="pi" aria-pressed="${tab==="pi"}">🍓 Raspberry</button>` : ""}<button data-t="wifi" aria-pressed="${tab==="wifi"}">📶 Wi‑Fi a data</button><button data-t="flip" aria-pressed="${tab==="flip"}" style="opacity:.45" title="Flip – časem zrušíme">📱 Flip</button></div>
+  body.insertAdjacentHTML("beforeend", `<div class="seg" id="df_seg" style="margin-bottom:12px">${d.pi ? `<button data-t="pi" aria-pressed="${tab==="pi"}">${RASP} Raspberry</button>` : ""}<button data-t="wifi" aria-pressed="${tab==="wifi"}">📶 Wi‑Fi a data</button><button data-t="flip" aria-pressed="${tab==="flip"}" style="opacity:.45" title="Flip – časem zrušíme">📱 Flip</button></div>
     ${piDet(d, tab)}
     <div id="df_flip" style="${tab==="flip"?"":"display:none"}">` + flipOverview(d)
     + chartCard("df_b", "Baterie Flipu", "% · 48 h · šedé pozadí = nabíjí se")
@@ -4888,7 +4890,7 @@ function manHtml(P, run, gmax){
   const mw = fresh_ ? (fresh_.w || null) : run ? P.man_w : pend_, bs = `font:inherit;font-weight:600;padding:10px 12px;border-radius:12px;cursor:pointer;color:var(--text);border:1px solid var(--btnline);background:var(--btn)`;
   const ins = `font:inherit;width:96px;padding:9px;border-radius:10px;border:1px solid var(--btnline);background:var(--bg);color:var(--text)`;
   let w0 = mw || 1200; try{ w0 = mw || +localStorage.getItem("manW") || 1200; }catch(_){}
-  return `<h2 style="margin:0 0 6px">⚡ Výkon generátoru${mw ? ` <span style="color:var(--warn)">· ručně ${nf(mw)} W${fresh_ ? " (nastavuje se)" : run ? "" : " (příští nabíjení)"}</span>` : fresh_ ? ` <span class="sub" style="font-weight:400">· automaticky (nastavuje se)</span>` : run && P.manual ? ` <span style="color:var(--warn)">· nastavuješ v EcoFlow</span>` : ` <span class="sub" style="font-weight:400">· automaticky ${nf(gmax)} W</span>`}</h2>${pigOn(DATA) ? `<div class="sub" style="margin:-2px 0 8px">🍓 Výkon River teď nastavuje <b>Raspberry</b> na chatě (každých 10 s, stejná pravidla) – hlídač jen kontroluje.</div>` : ""}
+  return `<h2 style="margin:0 0 6px">⚡ Výkon generátoru${mw ? ` <span style="color:var(--warn)">· ručně ${nf(mw)} W${fresh_ ? " (nastavuje se)" : run ? "" : " (příští nabíjení)"}</span>` : fresh_ ? ` <span class="sub" style="font-weight:400">· automaticky (nastavuje se)</span>` : run && P.manual ? ` <span style="color:var(--warn)">· nastavuješ v EcoFlow</span>` : ` <span class="sub" style="font-weight:400">· automaticky ${nf(gmax)} W</span>`}</h2>${pigOn(DATA) ? `<div class="sub" style="margin:-2px 0 8px">${RASP} Výkon River teď nastavuje <b>Raspberry</b> na chatě (každých 10 s, stejná pravidla) – hlídač jen kontroluje.</div>` : ""}
 
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="man_w" type="number" inputmode="numeric" min="400" max="2500" step="50" value="${w0}" style="${ins}"> W <span class="sub">min 400 W</span>
       <button onclick="genManual(+$('man_w').value, this)" style="${bs}">Nastavit</button>
@@ -6581,7 +6583,7 @@ const DET = {
   plugs: {t:"🔌 River a zásuvky (původní)", s:"Automatika nabíjení River, zásuvky Tapo", ids:["riverInfo","rivers","s_plugs"]},
   use:   {t:"🏠 Spotřeba chaty", s:"Co bralo a kdy – ze soláru i z River", build:b=>detUse(b,"a")},
   flip:  {t:"📱 Brána na chatě a Wi‑Fi", s:"Raspberry, router, Wi‑Fi – co dělá, data, sítě", build:detFlip,
-          title:()=>DATA && DATA.inverter && DATA.inverter.src_pi ? "🍓 Raspberry na chatě a Wi‑Fi" : "📱 Brána na chatě a Wi‑Fi"},
+          title:()=>DATA && DATA.inverter && DATA.inverter.src_pi ? "Raspberry na chatě a Wi‑Fi" : "📱 Brána na chatě a Wi‑Fi"},
   fridge:{t:"🧊 Lednice", s:"Kompresor, teplota, spotřeba", build:detFridge},
   use_s: {t:"🔆 Spotřeba ze solární baterie", s:"Jen doba, kdy chatu napájela solární baterie (přes měnič)", build:b=>detUse(b,"s")},
   use_r: {t:"🔋 Spotřeba z River", s:"Jen doba, kdy chatu (nebo něco) napájela River", build:b=>detUse(b,"r")},
