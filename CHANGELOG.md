@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.313 – 10. 12. 2026
+- Super stránka: další 4 dlaždice, které Petr vybral – Dnes (výroba panelů a spotřeba proti obvyklé), Data (zbývá do 12., tempo; ťuknutí → karta dat), Světla, Venku (teplota a počasí dnes/zítra). Dlaždice na super stránce menší (popisky nejvýš na 2 řádky), aby se všech 10 vešlo na obrazovku. Chata online už nese jen Raspberry a Wi‑Fi.
+
 ## 6.312 – 10. 12. 2026
 - Super stránka bez hlavičky – je nad ní přes celou obrazovku; hlavička s tlačítky je až po posunutí nahoru.
 

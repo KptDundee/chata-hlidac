@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.312", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.313", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -271,6 +271,8 @@ details.sec>.in{margin-top:8px}
 .qh{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:6px;padding:0;border-radius:50%;border:1.5px solid var(--muted);background:transparent;color:var(--muted);font:600 12px/1 inherit;vertical-align:1px;cursor:pointer}
 .qh.on{border-color:var(--accent,var(--text));color:var(--accent,var(--text))}
 .qb{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:13px;line-height:1.5;color:var(--text2,var(--text))}
+#super [data-go]{padding:9px 11px!important;gap:4px!important}#super [data-go]>div:last-child>span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#super [data-go]>div:nth-child(2){font-size:19px!important}
+#super .card{margin-bottom:10px}#super>div[style*="grid"]{gap:8px!important;margin-bottom:6px!important}
 details.pidet{border-bottom:1px solid var(--line)}details.pidet:last-child{border-bottom:0}
 details.pidet>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer}
 details.pidet>summary::-webkit-details-marker{display:none}
@@ -4263,8 +4265,9 @@ const ovGoT = (h, g) => h.replace('<div style="background:var(--surface)', `<div
   .replace("</div>", `<span aria-hidden="true" style="margin-left:auto;font-size:18px;line-height:1">›</span></div>`);
 function ovGoAll(T, M){ return T.filter(Boolean).map(h=>{ const m = h.match(/<\/svg>(.*?)<\/div>/); const lab = m ? m[1].replace(/<[^>]+>/g, "").trim() : ""; const g = M[lab]; return g ? ovGoT(h, g) : h; }); }
 function ovGo(g){
-  const [seg, key, tg] = g || [];
-  if(tg && tg.startsWith("det:")){ openDet(tg.slice(4)); return; }
+  const [seg, key, tg, opt] = g || [];
+  if(tg && tg.startsWith("det:")){ if(opt && opt.ls) try{ localStorage.setItem(opt.ls[0], opt.ls[1]); }catch(_){}
+    openDet(tg.slice(4)); if(opt && opt.then) setTimeout(()=>ovGo([null, null, opt.then]), 300); return; }
   if(seg && $(seg)){ const b = $(seg).querySelector(`button[data-t="${key}"]`); if(b && b.getAttribute("aria-pressed") !== "true") b.click(); }
   const el = String(tg||"").split(",").map(x=>x.trim() && $(x.trim())).find(Boolean); if(!el) return;
   for(let q = el.parentElement; q; q = q.parentElement) if(q.tagName === "DETAILS" && !q.open) q.open = true;
@@ -4293,7 +4296,8 @@ Object.assign(PI_IC, {
   snow:'<line x1="12" y1="2" x2="12" y2="22"/><path d="M5 5l14 14M19 5L5 19"/>',
   drop:'<path d="M12 2.7l5.7 5.6a8 8 0 1 1-11.3 0z"/>',
   phone:'<rect x="6" y="2" width="12" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/>',
-  data:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>'
+  data:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
+  bulb:'<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>'
 });
 const OV_LV = {ok:"ok", good:"ok", warn:"warn", serious:"warn", bad:"crit", crit:"crit", na:"none", none:"none"};
 function ovHero(lv, title, sub, extra, ic){
@@ -4554,11 +4558,24 @@ function superHtml(d, h){
   /* Chata online – Raspberry, Wi‑Fi, data */
   { const S = piNow(d), P_ = d.pi ? piProblems(S) : [], rt = (d.inverter||{}).rt || {}, Q = d.dq;
     const L = [...P_]; if(rt.b != null && rt.b < 25) L.push(["crit", `Router ${nf(rt.b)} %`]);
-    if(Q && Q.rem < 500) L.push([Q.rem < 200 ? "crit" : "warn", `Dat zbývá ${nf(Math.max(0, Q.rem))} MB`]);
+    if(Q && Q.rem < 200) pb.push(["crit", `Dat zbývá jen ${nf(Math.max(0, Q.rem))} MB`, "flip"]);     /* 6.313: data mají vlastní dlaždici */
     L.sort((a,b)=>(a[0]==="crit"?0:1)-(b[0]==="crit"?0:1));
     if(L[0] && L[0][0] === "crit") pb.push([L[0][0], L[0][1], "flip"]);
     T.push(piTile("wifi", "Chata online", L[0] ? (L[0][0] === "crit" ? "Problém" : "Pozor") : "V pořádku", L[0] ? L[0][0] : "ok",
-      [L[0] ? escH(L[0][1]) : "", Q && !(L[0] && /^Dat zbývá/.test(L[0][1])) ? `dat zbývá ${Q.rem >= 1000 ? nf(Q.rem/1000,1) + " GB" : nf(Math.max(0,Q.rem)) + " MB"}` : ""].filter(Boolean).join(" · "))); }
+      L[0] ? escH(L[0][1]) : `Raspberry ${S.last ? (agoS(S.last) === "teď" ? "právě teď" : `před ${agoS(S.last)}`) : "?"}`)); }
+  /* 6.313 (Petr vybral): Výroba a spotřeba dnes, Data, Světla, Venku a počasí */
+  { const cc = d.cons_cmp && now - d.cons_cmp.t < 3600 ? d.cons_cmp : null, L = ledger(d, h), hi = cc && cc.typ_wh && cc.now_wh > cc.typ_wh*1.3 && cc.now_wh - cc.typ_wh >= 150;
+    const use = cc ? cc.now_wh/1000 : L.ac;
+    T.push(piTile("data", "Dnes", `☀ ${nf(h.prod||0, h.prod < 1 ? 2 : 1)} kWh`, hi ? "warn" : "",
+      use != null ? `spotřeba ${nf(use,2)} kWh${cc && cc.typ_wh ? ` · obvykle ${nf(cc.typ_wh/1000,2)}` : ""}` : "vyrobeno dnes")); }
+  { const Q = d.dq; if(Q){ const lv = Q.rem < 500 ? "crit" : Q.rem < 1000 ? "warn" : "ok";
+      T.push(piTile("data", "Data", Q.rem >= 1000 ? `${nf(Q.rem/1000,2)} GB` : `${nf(Math.max(0,Q.rem),0)} MB`, lv,
+        `zbývá do ${new Date((Q.t1-86400)*1000).getDate()}.${Q.avg ? ` · ~${nf(Q.avg,0)} MB/den` : ""}`, ovBar(100*Q.used/Q.lim, lv))); } }
+  { const L = lightsNow(d), on = L.filter(x=>x.on).length, P = d.psim_st, fresh = P && now - P.t < 1800;
+    if(L.length) T.push(piTile("bulb", "Světla", on ? `${on} svítí` : "Zhasnuto", "", fresh && P.active ? "zdání přítomnosti běží" : `z ${L.length} světel`)); }
+  { const cfg = d.cfg || {}, th = (d.inverter && d.inverter.th) || [], o = th.find(x=>x.n === (cfg.chladnuti_venku_teplomer || "OUTDOOR"));
+    const w = d.wxo, pr = w && (w.preds||[]).find(x=>x.d === dkey(now)), prT = w && (w.preds||[]).find(x=>x.d === dkey(now + 86400));
+    T.push(piTile("temp", "Venku", o && o.t != null ? `${nf(o.t,1)} °C` : "?", "", [pr && pr.txt ? `dnes ${escH(pr.txt)}` : "", prT && prT.txt ? `zítra ${escH(prT.txt)}` : ""].filter(Boolean).join(" · ") || "bez předpovědi")); }
   /* věci bez vlastní dlaždice → do semaforu */
   { const tf = tileFridge(d, h); if(tf && (tf.cls === "bad" || tf.cls === "warn")) pb.push([tf.cls, cap1(ovTx(tf.st)) || "Lednice", "fridge"]); }
   { const th = (d.inverter && d.inverter.th) || [], deaf = th.filter(x=>thWhy(x) || x.old || (x.tm && now - x.tm > 1800)).length;
@@ -4569,7 +4586,8 @@ function superHtml(d, h){
     `${pb.length > 1 ? `a ještě ${pb.length - 1}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}`);
   const heroGo = top ? hero.replace('<div class="card" style="', `<div class="card" data-go='${escH(JSON.stringify([null, null, "det:" + top[2]]))}' role="button" tabindex="0" style="cursor:pointer;`) : hero;
   const g = k => [null, null, "det:" + k];
-  return heroGo + ovGrid(ovGoAll(T, {"Solární baterie": g("bat"), "River": g("river"), "Teplo": g("temps"), "Zítra": g("wx"), "Generátor": g("gen"), "Chata online": g("flip")}))
+  return heroGo + ovGrid(ovGoAll(T, {"Solární baterie": g("bat"), "River": g("river"), "Teplo": g("temps"), "Zítra": g("wx"), "Generátor": g("gen"), "Chata online": [null, null, "det:flip", {ls:["df_tab", "pi"]}],
+      "Dnes": g("today"), "Data": [null, null, "det:flip", {ls:["df_tab", "wifi"], then:"df_dq"}], "Světla": g("svetla"), "Venku": g("wx")}))
     + `<button type="button" id="super_more" style="margin:auto auto 6px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px"><span style="font-size:20px;line-height:1">⌃</span>posuň nahoru – celá stránka</button>`;
 }
 function superFit(){ const el = $("super"); if(!el) return; el.style.minHeight = Math.max(0, window.innerHeight - el.getBoundingClientRect().top - window.scrollY) + "px"; }
