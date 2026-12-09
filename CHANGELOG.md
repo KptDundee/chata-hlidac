@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.304 – 9. 12. 2026
+- Topení: když odjíždíš dřív, než by v pokoji bylo pod hranicí, a vrátíš se až potom, „zatop do …“ se neradí (nový stav „odjíždíš – nezatápět“). Po příjezdu platí „po příjezdu zatop“ podle křivky. (Petr: „radí zatop do 16:16, ale zadal jsem, že odjíždím“.)
+- Po každém uložení z aplikace (plán / kalendář, nastavení, palivo, jména…) se hlídač spustí hned a aplikace počká na čerstvá data (⏳ na ⚡) a sama se obnoví – jednotně pro všechna uložení. Plán už se spouštěl i dřív, teď i ostatní.
+
 ## 6.303 – 9. 12. 2026
 - Přehled na první pohled i v dalších sekcích (Petr: „dlaždice u Raspberry jsou přesně to, co se mi líbí“): nahoře semafor s hlavním stavem a dlaždice s čísly, proužky a stupnicemi, pod nimi beze změny dosavadní záložky a grafy.
   - Baterie a solár: nabití #, napětí (stupnice), panely (dnes proti nejlepšímu dni), odběr, do / z baterie, regulátor.

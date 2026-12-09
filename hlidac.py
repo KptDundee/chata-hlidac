@@ -6556,6 +6556,15 @@ def heat_plan(data, st, now, topic, cfg):
     lit_ = 0 <= ts - zt_ < 7200
     if lit_:
         h["lit"] = zt_
+    # 6.304 (Petr: „radí mi zatop do 16:16, ale už jsem zadal, že odjíždím“): když odjíždím dřív, než by v pokoji bylo pod
+    # hranicí, a vrátím se až potom – zatápět teď nemá smysl; po příjezdu platí „po příjezdu zatop“ (web)
+    if h.get("hit") and not is_away(cfg, PLAN, now):
+        for i_ in (0, 1):
+            dd_ = (now + timedelta(days=i_)).date()
+            iv_ = next(((a, b) for a, b, f in plan_day(PLAN, dd_)[0] if now < a <= datetime.fromtimestamp(h["hit"], TZ) < b), None)
+            if iv_:
+                h["leave"], h["back"] = int(iv_[0].timestamp()), int(iv_[1].timestamp())
+                break
     if is_away(cfg, PLAN, now):
         h["state"] = "away"
     elif bed_dt <= now < wake_dt:
@@ -6566,6 +6575,8 @@ def heat_plan(data, st, now, topic, cfg):
         h["state"] = "heat"
     elif lit_:
         h["state"] = "lit"                                   # 6.219: Petr zmáčkl „Zatopeno“ – teplota ještě nestoupá
+    elif h.get("leave"):
+        h["state"] = "leave"                                 # 6.304: odjíždím dřív, než bude pod hranicí
     elif c["T_now"] <= lim:
         h["state"] = "below"
     elif not h.get("hit") or h["hit"] > h["bed"]:
@@ -6574,7 +6585,8 @@ def heat_plan(data, st, now, topic, cfg):
         h["state"] = "cool"
     hm_ = lambda x: datetime.fromtimestamp(x, TZ).strftime("%H:%M") if x else "–"
     print(f"Topení: stav {h['state']}, pokoj {c.get('T_now')} °C, trend {c.get('trend')} °C/h, {fmt(lim, 0)} °C by bylo v {hm_(h.get('hit'))} "
-          f"(kdyby se od teď netopilo), zatopit do {hm_(h.get('warn'))}, spaní {hm_(h['bed'])}")
+          f"(kdyby se od teď netopilo), zatopit do {hm_(h.get('warn'))}, spaní {hm_(h['bed'])}"
+          + (f", odjezd {hm_(h['leave'])}–{hm_(h['back'])} → nezatápět" if h.get("leave") else ""))
     if h["state"] == "cool" and ts >= h["warn"] and not hs.get("sent"):
         mins = max(0, round((h["hit"] - ts) / 60))
         ntfy(topic, f"🔥 Zatop – v {datetime.fromtimestamp(h['hit'], TZ).strftime('%H:%M')} bude v pokoji {fmt(lim, 0)} °C",

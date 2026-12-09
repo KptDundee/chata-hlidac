@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.303", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.304", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -563,6 +563,24 @@ function ltMerge1(d, LTL){
 /* 6.156 (Petr: „obejít ntfy“ – denní limit zpráv): prostředník na Cloudflare (Worker chata-relay) – trvalé spojení
    WebSocket; Flip posílá stav světel / zásuvek / živé hodnoty, web povely. Bez prostředníka (data.rl chybí) dál ntfy. */
 let RL_WS = null, RL_PING = null, RL_RETRY = 0;
+/* 6.304 (Petr: „signál k přepočtu má být uložení nových údajů – ne čekat na další běh“): po KAŽDÉM uložení do repozitáře
+   (plán, nastavení, palivo, …) hned spustit hlídač a počkat na čerstvá data – jednotně pro všechna uložení, i budoucí.
+   Když kód sám hlídače spustil až po uložení, druhé spuštění se nepošle. */
+let SAVE_T = 0, DISP_T = 0, SAVE_TM = null;
+{ const _f = window.fetch.bind(window);
+  window.fetch = async (u, o) => { const r = await _f(u, o);
+    try{ const m = String((o && o.method) || "GET").toUpperCase(), s = String(u && u.url || u);
+      if(r.ok && s.includes("api.github.com/repos/")){
+        if(m === "PUT" && s.includes("/contents/")){ SAVE_T = Date.now(); clearTimeout(SAVE_TM); SAVE_TM = setTimeout(()=>recalcNow(), 3000); }
+        if(m === "POST" && s.includes("/dispatches")) DISP_T = Date.now(); } }catch(_){}
+    return r; }; }
+async function recalcNow(){
+  const tok = store.get("ghtok"); if(!tok || !SAVE_T) return;
+  const since = SAVE_T/1000 - 2;
+  if(DISP_T < SAVE_T){ try{ await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/hlidac.yml/dispatches`,{method:"POST",
+      headers:{Authorization:"Bearer "+tok, Accept:"application/vnd.github+json"}, body:JSON.stringify({ref:"main",inputs:{test:false,wake:true}})}); }catch(_){ return; } }
+  waitFresh(since, "Přepočítáno po uložení");
+}
 let PI_DIAG = null, PI_DIAG_REQ = 0, PI_DIAG_CTL = null, PI_DIAG_TM = null;   /* 6.290: živý pohled do Raspberry */
 function ltHandle(L){
   if(!L || !L.lt || (LTL && L.t < LTL.t)) return;
@@ -2110,7 +2128,7 @@ function detPlan(body){
       try{
         const nz_ = v => JSON.stringify((v||[]).map(x=>[x.a, x.b]));
         if(Object.keys(N).some(k => !P[k] || nz_(N[k]) !== nz_(P[k]))) await planSave(tok, N, sha, "týden od " + dK(days[0]));
-        $("pl_msg").textContent = "Uloženo ✓ – hlídač to načte při příštím běhu (do pár minut)."; }
+        $("pl_msg").textContent = "Uloženo ✓ – hlídač hned přepočítává, za 1–2 min se aplikace sama obnoví (⏳ nahoře)."; }
       catch(err){ $("pl_msg").textContent = err.message; $("pl_save").disabled = false; }
     };
   }).catch(err=>{ box.innerHTML = `<div>${escH(err.message)}</div>`; });
@@ -2130,7 +2148,7 @@ async function departNow(){
     const keep = cur.filter(x=>(x.b <= a && x.b > x.a) || x.a >= b);         // skončené i pozdější úseky zůstanou
     P[k] = [...keep, {a, b, btn:true}].sort((x,y)=>x.a.localeCompare(y.a));
     await planSave(tok, P, sha, `odjezd ${a}, návrat ${b} (tlačítko)`);
-    alert(`Zapsáno: pryč ${a}–${b}. Do pár minut přijde na telefon, jestli zdroj vydrží.`);
+    alert(`Zapsáno: pryč ${a}–${b}. Hlídač hned přepočítává – za 1–2 min se aplikace obnoví a přijde, jestli zdroj vydrží.`);
   }catch(e){ alert("Nejde zapsat: "+e.message); }
   btn.disabled = false;
 }
@@ -3145,7 +3163,7 @@ function planFrames(d){
   const H = d.heat || {}, c = d.cool || {};
   /* 6.197 (Petr: „v dnešním plánu nevidím zatopit“): i když se teď topí (stav „heat“) – křivka říká, kdy by bylo pod hranicí,
      kdyby se od teď netopilo; rada jen když to padne před spaní */
-  if((H.state === "cool" || H.state === "heat") && !heatLitAt(d) && H.warn && H.hit && (!H.bed || H.hit <= H.bed))
+  if((H.state === "cool" || H.state === "heat") && !H.leave && !heatLitAt(d) && H.warn && H.hit && (!H.bed || H.hit <= H.bed))
     put(Math.max(F[0].t, H.warn - 1800), {kind:"heat", txt:`🔥 zatop do ${hmT(H.warn)}`});
   if(c.need_bed != null && c.bed) put(c.bed - 5400, {kind:"temp", txt:`🛏️ ve ${hmT(c.bed)} mít ${nf(c.need_bed,0)} °C`});
   /* 6.230: suchý vzduch (jen když se topí): teď → hned, předpověď → půl hodiny před poklesem pod hranici */
@@ -5499,6 +5517,7 @@ function heatCard(d){
     : st==="heat" ? `Teplota neklesá – topí se. <span class="sub">(${ifStop})</span>`
     : st==="lit" ? `Zatopeno v ${hmT(heatLitAt(d))} – do ${hmT(heatLitAt(d) + 7200)} neupozorňuje (nebo dokud teplota nezačne stoupat).`
     : st==="ok" ? `Teplota klesá, ale do spaní pod ${limT} neklesne.${hitT ? ` <span class="sub">(${limT} ${hitT})</span>` : ""}`
+    : st==="leave" ? `Odjíždíš v ${hmT(H.leave)}, vrátíš se ${hmT(H.back)} – ${limT} by bylo až ${hitT}, kdy budeš pryč → zatápět teď nemá smysl. Po příjezdu se ukáže, jestli zatopit.`
     : st==="away" ? `Jsi pryč – upozornění se neposílá. <span class="sub">(${ifStop})</span>`
     : st==="night" ? `Spíš – upozornění na zatopení se neposílá (nezatopíš). Na noc platí číslo „při spaní mít aspoň“. <span class="sub">(${ifStop})</span>`
     : "Zatím se nedá spočítat (chybí teplota pokoje nebo naučené chladnutí).";
@@ -5518,6 +5537,7 @@ function heatCard(d){
     : st==="heat" ? bigL("🔥", "Topí se", hitT ? `kdyby se přestalo, ${limP} ${hitT}` : "")
     : st==="lit" ? bigL("🔥", `Zatopeno v ${hmT(heatLitAt(d))}`, `do ${hmT(heatLitAt(d) + 7200)} neupozorňuje`)
     : st==="ok" ? bigL("🔥", "Do spaní netřeba", `pod ${limP} klesne${hitT ? " až " + hitT : " až později"}`)
+    : st==="leave" ? bigL("🚗", "Nezatápěj", `odjíždíš v ${hmT(H.leave)}, ${limP} bude ${hitT}, kdy budeš pryč`)
     : st==="night" ? bigL("🌙", "Spíš", `na zatopení neupozorňuje${H.wake ? " – do " + hmT(H.wake) : ""}`)
     : bigL("🔥", st==="away" ? "Jsi pryč" : "–", st==="away" ? "na zatopení neupozorňuje" : "zatím se nedá spočítat");
   const bedBig = c.need_bed!=null && c.bed ? bigL("🛏️", `Ve ${hmT(c.bed)} mít aspoň ${nf(c.need_bed,1)} °C`, `aby ${relDay(c.bed_mor)} v ${hmT(c.bed_mor)} bylo ${nf(c.target,0)} °C${c.bias!=null && Math.abs(c.bias) >= 0.1 ? ` (s opravou podle ${c.bias_n} nocí ${c.bias < 0 ? "+" : "−"}${nf(Math.abs(c.need_bed - c.need_bed_raw),1)} °C)` : ""}`) : "";
@@ -5541,6 +5561,7 @@ function coolMainHtml(d){
     : st==="heat" ? `topí se${hitT ? sb(`(kdyby se přestalo, ${limP} ${hitT})`) : ""}`
     : st==="lit" ? `zatopeno v ${hmT(heatLitAt(d))}${sb(`– do ${hmT(heatLitAt(d) + 7200)} neupozorňuje`)}`
     : st==="ok" ? `do spaní netřeba${sb(`(pod ${limP} ${hitT ? hitT : "až později"})`)}`
+    : st==="leave" ? `nezatápět${sb(`– odjíždíš v ${hmT(H.leave)}, vrátíš se ${hmT(H.back)}`)}`
     : st==="night" ? `–${sb(`spíš${H.wake ? " do " + hmT(H.wake) : ""}`)}`
     : st==="away" ? `–${sb("jsi pryč")}` : null;
   let rows = zat ? rowI("🔥 Zatop", zat) : "";
@@ -7275,11 +7296,16 @@ async function triggerLive(){
     if(r.status===401||r.status===403||r.status===404){store.del("ghtok");throw new Error("Token nefunguje – zadej ho znovu.");}
     if(!r.ok) throw new Error("GitHub odpověděl "+r.status);
   }catch(e){ btn.disabled=false; btn.textContent="⚡"; $("upd").textContent=e.message; if(!store.get("ghtok"))$("tokbox").classList.remove("hide"); return; }
+  waitFresh(since, "Hotovo – čerstvá data");
+}
+/* čeká na data z běhu hlídače, který začal po `since` (⏳ na tlačítku ⚡), pak překreslí */
+function waitFresh(since, okMsg){
+  const btn = $("live"); if(!btn) return; btn.disabled = true;
   clearInterval(liveTimer); triggerLive.lp = 0;
   liveTimer = setInterval(async()=>{
     const s = Math.round(Date.now()/1000 - since);
     btn.textContent = `⏳ ${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
-    if(s - (triggerLive.lp||0) >= 10){ triggerLive.lp = s; try{ const d = await load(PW); if(d.checked > since){ DATA=d; render(); done("Hotovo – čerstvá data"); } }catch(e){} }
+    if(s - (triggerLive.lp||0) >= 10){ triggerLive.lp = s; try{ const d = await load(PW); if(d.checked > since){ DATA=d; render(); done(okMsg); } }catch(e){} }
     if(s > 330) done("Trvá to déle – data se doplní sama");
   },1000);
   function done(msg){ clearInterval(liveTimer); btn.disabled=false; btn.textContent="⚡"; $("upd").textContent = msg + " · " + $("upd").textContent; }
