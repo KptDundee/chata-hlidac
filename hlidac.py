@@ -4137,6 +4137,7 @@ def net_usage(data, st, now, cfg):
     inv = data.get("inverter") or {}
     ts = now.timestamp()
     if not inv or ts - inv.get("t", 0) > 1800 or inv.get("t") == st.get("net_t"):
+        print(f"Data routeru: nic nového (balík {'chybí' if not inv else f'starý {int((ts - inv.get(chr(116), 0)) / 60)} min' if ts - inv.get('t', 0) > 1800 else 'už započítaný'})")
         return
     st["net_t"] = inv.get("t")
     c = st.setdefault("netc", {})
