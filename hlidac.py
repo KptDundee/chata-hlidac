@@ -35,7 +35,7 @@ DEFAULTS = {
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True, "nabijeni_od_vychodu_min": 90,
     "kapacita_Ah": 200, "kapacita_odhad_Ah": 76, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
-    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_ip": "", "zasuvka_rv_solar": "", "rsol_v_zap": 13.4, "rsol_v_vyp": 13.1, "rsol_plna_pct": 98, "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
+    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_ip": "", "zasuvka_rv_solar": "", "rsol_v_zap": 13.4, "rsol_v_vyp": 13.1, "rsol_plna_pct": 98, "data_limit_MB": 5000, "data_upozornit_MB": 500, "data_zbyva": "", "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
@@ -2213,6 +2213,7 @@ def main():
                          ("Mráz", lambda: frost_check(data, st, now, topic, cfg)),
                          ("Teploměry", lambda: thermo_check(data, st, now, topic, cfg)),
                          ("Data internetu", lambda: net_usage(data, st, now, cfg)),
+                         ("Data za období", lambda: data_quota(data, st, now, cfg, topic)),
                          ("Teplota baterie", lambda: print("Teplota baterie: regulátor (bat_t) " + ", ".join(
                              f"{datetime.fromtimestamp(p_['t'], TZ).strftime('%d.%m. %H:%M')} {p_['bat_t']}" for p_ in [q_ for q_ in data.get("points", []) if q_.get("bat_t") is not None][-200::25])
                              + " | teploměr " + str(cfg.get("teplomer_baterie") or "?") + ": " + ", ".join(
@@ -4180,6 +4181,74 @@ def net_usage(data, st, now, cfg):
                    "info": {"wk": net.get("_wk"), "k": net.get("_k"),
                             "vals": {k: v for k, v in net.items() if not k.startswith("_")}} if net else None}
 
+
+
+def data_period(now):
+    """6.309 (Petr: „data se počítají do 12. každého měsíce, od 13. se vynulují“): období 13. 0:00 – 13. 0:00."""
+    y, m = now.year, now.month
+    if now.day < 13:
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+    a = datetime(y, m, 13, tzinfo=TZ)
+    b = datetime(y + (m == 12), m % 12 + 1, 13, tzinfo=TZ)
+    return a, b
+
+
+def data_quota(data, st, now, cfg, topic):
+    """6.309: měsíční počítadlo dat chaty z čítače routeru (vše, co jde přes router: Raspberry, kamery, Flip…).
+    Limit data_limit_MB (5000). Výchozí stav data_zbyva = „RRRR-MM-DD HH:MM | MB“ (kolik zbývalo podle operátora) – platí
+    jen pro období, do kterého spadá; spotřeba do té chvíle = limit − zbývá, dál se přičítá router. Upozornění po každých
+    data_upozornit_MB (500)."""
+    a, b = data_period(now)
+    lim = float(cfg.get("data_limit_MB") or 5000)
+    step_mb = float(cfg.get("data_upozornit_MB") or 500)
+    days = data.get("days") or {}
+    P = (data.get("pi") or {}).get("days") or {}
+    rows, k_ = [], a
+    while k_ < b and k_ <= now:
+        k = k_.strftime("%Y-%m-%d")
+        n = (days.get(k) or {}).get("net") or {}
+        rows.append([k, round((n.get("rt") or 0) / 1e6, 1), round(float(P.get(k) or 0), 1), round((n.get("ph") or 0) / 1e6, 1)])
+        k_ += timedelta(days=1)
+    rt_sum = sum(r[1] for r in rows)
+    q = st.setdefault("dq", {})
+    pk = a.strftime("%Y-%m-%d")
+    if q.get("pk") != pk:
+        q.clear()
+        q["pk"] = pk
+    anc = str(cfg.get("data_zbyva") or "").strip()
+    if anc and anc != q.get("anc"):
+        try:
+            ts_, mb_ = [x.strip() for x in anc.split("|")]
+            ta = datetime.strptime(ts_, "%Y-%m-%d %H:%M").replace(tzinfo=TZ)
+            if a <= ta < b:
+                q["off"] = round(lim - float(mb_.replace(",", ".")) - rt_sum, 1)
+                q["anc"], q["anc_t"] = anc, int(ta.timestamp())
+                q.pop("n", None)                         # po novém stavu upozorňovat od něj
+                print(f"Data: výchozí stav {mb_} MB zbývá ({ts_}) → posun {q['off']} MB")
+        except Exception as e:
+            print(f"Data: výchozí stav „{anc}“ nejde přečíst ({e})")
+    used = max(0.0, rt_sum + (q.get("off") or 0))
+    rem = lim - used
+    left_d = max(0.0, (b - now).total_seconds() / 86400)
+    full = [r[1] for r in rows[:-1] if r[1] > 0][-7:]         # tempo z posledních (až 7) celých dní s daty
+    avg = sum(full) / len(full) if full else None
+    stp = int(used // step_mb)
+    if "n" not in q:
+        q["n"] = stp
+    elif stp > q["n"]:
+        q["n"] = stp
+        ntfy(topic, f"Data chaty: vyčerpáno {used / 1000:.1f} GB z {lim / 1000:.0f} GB".replace(".", ","),
+             f"Zbývá {max(0, rem):.0f} MB do {(b - timedelta(days=1)).day}. {(b - timedelta(days=1)).month}."
+             + ((f" Při dosavadním tempu (~{avg:.0f} MB/den) by zbylo ~{rem - avg * left_d:.0f} MB." if rem - avg * left_d >= 0 else
+                 f" Při dosavadním tempu (~{avg:.0f} MB/den) nevystačí – chybělo by ~{avg * left_d - rem:.0f} MB.") if avg else ""),
+             prio=4 if rem < step_mb else 3, tags="signal_strength")
+    data["dq"] = {"t0": int(a.timestamp()), "t1": int(b.timestamp()), "lim": lim, "used": round(used, 1), "rem": round(rem, 1),
+                  "avg": round(avg, 1) if avg else None, "fc": round(rem - avg * left_d, 0) if avg else None,
+                  "off": q.get("off"), "anc_t": q.get("anc_t"), "rows": rows}
+    print(f"Data za období od {a:%d. %m.}: {used:.0f} / {lim:.0f} MB, zbývá {rem:.0f} MB"
+          + (f", tempo {avg:.0f} MB/den" if avg else ""))
 
 def ips(txt):
     import re

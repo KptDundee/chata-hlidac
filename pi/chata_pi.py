@@ -3,7 +3,7 @@
 
 Krok 1 (0.1):
   - hodiny: spouští hlídač na GitHubu přesně každých 10 minut (v :03, :13, …) – plánovač GitHubu je nepravidelný
-  - měří data, která Raspberry spotřebuje (Wi‑Fi), po dnech a od 12. dne v měsíci (obnova tarifu M7000)
+  - měří data, která Raspberry spotřebuje (Wi‑Fi), po dnech a od 13. dne v měsíci (obnova dat)
   - hlášení „zije|…“ do ntfy <téma>-pihb (hlídač ho čte → log a web)
   - samo se aktualizuje z repozitáře (pi/VERSION), když je nová verze
 Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.41: období dat od 13. (dřív 12.)
   - 0.40: zásuvka 7 se zapne až 15 s po naskočení (motor se zahřeje, Petr: „chvíli kolísá“)
   - 0.39: nabíjení River ze soláru zásuvkou 8 (jen přebytek – vypne, když napětí baterie klesne; rozvrh sched.rs)
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
@@ -86,7 +87,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.40"
+VER = "0.41"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -430,13 +431,13 @@ def net_bytes():
 
 
 def period_key(now):
-    """Datový tarif se obnovuje 12. den v měsíci → období „od 12.“."""
+    """Datový tarif: počítá se do 12., od 13. znovu (0.41, Petr 9. 12.) → období „od 13.“."""
     y, m = now.year, now.month
-    if now.day < 12:
+    if now.day < 13:
         m -= 1
         if m == 0:
             y, m = y - 1, 12
-    return f"{y}-{m:02d}-12"
+    return f"{y}-{m:02d}-12"                     # klíč ponechán (změna by teď vynulovala čítač uprostřed období)
 
 
 def count_data(st, now):

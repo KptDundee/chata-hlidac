@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.308", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.309", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -506,7 +506,7 @@ const DETCFG = {
   temps: ["chladnuti_min_C","chladnuti_predstih_min","chladnuti_spat","chladnuti_cil_C","chladnuti_rano","chladnuti_teplomer","chladnuti_venku_teplomer","chladnuti_vyjimky","teplomery","teplomery_ticho_min","mraz_hlidat","mraz_C","vlhkost_hlidat","vlhkost_min"],
   river: ["river_rezerva_pct","river_vymenit","river_vymenit_pod","river_nabita","river_sn","zasuvky_river","nutne_river_v","zasuvka_rv_solar","rsol_v_zap","rsol_v_vyp","rsol_plna_pct"],
   use: ["zasuvka_prace","prace_od","zasuvka_menic","zasuvky_river","ostatni_hlidat","odber_hlidat","odber_navic_W"],
-  flip: ["opakovac_limit","nabijeni_wifi","opakovac_ip","opakovac_mac","zasuvka_flip","flip_nabijeni_rizeni","flip_min_pct","flip_teplota_max_C","zasuvka_router","router_nabijeni_rizeni","brana_hlidat","brana_restart"],
+  flip: ["data_limit_MB","data_upozornit_MB","data_zbyva","opakovac_limit","nabijeni_wifi","opakovac_ip","opakovac_mac","zasuvka_flip","flip_nabijeni_rizeni","flip_min_pct","flip_teplota_max_C","zasuvka_router","router_nabijeni_rizeni","brana_hlidat","brana_restart"],
   fridge: ["lednice_hlidat","lednice_ticho_h","lednice_bezi_h","lednice_max_C","zasuvka_lednice","teplomer_lednice"],
   health: ["kapacita_Ah","kapacita_odhad_Ah","plne_nabiti_od_dni","plne_nabiti_dni"],
   pan: ["panely_pocet","panely_doporucit","pojistka_A","panel_Wp","panely_min_W"],
@@ -3574,7 +3574,7 @@ function tileFlip(d, h){
     v = piOld ? `<span style="color:var(--warn)">ticho</span>` : `<span style="color:var(--good)">běží</span>`;
     rows.push(["ozvalo se", `${agoS(PI.t)}${PI.t && !piOld ? "" : ` <span class="sub">(hlásí se každých 15 min)</span>`}`]);
     rows.push(["světla a zásuvky", PI.ntapo ? `${nf(PI.ntapo)} zařízení Tapo · ${PI.rl ? "prostředník ✓" : "bez prostředníka"}` : "zatím nevidí Tapo", PI.ntapo ? 0 : 1]);
-    rows.push(["data od 12.", `${MB((PI.prx||0) + (PI.ptx||0))} <span class="sub">· dnes ${MB((PI.rx||0) + (PI.tx||0))}</span>`]);
+    rows.push(["data od 13.", `${MB((PI.prx||0) + (PI.ptx||0))} <span class="sub">· dnes ${MB((PI.rx||0) + (PI.tx||0))}</span>`]);
   } else if(tab === "wifi"){
     v = rt && rt.b!=null ? `${nf(rt.b)}<small>%</small>` : "–";
     rows.push(["router", rt && rt.b!=null ? `${rt.c ? `<span style="color:var(--good)">nabíjí se ⚡</span>` : "nenabíjí se"}` : `<span class="sub">${routerTxt(g).slice(0,70)}</span>`, rt && rt.b!=null ? 0 : 1]);
@@ -3971,7 +3971,7 @@ function piDet(d, tab){
       <div class="seg" id="pi_sp" style="margin-top:6px"><button data-s="6" aria-pressed="false">6 h</button><button data-s="24" aria-pressed="true">24 h</button><button data-s="168" aria-pressed="false">7 dní</button></div>
       <div id="pi_ev" style="margin-top:8px"></div>`, "piCharts(DATA)")
     + sec("Teplota za 7 dní a data po dnech", "grafy z hlášení každých 15 min", chartCard("df_pit", "Teplota procesoru Raspberry", `°C · 7 dní · <span style="color:var(--crit)">■</span> 80 °C – začne zpomalovat · <span style="color:var(--warn)">■</span> ${nf(d.cfg?.pi_teplota_max ?? 75)} °C – přijde upozornění`)
-      + chartCard("df_pin", "Data Raspberry po dnech", `MB · tarif M7000 se obnovuje 12. · od 12. celkem ${MB((P.prx||0) + (P.ptx||0))}`), "piCharts(DATA)")
+      + chartCard("df_pin", "Data Raspberry po dnech", `MB · data se obnovují 13. · od 13. celkem ${MB((P.prx||0) + (P.ptx||0))}`), "piCharts(DATA)")
     + sec("Technické údaje", "verze, Tapo, Bluetooth, kamery, porovnání s Flipem", `<div id="pi_tech">
       ${rowI("Naposledy se ozvalo", `${agoS(P.t)} <span class="sub">(${relDay(P.t)} ${hmT(P.t)})</span>${old ? ` <b style="color:var(--warn)">– déle než hodinu ticho</b>` : ""}`)}
       ${rowI("Verze", `${escH(P.ver || "–")} · běží ${up}${P.temp!=null ? ` · procesor ${nf(P.temp,1)} °C` : ""}`)}
@@ -4412,11 +4412,13 @@ function wifiOverview(d){
     return piTile(ic, lab, `${c} z ${lim}`, lv, a ? `při nabíjení +${a} = ${c + a}` : "volné místo je", ovBar(100*c/lim, lv)); };
   T.push(cnt("wifi", "Hlavní síť", WR && WR.r), cnt("wifi", "Opakovač", WR && WR.x));
   T.push(piTile("fuel", "Vejde se nabíjení", WR ? (WR.ok ? "Ano" : "Ne") : "?", WR ? (WR.ok ? "ok" : "crit") : "none", WR ? (WR.ok ? "co při nabíjení přibude, se připojí" : "chybí místo – ťukni, co odpojit") : "spočítá se z Raspberry"));
-  T.push(piTile("data", "Data dnes", MB(x.rt ?? x.ph), "", x.ph != null ? `z toho Flip ${MB(x.ph)}` : "router"));
+  { const Q = d.dq; if(Q){ const lv = Q.rem < 500 ? "crit" : Q.rem < 1000 ? "warn" : "ok";
+      T.push(piTile("data", "Data – zbývá", Q.rem >= 1000 ? `${nf(Q.rem/1000,2)} GB` : `${nf(Math.max(0,Q.rem),0)} MB`, lv, `z ${nf(Q.lim/1000,0)} GB do ${new Date((Q.t1-86400)*1000).getDate()}. · dnes ${MB(x.rt)}`, ovBar(100*Q.used/Q.lim, lv))); }
+    else T.push(piTile("data", "Data dnes", MB(x.rt ?? x.ph), "", x.ph != null ? `z toho Flip ${MB(x.ph)}` : "router")); }
   { const q = (d.wdq||[]).filter(z=>z.sig != null).slice(-1)[0], v = q ? q.sig : null;
     T.push(piTile("wifi", "Signál Raspberry", v != null ? `${v} dBm` : "?", v == null ? "none" : v < -70 ? "warn" : "ok", v == null ? "zatím nevím" : v >= -60 ? "dobrý" : v >= -70 ? "slušný" : "slabý")); }
   const wr = [null, null, "wroomBox,df_rdev"];
-  return hero + ovGrid(ovGoAll(T, {"Router – baterie": [null, null, "df_r"], "Hlavní síť": wr, "Opakovač": wr, "Vejde se nabíjení": wr, "Data dnes": [null, null, "df_net,df_nh"], "Signál Raspberry": [null, null, "df_wds"]}));
+  return hero + ovGrid(ovGoAll(T, {"Router – baterie": [null, null, "df_r"], "Hlavní síť": wr, "Opakovač": wr, "Vejde se nabíjení": wr, "Data dnes": [null, null, "df_net,df_nh"], "Data – zbývá": [null, null, "df_dq"], "Signál Raspberry": [null, null, "df_wds"]}));
 }
 /* Teploty */
 function tempsOverview(d, th){
@@ -4489,6 +4491,35 @@ function chataOverview(d, h){
     pb.length > 1 ? `a ještě: ${pb.slice(1).map(x=>escH(String(x[1]).toLowerCase())).join(", ")}` : `${live(room) ? `${escH(room.n)} ${nf(room.t,1)} °C` : ""}${live(out) ? ` · venku ${nf(out.t,1)} °C` : ""}`);
   const tg = k => [null, null, "det:" + k];
   return hero + ovGrid(ovGoAll(T, {[room ? escH(room.n) : "Teploty"]: tg("temps"), "Lednice": tg("fridge"), "Raspberry a Wi‑Fi": tg("flip"), "Světla": tg("svetla"), "Plyn a voda": tg("util")}));
+}
+/* 6.309 (Petr: „data se počítají do 12., od 13. znovu; limit 5 GB; upozornit po každých 0,5 GB“): počítadlo za období */
+function dqCard(d){
+  const Q = d.dq; if(!Q) return "";
+  const pct = Math.min(100, 100*Q.used/Q.lim), lv = Q.rem < 500 ? "crit" : Q.rem < 1000 ? "warn" : "ok";
+  const end = new Date((Q.t1 - 86400)*1000), st0 = new Date(Q.t0*1000), dd = x => `${x.getDate()}. ${x.getMonth()+1}.`;
+  const GB = mb => mb >= 1000 ? `${nf(mb/1000, 2)} GB` : `${nf(mb, 0)} MB`;
+  const left = Math.max(0, Math.ceil((Q.t1 - Date.now()/1000)/86400));
+  return `<div class="card" id="df_dq"><h2 style="margin:0 0 4px">📶 Data za období ${dd(st0)}–${dd(end)}</h2>
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 10px;margin:6px 0"><span style="font-size:22px;font-weight:700;white-space:nowrap">zbývá ${GB(Math.max(0, Q.rem))}</span><span class="sub">z ${GB(Q.lim)} · ${left} ${left === 1 ? "den" : left < 5 ? "dny" : "dní"} do obnovení</span></div>
+    ${ovBar(pct, lv)}
+    <div class="sub" style="font-size:13px;margin-top:6px;line-height:1.45">vyčerpáno ${GB(Q.used)}${Q.avg ? ` · tempo ~${nf(Q.avg,0)} MB/den → ${Q.fc < 0 ? `<b style="color:var(--crit)">do ${dd(end)} nevystačí – chybělo by ~${GB(-Q.fc)}</b>` : `${dd(end)} zbude ~${GB(Q.fc)}`}` : ""}${Q.off ? `<br>z toho ${GB(Q.off)} před ${relDay(Q.anc_t)} ${hmT(Q.anc_t)} podle tvého zadání (router to nezapočítal)` : ""}</div>
+    <div class="cs" style="margin-top:10px"><span style="color:var(--s1)">■</span> Raspberry · <span style="color:var(--s2)">■</span> Flip · <span style="color:var(--s3)">■</span> kamery a ostatní přes router</div>
+    <div id="dq_ch" style="margin-top:4px"></div>
+    <div class="sub" style="font-size:12px">Upozornění po každých ${cfgV("data_upozornit_MB", `${nf(d.cfg?.data_upozornit_MB ?? 500)} MB`)} · limit ${cfgV("data_limit_MB", GB(Q.lim))} · období 13.–12.</div></div>`;
+}
+function dqChart(d){
+  const el = $("dq_ch"), Q = d.dq; if(!el || !Q) return;
+  const R = (Q.rows||[]).map(r=>{ const pi = Math.min(r[2], r[1]), ph = Math.min(r[3], Math.max(0, r[1] - pi)); return {k:r[0], rt:r[1], pi, ph, ot:Math.max(0, r[1] - pi - ph)}; });
+  if(!R.some(r=>r.rt > 0)) return empty(el, "Router zatím za toto období nic nenaměřil.");
+  const hi = Math.max(...R.map(r=>r.rt))*1.15 || 1, {svg, y} = frame(el, 0, hi, 0);
+  const n = Math.max(R.length, 30), bw = (W-M.l-M.r)/n, w = Math.max(3, Math.min(16, bw-2)), C = [["pi","--s1"],["ph","--s2"],["ot","--s3"]];
+  let o = "";
+  R.forEach((r,i)=>{ const cx = M.l + bw*i + bw/2; let base = 0;
+    for(const [k, c] of C){ const v = r[k]; if(v <= 0) continue; const y0 = y(base), y1 = y(base+v); o += `<rect x="${cx-w/2}" y="${y1}" width="${w}" height="${Math.max(0.5, y0-y1)}" fill="var(${c})" stroke="var(--card)" stroke-width="1"/>`; base += v; }
+    o += `<rect data-i="${i}" x="${cx-bw/2}" y="${M.t}" width="${bw}" height="${H-M.t-M.b}" fill="transparent"/>`;
+    if(i % 5 === 0) o += `<text x="${cx}" y="${H-6}" text-anchor="middle">${+r.k.slice(8)}.${+r.k.slice(5,7)}.</text>`; });
+  svg.insertAdjacentHTML("beforeend", o);
+  hover(svg, R, r=>`${+r.k.slice(8)}. ${+r.k.slice(5,7)}.<br><b>${nf(r.rt,0)} MB</b> přes router<br><span style="color:var(--s1)">■</span> Raspberry ${nf(r.pi,0)} MB<br><span style="color:var(--s2)">■</span> Flip ${nf(r.ph,0)} MB<br><span style="color:var(--s3)">■</span> kamery a ostatní ${nf(r.ot,0)} MB`);
 }
 function piDiagHtml(){
   const d = DATA || {}, S = piNow(d), D = S.D, now = Date.now(), live = RL_WS && RL_WS.readyState === 1;
@@ -4661,7 +4692,7 @@ function detFlip(body){
       • <b>Jinak</b> (noc, mrak, chata na River) jen <b>pod ${d.cfg?.flip_min_pct ?? 30} %</b> a jen na tolik, aby vydržel do rána, kdy zase svítí (východ + 3 h, rezerva 5 %).<br>
       • <b>Nad 42 °C</b> nikdy (zpět pod 36 °C). Bez spojení s hlídačem nabíjí pod 40 %.<br>
       • Pojistka: při vypnutí se v zásuvce nastaví „za 3 h zapnout“ a dokud Brána běží, každých 30 min se obnovuje – zabere jen když Brána nejede.</div></div>
-    <div id="df_wifi" style="${tab==="wifi"?"":"display:none"}">${wifiOverview(d)}
+    <div id="df_wifi" style="${tab==="wifi"?"":"display:none"}">${wifiOverview(d)}${dqCard(d)}
     <div class="card">
       ${rowI("Router M7000 – baterie", routerTxt(g))}
       ${rowI("Nabíjení routeru", routerCtl(d))}
@@ -4683,8 +4714,9 @@ function detFlip(body){
     try{ localStorage.setItem("df_tab", t); }catch(_){}
     for(const x of $("df_seg").children) x.setAttribute("aria-pressed", x===bt);
     $("df_flip").style.display = t==="flip" ? "" : "none"; $("df_wifi").style.display = t==="wifi" ? "" : "none";
-    if($("df_pi")) $("df_pi").style.display = t==="pi" ? "" : "none"; if(t==="pi"){ piCharts(d); piDiagStart(); } };
+    if($("df_pi")) $("df_pi").style.display = t==="pi" ? "" : "none"; if(t==="pi"){ piCharts(d); piDiagStart(); } if(t==="wifi") dqChart(d); };
   if(tab === "pi") setTimeout(()=>{ piCharts(d); piDiagStart(); }, 0);
+  dqChart(d);
   { const hb = {};                                                   // 5.52: data po hodinách z přírůstků v bodech
     for(const p of pts) if(p.nr!=null){ const k = Math.floor(p.t/3600)*3600; hb[k] = (hb[k]||0) + p.nr/1e6; }
     const hk = Object.keys(hb).map(Number).sort((a,b)=>a-b);
@@ -7429,6 +7461,9 @@ const SETTINGS = [
     ["gen_rizeni","Řídit nabíjení z generátoru","Rozdělí výkon mezi velké River, ať se nabijí zároveň a generátor jede co nejkratší dobu","","", "sw"],
     ["zasuvka_prace","Zásuvka Práce (PC, nabíjení)","Číslo zásuvky – vlastní statistiky v 🏠 V chatě, v obrázku v pokoji jako 💻. Prázdné = není.","","", "str"],
     ["prace_od","Práce se počítá od","Datum a čas (2026-12-05 17:15) – dřívější energie na zásuvce se do Práce nepočítá","","", "str"],
+    ["data_limit_MB","Datový limit za období (13.–12.)","Kolik dat máš od operátora na období od 13. do 12. dne dalšího měsíce.","MB",100,"num"],
+    ["data_upozornit_MB","Upozornit po každých","Zpráva vždy, když se vyčerpá další takový díl (0,5 GB = 500).","MB",50,"num"],
+    ["data_zbyva","Výchozí stav dat","Kolik zbývalo podle operátora a kdy: RRRR-MM-DD HH:MM | MB. Platí jen pro období, do kterého spadá – dál počítá router.","","","str"],
     ["opakovac_limit","Opakovač pustí nejvýš","Kolik zařízení se vejde na opakovač (síť EXT). TP-Link pro TL-WA850RE V6 uvádí 8, ale tvůj (V7) jich měl najednou 11 – diagnostika ukazuje, kolik jich tam najednou opravdu bylo. Po výměně za dvoupásmový opakovač 16.","zař.",1,"num"],
     ["nabijeni_wifi","Co při nabíjení přibude (výchozí)","Jen dokud se hlídač nenaučí sám z nabíjení (pak má naučené přednost). Formát: 7:ext, generator:ext, river:hlavni","","", "str"],
     ["zasuvka_rv_solar","Zásuvka – nabíjení River ze soláru","Číslo zásuvky (za měničem), přes kterou se River nabíjí ze soláru. Raspberry ji zapíná jen při přebytku (baterie plná, den, chata ze soláru) a vypne, když napětí baterie klesne. Prázdné = vypnuto.","","", "str"],
