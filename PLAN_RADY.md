@@ -1,4 +1,4 @@
-# Plán: jedna rada „přepni / nabij“ (dohodnuto 5. 12. 2026, čeká na Petrovo „ano“ k tabulce)
+# Plán: jedna rada „přepni / nabij“ (dohodnuto 5. 12. 2026, provedeno 9. 12. 2026 ve verzi 6.298)
 
 Problém (5. 12.): obrázek „přepoj na ČERV“, dlaždice „před spaním“ – rady vyrábí víc pravidel, každé počítá po svém.
 
@@ -25,3 +25,10 @@ Jediný, kdo rozhoduje, co a kdy přepnout / nabít = **plán okna** (`window_pl
 
 Pojistka, která hlásí něco, s čím plán nepočítal → zápis do logu (chyba v plánu).
 Postup po částech, po každé kontrola běhu hlídače.
+
+## Stav 9. 12. 2026 (6.298)
+- Hotovo: rada „přepni teď“ jen z plánu (window_plan, s důvodem); Výhled dne a večerní „Kdy na River“ radí jen jako
+  záloha bez plánu; obrázek = dlaždice (nejdůležitější rada); dlaždice soláru bez večerního výpočtu, když je plán.
+- Dřív (6.274–6.297): přepnutí s časem jediné (sw_to), šetření soláru platí ve Výhledu, v plánu i na krátká „pryč“,
+  nabíjení s nejpozdějším začátkem z více cílů, animace podle stejného času.
+- Otevřené: „před odjezdem zapoj nabíjení River ze soláru“ (away_surplus) × šetření soláru na dlouhý odjezd.
