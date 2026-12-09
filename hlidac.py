@@ -4159,6 +4159,8 @@ def net_usage(data, st, now, cfg):
             pd[name] = d
 
     net = (inv.get("rt") or {}).get("net") or {}
+    print(f"Data routeru: zdroj {'Raspberry' if inv.get('src_pi') else 'Flip'}, router hlásí {sorted(net) or 'nic'}"
+          + (f", chyba {(inv.get('rt') or {}).get('err')}" if (inv.get('rt') or {}).get('err') else ""))
     tot = next((net[k] for k in net if k.lower() == "totalstatistics"), None)
     if tot is None:
         tot = next((net[k] for k in net if "total" in k.lower() and isinstance(net[k], (int, float))), None)
