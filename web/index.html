@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.306", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.307", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -329,7 +329,7 @@ details.pidet .pichev{font-size:22px;color:var(--text2);transition:transform .2s
     </div>
     <div id="hp_ch" class="hide">
       <h2 class="hh">Chata</h2>
-      <div class="hgrid" id="h_dev"></div>
+      <div id="h_dev"></div>
     </div>
     <div id="hp_pr" class="hide">
       <h2 class="hh">Pobyt</h2>
@@ -4450,6 +4450,44 @@ function fridgeOverview(d){
   T.push(piTile("data", "Spotřeba dnes", kWh(tpd ?? null), "", "zásuvka lednice"));
   return hero + ovGrid(ovGoAll(T, {"V lednici": [null, null, "dl_t"], "Kompresor teď": [null, null, "dl_w"], "Běžel za 24 h": [null, null, "dl_duty"], "Spotřeba dnes": [null, null, "dl_d"]}));
 }
+/* 6.307 (Petr: „karta Chata – spousta čísel; na jeden pohled základní přehled, konkrétní hodnotu až po rozkliknutí“) */
+function chataOverview(d, h){
+  const cfg = d.cfg || {}, th = ((d.inverter && d.inverter.th) || []), now = h.now, lim = cfg.lednice_max_C ?? 8;
+  const live = x => x && !thWhy(x) && x.t != null && !(x.tm && now - x.tm > 1800) && !x.old;
+  const outN = cfg.chladnuti_venku_teplomer || "OUTDOOR", frN = cfg.teplomer_lednice, btN = cfg.teplomer_baterie;
+  const room = th.find(x=>x.n === (d.cool||{}).room) || th.slice().sort((a,b)=>thOrdOf(a.n)-thOrdOf(b.n)).find(x=>![outN, frN, btN].includes(x.n));
+  const out = th.find(x=>x.n === outN), frT = th.find(x=>x.n === frN);
+  const pb = [], T = [];
+  /* teploty */
+  { const deaf = th.filter(x=>!live(x)).length, H = d.heat || {}, hs = heatSt(d);
+    const heat = hs === "below" ? ["crit", "Zatop teď"] : hs === "cool" && H.warn && now >= H.warn - 3600 ? ["warn", `Zatop do ${hmT(H.warn)}`] : null;
+    if(heat) pb.push(heat);
+    const bt = th.find(x=>x.n === btN); if(live(bt) && bt.t <= 0) pb.push(["warn", `Mráz u baterie (${nf(bt.t,1)} °C)`]);
+    if(deaf) pb.push(["warn", `${deaf} ${deaf === 1 ? "teploměr neslyší" : "teploměry neslyší"}`]);
+    T.push(piTile("temp", room ? escH(room.n) : "Teploty", live(room) ? `${nf(room.t,1)} °C` : "?", heat ? heat[0] : deaf ? "warn" : live(room) ? "ok" : "none",
+      [live(out) ? `venku ${nf(out.t,1)} °C` : "", heat ? heat[1].toLowerCase() : hs === "heat" ? "topí se" : "", deaf ? `${deaf}× neslyší` : ""].filter(Boolean).join(" · ") || `${th.length} teploměrů`)); }
+  /* lednice */
+  { const tf = tileFridge(d, h);
+    if(tf){ if(tf.cls !== "ok") pb.push([tf.cls, cap1(ovTx(tf.st)) || "Lednice"]);
+      T.push(piTile("snow", "Lednice", live(frT) ? `${nf(frT.t,1)} °C` : tf.cls === "ok" ? "V pořádku" : "Pozor", tf.cls, tf.cls === "ok" ? `kompresor ${(fridgeStats(d, 24)||{last:{}}).last.w > 20 ? "běží" : "stojí"}` : ovTx(tf.st))); } }
+  /* Raspberry a Wi‑Fi */
+  if(d.pi || d.inverter){ const S = piNow(d), P_ = d.pi ? piProblems(S) : [], rt = (d.inverter||{}).rt || {}, WR = d.wroom && now - d.wroom.t < 3600 ? d.wroom : null;
+    const W_ = []; if(rt.b != null && rt.b < 25) W_.push(["crit", `Router ${nf(rt.b)} %`]); if(WR && !WR.ok) W_.push(["warn", "Na nabíjení se Wi‑Fi nevejde"]);
+    const L = [...P_, ...W_].sort((a,b)=>(a[0]==="crit"?0:1)-(b[0]==="crit"?0:1)), t0 = L[0];
+    if(t0) pb.push([t0[0], t0[1]]);
+    T.push(piTile("wifi", "Raspberry a Wi‑Fi", t0 ? (t0[0] === "crit" ? "Problém" : "Pozor") : "V pořádku", t0 ? t0[0] : "ok",
+      t0 ? escH(t0[1]) : [S.last ? `ozvalo se před ${agoS(S.last) === "teď" ? "chvílí" : agoS(S.last)}` : "", WR ? `síť ${WR.r[0]}/${WR.r[2]} · opak. ${WR.x[0]}/${WR.x[2]}` : ""].filter(Boolean).join(" · "))); }
+  /* světla */
+  { const L = lightsNow(d), on = L.filter(x=>x.on).length, P = d.psim_st, fresh = P && now - P.t < 1800;
+    if(L.length) T.push(piTile("sun", "Světla", on ? `${on} svítí` : "Zhasnuto", "", fresh && P.active ? "zdání přítomnosti běží" : `${L.length} světel`)); }
+  /* plyn a voda */
+  { const tu = tileUtil(d, h); if(tu && tu.cls !== "na") T.push(piTile("drop", "Plyn a voda", tu.v ? String(tu.v).replace(/<small>/g, " ").replace(/<\/small>/g, "") : "–", tu.a ? "warn" : "", tu.a ? escH(ovTx(tu.a)) : escH(ovTx(tu.st)))); }
+  const top = pb.sort((a,b)=>(OV_LV[a[0]]==="crit"?0:1)-(OV_LV[b[0]]==="crit"?0:1))[0];
+  const hero = ovHero(top ? top[0] : "ok", top ? escH(top[1]) : "Chata v pořádku",
+    pb.length > 1 ? `a ještě: ${pb.slice(1).map(x=>escH(String(x[1]).toLowerCase())).join(", ")}` : `${live(room) ? `${escH(room.n)} ${nf(room.t,1)} °C` : ""}${live(out) ? ` · venku ${nf(out.t,1)} °C` : ""}`);
+  const tg = k => [null, null, "det:" + k];
+  return hero + ovGrid(ovGoAll(T, {[room ? escH(room.n) : "Teploty"]: tg("temps"), "Lednice": tg("fridge"), "Raspberry a Wi‑Fi": tg("flip"), "Světla": tg("svetla"), "Plyn a voda": tg("util")}));
+}
 function piDiagHtml(){
   const d = DATA || {}, S = piNow(d), D = S.D, now = Date.now(), live = RL_WS && RL_WS.readyState === 1;
   if(!d.pi && !D) return "";
@@ -6474,7 +6512,7 @@ function renderHome(d){
     prod: [tileProdSolar(d, h), tileProdGen(d, h), C_(tilePlan)], use: [tileUseTotal(d, h), tileUseSolar(d, h), tileUseRiver(d, h), tileCost(d, h)],
     out: [C_(tileNight), C_(tileTomorrow), C_(tilePlan)], past: [tilePastNight(d,h), tileYesterday(d,h)],
     long: [tileCheck(d,h), tileWire(d,h), tileHealth(d,h), tileBsim(d,h), tilePanels(d,h), tileSystem(d,h)], src: SRC };
-  $("h_dev").innerHTML = T.chata.map(tileHtml).join("");
+  $("h_dev").innerHTML = chataOverview(d, h);   /* 6.307: semafor + dlaždice místo čísel */
   $("h_day").innerHTML = T.prod.map(tileHtml).join("");
   $("h_use").innerHTML = T.use.map(tileHtml).join("");
   $("h_now").innerHTML = T.out.map(tileHtml).join("");

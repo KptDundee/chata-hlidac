@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.307 – 9. 12. 2026
+- Hlavní stránka, záložka 🌡️ Chata: místo dlaždic plných čísel semafor (chata v pořádku / hlavní problém – zatopit, lednice, teploměr neslyší, Raspberry, Wi‑Fi…) a jednoduché dlaždice: pokoj (a venku), lednice, Raspberry a Wi‑Fi, světla, plyn a voda. Ťuknutím se otevře detail se všemi čísly.
+
 ## 6.306 – 9. 12. 2026
 - Dlaždice se dají ťuknout (vpravo nahoře ›): přepne na správnou záložku, rozbalí, co je potřeba, sjede na příslušný graf / část a krátce ji zvýrazní. U baterie, River, generátoru, Wi‑Fi, teplot, lednice i Raspberry. U Flipu ne.
 - Záložka Flip až úplně vpravo a šedá (Raspberry · Wi‑Fi · Flip) – na dlaždici i v detailu; bez uložené volby se otevře Raspberry. Flip časem zrušíme.
