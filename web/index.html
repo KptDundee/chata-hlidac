@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.296", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.297", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4349,6 +4349,36 @@ function bottlesHtml(d){
     + `<div class="card"><h2 style="margin:0 0 4px">Lahve po měsících</h2>${mon}<div class="sub" style="margin-top:6px">Celkem spotřebováno ${tot.n} ${tot.n===1?"lahev":tot.n<5?"lahve":"lahví"} za ${nf(tot.kc)} Kč · z generátoru ${nf(tot.g/1000,1)} kWh · v chatě z River ${nf(tot.ch/1000,1)} kWh</div></div>`
     + `<div class="card"><h2 style="margin:0 0 4px">Lahve</h2>${n}<div class="sub" style="margin-top:6px;line-height:1.45">Od – do = od nasazení do výměny. Z generátoru = co generátor vyrobil; do River = co šlo do River; v chatě = co River za tu dobu daly chatě (i z energie nabité dřív). Skutečná spotřeba = 10 kg ÷ kWh z generátoru – po spotřebované lahvi se podle ní počítá cena nabíjení i odhad další lahve.</div></div>`;
 }
+/* 6.297 (Petr: „u plynu máme lahve – chybí analogie pro benzín, záložka vedle Lahve“): úseky od tankování do tankování */
+function tanksHtml(d){
+  const B = (d.fuel||{}).benzin || {}, L = (B.tanks || []).slice().reverse(), R = ((d.fuel_res||{}).benzin) || {}, TE = d.gen_tank_est;
+  const dd = t => { const x = new Date(t*1000); return `${x.getDate()}. ${x.getMonth()+1}.`; };
+  const lab = b => `${dd(b.t0)} – ${b.t1 ? dd(b.t1) : "teď"}${b.closed ? "" : " (jede)"} · ${b.full ? "do plna" : "dolito"}${b.l_in ? ` ${nf(b.l_in,1)} l` : ""}${b.src !== "ručně" ? " (poznal generátor)" : ""}`;
+  const st = `<div class="card"><h2 style="margin:0 0 6px">⛽ Benzín teď</h2>
+    <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px"><span class="sub">V nádrži generátoru</span><b>${TE && TE.pct!=null ? `~${nf(TE.pct,0)} % (~${nf(TE.pct/100*(B.nadrz_l||4),1)} l)` : "?"}</b></div>
+    <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px"><span class="sub">V kanystrech</span><b>${R.kan_now!=null ? `~${nf(R.kan_now,1)} l` : "nezadáno"}</b></div>
+    <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px"><span class="sub">Spotřeba</span><b>${B.lpk ? `${nf(B.lpk,3)} l/kWh` : "?"}</b></div>
+    <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px"><span class="sub">Na plnou nádrž (${nf(B.nadrz_l||4,1)} l)</span><b>${B.lpk ? `~${nf((B.nadrz_l||4)/B.lpk,1)} kWh` : "?"}</b></div></div>`;
+  if(!L.length) return st + `<div class="card"><span class="sub">Zatím žádné tankování v záznamech.</span></div>`;
+  const SE = [{key:"g",name:"z generátoru",color:"var(--s2)"},{key:"r",name:"do River",color:"var(--s4)"},{key:"c",name:"v chatě",color:"var(--s3)"}];
+  const legE = SE.map(z=>`<span style="color:${z.color}">■</span> ${z.name}`).join(" · ");
+  const e = hBars(L.map(b=>({lab:lab(b), est:!b.closed, v:{g:b.wh/1000, r:b.rv_wh/1000, c:b.ch_wh/1000}})), SE, "kWh", 2);
+  const SL = [{key:"l",name:"spálené litry",color:"var(--s2)"}];
+  const li = hBars(L.filter(b=>b.lit!=null).map(b=>({lab:lab(b), est:!b.closed, v:{l:b.lit}})), SL, "l", 2);
+  const SC = [{key:"g",name:"1 kWh z generátoru",color:"var(--s2)"},{key:"c",name:"1 kWh v chatě",color:"var(--s3)"}];
+  const c = hBars(L.filter(b=>b.czk_kwh || b.czk_ch).map(b=>({lab:lab(b), est:!b.closed || b.cz_est, v:{g:b.czk_kwh, c:b.czk_ch}})), SC, "Kč", 1);
+  const M = {}; for(const b of L) if(b.lit){ const k = new Date(b.t0*1000), key = `${k.getFullYear()}-${String(k.getMonth()+1).padStart(2,"0")}`; M[key] = (M[key]||0) + b.lit; }
+  const mk = Object.keys(M).sort();
+  const mon = hBars(mk.map(k=>({lab:`${["leden","únor","březen","duben","květen","červen","červenec","srpen","září","říjen","listopad","prosinec"][+k.slice(5)-1]} ${k.slice(0,4)}`, v:{n:M[k]}})), [{key:"n",name:"litrů",color:"var(--s2)"}], "l", 1);
+  const tot = L.reduce((a,b)=>({l:a.l+(b.lit||0), g:a.g+b.wh, ch:a.ch+b.ch_wh, kc:a.kc+((b.lit||0)*(b.czk_l||0))}), {l:0,g:0,ch:0,kc:0});
+  const n = L.map(b=>`<div style="padding:6px 0;border-top:1px solid var(--line);font-size:13.5px"><b>${lab(b)}</b><br><span class="sub">${b.runs}× nabíjení · ${b.rivers}× River · z generátoru ${nf(b.wh/1000,2)} kWh${b.lit!=null ? ` · spáleno ~${nf(b.lit,2)} l` : ""}${b.czk_l ? ` · ${nf(b.czk_l,1)} Kč/l${b.cz_est ? " (cena z předchozího tankování)" : ""}` : ""}${b.czk_kwh ? ` · ~${nf(b.czk_kwh,0)} Kč/kWh` : ""}${b.empty ? " · nádrž vyjela do prázdna" : ""}${b.closed ? "" : " · nádrž ještě jede – čísla průběžná"}</span></div>`).join("");
+  return st
+    + `<div class="card"><h2 style="margin:0 0 4px">Energie z tankování</h2><div class="sub">kWh · ${legE}${L.some(b=>!b.closed) ? " · bledě = nádrž ještě jede" : ""}</div>${e}</div>`
+    + `<div class="card"><h2 style="margin:0 0 4px">Spálený benzín</h2><div class="sub">litry · vyrobené kWh × spotřeba ${B.lpk ? nf(B.lpk,3) + " l/kWh" : "?"}</div>${li || `<div class="sub" style="margin-top:6px">Ukáže se, až bude známá spotřeba.</div>`}</div>`
+    + `<div class="card"><h2 style="margin:0 0 4px">Cena 1 kWh</h2><div class="sub">Kč · ${SC.map(z=>`<span style="color:${z.color}">■</span> ${z.name}`).join(" · ")} · bledě = odhad</div>${c || `<div class="sub" style="margin-top:6px">Ukáže se po zadání ceny benzínu.</div>`}</div>`
+    + `<div class="card"><h2 style="margin:0 0 4px">Benzín po měsících</h2>${mon || `<span class="sub">Zatím nic.</span>`}<div class="sub" style="margin-top:6px">Celkem spáleno ~${nf(tot.l,1)} l${tot.kc ? ` za ~${nf(tot.kc,0)} Kč` : ""} · z generátoru ${nf(tot.g/1000,1)} kWh · v chatě z River ${nf(tot.ch/1000,1)} kWh</div></div>`
+    + `<div class="card"><h2 style="margin:0 0 4px">Tankování</h2>${n}<div class="sub" style="margin-top:6px;line-height:1.45">Od – do = od tankování do dalšího tankování. Počítají se ručně zadaná tankování i dolití, které pozná generátor (skok nádrže nahoru). Spálené litry = vyrobené kWh × naučená spotřeba (z tankování do plna). Z generátoru = co generátor vyrobil; do River = co šlo do River; v chatě = co River za tu dobu daly chatě.</div></div>`;
+}
 function genPlanHtml(d){
   // 5.253 (Petr: Start byl graficky neurovnaný – tlačítka, text, tlačítka): karty po sobě – 1) Nabíjení (stav + ovládání),
   // 2) Průběh (jen když nabíjí), 3) Jiný spotřebič, 4) Ruční výkon (jen když nabíjí), 5) Lahev a palivo; návod sbalený
@@ -6556,10 +6586,10 @@ function detGen(body){
     return {id:String(r.sn||"").slice(-6), name:pn(r.name)||`River ${i+1}`, color: m ? m.color : rivColor(r.name, i)}; });
   const genWh = k => Math.max(dayTp(k)[U.gen]||0, ((d.days||{})[k]||{}).gq||0);
   const tk = dkey(h.now), wk = dd.slice(-7), gd = ((d.ef_gens||[]).find(g=>g.gd)||{}).gd || {};
-  const GT = tabsHead("gn_tab", [["data","📊 Data"],["start","▶️ Start"],["cena","💰 Cena"],["lahve","🔥 Lahve"]]), vis = k => GT.cur===k ? "" : ' style="display:none"';
+  const GT = tabsHead("gn_tab", [["data","📊 Data"],["start","▶️ Start"],["cena","💰 Cena"],["lahve","🔥 Lahve"],["benz","⛽ Benzín"]]), vis = k => GT.cur===k ? "" : ' style="display:none"';
   { const P_ = d.gen_plan, nw_ = Date.now()/1000;   /* 5.139: během nabíjení / po zastavení generátoru rovnou ▶️ Start (tlačítka paliva) */
     if((P_ && !P_.end && nw_ - P_.t < 900) || (d.gen_stop && nw_ - d.gen_stop.t < 3*3600)){ GT.cur = "start"; GT.html = GT.html.replace(/data-t="data" aria-pressed="true"/, 'data-t="data" aria-pressed="false"').replace(/data-t="cena" aria-pressed="true"/, 'data-t="cena" aria-pressed="false"').replace(/data-t="start" aria-pressed="false"/, 'data-t="start" aria-pressed="true"'); } }
-  body.insertAdjacentHTML("beforeend", GT.html + `<div id="gn_tab_start"${vis("start")}>` + genPlanHtml(d) + `</div><div id="gn_tab_lahve"${vis("lahve")}>` + bottlesHtml(d) + `</div><div id="gn_tab_cena"${vis("cena")}>` + (()=>{ const CT = tabsHead("gn_ctab", [["lpg","🔥 Plyn"],["benzin","⛽ Benzín"],["graf","📈 Grafy"]]), cv = k => CT.cur===k ? "" : ' style="display:none"';
+  body.insertAdjacentHTML("beforeend", GT.html + `<div id="gn_tab_start"${vis("start")}>` + genPlanHtml(d) + `</div><div id="gn_tab_lahve"${vis("lahve")}>` + bottlesHtml(d) + `</div><div id="gn_tab_benz"${vis("benz")}>` + tanksHtml(d) + `</div><div id="gn_tab_cena"${vis("cena")}>` + (()=>{ const CT = tabsHead("gn_ctab", [["lpg","🔥 Plyn"],["benzin","⛽ Benzín"],["graf","📈 Grafy"]]), cv = k => CT.cur===k ? "" : ' style="display:none"';
       return CT.html + `<div id="gn_ctab_lpg"${cv("lpg")}>` + costHtml(d,"lpg") + fuelHtml(d,"lpg") + `</div><div id="gn_ctab_benzin"${cv("benzin")}>` + costHtml(d,"benzin") + fuelHtml(d,"benzin") + `</div><div id="gn_ctab_graf"${cv("graf")}>` + costGraphsHtml() + `</div>`; })() + `</div><div id="gn_tab_data"${vis("data")}>`
     + chartCard("dg_w", "Výkon generátoru", (GPs => GPs ? `W · nabíjení ${relDay(GPs.t_on)} ${hmT(GPs.t_on)}–${GPs.end ? hmT(GPs.end) : "teď"} · po 30 s · <span style="color:var(--s7)">━</span> generátor · <span style="color:var(--s1)">┅</span> do River` : "W · 48 h · zásuvka (7)")(d.gen_plan && d.gen_plan.t_on ? d.gen_plan : null))
     + chartCard("dg_rv", "Co se nabilo do které River", `kWh za den · příjem River podle EcoFlow (od 5.85 během nabíjení po ~30 s, dřív jen při čtení hlídače) · ${efs.map(e=>`<span style="color:${e.color}">■</span> ${escH(e.name)}`).join(" · ")}`)
@@ -6585,7 +6615,7 @@ function detGen(body){
           <div class="sub" style="margin:4px 0">${G ? `Při běhu ${relDay(G.t)} ${hmT(G.t)} (${nf(G.w)} W, ${G.fuel==="lpg"?"plyn":"benzín"})` : "Teď – generátor neběží, hodnoty můžou být nulové"} · žlutě hodnoty 300–1000 (kandidáti na spotřebu v g/h)</div>
           <div style="font-size:12.5px">${rows}</div></details>`; })()
     + `</div>`);
-  tabsWire("gn_tab", ["data","start","cena","lahve"]);
+  tabsWire("gn_tab", ["data","start","cena","lahve","benz"]);
   tabsWire("gn_ctab", ["lpg","benzin","graf"]); costGraphsDraw(d);
   const gsr = pts.map(p=>({t:p.t, w:p.gw ?? (p.tp ? p.tp[U.gen] ?? null : null)})).concat((d.gen_pts||[]).map(x=>({t:x[0], w:x[1] ?? x[2]}))).sort((a,b)=>a.t-b.t);
   const GP = d.gen_plan;   // 6.53: průběh tohoto (posledního) nabíjení po 30 s

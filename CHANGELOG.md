@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.297 – 9. 12. 2026
+- Generátor: nová záložka „⛽ Benzín“ vedle „🔥 Lahve“ – benzín teď (nádrž, kanystry, spotřeba l/kWh, kolik kWh na plnou
+  nádrž), energie z každého tankování (z generátoru / do River / v chatě), spálené litry, cena 1 kWh, benzín po měsících,
+  seznam tankování. Úseky tvoří ručně zadaná tankování i dolití, které pozná generátor.
+- Zásoba v kanystrech odečítá i dolití, které poznal generátor a nebylo zadané ručně.
+
 ## 6.296 – 9. 12. 2026
 - Animace plánu: River se „nabíjela“ od teď, ale % jí nepřibývala – nabíjení se v průběhu počítá až od nejpozdějšího
   začátku, ale značka „nabíjí se“ se ukazovala hned. Teď značka i % od stejné chvíle; a ta chvíle je stejná jako v radě

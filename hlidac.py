@@ -5693,6 +5693,15 @@ def fuel_reserve(data, st, now, cfg):
         elif e.get("full"):
             last = [r for r in runs_ if (r.get("t0") or 0) < e["t"] and (r.get("tk") or [None, None])[1] is not None]
             poured += (100 - last[-1]["tk"][1]) / 100 * V if last else 0.0
+    # 6.297: i dolití, které poznal generátor a nebylo zadané ručně (bylo z kanystru) – litry podle skoku nádrže
+    mt_ = [e["t"] for e in ((data.get("fuel") or {}).get("benzin") or {}).get("hist") or []]
+    for rf in data.get("gen_refills") or []:
+        try:
+            t_, l_ = int(rf[0]), float(rf[3])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if rb.get("t") and t_ >= rb["t"] and not any(abs(t_ - m) < 7200 for m in mt_):
+            poured += l_
     kan_now = round(max(0.0, sum(k["l"] or 0 for k in kan) - poured), 1) if kan else None
     tot = round(kan_now + (tank_l or 0), 1) if kan_now is not None else None
     burned = poured
@@ -5918,6 +5927,57 @@ def fuel_stats(data, st, now, cfg):
             nb_["czk_ch"] = round(x["price"] / (ch_ / 1000), 1) if x["closed"] and x["full"] else None
         bots.append(nb_)
     out.setdefault("lpg", {})["bottles"] = bots
+    # 6.297 (Petr: „u plynu máme, kolik na lahev atd. – chybí analogie pro benzín, záložka vedle Lahve“): úseky benzínu od
+    # jednoho tankování do dalšího (ručně zadaná tankování + dolití, které poznal generátor; konec i „nádrž vyjela“) –
+    # kWh z generátoru / do River / v chatě, spálené litry (kWh × l/kWh), cena 1 kWh, počet nabíjení
+    bz_ = out.get("benzin") or {}
+    lpk_ = bz_.get("lpk")
+    hb_ = fuel_hist_all.get("benzin") or []
+    pts_ = [{"t": x["t"], "src": "ručně", "full": x["full"], "l": x.get("l"), "czk_l": x.get("czk_l")} for x in hb_]
+    mt_ = [p["t"] for p in pts_]
+    for rf in data.get("gen_refills") or []:
+        try:
+            t_, f1_, l_ = int(rf[0]), float(rf[2]), float(rf[3])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if not any(abs(t_ - m) < 7200 for m in mt_):
+            pts_.append({"t": t_, "src": "poznal generátor", "full": f1_ >= 95, "l": l_, "czk_l": None})
+    ends_ = [t for t in bz_.get("ends") or []]
+    pts_.sort(key=lambda p: p["t"])
+    last_cz = None
+    for p in pts_:                                           # cena: auto-dolití bere poslední zadanou cenu za litr
+        if p["czk_l"]:
+            last_cz = p["czk_l"]
+        elif last_cz:
+            p["czk_l"], p["cz_est"] = last_cz, True
+    tanks = []
+    nowt = int(now.timestamp())
+    for i, p in enumerate(pts_):
+        t0_ = p["t"]
+        t1_ = pts_[i + 1]["t"] if i + 1 < len(pts_) else None
+        e0_, e1_ = c_at("benzin", t0_), c_at("benzin", t1_ or nowt)
+        wh_ = max(0.0, (e1_ or 0) - (e0_ or 0)) if e0_ is not None and e1_ is not None else 0.0
+        te_ = t1_ or nowt
+        rs_ = [r for r in data.get("fuel_runs") or [] if t0_ <= (r.get("t0") or r.get("t1") or 0) < te_ and (r.get("wh_f") or {}).get("benzin", 0) > 50]
+        d0_, d1_ = datetime.fromtimestamp(t0_, TZ).strftime("%Y-%m-%d"), datetime.fromtimestamp(te_, TZ).strftime("%Y-%m-%d")
+        ch_ = sum((e.get("o") or 0) for k_, dd_ in days_.items() if d0_ <= k_ <= d1_ for e in (dd_.get("rv") or {}).values()) if rs_ else 0
+        rv_ = sum(sum((r.get("rv") or {}).values()) for r in rs_)
+        tk_ = {"t0": t0_, "t1": t1_, "src": p["src"], "full": p["full"], "l_in": p.get("l"), "czk_l": p.get("czk_l"),
+               "cz_est": bool(p.get("cz_est")), "closed": t1_ is not None, "wh": round(wh_), "runs": len(rs_),
+               "rivers": sum(len([v for v in (r.get("rv") or {}).values() if v > 50]) for r in rs_), "rv_wh": round(rv_),
+               "ch_wh": round(ch_), "empty": any(t0_ < e_ <= te_ for e_ in ends_)}
+        if lpk_ and wh_ > 20:
+            tk_["lit"] = round(wh_ / 1000 * lpk_, 2)
+        if lpk_ and p.get("czk_l"):
+            tk_["czk_kwh"] = round(p["czk_l"] * lpk_, 1)
+        if p.get("czk_l") and lpk_ and wh_ > 100 and ch_ > 100:
+            tk_["czk_ch"] = round(p["czk_l"] * wh_ / 1000 * lpk_ / (ch_ / 1000), 1)
+        tanks.append(tk_)
+    out.setdefault("benzin", {})["tanks"] = tanks[-30:]
+    for t_ in tanks[-2:]:
+        print(f"Benzín – tankování {datetime.fromtimestamp(t_['t0'], TZ).strftime('%-d. %-m. %H:%M')} ({t_['src']}): {t_['runs']}× nabíjení, "
+              f"z generátoru {t_['wh'] / 1000:.2f} kWh, do River {t_['rv_wh'] / 1000:.2f} kWh, v chatě {t_['ch_wh'] / 1000:.2f} kWh, "
+              f"spáleno ~{t_.get('lit', '?')} l, {t_.get('czk_kwh', '?')} Kč/kWh")
     for b_ in bots[-2:]:
         print(f"Lahev {datetime.fromtimestamp(b_['t0'], TZ).strftime('%-d. %-m.')}–{datetime.fromtimestamp(b_['t1'], TZ).strftime('%-d. %-m.') if b_['t1'] else 'teď'}: "
               f"{b_['runs']}× nabíjení, {b_['rivers']}× River, z generátoru {b_['wh'] / 1000:.2f} kWh, do River {b_['rv_wh'] / 1000:.2f} kWh, "
