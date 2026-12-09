@@ -4002,13 +4002,23 @@ def wifi_room(data, st, now, topic, cfg):
             sess.clear()
             sess.update(t=gs["t_on"], base=sorted(base), seen=[])
             CJ["n"] = CJ.get("n", 0) + 1
+            CJ["ss"] = (CJ.get("ss") or [])[-5:] + [int(gs["t_on"])]   # 6.291: posledních 6 nabíjení
         for k, e in A["d"].items():
             if k not in sess["base"] and k not in sess["seen"] and now_ok(e):
                 sess["seen"].append(k)
                 j = CJ["d"].setdefault(k, {"c": 0})
-                j.update(n=nm(e), net="m" if on_r(e) else "x", t=int(ts), c=j.get("c", 0) + 1)
+                j.update(n=nm(e), net="m" if on_r(e) else "x", t=int(ts), c=j.get("c", 0) + 1,
+                         s=(j.get("s") or [])[-5:] + [int(gs["t_on"])])
                 print(f"Wi‑Fi: při nabíjení se připojilo {nm(e)} ({'hlavní síť' if on_r(e) else 'opakovač'})")
-    learned = [(k, j) for k, j in CJ["d"].items() if CJ.get("n") and j.get("c", 0) / CJ["n"] >= 0.5]
+    # 6.291 (Petr 9. 12.: radilo uvolnit místo kvůli „neznámé .116“ = Flip, který už je odpojený): naučené platí podle
+    # posledních nabíjení – zařízení, které se připojilo aspoň v polovině z posledních 4; bez záznamu po nabíjeních
+    # (staré údaje) jen když se připojilo v posledních 7 dnech
+    ss_ = (CJ.get("ss") or [])[-4:]
+    def _learn(j):
+        if ss_ and j.get("s"):
+            return len(set(j["s"]) & set(ss_)) / len(ss_) >= 0.5
+        return CJ.get("n") and j.get("c", 0) / CJ["n"] >= 0.5 and ts - (j.get("t") or 0) < 7 * 86400
+    learned = [(k, j) for k, j in CJ["d"].items() if _learn(j)]
     # co při nabíjení přibude (jen to, co teď v síti není)
     pk = (data.get("pi_pkts") or [{}])[-1]
     tp_on = {str(x.get("ip")) for x in pk.get("tp") or [] if not x.get("off") and not x.get("err")}

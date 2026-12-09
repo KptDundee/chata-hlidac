@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.290", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.291", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3826,7 +3826,7 @@ function wdDiag(d){
         const one = (lab, [n, a, lim], add, cand) => { const ok = n + a <= lim; return `<div style="font-size:13.5px;padding:2px 0"><b style="color:var(${ok ? "--good" : "--crit"})">${ok ? "✓" : "✗"}</b> ${lab}: teď <b>${n}</b>${a ? ` + při nabíjení ${a} <span class="sub">(${add.map(nmM).join(", ")})</span>` : ""} = <b>${n + a} z ${lim}</b>${ok ? "" : ` – chybí ${n + a - lim} ${n + a - lim === 1 ? "místo" : "místa"}${cand.length ? `, jde odpojit: ${cand.map(nmM).join(", ")}` : ""}`}</div>`; };
         return `<div id="wroomBox" style="margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:var(--bg);border-left:3px solid var(${R.ok ? "--good" : "--crit"})"><b>Vejde se nabíjení?</b>
           ${one("Hlavní síť (router)", R.r, R.add_r, R.cand_r)}${one("Opakovač (EXT)", R.x, R.add_x, R.cand_x)}
-          <div class="sub" style="font-size:11.5px">Co při nabíjení přibude: ${escH(R.src || "podle nastavení")}. Limit opakovače ${R.x[2]} (z Nastavení → Brána a Wi‑Fi; tvůj opakovač měl 5. 12. najednou 11 zařízení, skutečné maximum nevíme).${(()=>{ const mx = wdExtMax(d); return mx ? ` Na opakovači bylo najednou nejvíc ${mx} zařízení (7 dní).` : ""; })()}</div></div>`; })()}
+          <div class="sub" style="font-size:11.5px">Co při nabíjení přibude: ${escH(R.src || "podle nastavení")}. Limit opakovače ${R.x[2]}: ${R.xs && R.xs[0] >= (R.xc||0) ? `tolik zařízení na něm už najednou bylo (${R.xs[1] ? relDay(R.xs[1]) + " " + hmT(R.xs[1]) : "7 dní"}) a fungovalo – víc zatím nevyzkoušeno` : `z Nastavení → Brána a Wi‑Fi`}.</div></div>`; })()}
       ${(()=>{ const rw = rows.filter(r=>!isGw(r)), m = rw.filter(r=>r.net==="m"), x = rw.filter(r=>r.net==="x"), u = rw.filter(r=>!r.net);
         const li = L => L.map(r=>`<div style="padding:2px 0">${r.last0 ? "🔴 " : ""}<b data-nm="${escH(r.nm)}">${escH(r.nm)}</b> <span class="sub">.${escH(String(r.ip||"").split(".").pop())}</span>${edB(r)}<div class="sub" style="font-size:11px">${macT(r)}</div></div>`).join("") || `<span class="sub">nic</span>`;
         return `<div style="padding:5px 0;font-size:13.5px"><span style="color:var(--s1)">■</span> <b>Hlavní síť (router): ${m.length}${d.net && d.net.dev!=null ? ` · router hlásí ${d.net.dev} z 10` : " z 10"}</b><div style="margin-top:2px">${li(m)}</div></div>
