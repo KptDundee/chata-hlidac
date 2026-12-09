@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.299", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.300", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -500,7 +500,7 @@ const DETCFG = {
   wx: ["pocasi","rezim","panely_pocet","sezona_upozornit"],
   gen: ["gen_rizeni","gen_rizeni_pi","gen_palivo","gen_max_lpg_W","gen_max_benzin_W","gen_nadrz_l","gen_rezerva_W","gen_po_behu_W","gen_mala_po_behu_W"],
   temps: ["chladnuti_min_C","chladnuti_predstih_min","chladnuti_spat","chladnuti_cil_C","chladnuti_rano","chladnuti_teplomer","chladnuti_venku_teplomer","chladnuti_vyjimky","teplomery","teplomery_ticho_min","mraz_hlidat","mraz_C","vlhkost_hlidat","vlhkost_min"],
-  river: ["river_rezerva_pct","river_vymenit","river_vymenit_pod","river_nabita","river_sn","zasuvky_river","nutne_river_v"],
+  river: ["river_rezerva_pct","river_vymenit","river_vymenit_pod","river_nabita","river_sn","zasuvky_river","nutne_river_v","zasuvka_rv_solar","rsol_v_zap","rsol_v_vyp","rsol_plna_pct"],
   use: ["zasuvka_prace","prace_od","zasuvka_menic","zasuvky_river","ostatni_hlidat","odber_hlidat","odber_navic_W"],
   flip: ["opakovac_limit","nabijeni_wifi","opakovac_ip","opakovac_mac","zasuvka_flip","flip_nabijeni_rizeni","flip_min_pct","flip_teplota_max_C","zasuvka_router","router_nabijeni_rizeni","brana_hlidat","brana_restart"],
   fridge: ["lednice_hlidat","lednice_ticho_h","lednice_bezi_h","lednice_max_C","zasuvka_lednice","teplomer_lednice"],
@@ -3968,7 +3968,7 @@ function piDet(d, tab){
 const pigOn = d => !!(d && d.pig && d.pig.c && Date.now()/1000 - (d.pig.t||0) < 75);
 /* 6.210 (Petr: „graficky pro každou činnost Raspberry, jestli ji udělalo – zelený ano, červený ne, na první pohled“) */
 const PI_EV = [["disp","Spouští hlídač"], ["rl","Prostředník"], ["web","Povely z webu"], ["cmd","Zásuvky od hlídače"],
-  ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["gen","Start generátoru"], ["genmq","Spojení s EcoFlow"], ["gen7","Zásuvka 7 (generátor)"], ["genw","Výkon River"], ["ble","Bluetooth"], ["blekey","Klíče od Flipu"], ["cam","Kamery"], ["camscan","Hledání kamer"], ["alert","Upozornění"], ["pkt","Balík dat"], ["router","Router M7000"], ["wd","Kontrola Wi‑Fi"], ["rtchg","Nabíjení routeru"], ["hist","Historie zásuvek"],
+  ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["gen","Start generátoru"], ["genmq","Spojení s EcoFlow"], ["gen7","Zásuvka 7 (generátor)"], ["genw","Výkon River"], ["ble","Bluetooth"], ["blekey","Klíče od Flipu"], ["cam","Kamery"], ["camscan","Hledání kamer"], ["alert","Upozornění"], ["pkt","Balík dat"], ["router","Router M7000"], ["wd","Kontrola Wi‑Fi"], ["rtchg","Nabíjení routeru"], ["hist","Historie zásuvek"], ["rsol","Nabíjení ze soláru"],
   ["scan","Hledá Tapo"], ["upd","Aktualizace"]];
 /* 6.212 (Petr: „u každé činnosti rozkliknout, co znamená a jaký je výstup – a u nových vždycky přidat“):
    [co dělá, co znamená zelená, co znamená červená]. PRAVIDLO: každá nová činnost Raspberry sem dostane popis. */
@@ -4104,6 +4104,9 @@ function piHuman(raw){
   if(/^Černá skříňka/.test(x)) return R("🗃", x.replace(/^Černá skříňka: /, "černá skříňka: "), "info");
   if(/^⚡ Raspberry: PODPĚTÍ/.test(x)) return R("⚡", "PODPĚTÍ – slabé napájení", "bad");
   if(/^Z aplikace: /.test(x)) return R("🔁", x.replace(/^Z aplikace: /, "z aplikace: "), "info");
+  if(/^Nabíjení ze soláru: zapínám/.test(x)) return R("☀️", x.replace(/^Nabíjení ze soláru: zapínám/, "nabíjení River ze soláru: zapnuto"), "ok");
+  if(/^Nabíjení ze soláru: vypínám/.test(x)) return R("☀️", x.replace(/^Nabíjení ze soláru: vypínám/, "nabíjení River ze soláru: vypnuto"), "info");
+  if(/^Nabíjení ze soláru: /.test(x)) return R("☀️", x.replace(/^Nabíjení ze soláru: /, "nabíjení ze soláru: "), "warn");
   if(/^Generátor: /.test(x)) return R("⛽", x.replace(/^Generátor: /, "generátor: "), "info");
   if(/^Výkon River: /.test(x)) return R("🔋", x.replace(/^Výkon River: /, "River: "), "info");
   if(/Error|chyba|nejde|nepovedlo/i.test(x)) return R("⚠", x, "warn");
@@ -6993,6 +6996,10 @@ const SETTINGS = [
     ["prace_od","Práce se počítá od","Datum a čas (2026-12-05 17:15) – dřívější energie na zásuvce se do Práce nepočítá","","", "str"],
     ["opakovac_limit","Opakovač pustí nejvýš","Kolik zařízení se vejde na opakovač (síť EXT). TP-Link pro TL-WA850RE V6 uvádí 8, ale tvůj (V7) jich měl najednou 11 – diagnostika ukazuje, kolik jich tam najednou opravdu bylo. Po výměně za dvoupásmový opakovač 16.","zař.",1,"num"],
     ["nabijeni_wifi","Co při nabíjení přibude (výchozí)","Jen dokud se hlídač nenaučí sám z nabíjení (pak má naučené přednost). Formát: 7:ext, generator:ext, river:hlavni","","", "str"],
+    ["zasuvka_rv_solar","Zásuvka – nabíjení River ze soláru","Číslo zásuvky (za měničem), přes kterou se River nabíjí ze soláru. Raspberry ji zapíná jen při přebytku (baterie plná, den, chata ze soláru) a vypne, když napětí baterie klesne. Prázdné = vypnuto.","","", "str"],
+    ["rsol_v_zap","Nabíjení ze soláru – zapnout od (V)","Napětí baterie (měnič Victron), od kterého se zásuvka zapne.","","", "num"],
+    ["rsol_v_vyp","Nabíjení ze soláru – vypnout pod (V)","Když je napětí baterie 3 min pod touto hranicí, zásuvka se vypne (panely na River nestačí, baterie by se vybíjela). Znovu nejdřív za 20 min.","","", "num"],
+    ["rsol_plna_pct","Nabíjení ze soláru – baterie plná od (#)","Nabíjí se jen, když má solární baterie aspoň tolik #.","","", "num"],
     ["opakovac_ip","Adresa opakovače","Na které adrese se otevírá stránka opakovače (např. 192.168.0.120). Zařízení za opakovačem mají v síti jeho MAC – podle adresy se pozná, který z nich je opakovač sám.","","", "str"],
     ["opakovac_mac","MAC opakovače","Jak ho ukazuje router (např. AA-42-A1-05-73-3B) – diagnostika podle ní najde jeho adresu","","", "str"],
     ["zdroj_dat","Data z chaty bere hlídač z","Krok 7c – přechod z Flipu na Raspberry. Raspberry = balík dat Raspberry (zásuvky, teploměry, Victron, router), Flip se nečte; nabíjení routeru pak řídí Raspberry. Jde kdykoli vrátit.",["flip","raspberry"],["Flip (Brána)","Raspberry"],"sel"],

@@ -35,7 +35,7 @@ DEFAULTS = {
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True, "nabijeni_od_vychodu_min": 90,
     "kapacita_Ah": 200, "kapacita_odhad_Ah": 76, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
-    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_ip": "", "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
+    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_ip": "", "zasuvka_rv_solar": "", "rsol_v_zap": 13.4, "rsol_v_vyp": 13.1, "rsol_plna_pct": 98, "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
@@ -2247,6 +2247,7 @@ def main():
                          ("Světlo na příchod", lambda: welcome_light(data, st, now, topic, cfg)),
                          ("Zdání přítomnosti", lambda: presence_sim(data, st, now, topic, cfg)),
                          ("Raspberry – rozvrh světel", lambda: pi_sched(data, st, now, topic, cfg)),
+                         ("Nabíjení ze soláru", lambda: rsol_rules(data, st, now, topic, cfg)),
                          ("Venku po dnech", lambda: tout_days(data, st, now, cfg)),
                          ("Zásuvky vidět", lambda: plug_watch(data, st, now, topic, cfg)),
                          ("Večerní souhrn", lambda: daily_summary(data, v, st, now, topic, cfg, rise, set_)),
@@ -2934,6 +2935,24 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
     # 6.233 (Raspberry krok 6 – rychlá upozornění): zásuvky River → chata (bez 230 V) a zásuvka generátoru
     S["al"] = {"rv": [str(x) for x in ips(cfg.get("zasuvky_river"))], "gp": str(cfg.get("zasuvka_generator") or "7")}
     S["mp"] = str(cfg.get("zasuvka_menic") or "1")     # 6.268: zásuvka měniče (Bluetooth: Victron jen když měnič běží)
+    # 6.300 (Petr 9. 12.: „nabíjení River ze soláru zásuvkou 8 – jen tím, co solár dává navíc; baterie má vždy přednost“):
+    # Raspberry zapíná zásuvku podle napětí baterie (Victron), hlídač říká, kdy smí: den, panely vyrábějí, baterie plná,
+    # chata ze soláru, nešetří se solár na dlouhý odjezd
+    p8_ = str(cfg.get("zasuvka_rv_solar") or "").strip()
+    if p8_:
+        inv_ = data.get("inverter") or {}
+        cs8_ = inv_src(inv_, cfg) if ts - inv_.get("t", 0) < 1800 else None
+        pvs8_ = [p["pv_w"] for p in data.get("points", []) if p.get("pv_w") is not None and p["t"] >= ts - 1800]
+        pv8_ = sum(pvs8_) / len(pvs8_) if pvs8_ else 0
+        hq8_ = (data.get("hq") or {}).get("pct")
+        sv8_ = st.get("sol_save") or {}
+        why8_ = ("šetříme solár na odjezd" if sv8_ and ts < sv8_.get("dep", 0) else
+                 "chata nejede ze soláru" if cs8_ != "s" else
+                 f"baterie {hq8_} # (potřeba {int(cfg.get('rsol_plna_pct') or 98)} #)" if hq8_ is None or hq8_ < float(cfg.get("rsol_plna_pct") or 98) else
+                 f"panely {pv8_:.0f} W" if pv8_ < 30 else "")
+        S["rs"] = {"p": p8_, "ok": not why8_, "why": why8_ or "přebytek", "t": int(ts),
+                   "von": float(cfg.get("rsol_v_zap") or 13.4), "voff": float(cfg.get("rsol_v_vyp") or 13.1)}
+        print(f"Nabíjení ze soláru (zásuvka {p8_}): {'smí' if not why8_ else 'ne – ' + why8_}")
     S["wd"] = {"rem": str(cfg.get("opakovac_mac") or "").strip().upper().replace(":", "-"),
                "rip": str(cfg.get("opakovac_ip") or "").strip()}   # 6.270: adresa opakovače (Pi 0.33)   # 6.252: MAC opakovače (diagnostika)
     # 6.258 (krok 7c): nabíjení routeru na Raspberry – zásuvka (prázdná = neřídit), „slunce navíc“, act = Raspberry opravdu
@@ -8490,6 +8509,43 @@ def window_plan(data, st, now, topic, cfg):
              else f"nevyjde – nabít {need['name']} (minimum {need['target']} %) do {hm(need['latest'])}" if need else "nevyjde ani s nabitím"))
 
 
+def rsol_rules(data, st, now, topic, cfg):
+    """6.300 (Petr: „když se blíží den, kdy se dá nabíjet ze soláru, zapojit / zkontrolovat River na zásuvce 8“):
+    večer (18–21 h) jednou za den připomínka, když zítra podle předpovědi bude přebytek nad dobití baterie; a upozornění,
+    když je zásuvka zapnutá, ale 10 min nic nebere (není zapojená River, nebo je plná)."""
+    p8_ = str(cfg.get("zasuvka_rv_solar") or "").strip()
+    if not p8_:
+        return
+    ts = now.timestamp()
+    try:
+        M = energy_model(data, cfg, now)
+        if M.get("ah_now") is not None and M.get("room") is not None:
+            _, sur_ = strict_floor(M, cfg, now, 0.0)
+            ex_ = sur_ - M["room"]                          # co zbude po dobití baterie do plna (Ah)
+            wh_ = ex_ * 12.4
+            sv_ = st.get("sol_save") or {}
+            tom_ = (now + timedelta(days=1)).strftime("%Y-%m-%d")
+            if 18 <= now.hour < 21 and wh_ >= 200 and not (sv_ and ts + 86400 < sv_.get("dep", 0)) \
+                    and st.get("rsol_rem") != tom_ and not in_quiet():
+                ntfy(topic, f"☀️ Zítra se dá nabíjet River ze soláru (~{wh_ / 1000:.1f} kWh navíc)",
+                     f"Podle předpovědi zbude po dobití solární baterie asi {wh_ / 1000:.1f} kWh. Zapoj River na zásuvku {p8_} "
+                     f"a zapni vypínač před ní – Raspberry ji zapne, jen když solár dává navíc (baterie má přednost).", 3, "sunny,battery")
+                st["rsol_rem"] = tom_
+            print(f"Nabíjení ze soláru: zítra po dobití baterie navíc ~{max(0.0, wh_):.0f} Wh")
+    except Exception as e:
+        print("Nabíjení ze soláru – předpověď:", e)
+    pk = (data.get("pi_pkts") or [{}])[-1]
+    x = next((x for x in pk.get("tp") or [] if str(x.get("ip")) == p8_), None)
+    idle = bool(x) and ts - (pk.get("ts") or 0) < 1200 and x.get("on") == 1 and (x.get("w") or 0) < 15
+    if idle:
+        st["rsol_idle"] = st.get("rsol_idle") or int(ts)
+    else:
+        st.pop("rsol_idle", None)
+    alarm(st, topic, "rsol_idle", bool(st.get("rsol_idle")) and ts - st["rsol_idle"] >= 600,
+          f"🔌 Zásuvka {p8_} (nabíjení ze soláru) je zapnutá, ale nic nebere",
+          "Není na ní zapojená River, nebo je River už plná.", 3, "electric_plug", ok_title=False, cat=2)
+
+
 def river_charge_hint(data, st, now, topic, cfg):
     """5.194 (Petr): jednoduše – jsem doma a River budou potřeba (solár do rána nevydrží a žádná River na noc nestačí,
     nebo do 24 h odjíždím a s tím, co River mají, to nevydrží) → přes den zpráva „nabij River dnes“ (kategorie 2),
@@ -8860,7 +8916,18 @@ def away7(data, st, now, topic, cfg):
             dt = min(600, bad["a"] - t)
             L = max(0.0, min(L + M["prod_ah"](t, dt) * pf, top) - (M["load_a"](t) if t < t6 else M["idle_a"]) * dt / 3600)
             t += dt
-        if L < top - 0.02 * M["cap"]:
+        # 6.300 (Petr: „šetření má smysl, jen když solár neutáhne den a noc – na jaře s delšími dny to ztratí smysl“):
+        # když se solár do odjezdu nabije do plna (s rezervou počasí) i při běžném používání (chata pořád ze soláru),
+        # nešetří se
+        L2, t = M["ah_now"], now.timestamp()
+        while t < bad["a"]:
+            dt = min(600, bad["a"] - t)
+            L2 = max(0.0, min(L2 + M["prod_ah"](t, dt) * pf, top) - M["load_a"](t) * dt / 3600)
+            t += dt
+        if L2 >= top - 0.02 * M["cap"]:
+            print(f"Šetření soláru: není potřeba – solár se do odjezdu {datetime.fromtimestamp(bad['a'], TZ):%d.%m. %H:%M} nabije "
+                  f"do plna i při běžném používání (utáhne den i noc)")
+        elif L < top - 0.02 * M["cap"]:
             sv = {"dep": bad["a"], "ret": bad["b"], "from": int(now.timestamp())}
             st["sol_save"] = sv
             print(f"Šetření soláru začíná – odjezd {datetime.fromtimestamp(bad['a'], TZ):%d.%m. %H:%M} (s rezervou by se jinak "

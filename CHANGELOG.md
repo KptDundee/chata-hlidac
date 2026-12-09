@@ -28,6 +28,16 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.300 – 9. 12. 2026 (Raspberry 0.39)
+- Nabíjení River ze soláru zásuvkou 8 (za měničem): jen tím, co solár dává navíc – baterie má vždy přednost. Hlídač
+  říká, kdy smí (den, panely vyrábějí, solární baterie ≥ 98 #, chata jede ze soláru, nešetří se solár na odjezd);
+  Raspberry zapne zásuvku při napětí baterie (Victron) ≥ 13,4 V a vypne ji, když je 3 min pod 13,1 V (panely na
+  River nestačí) nebo když podmínky skončí; znovu nejdřív za 20 min. Hranice v Nastavení → River.
+- Večer připomínka „☀️ Zítra se dá nabíjet River ze soláru – zapoj River na zásuvku 8“, když po dobití baterie zbude
+  aspoň ~0,2 kWh; upozornění, když je zásuvka zapnutá a 10 min nic nebere (River nezapojená / plná).
+- Šetření soláru na dlouhý odjezd se nezapne, když se solár do odjezdu nabije do plna i při běžném používání (utáhne den
+  i noc – na jaře s delšími dny). Petr: „šetření má smysl, jen když solár neutáhne den a noc.“
+
 ## 6.299 – 9. 12. 2026
 - Petr: „Dobíjení River nikdy nesmí oslabovat baterii – ta má vždy přednost, River jsou jen doplněk.“ Rada „☀️ Před
   odjezdem zapoj nabíjení River ze soláru“ se při šetření soláru na dlouhý odjezd neposílá (rozpor z PLAN_RADY.md vyřešen).

@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.39: nabíjení River ze soláru zásuvkou 8 (jen přebytek – vypne, když napětí baterie klesne; rozvrh sched.rs)
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -84,7 +85,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.38"
+VER = "0.39"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1961,6 +1962,76 @@ class Ble:
 BLE = None
 
 
+class SolChg:
+    """0.39 (Petr 9. 12.: „nabíjení River ze soláru zásuvkou 8 – jen tím, co solár dává navíc; baterie má vždy přednost“):
+    hlídač pošle v rozvrhu sched.rs = {p, ok, von, voff} (ok = den, panely vyrábějí, baterie plná, chata ze soláru,
+    nešetří se solár). Raspberry zapne zásuvku, když je napětí baterie z měniče Victron aspoň von, a vypne ji, když je
+    3 min pod voff (baterie začala dávat ven – panely na River nestačí) nebo když ok skončí. Znovu nejdřív za 20 min."""
+
+    def __init__(self, st, tapo, relay):
+        self.st, self.tapo, self.relay = st, tapo, relay
+        self.on = False
+        self.low_t = 0
+        self.next_t = 0
+        self.last = 0
+        self.miss = False
+
+    def tick(self):
+        now = time.time()
+        if now - self.last < 20:
+            return
+        self.last = now
+        with LOCK:
+            R = dict((self.st.get("sched") or {}).get("rs") or {})
+        p = str(R.get("p") or "").strip()
+        if not p:
+            return
+        V = (BLE.vic if BLE else {}) or {}
+        v = ((V.get("last") or {}).get("v")) if now - (V.get("tm") or 0) < 120 else None
+        ok = bool(R.get("ok")) and now - float(R.get("t") or 0) < 1800      # rozvrh starší než 30 min neplatí
+        von, voff = float(R.get("von") or 13.4), float(R.get("voff") or 13.1)
+        if self.on:
+            if v is not None and v < voff:
+                self.low_t = self.low_t or now
+            else:
+                self.low_t = 0
+            why = None if ok else "konec podmínek (" + str(R.get("why") or "") + ")"
+            if self.low_t and now - self.low_t >= 180:
+                why = f"baterie {v:.2f} V < {voff} V 3 min – panely na River nestačí"
+                self.next_t = now + 1200
+            if v is None and ok:
+                why = "neznám napětí baterie (Victron)"
+                self.next_t = now + 600
+            if why:
+                r = self.tapo.set(p, False, "nabíjení ze soláru: " + why)
+                ev("rsol", r == 0 if r is not None else None, "vyp – " + why[:40])
+                log(f"Nabíjení ze soláru: vypínám zásuvku {p} – {why}")
+                self.on, self.low_t = False, 0
+                self.relay.send_lights()
+        elif ok and v is not None and v >= von and now >= self.next_t:
+            if not self.tapo.find(p):                          # vypínač před zásuvkou vypnutý → nehledat ji po celé síti
+                self.next_t = now + 600
+                if not self.miss:
+                    self.miss = True
+                    log(f"Nabíjení ze soláru: zásuvku {p} nevidím (vypnutý vypínač před ní?)")
+                return
+            r = self.tapo.set(p, True, "nabíjení ze soláru (přebytek)")
+            if r == 1:
+                self.on, self.miss = True, False
+                ev("rsol", True, f"zap – baterie {v:.2f} V")
+                log(f"Nabíjení ze soláru: zapínám zásuvku {p} (baterie {v:.2f} V)")
+                self.relay.send_lights()
+            else:
+                self.next_t = now + 600
+                if not self.miss:
+                    self.miss = True
+                    ev("rsol", False, "zásuvka nejde zapnout (vypínač?)")
+                    log(f"Nabíjení ze soláru: zásuvka {p} nejde zapnout (vypnutý vypínač před ní?)")
+
+
+RSOL = None
+
+
 def ble_server(relay):
     """Příjem klíčů od Flipu (Brána → „Předat klíče Raspberry“) po Wi‑Fi chaty: POST /ble, tělo „iv.data“ (base64),
     AES-GCM klíčem SHA-256(„chata-ble|“ + klíč prostředníka) – rozšifrovat ho umí jen ten, kdo zná klíč prostředníka.
@@ -3219,6 +3290,8 @@ def main():
     orders.lights = lights
     global GEN, PWR
     GEN = Gen(st, tapo, relay)
+    global RSOL
+    RSOL = SolChg(st, tapo, relay)                        # 0.39: nabíjení River ze soláru (zásuvka 8)
     PWR = Pwr(st, relay)
     if HAVE_CRYPTO and conf().get("TAPO_EMAIL"):
         threading.Thread(target=tapo.scan, args=("start",), daemon=True).start()
@@ -3280,6 +3353,10 @@ def main():
                 GEN.tick()
             except Exception as e:
                 log("Generátor:", type(e).__name__, str(e)[:100])
+            try:
+                RSOL.tick()
+            except Exception as e:
+                log("Nabíjení ze soláru:", type(e).__name__, str(e)[:100])
         # hlášení: hned po startu a pak každých 15 min (hlídač podle něj ví, že Raspberry světla obstará)
         if first or (now.minute % 15 == 0 and ts - st.get("hb_last", 0) > 600) or (relay.open and relay.nconn != hb_conn):
             hb_conn = relay.nconn if relay.open else hb_conn
