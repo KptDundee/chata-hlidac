@@ -5597,6 +5597,20 @@ def gen_tank_est(data, st, now, cfg):
     FB_ = (data.get("fuel") or {}).get("benzin") or {}
     hist = sorted([e for e in FB_.get("hist") or [] if e.get("t")] + [{"t": t, "empty": True} for t in FB_.get("ends") or []],
                   key=lambda e: e["t"])      # 6.198: „nádrž vyjela do prázdna“ = známý stav 0 l
+    # 6.293 (Petr 9. 12.: „generátor ukazuje 0 %, ale v nádrži je ~25 %“ – po vyjetí nádrže 6. 12. 16:11 dolil do plna, ale
+    # tankování nezadal, takže odhad počítal od prázdné nádrže): dolití, které pozná generátor (skok o 10 % a víc nahoru,
+    # data["gen_refills"]), se použije samo, když v té době (± 2 h) není tankování zadané ručně – na 95 % a víc = do plna,
+    # jinak se přičtou litry podle skoku
+    man_t = [e["t"] for e in hist if e.get("full") or e.get("l")]
+    for rf in data.get("gen_refills") or []:
+        try:
+            t_, f0_, f1_, l_ = int(rf[0]), float(rf[1]), float(rf[2]), float(rf[3])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if any(abs(t_ - m) < 7200 for m in man_t):
+            continue
+        hist.append({"t": t_, "full": True, "auto": 1} if f1_ >= 95 else {"t": t_, "l": l_, "auto": 1})
+    hist.sort(key=lambda e: e["t"])
     lvl, e_last, base, used, kwh, cal = None, None, None, 0.0, 0.0, []
     for e in hist:
         ee = e_at(e["t"])
@@ -5624,7 +5638,7 @@ def gen_tank_est(data, st, now, cfg):
         pct = None if lvl is None else max(0.0, min(100.0, lvl / V * 100))
         data["gen_tank_est"] = {"pct": None if pct is None else round(pct), "src": "plna" if base.get("full") else "prazdna" if base.get("empty") else "nevim",
                                 "bt": base["t"], "base": 100 if base.get("full") else 0 if base.get("empty") else None, "used_l": round(used, 2), "kwh": round(kwh, 2)}
-        print(f"Nádrž generátoru: odhad {'?' if pct is None else f'{pct:.0f} %'} (od {'tankování do plna' if base.get('full') else 'vyjetí nádrže' if base.get('empty') else 'tankování bez litrů'} "
+        print(f"Nádrž generátoru: odhad {'?' if pct is None else f'{pct:.0f} %'} (od {'tankování do plna' + (' – poznal generátor' if base.get('auto') else '') if base.get('full') else 'vyjetí nádrže' if base.get('empty') else 'tankování bez litrů'} "
               f"{datetime.fromtimestamp(base['t'], TZ).strftime('%d. %m. %H:%M')}: {kwh:.2f} kWh na benzín × {lpk} l/kWh = {used:.2f} l)"
               + (f"; kalibrace: " + ", ".join(f"{datetime.fromtimestamp(c['t'], TZ).strftime('%d. %m.')} odhad {c['pred']} l / skutečně {c['real']} l" for c in cal[-3:]) if cal else ""))
         return

@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.293 – 9. 12. 2026
+- Odhad nádrže generátoru ukazoval 0 %, i když v ní bylo ~25 %: po vyjetí nádrže 6. 12. 16:11 se dolilo do plna, ale
+  tankování nebylo zadané ručně, takže se počítalo od prázdné nádrže. Teď se použije i dolití, které pozná generátor
+  (skok nahoru o 10 % a víc), když v té době není tankování zadané ručně: na 95 % a víc = do plna, jinak litry podle skoku.
+
 ## 6.292 – 9. 12. 2026
 - Generátor se občas nepřipojí k Wi‑Fi (pomůže jeho restart). Nabíjení na tom nestojí: motor pozná Raspberry podle
   zásuvky 7, konec podle River, energie se počítá ze zásuvky 7 / příjmu River, nádrž z naučené spotřeby.
