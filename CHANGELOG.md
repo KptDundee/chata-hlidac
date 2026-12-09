@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.302 – 9. 12. 2026 (Raspberry 0.40)
+- Generátor: zásuvka 7 se zapne až 15 s poté, co naskočí (motor se zahřeje a promaže, než dostane zátěž; Petr: „motor chvíli kolísá“). Platí i po znovunaskočení motoru.
+
 ## 6.301 – 9. 12. 2026
 - 🍓 Raspberry – nový přehled na první pohled (podle návrhu, který Petr schválil): nahoře semafor (vše v pořádku / hlavní problém, poslední zpráva, jak dlouho běží; když se neozývá, co udělat), 6 dlaždic (internet, Wi‑Fi signál, paměť, teplota, napájení, zařízení), pruhy za 24 h po hodinách (internet, data do aplikace, Bluetooth, zásuvky Tapo, kamery), malé grafy paměti a teploty, „Co se dělo“ (5 důležitých událostí), velká tlačítka restartu. Všechno ostatní (živé hodnoty s grafy, záznamy, černá skříňka, graf všech činností, teplota 7 dní, data po dnech, technické údaje) je dole sbalené v „Pro podrobné zkoumání“.
 
