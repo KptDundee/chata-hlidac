@@ -28,6 +28,16 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.298 – 9. 12. 2026 – sjednocení rad (PLAN_RADY.md)
+- O tom, co a kdy přepnout / nabít, rozhoduje jen plán okna (window_plan). Nová rada „přepni TEĎ“ je jen v plánu
+  (s důvodem: šetříme solár / dobití do plna / plán s tím počítá) a jednou za den zpráva.
+- Výhled dne už neskládá vlastní rady z plánu („přepni na solár – plán s tím počítá“, „šetrně přepni na River“,
+  „vyrábí víc, než chata bere“, „můžeš přepnout na solár“) ani jejich zprávy – jen informuje a hlídá spodní hranici
+  solární baterie (pojistka). Večerní „Kdy na River“ (druhý výpočet) už neradí ani neposílá upozornění. Obojí platí jako
+  záloha, jen když plán chybí (chyba výpočtu).
+- Obrázek ukazuje stejnou (nejdůležitější) radu jako dlaždice; dlaždice soláru nebere večerní výpočet, když je plán.
+- Pojistky beze změny: spodní hranice solární baterie (50 / 45 #), noční „solár do rána nevydrží“, hlídání River.
+
 ## 6.297 – 9. 12. 2026
 - Generátor: nová záložka „⛽ Benzín“ vedle „🔥 Lahve“ – benzín teď (nádrž, kanystry, spotřeba l/kWh, kolik kWh na plnou
   nádrž), energie z každého tankování (z generátoru / do River / v chatě), spálené litry, cena 1 kWh, benzín po měsících,

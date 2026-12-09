@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.297", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.298", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1699,6 +1699,8 @@ function planRow(d, h){
 }
 function eveRow(d, h){
   const e = d.eve; if(!e || h.now - e.t > 1800 || h.cs!=="s" || e.ok || e.ev===false) return null;   // 5.214: přes den ne (den řídí výhled dne)
+  /* 6.298 (sjednocení rad): když je plán čerstvý, kdy přepnout říká jen plán – vlastní večerní výpočet se neukazuje */
+  if(d.wplan && (d.wplan.segs||[]).length && h.now - d.wplan.t < 900) return null;
   // 5.158: rada, ne stav – kdy nejpozději přepnout chatu na River, aby solární baterii zbylo na ráno / odjezd
   // 5.213 (Petr): krátce a s tím, CO udělat – „po 22:00 přepni na River“
   const away = (d.away||[]).find(x=>x[0] <= h.now && h.now < x[1]);
@@ -2419,8 +2421,11 @@ function sceneTask(d, h, R){
       short = /nabij/.test(lo) ? `🔋 nabij ${nm}` : `⇄ zapoj ${nm}`; det = "river:" + rv.id; }
     if(!kind) continue;
     const it = {kind, rid: rv ? rv.id : null, lvl: x.lvl, short, det};
-    if(tm || cond){ if(!out.soon){ it.short = (tm ? "⏰ do " + tm + " " : "⏰ ") + short.replace(/^\S+ /, ""); out.soon = it; } }
-    else if(!out.now) out.now = it;
+    /* 6.298 (sjednocení rad): obrázek ukáže tu nejdůležitější radu – stejnou jako dlaždice (seznam je seřazený podle
+       důležitosti); dřív měla rada bez času přednost i před důležitější radou s časem */
+    if(tm || cond) it.short = (tm ? "⏰ do " + tm + " " : "⏰ ") + short.replace(/^\S+ /, "");
+    if(tm || cond) out.soon = it; else out.now = it;
+    break;
   }
   return out.now || out.soon ? out : null;
 }
