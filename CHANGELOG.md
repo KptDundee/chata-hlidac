@@ -33,6 +33,8 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
   (bylo potřeba nabíjet), dlaždice padala na výhled dne, který o šetření neví. Teď při šetření soláru vždy „ne – šetříme
   solár na …“.
 - Průběh plánu (animace) za koncem plánu („dál odhad“) bral solár i při šetření soláru – teď ne.
+- Plán při šetření soláru vynechával solár jen doma; na krátké „pryč“ před dlouhým odjezdem (10. 12. 6–12) ho použil.
+  Teď se solár při šetření nebere nikdy do dlouhého odjezdu.
 - Rada „nabij obě aspoň na 100 %“ → „nabij obě do plna“; web ukazuje stejný nejpozdější začátek jako upozornění.
 
 ## 6.294 – 9. 12. 2026

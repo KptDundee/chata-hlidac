@@ -7950,8 +7950,10 @@ def window_plan(data, st, now, topic, cfg):
             on_s = (plan[-1] == "s") if plan else (cur == "s")
             if fc_end and not away_seg[i] and segs[i][0] < fc_end:
                 choices = [c_ for c_ in choices if c_ != "s"] or choices            # 6.77: den dobíjení do plna
-            if sv_end and not away_seg[i] and segs[i][0] < sv_end:
-                choices = [c_ for c_ in choices if c_ != "s"] or choices            # 6.240: šetření soláru na dlouhý odjezd
+            # 6.240: šetření soláru na dlouhý odjezd; 6.295 (Petr: „radí to solár, což jsme kvůli sobotě zakázali“ – plán
+            # dával solár na krátké „pryč“ zítra 6–12 před dlouhým odjezdem): platí i pro krátké odjezdy před ním
+            if sv_end and segs[i][0] < sv_end:
+                choices = [c_ for c_ in choices if c_ != "s"] or choices
             # 6.191 (Petr 0:48: „solár je na polovině a mám přepínat na solár?“ – rada „přepni na ŽLUT“ se hodinu neplnila,
             # plán ji pak nesměl použít ani před spaním a zbyl jen solár): nesplněná rada neplatí poslední hodinu před
             # spaním / odjezdem – tehdy plán zase smí radit kteroukoli River
