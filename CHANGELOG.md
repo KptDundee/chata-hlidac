@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.303 – 9. 12. 2026
+- Přehled na první pohled i v dalších sekcích (Petr: „dlaždice u Raspberry jsou přesně to, co se mi líbí“): nahoře semafor s hlavním stavem a dlaždice s čísly, proužky a stupnicemi, pod nimi beze změny dosavadní záložky a grafy.
+  - Baterie a solár: nabití #, napětí (stupnice), panely (dnes proti nejlepšímu dni), odběr, do / z baterie, regulátor.
+  - River: každá River (% v její barvě a co dělá), generátor, nabíjení ze soláru, plán.
+  - Generátor: stav, do River, benzín v nádrži, zásoba benzínu, plyn, za 7 dní.
+  - Flip: baterie, teplota, nabíječka, kdy klesne pod 15 %. Wi‑Fi: baterie routeru, hlavní síť a opakovač (kolik z kolika), vejde se nabíjení, data dnes, signál Raspberry.
+  - Teploty: dlaždice pro každý teploměr. Lednice: teplota, kompresor, jak dlouho běžel, spotřeba dnes.
+
 ## 6.302 – 9. 12. 2026 (Raspberry 0.40)
 - Generátor: zásuvka 7 se zapne až 15 s poté, co naskočí (motor se zahřeje a promaže, než dostane zátěž; Petr: „motor chvíli kolísá“). Platí i po znovunaskočení motoru.
 
