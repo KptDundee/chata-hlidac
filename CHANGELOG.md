@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.305 – 9. 12. 2026
+- Jména Wi‑Fi zařízení se nesmí ztratit (Petr: „zajisti, ať nic nepřepíše moje pojmenování“): hlídač si pamatuje každé jméno, které kdy bylo uložené; když ze souboru zmizí (např. ho přepíše stará verze aplikace v jiném telefonu), platí dál a web ho při další úpravě vrátí do souboru. Smazání jména je jen záměrné (✎ a prázdné → zapíše se „MAC=“). Web navíc odmítne uložit seznam, ze kterého by nějaké jméno vypadlo.
+
 ## 6.304 – 9. 12. 2026
 - Topení: když odjíždíš dřív, než by v pokoji bylo pod hranicí, a vrátíš se až potom, „zatop do …“ se neradí (nový stav „odjíždíš – nezatápět“). Po příjezdu platí „po příjezdu zatop“ podle křivky. (Petr: „radí zatop do 16:16, ale zadal jsem, že odjíždím“.)
 - Po každém uložení z aplikace (plán / kalendář, nastavení, palivo, jména…) se hlídač spustí hned a aplikace počká na čerstvá data (⏳ na ⚡) a sama se obnoví – jednotně pro všechna uložení. Plán už se spouštěl i dřív, teď i ostatní.

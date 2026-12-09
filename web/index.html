@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.304", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.305", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3689,7 +3689,11 @@ document.addEventListener("click", async e => {
   if(clean) N[m] = clean; else delete N[m];
   b.disabled = true; b.textContent = "…";
   /* 6.283: změnit jen toto jedno jméno v aktuálním souboru (dřív se ukládal celý seznam z telefonu → ztratila se jména zadaná mezitím) */
-  try{ await setCfgKey(tok, "rt_jmena", curV => { const F = rtNames({cfg:{rt_jmena: curV}}); if(clean) F[m] = clean; else delete F[m];
+  /* 6.305 (Petr: „ať nic nepřepíše moje pojmenování“): smazání = „MAC=“ (prázdné, hlídač ho zapamatuje jako smazané);
+     jména, která hlídač zná, ale v souboru chybí (přepsala je třeba stará verze aplikace), se rovnou vrátí do souboru */
+  try{ await setCfgKey(tok, "rt_jmena", curV => { const F = rtNames({cfg:{rt_jmena: curV}}), K = rtNames(DATA);
+      for(const k in K) if(!(k in F) && K[k]) F[k] = K[k];
+      F[m] = clean;
       return Object.entries(F).map(([k, x])=>`${k}=${x}`).join("; "); });
     b.disabled = false; b.textContent = "✎";
     const nmEl = b.parentElement && b.parentElement.querySelector("[data-nm]"); if(nmEl) nmEl.textContent = clean || nmEl.dataset.nm; }
@@ -4926,6 +4930,9 @@ async function setCfgKey(tok, key, val){
   /* 6.283 (Petr 6. 12.: „přepsal jsi, co jsem zadal“ – jména se ztrácela): val může být funkce (aktuální hodnota ze souboru → nová),
      aby se neskládalo z dat v telefonu, která mezitím zestárla */
   if(typeof val === "function") val = val(parseCfg(txt)[key] || "");
+  /* 6.305: jména Wi‑Fi zařízení – uložení nesmí žádné jméno vynechat (smazání je „MAC=“) */
+  if(key === "rt_jmena"){ const o = rtNames({cfg:{rt_jmena: parseCfg(txt)[key] || ""}}), n = rtNames({cfg:{rt_jmena: val}});
+    const miss = Object.keys(o).filter(k=>!(k in n)); if(miss.length) throw new Error("Neuloženo – vypadla by jména: " + miss.join(", ")); }
   if(re.test(txt) && (parseCfg(txt)[key]||"") === val) return;
   const nt = re.test(txt) ? txt.replace(re, (m,a,b,c)=>a+val+(c ? (/^\s/.test(c) ? c : "   " + c) : "")) : txt.replace(/\n?$/,"\n")+`${key} = ${val}\n`;
   const w = await fetch(GH,{method:"PUT",headers:{Authorization:"Bearer "+tok,Accept:"application/vnd.github+json"},

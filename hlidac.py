@@ -2021,6 +2021,7 @@ def main():
         print(f"Kalendáře: chyba ({type(e).__name__})")
     alarm_acks(st, topic)                                  # 5.95: tlačítka Řeším / Za 30 min / Za 1 h
     rise, set_ = sun_times(cfg["sirka"], cfg["delka"], now.date())
+    rt_names_guard(cfg, st)                                # 6.305: jména Wi‑Fi zařízení se nesmí ztratit
     data["cfg"] = cfg
     data["sun"] = [int(rise.timestamp()), int(set_.timestamp())] if rise else None
     data["checked"] = int(now.timestamp())
@@ -7299,6 +7300,26 @@ def next_departure(cfg, plan, now, within_h=20):
             return (a, b, f) if a - now <= timedelta(hours=within_h) else None
     return None
 
+
+
+def rt_names_guard(cfg, st):
+    """6.305 (Petr: „zajisti, ať nic nepřepíše moje pojmenování zařízení na Wi‑Fi“ – jména se už 2× ztratila):
+    hlídač si pamatuje každé jméno, které kdy v rt_jmena bylo (st["rt_names"]). Když v souboru jméno zmizí celé (třeba
+    ho přepsala stará verze aplikace v jiném telefonu), platí dál zapamatované – a web ho při příští úpravě jména do souboru
+    vrátí. Smazat jméno jde jen záměrně: web zapíše „MAC=“ (prázdné), to si hlídač zapamatuje jako smazané."""
+    mem = st.setdefault("rt_names", {})
+    fil = {}
+    for part in str(cfg.get("rt_jmena") or "").split(";"):
+        k_, eq_, v_ = part.partition("=")
+        k_ = k_.strip().upper()
+        if k_ and eq_:
+            fil[k_] = v_.strip()
+    lost = [k for k, v in mem.items() if v and k not in fil]
+    mem.update(fil)
+    if lost:
+        print(f"Jména Wi‑Fi: v souboru chybí {len(lost)} – platí zapamatovaná: " + ", ".join(f"{k}={mem[k]}" for k in lost))
+    cfg["rt_jmena"] = "; ".join(f"{k}={v}" for k, v in mem.items() if v)
+    cfg["rt_lost"] = len(lost)
 
 def is_away(cfg, plan, now):
     """Jsem teď pryč? Podle plánu (plan_day – i den zkopírovaný z minulého týdne)."""
