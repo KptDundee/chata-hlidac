@@ -8177,12 +8177,13 @@ def window_plan(data, st, now, topic, cfg):
                     solp = M["alarm_soc"] + L_ / M["cap"] * 100
                     day_ = pr >= 0.5 * la
                     rvb = max(RV, key=lambda k: s_[k]) if RV else None
-                    if day_ and (solp >= den_ or (c_ == "s" and solp > set_)):
+                    sv_on = bool(sv_end) and t_ < sv_end          # 6.295: šetření soláru na odjezd – odhad dál solár nebere
+                    if day_ and not sv_on and (solp >= den_ or (c_ == "s" and solp > set_)):
                         want = "s"
                     elif c_ != "s" and s_.get(c_, 0) > 15:
                         want = c_
                     else:
-                        want = rvb if rvb and s_[rvb] > res + 3 else "s"
+                        want = rvb if rvb and (s_[rvb] > res + 3 or sv_on) else "s"
                     nx2 = next(((a, b) for a, b in AWS if a > t_), None)
                     last_ = nx2 and nx2[0] - t_ <= 600               # poslední chvíle před spaním / odjezdem
                     if last_ and RV:
@@ -8190,7 +8191,7 @@ def window_plan(data, st, now, topic, cfg):
                         okr = [k for k in RV if s_[k] - nd_ / max(1.0, RV[k]["cap"]) * 100 >= res]
                         sol_ok = M["alarm_soc"] + (L_ - sum(M["load_a"](x) for x in range(int(nx2[0]), int(nx2[1]), 1800)) / 2
                                                    + sum(M["prod_ah"](x, 1800) for x in range(int(nx2[0]), int(nx2[1]), 1800))) / M["cap"] * 100 >= set_
-                        if want == "s" and not sol_ok:
+                        if want == "s" and (not sol_ok or sv_on):
                             want = c_ if c_ in okr else (max(okr, key=lambda k: s_[k]) if okr else rvb)
                         elif want != "s" and want not in okr and okr:
                             want = max(okr, key=lambda k: s_[k])

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.294", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.295", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1619,6 +1619,10 @@ function dayFcRow(d, h){
   // nejde – jeden jasný řádek místo rady a „co kdyby“
   if(f.src==="river" && f.dep && f.dep <= h.now && f.ret_t && f.ret_t > h.now)
     return ["jsi pryč", `<span style="color:var(--text2)">chata jede z River do návratu ${hmT(f.ret_t)} – nic nepřepínáš</span>`, 1];
+  /* 6.295 (Petr 9. 12.: „ve výhledu mi to radí přepnout na solár, což jsme si zakázali kvůli odjezdu v sobotu“): když se
+     šetří solár na dlouhý odjezd, odpověď je vždy ne – plán bez platného výsledku sem padal na „ano ✓“ podle výhledu dne */
+  const SVx = d.sol_save; if(f.src==="river" && SVx && SVx.dep > h.now && (!SVx.from || SVx.from <= h.now))
+    return ["přepnout na solár?", `<b style="color:var(--text2)">ne – šetříme solár na ${wdD(SVx.dep)} ${hmT(SVx.dep)}</b>`, 1];
   // 6.77 (Petr: „když dobíjíme do 100 # kvůli zdraví, dej na dlaždici info, ať nepřepnu z vlastní iniciativy“)
   if(f.src==="river" && SFf && SF.chg) return ["ℹ dnes dobíjení do plna", `<b style="color:var(--accent,var(--text))">nepřepínej na solár</b> <span class="sub">– chata jede z River, aby se baterie nabila do Float (zdraví baterie)</span>`, 1];
   if(f.src==="river" && SFf && SF.offer) return ["přepnout na solár?", `<b style="color:var(--good)">ano · zpět při ${SF.back} #</b>`, 1];
