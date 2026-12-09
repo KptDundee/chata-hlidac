@@ -4249,6 +4249,16 @@ def data_quota(data, st, now, cfg, topic):
                   "off": q.get("off"), "anc_t": q.get("anc_t"), "rows": rows}
     print(f"Data za období od {a:%d. %m.}: {used:.0f} / {lim:.0f} MB, zbývá {rem:.0f} MB"
           + (f", tempo {avg:.0f} MB/den" if avg else ""))
+    # rozpad po dnech (router / z toho Raspberry, Flip, zbytek = kamery a ostatní) a po hodinách za 48 h – pro rozbor
+    print("Data po dnech (MB, router | Raspberry | Flip | ostatní): " + "; ".join(
+        f"{r[0][8:]}.{r[0][5:7]}. {r[1]:.0f}|{min(r[2], r[1]):.0f}|{r[3]:.0f}|{max(0, r[1] - min(r[2], r[1]) - r[3]):.0f}" for r in rows[-10:]))
+    hb = {}
+    for p_ in data.get("points") or []:
+        if p_.get("nr") and p_["t"] >= now.timestamp() - 48 * 3600:
+            hh = datetime.fromtimestamp(p_["t"], TZ).strftime("%d. %H")
+            hb[hh] = hb.get(hh, 0) + p_["nr"] / 1e6
+    if hb:
+        print("Data po hodinách 48 h (MB): " + ", ".join(f"{k}h {v:.0f}" for k, v in hb.items()))
 
 def ips(txt):
     import re
