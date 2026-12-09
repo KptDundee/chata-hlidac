@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.313", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.314", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -271,6 +271,10 @@ details.sec>.in{margin-top:8px}
 .qh{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:6px;padding:0;border-radius:50%;border:1.5px solid var(--muted);background:transparent;color:var(--muted);font:600 12px/1 inherit;vertical-align:1px;cursor:pointer}
 .qh.on{border-color:var(--accent,var(--text));color:var(--accent,var(--text))}
 .qb{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:13px;line-height:1.5;color:var(--text2,var(--text))}
+#super{position:fixed;inset:0;z-index:15;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;
+  padding:max(12px, env(safe-area-inset-top)) 16px max(6px, env(safe-area-inset-bottom));box-sizing:border-box;touch-action:none;will-change:transform}
+#super>*{width:100%;max-width:860px;margin-left:auto;margin-right:auto}
+#super.gone{display:none}
 #super [data-go]{padding:9px 11px!important;gap:4px!important}#super [data-go]>div:last-child>span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#super [data-go]>div:nth-child(2){font-size:19px!important}
 #super .card{margin-bottom:10px}#super>div[style*="grid"]{gap:8px!important;margin-bottom:6px!important}
 details.pidet{border-bottom:1px solid var(--line)}details.pidet:last-child{border-bottom:0}
@@ -295,7 +299,7 @@ details.pidet .pichev{font-size:22px;color:var(--text2);transition:transform .2s
 
 <main id="app" class="hide">
   <!-- 6.311 super hlavní stránka; 6.312 (Petr: „hlavička tam vůbec nemusí být“): nad hlavičkou, přes celou obrazovku -->
-  <section id="super" style="display:flex;flex-direction:column;padding-top:max(12px, env(safe-area-inset-top))"></section>
+  <section id="super"></section>
   <header>
     <h1>🏡 Chata<span class="ver" id="ver">v3.6</span><span id="sunhd"></span></h1>
     <div class="hrow"><div class="sub"><span id="upd">…</span><div id="flipbat"></div></div>
@@ -4588,15 +4592,35 @@ function superHtml(d, h){
   const g = k => [null, null, "det:" + k];
   return heroGo + ovGrid(ovGoAll(T, {"Solární baterie": g("bat"), "River": g("river"), "Teplo": g("temps"), "Zítra": g("wx"), "Generátor": g("gen"), "Chata online": [null, null, "det:flip", {ls:["df_tab", "pi"]}],
       "Dnes": g("today"), "Data": [null, null, "det:flip", {ls:["df_tab", "wifi"], then:"df_dq"}], "Světla": g("svetla"), "Venku": g("wx")}))
-    + `<button type="button" id="super_more" style="margin:auto auto 6px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px"><span style="font-size:20px;line-height:1">⌃</span>posuň nahoru – celá stránka</button>`;
+    + `<button type="button" id="super_more" style="margin:auto auto 6px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px"><span style="font-size:20px;line-height:1">⌃</span>táhni nahoru – pod tím je celá stránka</button>`;
 }
-function superFit(){ const el = $("super"); if(!el) return; el.style.minHeight = Math.max(0, window.innerHeight - el.getBoundingClientRect().top - window.scrollY) + "px"; }
-document.addEventListener("click", e => { if(e.target.closest && e.target.closest("#super_more")){ const hm = $("home"); if(hm) hm.scrollIntoView({behavior:"smooth", block:"start"}); } });
-window.addEventListener("resize", superFit);
-/* návrat do aplikace → zase super stránka (zavřít otevřený detail, nahoru) */
+/* 6.314 (Petr: „ne jako pás – jako vrstvy: odsunu a objeví se vrstva pod tím“): super stránka = vrstva přes hlavní stránku;
+   tažením prstem nahoru se odsune (jde za prstem), pod ní je hlavní stránka. Při návratu do aplikace se vrátí. */
+function superFit(){}
+function superShow(){ const el = $("super"); if(!el) return; el.classList.remove("gone"); el.style.transition = "none"; el.style.transform = "translateY(0)";
+  document.body.style.overflow = "hidden"; window.scrollTo({top:0}); }
+function superHide(){ const el = $("super"); if(!el || el.classList.contains("gone")) return;
+  el.style.transition = "transform .28s ease-out"; el.style.transform = "translateY(-100%)";
+  setTimeout(()=>{ el.classList.add("gone"); if($("detm").classList.contains("hide")) document.body.style.overflow = ""; }, 290); }
+{ let y0 = null, t0 = 0, dy = 0, moved = false;
+  document.addEventListener("touchstart", e => { const el = $("super"); if(!el || el.classList.contains("gone") || !el.contains(e.target)) return;
+    y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; moved = false; el.style.transition = "none"; }, {passive:true});
+  document.addEventListener("touchmove", e => { if(y0 == null) return; dy = Math.min(0, e.touches[0].clientY - y0);
+    if(dy < -8) moved = true; if(moved) $("super").style.transform = `translateY(${dy}px)`; }, {passive:true});
+  document.addEventListener("touchend", () => { if(y0 == null) return; const el = $("super"), v = -dy / Math.max(1, Date.now() - t0);
+    y0 = null; if(!moved) return;
+    if(-dy > window.innerHeight * 0.18 || v > 0.6) superHide(); else { el.style.transition = "transform .2s ease-out"; el.style.transform = "translateY(0)"; } });
+  /* po tažení nespustit ťuknutí na dlaždici */
+  document.addEventListener("click", e => { if(moved && $("super") && $("super").contains(e.target)){ e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  /* počítač: kolečko myši dolů nebo šipka dolů */
+  document.addEventListener("wheel", e => { const el = $("super"); if(el && !el.classList.contains("gone") && e.deltaY > 20) superHide(); }, {passive:true});
+  document.addEventListener("keydown", e => { const el = $("super"); if(el && !el.classList.contains("gone") && (e.key === "ArrowDown" || e.key === "PageDown")) superHide(); });
+}
+document.addEventListener("click", e => { if(e.target.closest && e.target.closest("#super_more")) superHide(); });
+/* návrat do aplikace → zase super stránka (otevřený detail se zavře) */
 document.addEventListener("visibilitychange", () => { if(document.hidden || !DATA) return;
   if(!$("detm").classList.contains("hide")) $("detclose").click();
-  window.scrollTo({top:0}); });
+  superShow(); });
 function piDiagHtml(){
   const d = DATA || {}, S = piNow(d), D = S.D, now = Date.now(), live = RL_WS && RL_WS.readyState === 1;
   if(!d.pi && !D) return "";
@@ -6608,7 +6632,7 @@ function tileColor(t, d, h){
 }
 function renderHome(d){
   const h = homeData(d);
-  try{ $("super").innerHTML = superHtml(d, h); superFit(); }catch(e){ console.error("super", e); }
+  try{ $("super").innerHTML = superHtml(d, h); if(!renderHome.sup){ renderHome.sup = 1; superShow(); } }catch(e){ console.error("super", e); }
   const C_ = (f, ...x) => tileColor(f(d, h, ...x), d, h);         // 6.25: barva podle pravidla 6.24
   // chata jede z River → River první (jde o chatu), po přepojení na solár zase solární baterie první
   if(!SCP) $("h_scene").innerHTML = sceneCard(d, h);   // 6.186: během přehrávání plánu obrázek nepřepisovat   // 6.106: živá chata (6.140: první – ať se překreslí, i kdyby dlaždice níž spadly)

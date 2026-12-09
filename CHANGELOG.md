@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.314 – 10. 12. 2026
+- Super stránka jako vrstva (Petr: „ne jako pás – odsunu a objeví se vrstva pod tím“): leží přes hlavní stránku, tažením prstem nahoru jde za prstem a odsune se, pod ní je hlavní stránka od začátku. Krátké táhnutí se vrátí zpět. Na počítači kolečko myši nebo šipka dolů. Při návratu do aplikace se vrstva zase ukáže.
+
 ## 6.313 – 10. 12. 2026
 - Super stránka: další 4 dlaždice, které Petr vybral – Dnes (výroba panelů a spotřeba proti obvyklé), Data (zbývá do 12., tempo; ťuknutí → karta dat), Světla, Venku (teplota a počasí dnes/zítra). Dlaždice na super stránce menší (popisky nejvýš na 2 řádky), aby se všech 10 vešlo na obrazovku. Chata online už nese jen Raspberry a Wi‑Fi.
 
