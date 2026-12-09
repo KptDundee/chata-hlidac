@@ -28,6 +28,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.34: skutečná MAC zásuvek a světel Tapo přímo od Tapa (tmac) – jména sedí i za opakovačem, bez mapy opakovače
   - 0.35: černá skříňka (posledni.log každých 5 min, po restartu se pošle hlídači) + hlídání podpětí (vcgencmd)
   - 0.36: oprava Bluetooth (chyba „Ble nemá st“ každých 30 min z 0.31); černá skříňka zapisuje i paměť a zátěž
+  - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
+          30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -81,7 +83,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.36"
+VER = "0.37"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -159,6 +161,96 @@ def mem_info():
         return f"? ({type(e).__name__})"
 
 
+NETDIAG = []                                               # 0.37: stav sítě při výpadku internetu (zvlášť – log zaplní chyby)
+NET_REBOOT = "/var/lib/chata-pi/net_reboot"
+
+
+def _sh(cmd, t=15):
+    import subprocess
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=t)
+        return (r.stdout + r.stderr).strip()
+    except Exception as e:
+        return f"? {type(e).__name__}"
+
+
+def net_ok():
+    """internet = jde přeložit adresu a spojit se (DNS + TCP)"""
+    import socket
+    for host in ("ntfy.sh", "api.github.com"):
+        try:
+            socket.create_connection((host, 443), timeout=8).close()
+            return True
+        except OSError:
+            pass
+    return False
+
+
+def net_snapshot(tag):
+    gw = (_sh(["ip", "route", "show", "default"]).split() + ["", "", ""])[2]
+    L = [f"{datetime.now().strftime('%d. %m. %H:%M:%S')} {tag}",
+         "  Wi‑Fi: " + " | ".join(x.strip() for x in _sh(["iw", "dev", "wlan0", "link"]).splitlines()[:4]),
+         "  adresa: " + " ".join(_sh(["ip", "-4", "-br", "addr", "show", "wlan0"]).split()),
+         "  trasy: " + " | ".join(_sh(["ip", "route"]).splitlines()[:3]),
+         "  DNS: " + " ".join(l for l in open("/etc/resolv.conf").read().splitlines() if l.startswith("nameserver")) if os.path.exists("/etc/resolv.conf") else "  DNS: ?",
+         "  NetworkManager: " + " | ".join(_sh(["nmcli", "-t", "-f", "DEVICE,STATE,CONNECTION", "dev"]).splitlines()[:3]),
+         "  router " + (gw or "?") + ": " + ("odpovídá" if gw and "1 received" in _sh(["ping", "-c", "1", "-W", "2", gw]) else "NEODPOVÍDÁ"),
+         "  8.8.8.8: " + ("odpovídá" if "1 received" in _sh(["ping", "-c", "1", "-W", "3", "8.8.8.8"]) else "NEODPOVÍDÁ")]
+    NETDIAG.extend(L)
+    del NETDIAG[:-120]
+    log("Síť: " + " · ".join(x.strip() for x in L[1:]))
+
+
+def netheal():
+    """0.37 (Petr 8. 12.: po restartu routeru se Raspberry 3 h nepřipojilo k internetu, pomohl až restart): každou minutu
+    kontrola internetu. Bez internetu: po 2 min zápis stavu sítě, po 5 min znovu připojit Wi‑Fi, po 15 min vypnout a zapnout
+    Wi‑Fi, po 30 min restart Raspberry (nejvýš 1× za 2 h – při výpadku u operátora se nerestartuje dokola)."""
+    t0 = None
+    done = set()
+    while True:
+        time.sleep(60)
+        if net_ok():
+            if t0:
+                log(f"Síť: internet zase jde (výpadek {int((time.time() - t0) / 60)} min)")
+                net_snapshot("internet zase jde")
+            t0, done = None, set()
+            continue
+        if t0 is None:
+            t0 = time.time()
+            log("Síť: internet nejde")
+        m = (time.time() - t0) / 60
+        if m >= 2 and "d" not in done:
+            done.add("d"); net_snapshot("bez internetu 2 min")
+        if m >= 5 and "r" not in done:
+            done.add("r"); log("Síť: 5 min bez internetu – znovu připojuji Wi‑Fi")
+            log("Síť: " + _sh(["nmcli", "device", "reconnect", "wlan0"], 60)[:200])
+            net_snapshot("po znovupřipojení")
+        if m >= 15 and "w" not in done:
+            done.add("w"); log("Síť: 15 min bez internetu – vypínám a zapínám Wi‑Fi")
+            _sh(["nmcli", "radio", "wifi", "off"]); time.sleep(5); _sh(["nmcli", "radio", "wifi", "on"]); time.sleep(40)
+            net_snapshot("po vypnutí a zapnutí Wi‑Fi")
+        if m >= 30 and "b" not in done:
+            done.add("b")
+            try:
+                last = float(open(NET_REBOOT).read().strip() or 0)
+            except (OSError, ValueError):
+                last = 0
+            if time.time() - last < 7200:
+                log("Síť: 30 min bez internetu, ale restart byl před méně než 2 h – nerestartuji")
+                continue
+            log("Síť: 30 min bez internetu – restartuji Raspberry")
+            net_snapshot("před restartem")
+            try:
+                with open(NET_REBOOT, "w") as f:
+                    f.write(str(time.time()))
+                with open(BBOX, "w") as f:                     # černá skříňka hned, ať je vidět i tenhle konec
+                    f.write("\n".join(LOGBUF[-150:]) + "\n--- síť (výpadek internetu) ---\n" + "\n".join(NETDIAG[-60:])
+                            + f"\n--- restart kvůli síti · uloženo {datetime.now().strftime('%d. %m. %H:%M')}\n")
+            except OSError:
+                pass
+            _sh(["systemctl", "reboot"])
+
+
 def blackbox():
     """0.35 (Petr 6. 12.: Raspberry zamrzlo, journal po restartu prázdný – ukládá se jen do paměti): každých 5 min přepíše
     malý soubor posledními řádky logu, chybami jádra a stavem napájení. Po restartu se pošle hlídači (vidím, co bylo před
@@ -184,7 +276,8 @@ def blackbox():
             try:
                 tmp = BBOX + ".tmp"
                 with open(tmp, "w") as f:
-                    f.write("\n".join(LOGBUF[-150:]) + "\n--- jádro (dmesg) ---\n" + "\n".join(dm)
+                    f.write("\n".join(LOGBUF[-150:]) + ("\n--- síť (výpadek internetu) ---\n" + "\n".join(NETDIAG[-60:]) if NETDIAG else "")
+                            + "\n--- jádro (dmesg) ---\n" + "\n".join(dm)
                             + f"\n--- napájení: throttled=0x{(thr or 0):x} · uloženo {datetime.now().strftime('%d. %m. %H:%M')}\n")
                 os.replace(tmp, BBOX)
             except OSError:
@@ -3074,6 +3167,7 @@ def main():
     except OSError:
         pass
     threading.Thread(target=blackbox, daemon=True).start()
+    threading.Thread(target=netheal, daemon=True).start()   # 0.37: samooprava sítě
     if HAVE_CRYPTO:
         threading.Thread(target=PKT.run, daemon=True).start()
     threading.Thread(target=ALERTS.run, daemon=True).start()

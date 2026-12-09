@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.289 – 9. 12. 2026 (Raspberry 0.37)
+- 8. 12. se Raspberry po restartu routeru (~13:32) 3 h nepřipojilo k internetu („Temporary failure in name resolution“),
+  pomohl až ruční restart. Raspberry 0.37 se opravuje samo: každou minutu zkouší internet; bez internetu po 2 min zapíše
+  stav sítě (Wi‑Fi, adresa, brána, DNS, odpovídá router / internet) do černé skříňky, po 5 min se znovu připojí k Wi‑Fi,
+  po 15 min vypne a zapne Wi‑Fi, po 30 min se restartuje (nejvýš 1× za 2 h).
+
 ## 6.288 – 6. 12. 2026 (Raspberry 0.36)
 - Černá skříňka po výpadku ve 20:4x: Raspberry se samo restartovalo (běží 0 h), napájení v pořádku (throttled 0x0), jádro
   bez chyb. Před výpadkem: příkaz nft nestihl doběhnout (19:56), spadlo spojení s prostředníkem a GitHubem (20:23–20:28) –
