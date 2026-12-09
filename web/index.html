@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.289", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.290", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -559,6 +559,7 @@ function ltMerge1(d, LTL){
 /* 6.156 (Petr: „obejít ntfy“ – denní limit zpráv): prostředník na Cloudflare (Worker chata-relay) – trvalé spojení
    WebSocket; Flip posílá stav světel / zásuvek / živé hodnoty, web povely. Bez prostředníka (data.rl chybí) dál ntfy. */
 let RL_WS = null, RL_PING = null, RL_RETRY = 0;
+let PI_DIAG = null, PI_DIAG_REQ = 0, PI_DIAG_CTL = null, PI_DIAG_TM = null;   /* 6.290: živý pohled do Raspberry */
 function ltHandle(L){
   if(!L || !L.lt || (LTL && L.t < LTL.t)) return;
   LTL = L; if((L.tp || L.v) && (!LTV || L.t >= LTV.t)) LTV = L;
@@ -580,6 +581,7 @@ function rlStart(){
       try{ const m = JSON.parse(ev.data); if(m.relay){ LT_ST.flip = !!m.flip; ltDet(); return; }
         if(m.pig){ if(DATA) DATA.pig = m.pig; return; }   /* 6.224: Raspberry řídí výkon River */
         if(m.pib){ if(DATA) DATA.pi_ble = m.pib; return; }   /* 6.227: Raspberry – Bluetooth */
+        if(m.pid){ if(m.pid.ctl){ PI_DIAG_CTL = {w: m.pid.ctl, t: Date.now()}; } else { PI_DIAG = m.pid; PI_DIAG.rx = Date.now(); } piDiagDraw(); return; }   /* 6.290: živý pohled do Raspberry */
         LT_ST.n++; LT_ST.last = Date.now(); LT_ST.flip = true; ltHandle(m); }catch(_){} };
   }catch(_){ RL_WS = null; }
 }
@@ -3926,7 +3928,7 @@ function piDet(d, tab){
   const old = Date.now()/1000 - P.t > 3600, MB = b => `${nf((b||0)/1e6, (b||0) < 1e7 ? 1 : 0)} MB`;
   const up = P.up!=null ? (P.up >= 86400 ? `${Math.floor(P.up/86400)} d ${Math.floor(P.up%86400/3600)} h` : hmH(P.up/3600)) : "–";
   const miss = {c:"šifrování", w:"spojení s prostředníkem", t:"účet Tapo", m:"balíček MQTT (EcoFlow)", e:"účet EcoFlow", b:"balíček Bluetooth (python3-bleak)", k:"klíče teploměrů a Victronu (Brána → Předat klíče Raspberry)", n:"nftables – data počítá i provoz uvnitř chaty (sudo apt install -y nftables)"};
-  return `<div id="df_pi" style="${tab==="pi"?"":"display:none"}">`
+  return `<div id="df_pi" style="${tab==="pi"?"":"display:none"}">` + `<div id="pid_box">${piDiagHtml()}</div>`
     + `<div class="card chart"><h2>Co Raspberry dělalo</h2>
       <div class="cs"><span style="color:var(--good)">■</span> povedlo se · <span style="color:var(--crit)">■</span> nepovedlo · <span style="color:#9aa0a8">■</span> nevím</div>
       <div class="seg" id="pi_sp" style="margin-top:6px"><button data-s="6" aria-pressed="false">6 h</button><button data-s="24" aria-pressed="true">24 h</button><button data-s="168" aria-pressed="false">7 dní</button></div>
@@ -4034,6 +4036,128 @@ function piEvSvg(d, hrs, win){
   }
   return o + `</svg>`;
 }
+/* 6.290 (Petr: „chtěl bych do Raspberry vidět přímo – záznamy lidskou řečí, co jde, jako graf“): živý pohled přes prostředníka.
+   Žádost {pidiag} každou minutu, jen když je stránka 🍓 otevřená; Raspberry odpoví {pid}. */
+function piDiagStart(){
+  const ask = () => { const box = $("pid_box"); if(!box || !box.offsetParent || document.hidden){ clearInterval(PI_DIAG_TM); PI_DIAG_TM = null; return; }
+    if(RL_WS && RL_WS.readyState === 1){ try{ RL_WS.send(JSON.stringify({pidiag:1, t: Math.round(Date.now()/1000)})); PI_DIAG_REQ = Date.now(); }catch(_){} }
+    else { try{ ltStart(); }catch(_){} }
+    piDiagDraw(); };
+  if(!PI_DIAG_TM){ PI_DIAG_TM = setInterval(ask, 60000); }
+  ask();
+}
+function piDiagCtl(w){
+  const q = w === "reboot" ? "Restartovat celé Raspberry? Asi 2 minuty nebude nic hlídat ani řídit." : "Restartovat program Raspberry? Asi 20 s nebude nic hlídat ani řídit.";
+  if(!confirm(q)) return;
+  if(!(RL_WS && RL_WS.readyState === 1)){ alert("Nejsem spojený s prostředníkem – zkus to za chvíli."); return; }
+  try{ RL_WS.send(JSON.stringify({pictl: w, t: Math.round(Date.now()/1000)})); PI_DIAG_CTL = {w, t: Date.now(), sent: 1}; piDiagDraw(); }catch(_){ alert("Nepovedlo se odeslat."); }
+}
+/* záznam Raspberry → lidská řeč: [ikona, text, druh] ; druh: ok / info / warn / bad */
+function piHuman(raw){
+  const m = String(raw).match(/^(\d\d)\. (\d\d)\. (\d\d:\d\d)(?::\d\d)? (.*)$/), tm = m ? m[3] : "", x = m ? m[4] : String(raw);
+  const R = (ic, tx, k="info") => ({tm, ic, tx, k, raw: x});
+  let g;
+  if(/Temporary failure in name resolution|Name or service not known|Network is unreachable/.test(x)){
+    if(/Upozornění nešlo poslat: (.*?) URLError/.test(x)) return R("⚠", `upozornění „${x.match(/Upozornění nešlo poslat: (.*?) URLError/)[1]}“ nešlo poslat – není internet`, "bad");
+    if(/ntfy povely/.test(x)) return R("⚠", "nejde přijímat povely – není internet", "bad");
+    if(/Spuštění hlídače/.test(x)) return R("⚠", "nešlo spustit hlídač – není internet", "bad");
+    return R("⚠", "není internet (adresy nejdou přeložit)", "bad"); }
+  if(/^Hlídač spuštěn/.test(x)) return R("▶", "spustilo hlídač", "ok");
+  if(/^Spuštění hlídače se nepovedlo/.test(x)) return R("⚠", "nešlo spustit hlídač (spojení s GitHubem)", "warn");
+  if((g = x.match(/^Balík dat: (\d+) zásuvek, (\d+) teploměrů(?:, Victron ([-\d]+) VA)?(?:, router (\d+) %)?/))) return R("📦", `poslalo data: ${g[1]} zásuvek, ${g[2]} teploměrů${g[4] ? `, router ${g[4]} %` : ""}`, "ok");
+  if(/^Hlášení \(prostředník\): zije/.test(x)) return R("💓", "hlášení: žije", "ok");
+  if((g = x.match(/^\((S\d+)\) (.*?) \(TP\): (ZAPNUTO|VYPNUTO) \((.*)\)/))) return R("💡", `${g[1]} ${g[2].replace(/ ?svetlo/,"")} ${g[3] === "ZAPNUTO" ? "rozsvíceno" : "zhasnuto"} – ${g[4]}`, "info");
+  if((g = x.match(/^Tapo \.(\d+): odpovídá, ale přihlášení nejde/))) return R("ℹ", `.${g[1]} není Tapo (má vlastní přihlášení)${g[1] === "120" ? " – opakovač" : ""}`, "info");
+  if((g = x.match(/^Tapo(?: \(start\))?: (\d+) zařízení/))) return R("🔌", `Tapo: našlo ${g[1]} zařízení`, "ok");
+  if((g = x.match(/^Wi‑Fi: v síti (\d+) zařízení/))) return R("📶", `v síti je ${g[1]} zařízení`, "info");
+  if((g = x.match(/^Wi‑Fi: \S+ hlavni (-?\d+) dBm, ztráta k routeru (\d+)\/10(?:, \S+ hlavni_EXT (-?\d+) dBm, ztráta k opakovači (\d+)\/10)?/))){
+    const q = v => v >= -60 ? "dobrý" : v >= -70 ? "slušný" : "slabý";
+    return R("📶", `signál: hlavní ${g[1]} dBm (${q(+g[1])})${g[3] ? `, opakovač ${g[3]} dBm (${q(+g[3])})` : ""}; ztráty ${g[2]}${g[4] != null ? "/" + g[4] : ""} z 10`, +g[2] > 2 || +(g[4]||0) > 2 ? "warn" : "ok"); }
+  if(/^Bluetooth: poslouchám/.test(x)) return R("🔵", "Bluetooth poslouchá teploměry a měnič", "ok");
+  if(/^Bluetooth: /.test(x)) return R("⚠", "Bluetooth: chyba – spustí se znovu", "warn");
+  if(/^Prostředník: připojeno/.test(x)) return R("✓", "připojeno k prostředníkovi", "ok");
+  if(/^Prostředník: spojení spadlo/.test(x)) return R("⚠", "spojení s prostředníkem spadlo – připojí se znovu", "warn");
+  if(/^Prostředník: adresa/.test(x)) return R("ℹ", "dostalo adresu prostředníka od hlídače", "info");
+  if((g = x.match(/^Paměť: volno (\d+) z (\d+) MB, swap obsazeno (\d+) z (\d+) MB, program (\d+) MB, zátěž ([\d.]+)/))) return R("🧠", `paměť: volno ${g[1]} z ${g[2]} MB, program ${g[5]} MB, zátěž ${g[6]}`, +g[1] < 60 ? "bad" : +g[1] < 120 ? "warn" : "ok");
+  if(/^Síť: internet nejde/.test(x)) return R("⚠", "internet nejde", "bad");
+  if((g = x.match(/^Síť: internet zase jde \(výpadek (\d+) min\)/))) return R("✓", `internet zase jde (výpadek ${g[1]} min)`, "ok");
+  if(/^Síť: 5 min/.test(x)) return R("🔧", "5 min bez internetu – znovu se připojuje k Wi‑Fi", "warn");
+  if(/^Síť: 15 min/.test(x)) return R("🔧", "15 min bez internetu – vypíná a zapíná Wi‑Fi", "warn");
+  if(/^Síť: 30 min.*restartuji/.test(x)) return R("🔁", "30 min bez internetu – restartuje se", "bad");
+  if(/^Síť: /.test(x)) return R("📶", x.replace(/^Síť: /, "síť: "), "info");
+  if((g = x.match(/^Zdání přítomnosti: tahle čtvrthodina ~(\d\d:\d\d)/))) return R("🏠", `zdání přítomnosti: další rozsvícení ~${g[1]}`, "info");
+  if(/^Příjezd \(poloha/.test(x)) return R("🚗", "příjezd podle polohy telefonu", "info");
+  if((g = x.match(/^Vítání: zhasne v (\d\d:\d\d)/))) return R("💡", `vítání: zhasne v ${g[1]}`, "info");
+  if((g = x.match(/^Kamery: (.*?) \(.*?\) soukromí \((zap|vyp)\) – (.*)/))) return R("📷", `kamera ${g[1]} ${g[2] === "vyp" ? "vypnuta" : "zapnuta"} – ${g[3]}`, "info");
+  if(/^Data: čítače jen internetu nejdou/.test(x)) return R("⚠", "počítání dat: systém nestihl odpovědět (byl přetížený?) – počítá celé Wi‑Fi", "warn");
+  if(/^Data: /.test(x)) return R("📊", x.replace(/^Data: /, "data: "), "info");
+  if(/Chata Raspberry [\d.]+ start/.test(x)) return R("🔁", `program spuštěn (${(x.match(/[\d.]+(?= start)/)||[""])[0]})`, "info");
+  if(/^Černá skříňka/.test(x)) return R("🗃", x.replace(/^Černá skříňka: /, "černá skříňka: "), "info");
+  if(/^⚡ Raspberry: PODPĚTÍ/.test(x)) return R("⚡", "PODPĚTÍ – slabé napájení", "bad");
+  if(/^Z aplikace: /.test(x)) return R("🔁", x.replace(/^Z aplikace: /, "z aplikace: "), "info");
+  if(/^Generátor: /.test(x)) return R("⛽", x.replace(/^Generátor: /, "generátor: "), "info");
+  if(/^Výkon River: /.test(x)) return R("🔋", x.replace(/^Výkon River: /, "River: "), "info");
+  if(/Error|chyba|nejde|nepovedlo/i.test(x)) return R("⚠", x, "warn");
+  return R("·", x, "info");
+}
+function piHumanList(lines, raw){
+  const L = []; for(const ln of lines||[]){ const h = piHuman(ln); const p = L[L.length-1];
+    if(p && p.tx === h.tx){ p.n = (p.n||1) + 1; p.tm0 = h.tm; continue; } L.push(h); }
+  const col = {ok:"var(--good)", info:"var(--muted)", warn:"var(--warn)", bad:"var(--crit)"};
+  return L.reverse().map(h=>`<div style="display:flex;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.35">
+    <span class="sub" style="white-space:nowrap;min-width:42px">${escH(h.tm)}</span><span style="width:18px;text-align:center;color:${col[h.k]}">${escH(h.ic)}</span>
+    <span style="${h.k === "bad" ? "color:var(--crit);font-weight:600" : h.k === "warn" ? "color:var(--warn)" : ""}">${escH(raw ? h.raw : h.tx)}${h.n ? ` <span class="sub">×${h.n}${h.tm0 && h.tm0 !== h.tm ? ` (od ${escH(h.tm)} do ${escH(h.tm0)})` : ""}</span>` : ""}</span></div>`).join("");
+}
+function piDiagHtml(){
+  const D = PI_DIAG, now = Date.now(), live = RL_WS && RL_WS.readyState === 1;
+  const btn = (w, t) => `<button type="button" onclick="piDiagCtl('${w}')" style="font:inherit;font-size:13.5px;padding:6px 12px;border-radius:10px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">${t}</button>`;
+  const st = !live ? `<span style="color:var(--warn)">nejsem spojený s prostředníkem</span>`
+    : !D ? (PI_DIAG_REQ && now - PI_DIAG_REQ > 15000 ? `<span style="color:var(--crit)">Raspberry neodpovídá</span>` : "čekám na odpověď…")
+    : now - D.rx > 150000 ? `<span style="color:var(--crit)">Raspberry neodpovídá – poslední odpověď ${agoS(D.rx/1000)}</span>`
+    : `<span style="color:var(--good)">●</span> živě · ${new Date(D.rx).toLocaleTimeString("cs-CZ")} · obnovuje se každou minutu`;
+  const ctl = PI_DIAG_CTL && now - PI_DIAG_CTL.t < 180000 ? `<div class="sub" style="margin-top:6px">🔁 ${PI_DIAG_CTL.w === "reboot" ? "Raspberry se restartuje" : "program se restartuje"}${PI_DIAG_CTL.sent ? " (povel odeslán)" : " (Raspberry potvrdilo)"}…</div>` : "";
+  if(!D) return `<div class="card"><h2 style="margin:0 0 4px">🔍 Živě z Raspberry</h2><div class="cs">${st}</div>${ctl}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${btn("restart","🔁 Restartovat program")}${btn("reboot","⏻ Restartovat Raspberry")}</div></div>`;
+  const up = D.up >= 86400 ? `${Math.floor(D.up/86400)} d ${Math.floor(D.up%86400/3600)} h` : `${Math.floor(D.up/3600)} h ${Math.floor(D.up%3600/60)} min`;
+  const M = D.mem || {}, memK = M.av == null ? "" : M.av < 60 ? "var(--crit)" : M.av < 120 ? "var(--warn)" : "var(--good)";
+  const dq = v => v == null ? "–" : `${v} dBm <span class="sub">(${v >= -60 ? "dobrý" : v >= -70 ? "slušný" : "slabý"})</span>`;
+  const out = (D.out||[]).slice().reverse().slice(0,5).map(([a,b])=>`${relDay(a)} ${hmT(a)} – ${b ? `${hmT(b)} (${Math.max(1, Math.round((b-a)/60))} min)` : "<b>trvá</b>"}`).join("<br>");
+  const row = (k, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span class="sub">${k}</span><span style="text-align:right">${v}</span></div>`;
+  const prevH = D.prev ? D.prev.split("\n") : [], pi = prevH.findIndex(l=>/^--- /.test(l));
+  return `<div class="card"><h2 style="margin:0 0 4px">🔍 Živě z Raspberry</h2><div class="cs">${st}</div>${ctl}
+    <div style="margin-top:8px">
+    ${row("Stav", `běží ${up} · verze ${escH(D.ver)}`)}
+    ${row("Paměť", M.av == null ? "–" : `<b style="color:${memK}">volno ${M.av} MB</b> z ${M.tot} · program ${D.rss ?? "–"} MB${M.sw ? ` · swap ${M.sw} MB` : ""}`)}
+    ${row("Zátěž procesoru", D.load == null ? "–" : `${nf(D.load, 2)} <span class="sub">(${D.load < 1 ? "v klidu" : D.load < 2 ? "pracuje" : "přetížený"})</span>`)}
+    ${row("Teplota", D.temp == null ? "–" : `${nf(D.temp, 1)} °C`)}
+    ${row("Napájení", D.thr == null ? "–" : D.thr & 1 ? `<b style="color:var(--crit)">⚡ podpětí – slabé napájení</b>` : D.thr & 0x10000 ? `<span style="color:var(--warn)">teď v pořádku, od startu bylo podpětí</span>` : `<span style="color:var(--good)">v pořádku</span>`)}
+    ${row("Internet", D.net === false ? `<b style="color:var(--crit)">nejde</b>` : D.net ? `<span style="color:var(--good)">jde</span>` : "zatím nevím")}
+    ${row("Signál Wi‑Fi", dq(D.dbm))}
+    ${out ? row("Výpadky internetu", out) : ""}
+    </div></div>`
+    + chartCard("pid_mem", "Volná paměť Raspberry", `MB · 24 h · <span style="color:var(--crit)">■</span> pod 60 MB hrozí zamrznutí`)
+    + chartCard("pid_load", "Zátěž procesoru", "24 h · do 1 = v klidu, nad 2 = přetížený")
+    + chartCard("pid_dbm", "Signál Wi‑Fi Raspberry", "dBm · 24 h · nad −60 dobrý, pod −70 slabý")
+    + `<div class="card"><h2 style="margin:0 0 4px">📜 Co Raspberry právě dělá</h2><div class="cs">posledních ${(D.log||[]).length} záznamů, nejnovější nahoře · stejné za sebou sloučené</div>
+      <div id="pid_log" style="margin-top:6px;max-height:420px;overflow-y:auto">${piHumanList(D.log)}</div>
+      <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Původní záznam (pro mě / technicky)</summary><div style="max-height:300px;overflow-y:auto">${piHumanList(D.log, true)}</div></details></div>`
+    + (D.prev ? `<div class="card"><h2 style="margin:0 0 4px">🗃 Černá skříňka – před posledním restartem</h2><div class="cs">uloženo ${D.prev_t ? `${relDay(D.prev_t)} ${hmT(D.prev_t)}` : "?"} · nejnovější nahoře</div>
+      <div style="margin-top:6px;max-height:360px;overflow-y:auto">${piHumanList(pi >= 0 ? prevH.slice(0, pi) : prevH)}</div>
+      ${pi >= 0 ? `<details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Síť, systém a napájení (technicky)</summary><pre style="white-space:pre-wrap;font-size:11.5px;margin:6px 0 0">${escH(prevH.slice(pi).join("\n"))}</pre></details>` : ""}</div>` : "")
+    + `<div class="card"><h2 style="margin:0 0 4px">🔁 Restart</h2><div class="cs">Funguje, jen když je Raspberry na internetu. Když zamrzne úplně, pomůže jen vytáhnout a zapojit napájení.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${btn("restart","🔁 Restartovat program")}${btn("reboot","⏻ Restartovat Raspberry")}</div></div>`;
+}
+function piDiagDraw(){
+  const box = $("pid_box"); if(!box) return;
+  const op = box.querySelector("details[open]") ? [...box.querySelectorAll("details")].map(x=>x.open) : null;
+  const sc = $("pid_log") ? $("pid_log").scrollTop : 0;
+  box.innerHTML = piDiagHtml();
+  if(op) [...box.querySelectorAll("details")].forEach((x,i)=>{ if(op[i]) x.open = true; });
+  if($("pid_log")) $("pid_log").scrollTop = sc;
+  const H = (PI_DIAG && PI_DIAG.h) || [], P = H.map(r=>({t:r[0], av:r[1], ld:r[3], db:r[7]}));
+  if($("pid_mem")){ if(P.filter(x=>x.av!=null).length >= 2) lineChart($("pid_mem"), P, "av", css("--s1"), {unit:" MB", dec:0, zero:true, hours:24}); else empty($("pid_mem"), "Zatím málo měření – každých 10 min."); }
+  if($("pid_load")){ if(P.filter(x=>x.ld!=null).length >= 2) lineChart($("pid_load"), P, "ld", css("--s3"), {unit:"", dec:2, zero:true, hours:24}); else empty($("pid_load"), "Zatím málo měření – každých 10 min."); }
+  if($("pid_dbm")){ if(P.filter(x=>x.db!=null).length >= 2) lineChart($("pid_dbm"), P, "db", css("--s2"), {unit:" dBm", dec:0, hours:24}); else empty($("pid_dbm"), "Zatím málo měření – každých 10 min."); }
+}
 function piCharts(d){
   const P = d.pi, el = $("df_pin"); if(!P || !el) return;
   const ev = $("pi_ev"), sp = $("pi_sp");
@@ -4123,8 +4247,8 @@ function detFlip(body){
     try{ localStorage.setItem("df_tab", t); }catch(_){}
     for(const x of $("df_seg").children) x.setAttribute("aria-pressed", x===bt);
     $("df_flip").style.display = t==="flip" ? "" : "none"; $("df_wifi").style.display = t==="wifi" ? "" : "none";
-    if($("df_pi")) $("df_pi").style.display = t==="pi" ? "" : "none"; if(t==="pi") piCharts(d); };
-  if(tab === "pi") setTimeout(()=>piCharts(d), 0);
+    if($("df_pi")) $("df_pi").style.display = t==="pi" ? "" : "none"; if(t==="pi"){ piCharts(d); piDiagStart(); } };
+  if(tab === "pi") setTimeout(()=>{ piCharts(d); piDiagStart(); }, 0);
   { const hb = {};                                                   // 5.52: data po hodinách z přírůstků v bodech
     for(const p of pts) if(p.nr!=null){ const k = Math.floor(p.t/3600)*3600; hb[k] = (hb[k]||0) + p.nr/1e6; }
     const hk = Object.keys(hb).map(Number).sort((a,b)=>a-b);

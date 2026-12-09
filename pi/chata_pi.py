@@ -30,6 +30,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.36: oprava Bluetooth (chyba „Ble nemá st“ každých 30 min z 0.31); černá skříňka zapisuje i paměť a zátěž
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
+  - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
   - 0.21: balík dat – zařízení neodpovídá → hned prohledat síť a přečíst znovu (nová IP po přepnutí River)
   - 0.20: hledání Tapo – druhý pokus, zařízení se stejnou značkou obě, neodpovídající ponechat 2 h
   - 0.19 (krok 7a/7b): balík dat pro hlídače jako Flip (zásuvky, teploty, Victron, router M7000) přes prostředníka
@@ -83,7 +84,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.37"
+VER = "0.38"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -144,6 +145,27 @@ def throttled():
         return int(r.strip().split("=")[1], 16)
     except Exception:
         return None
+
+
+HEALTH = []                                                # 0.38: zdraví po 5 min za 24 h – [t, volno MB, swap MB, zátěž, °C, podpětí, internet, signál dBm]
+NET_STATE = None                                           # 0.38: internet teď (True / False / None = nevím)
+NET_OUT = []                                               # 0.38: výpadky internetu [od, do] (do = 0 → trvá)
+
+
+def mem_num():
+    M = {}
+    try:
+        for ln in open("/proc/meminfo"):
+            k, v = ln.split(":", 1)
+            M[k] = int(v.split()[0]) // 1024
+    except Exception:
+        pass
+    return M
+
+
+def wifi_dbm():
+    m = re.search(r"signal:\s*(-?\d+)", _sh(["iw", "dev", "wlan0", "link"], 8))
+    return int(m.group(1)) if m else None
 
 
 def mem_info():
@@ -209,15 +231,22 @@ def netheal():
     done = set()
     while True:
         time.sleep(60)
+        global NET_STATE
         if net_ok():
+            NET_STATE = True
             if t0:
                 log(f"Síť: internet zase jde (výpadek {int((time.time() - t0) / 60)} min)")
                 net_snapshot("internet zase jde")
+                if NET_OUT and NET_OUT[-1][1] == 0:
+                    NET_OUT[-1][1] = int(time.time())
             t0, done = None, set()
             continue
+        NET_STATE = False
         if t0 is None:
             t0 = time.time()
             log("Síť: internet nejde")
+            NET_OUT.append([int(t0), 0])
+            del NET_OUT[:-20]
         m = (time.time() - t0) / 60
         if m >= 2 and "d" not in done:
             done.add("d"); net_snapshot("bez internetu 2 min")
@@ -268,6 +297,14 @@ def blackbox():
             last_thr = thr
         if n % 5 == 0:
             log("Paměť: " + mem_info())                         # 0.36: hledání zamrznutí (dojde paměť?)
+            try:                                               # 0.38: zdraví pro stránku 🍓 (grafy 24 h)
+                M_ = mem_num()
+                HEALTH.append([int(time.time()), M_.get("MemAvailable"), (M_.get("SwapTotal", 0) - M_.get("SwapFree", 0)),
+                               float(open("/proc/loadavg").read().split()[0]), cpu_temp(), 1 if (thr or 0) & 1 else 0,
+                               None if NET_STATE is None else (1 if NET_STATE else 0), wifi_dbm()])
+                del HEALTH[:-288]
+            except Exception:
+                pass
             try:
                 dm = subprocess.run(["dmesg", "--level=emerg,alert,crit,err,warn", "-T"], capture_output=True, text=True,
                                     timeout=10).stdout.strip().splitlines()[-25:]
@@ -743,7 +780,7 @@ class Relay:
         try:
             with self.wlock:
                 if self.open and self.ws:
-                    self.ws.send(json.dumps(obj))
+                    self.ws.send(json.dumps(obj, ensure_ascii=False))   # 0.38: čeština bez \uXXXX (prostředník bere max 30 000 znaků)
                     return True
         except Exception:
             self.open = False
@@ -764,6 +801,38 @@ class Relay:
 
     def send_lights(self):
         return self.send({"t": int(time.time()), "lt": self.tapo.lights(), "src": "pi"})
+
+    def diag(self):
+        """0.38: živý pohled do Raspberry pro aplikaci (jen když je stránka otevřená)"""
+        try:
+            M_ = mem_num()
+            try:
+                prev = open(BBOX + ".minule").read()
+                prev_t = int(os.path.getmtime(BBOX + ".minule"))
+            except OSError:
+                prev, prev_t = "", 0
+            up = float(open("/proc/uptime").read().split()[0])
+            self.send({"pid": {"t": int(time.time()), "ver": VER, "up": int(up),
+                               "log": [x[:160] for x in LOGBUF[-60:]],
+                               "mem": {"av": M_.get("MemAvailable"), "tot": M_.get("MemTotal"),
+                                       "sw": M_.get("SwapTotal", 0) - M_.get("SwapFree", 0), "swt": M_.get("SwapTotal")},
+                               "rss": next((int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.startswith("VmRSS:")), None),
+                               "load": float(open("/proc/loadavg").read().split()[0]), "temp": cpu_temp(), "thr": throttled(),
+                               "net": NET_STATE, "out": NET_OUT[-15:], "dbm": wifi_dbm(),
+                               "h": HEALTH[::2][-144:], "prev": prev[-3500:], "prev_t": prev_t}})
+        except Exception as e:
+            log("Pohled do Raspberry: chyba", type(e).__name__, str(e)[:80])
+
+    def ctl(self, what):
+        """0.38: restart programu / Raspberry z aplikace (potvrzený tlačítkem)"""
+        ev("ctl", True, what)
+        log("Z aplikace: " + ("restart programu" if what == "restart" else "restart Raspberry"))
+        self.send({"pid": {"t": int(time.time()), "ctl": what}})
+        time.sleep(2)
+        if what == "reboot":
+            _sh(["systemctl", "reboot"])
+        else:
+            os._exit(0)                                        # systemd ho do 10 s spustí znovu
 
     def command(self, m):
         n, on = m.get("n"), bool(m.get("on"))
@@ -817,6 +886,10 @@ class Relay:
                         threading.Thread(target=self.command, args=(m,), daemon=True).start()
                     elif isinstance(m, dict) and m.get("gen") and GEN and time.time() - float(m.get("t") or 0) < 300:
                         GEN.cmd(str(m["gen"]))
+                    elif isinstance(m, dict) and "pidiag" in m:   # 0.38: stránka 🍓 v aplikaci – živý pohled do Raspberry
+                        threading.Thread(target=self.diag, daemon=True).start()
+                    elif isinstance(m, dict) and m.get("pictl") in ("restart", "reboot") and time.time() - float(m.get("t") or 0) < 120:
+                        threading.Thread(target=self.ctl, args=(m["pictl"],), daemon=True).start()
             except Exception as e:
                 if self.open:
                     log("Prostředník: spojení spadlo", type(e).__name__, str(e)[:80])

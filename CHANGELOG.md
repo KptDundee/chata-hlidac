@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.290 – 9. 12. 2026 (Raspberry 0.38)
+- Stránka 🍓 Raspberry: nová karta „🔍 Živě z Raspberry“ (přes prostředníka, odkudkoli; obnova každou minutu, jen když je
+  stránka otevřená): stav, paměť, zátěž, teplota, napájení, internet, signál Wi‑Fi, výpadky internetu; grafy za 24 h
+  (volná paměť, zátěž, signál Wi‑Fi); „Co Raspberry právě dělá“ – posledních 60 záznamů lidskou řečí (stejné za sebou
+  sloučené, původní záznam rozbalitelný); černá skříňka z doby před posledním restartem; tlačítka „Restartovat program“
+  a „Restartovat Raspberry“ s potvrzením.
+
 ## 6.289 – 9. 12. 2026 (Raspberry 0.37)
 - 8. 12. se Raspberry po restartu routeru (~13:32) 3 h nepřipojilo k internetu („Temporary failure in name resolution“),
   pomohl až ruční restart. Raspberry 0.37 se opravuje samo: každou minutu zkouší internet; bez internetu po 2 min zapíše
