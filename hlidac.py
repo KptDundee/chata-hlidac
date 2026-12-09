@@ -4033,6 +4033,19 @@ def wifi_room(data, st, now, topic, cfg):
         x_lim = int(float(str(cfg.get("opakovac_limit") or "8").strip()))   # 6.271: číslo z nastavení je 11.0 – int("11.0") padal na 8
     except ValueError:
         x_lim = 8
+    # 6.291 (Petr: „pořád mi to radí udělat místo na Wi‑Fi, ale nabíjení funguje – potřeba to není, vyzkoušeno“): 7. 12.
+    # při nabíjení bylo na opakovači 12 zařízení najednou a všechno fungovalo. Limit = víc z nastavení a z toho, kolik
+    # zařízení na opakovači skutečně najednou bylo (historie 7 dní po 15 min) – co už jednou fungovalo, se nevejde nehlásí.
+    N_ = 672
+    hx = [(str(e.get("h") or "").rjust(N_, ".")) for k, e in A["d"].items() if not on_r(e) and not str(e.get("ip") or "").endswith(".1")]
+    x_seen, x_seen_i = 0, None
+    for i in range(N_):
+        c_ = sum(1 for h in hx if h[i] in "15")
+        if c_ >= x_seen:
+            x_seen, x_seen_i = c_, i
+    x_seen_t = (A.get("e", 0) - (N_ - 1 - x_seen_i)) * 900 if x_seen_i is not None else 0
+    x_cfg = x_lim
+    x_lim = max(x_lim, x_seen)
     r_after, x_after = r_now + len(add_r), len(ext) + len(add_x)
     ok_r, ok_x = r_after <= 10, x_after <= x_lim
     essential = lambda k, e: k.startswith("t:") or re.search(r"chata-pi|raspberry|opakova|flip|router", nm(e) + " " + str(e.get("n") or ""), re.I)
@@ -4044,6 +4057,7 @@ def wifi_room(data, st, now, topic, cfg):
         if not essential(k_, e_):
             cand_r.append(nm(e_))
     data["wroom"] = {"t": int(ts), "r": [r_now, len(add_r), 10], "x": [len(ext), len(add_x), x_lim], "ok": ok_r and ok_x,
+                     "xs": [x_seen, int(x_seen_t)], "xc": x_cfg,
                      "src": f"naučeno z {CJ['n']} nabíjení" if learned else "podle nastavení (nabijeni_wifi)",
                      "add_r": add_r, "add_x": add_x, "cand_r": cand_r[:5], "cand_x": cand_x[:5]}
     wp = data.get("wplan") or {}
@@ -4057,7 +4071,9 @@ def wifi_room(data, st, now, topic, cfg):
     print(f"Wi‑Fi diagnostika: poslední kontrola před {int((ts - A.get('lt', 0)) / 60)} min, odpovídá {_alive}/{len(A['d'])}, "
           f"síť z Raspberry u {sum(1 for e in A['d'].values() if e.get('net'))}, MAC od Tapa u {sum(1 for e in A['d'].values() if e.get('tmac'))}")
     print(f"Wi‑Fi při nabíjení: router {r_now} + {len(add_r)} / 10, opakovač {len(ext)} + {len(add_x)} / {x_lim}"
-          + (" ✓" if ok_r and ok_x else " ✗ nevejde se") + (" (nabíjení se blíží)" if soon else ""))
+          + f" (nastavení {x_cfg}, najednou už bylo {x_seen})"
+          + (" ✓" if ok_r and ok_x else " ✗ nevejde se") + (" (nabíjení se blíží)" if soon else "")
+          + f" · přibude router: {', '.join(add_r) or '–'} · opakovač: {', '.join(add_x) or '–'} · {data['wroom']['src']}")
     parts = []
     if not ok_r:
         parts.append(f"router {r_now} z 10 + přibude {len(add_r)} ({', '.join(add_r)})" + (f" – můžeš odpojit: {', '.join(cand_r[:4])}" if cand_r else ""))
