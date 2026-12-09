@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.42: data routeru i když je router posílá jako text (od 6. 12. se nepočítala)
   - 0.41: období dat od 13. (dřív 12.)
   - 0.40: zásuvka 7 se zapne až 15 s po naskočení (motor se zahřeje, Petr: „chvíli kolísá“)
   - 0.39: nabíjení River ze soláru zásuvkou 8 (jen přebytek – vypne, když napětí baterie klesne; rozvrh sched.rs)
@@ -87,7 +88,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.41"
+VER = "0.42"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2507,7 +2508,15 @@ def router_read(host, password):
         try:
             st = call("/cgi-bin/web_cgi", {"module": "status", "action": 0, "token": tok}, False)
             wan = st.get("wan") or {}
-            net = {k: float(v) for k, v in wan.items() if isinstance(v, (int, float)) and any(x in k.lower() for x in ("statistic", "flow", "speed"))}
+            # 0.42 (data od 6. 12. nulová): router posílá čísla i jako text („123456“) – dřív se zahodila, zůstal jen počet zařízení
+            def _num(v):
+                try:
+                    return float(v) if isinstance(v, (int, float)) or (isinstance(v, str) and v.strip()) else None
+                except ValueError:
+                    return None
+            net = {k: _num(v) for k, v in wan.items() if any(x in k.lower() for x in ("statistic", "flow", "speed")) and _num(v) is not None}
+            if not net:
+                net["_wk"] = ",".join(sorted(wan))[:300]           # pro rozbor: jaké klíče router v „wan“ posílá
             cd = st.get("connectedDevices") or {}
             if "number" in cd:
                 net["dev"] = cd["number"]

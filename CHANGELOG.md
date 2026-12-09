@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.310 – 9. 12. 2026 (Raspberry 0.42)
+- Data routeru se od 6. 12. nepočítala: Raspberry z routeru bralo jen počet zařízení, čítače dat zahodilo (router je posílá jako text). Opraveno v Raspberry 0.42; hlídač zapisuje do záznamu, co router hlásí.
+
 ## 6.309 – 9. 12. 2026 (Raspberry 0.41)
 - Počítadlo dat za období 13.–12. (Petr: „data se počítají do 12., od 13. se vynulují; limit 5 GB; info po každých 0,5 GB“): z čítače routeru (vše, co přes něj jde – Raspberry, kamery, Flip…). Wi‑Fi: dlaždice „Data – zbývá“ a karta s proužkem, tempem a odhadem, kolik zbude 12., graf po dnech (Raspberry / Flip / kamery a ostatní). Zpráva po každých 500 MB. Výchozí stav pro toto období: 9. 12. 21:07 zbývalo 485 MB. Nastavení: data_limit_MB, data_upozornit_MB, data_zbyva.
 - Raspberry 0.41: jeho vlastní čítač „od …“ se nově obnovuje 13. (dřív 12.).
