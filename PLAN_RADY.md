@@ -31,4 +31,4 @@ Postup po částech, po každé kontrola běhu hlídače.
   záloha bez plánu; obrázek = dlaždice (nejdůležitější rada); dlaždice soláru bez večerního výpočtu, když je plán.
 - Dřív (6.274–6.297): přepnutí s časem jediné (sw_to), šetření soláru platí ve Výhledu, v plánu i na krátká „pryč“,
   nabíjení s nejpozdějším začátkem z více cílů, animace podle stejného času.
-- Otevřené: „před odjezdem zapoj nabíjení River ze soláru“ (away_surplus) × šetření soláru na dlouhý odjezd.
+- Vyřešeno 6.299: „před odjezdem zapoj nabíjení River ze soláru“ se při šetření soláru neposílá (baterie má vždy přednost).

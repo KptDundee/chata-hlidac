@@ -8536,6 +8536,12 @@ def away_surplus(data, st, now, topic, cfg):
     nepřítomnosti počítá s chatou na River (z baterie jen měnič), hranice ~0,1 kWh."""
     data.pop("away_sur", None)
     ts = now.timestamp()
+    # 6.299 (Petr 9. 12.: „dobíjení River by nikdy nemělo oslabovat baterii – ta má vždy přednost, River jsou jen
+    # doplněk“): když se šetří solár na dlouhý odjezd, rada „zapoj nabíjení River ze soláru“ se neposílá
+    sv_ = st.get("sol_save") or {}
+    if sv_ and ts < sv_.get("dep", 0):
+        print("Přebytek při odjezdu: šetříme solár na dlouhý odjezd → nabíjení River ze soláru neradím")
+        return
     ivs = [(a.timestamp(), b.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=3)
            if a.timestamp() > ts and a.timestamp() - ts <= 24 * 3600]
     M = energy_model(data, cfg, now)

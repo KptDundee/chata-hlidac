@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.299 – 9. 12. 2026
+- Petr: „Dobíjení River nikdy nesmí oslabovat baterii – ta má vždy přednost, River jsou jen doplněk.“ Rada „☀️ Před
+  odjezdem zapoj nabíjení River ze soláru“ se při šetření soláru na dlouhý odjezd neposílá (rozpor z PLAN_RADY.md vyřešen).
+
 ## 6.298 – 9. 12. 2026 – sjednocení rad (PLAN_RADY.md)
 - O tom, co a kdy přepnout / nabít, rozhoduje jen plán okna (window_plan). Nová rada „přepni TEĎ“ je jen v plánu
   (s důvodem: šetříme solár / dobití do plna / plán s tím počítá) a jednou za den zpráva.
