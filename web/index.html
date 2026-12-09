@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.310", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.311", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -297,6 +297,8 @@ details.pidet .pichev{font-size:22px;color:var(--text2);transition:transform .2s
     <div class="hrow"><div class="sub"><span id="upd">…</span><div id="flipbat"></div></div>
     <div style="display:flex;gap:8px;margin-left:auto"><button id="depart" title="Odjíždím – zkontrolovat, jestli zdroj vydrží do návratu">🚗</button><button id="pibtn" title="Raspberry na chatě – co dělá, Wi‑Fi" aria-label="Raspberry na chatě"><svg class="rasp" width="1.15em" height="1.15em" viewBox="0 0 24 24" style="vertical-align:-0.2em" aria-hidden="true"><path d="M12 7.2 8.6 3.6l2.5.9L12 2.2l.9 2.3 2.5-.9z" fill="#3f9b3f"/><circle cx="8.5" cy="9" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="12" cy="9" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="15.5" cy="9" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="6.8" cy="12.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="10.3" cy="12.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="13.7" cy="12.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="17.2" cy="12.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="8.5" cy="16.2" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="12" cy="16.2" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="15.5" cy="16.2" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="10.3" cy="19.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="13.7" cy="19.6" r="2.55" fill="#d0245e" stroke="#8e1040" stroke-width=".6"/><circle cx="11.2" cy="8.3" r=".7" fill="#fff" opacity=".7"/></svg></button><button id="live" title="Načíst čerstvá data z chaty">⚡</button><button id="refresh" title="Obnovit stránku">↻</button><button id="openset2" title="Nastavení">⚙</button></div></div>
   </header>
+  <!-- 6.311 (Petr: „super hlavní stránka – jen dlaždice na jednu obrazovku, posunutím nahoru současná hlavní stránka“) -->
+  <section id="super" style="display:flex;flex-direction:column"></section>
   <div class="card hide" id="tokbox" style="margin-bottom:12px">
     <b>Načítání na povel</b>
     <p class="sub" style="margin:6px 0">Pro „Načíst“ a ukládání nastavení je potřeba jednou vložit GitHub token jen pro tenhle repozitář s oprávněními <i>Actions</i> a <i>Contents: Read and write</i>. Uloží se jen v tomhle telefonu.</p>
@@ -4521,6 +4523,62 @@ function dqChart(d){
   svg.insertAdjacentHTML("beforeend", o);
   hover(svg, R, r=>`${+r.k.slice(8)}. ${+r.k.slice(5,7)}.<br><b>${nf(r.rt,0)} MB</b> přes router<br><span style="color:var(--s1)">■</span> Raspberry ${nf(r.pi,0)} MB<br><span style="color:var(--s2)">■</span> Flip ${nf(r.ph,0)} MB<br><span style="color:var(--s3)">■</span> kamery a ostatní ${nf(r.ot,0)} MB`);
 }
+/* 6.311: super hlavní stránka – semafor (co je teď nejdůležitější udělat) + 6 dlaždic na jednu obrazovku */
+function superHtml(d, h){
+  const now = h.now, T = [], pb = [];
+  /* 1 – co teď udělat (todo hlídače) */
+  const TD = d.todo && now - d.todo.t <= 1800 ? (d.todo.list||[]).filter(x=>x.lvl === "crit" || x.lvl === "warn") : [];
+  TD.sort((a,b)=>(a.lvl === "crit" ? 0 : 1) - (b.lvl === "crit" ? 0 : 1));
+  for(const x of TD) pb.push([x.lvl, cap1(ovTx(x.txt).replace(/\s*\(.*$/, "")), x.tile === "rv" ? "river" : x.tile === "gen" ? "gen" : "bat"]);
+  /* Solární baterie */
+  { const tb = tileBat(d, h), F = batFlow(h), q = d.hq ? d.hq.pct : null, soc = (d.last||{}).bat_soc, lv = OV_LV[tileColor({...tb, k:"bat"}, d, h).cls] || "";
+    T.push(piTile("bat", "Solární baterie", q != null ? `${nf(q)} #` : soc != null ? `${nf(soc)} %` : "?", lv === "none" ? "none" : lv, ovTx(F.t), q != null ? ovBar(q, lv) : "")); }
+  /* River */
+  { const rs = d.river_sup && now - (d.rivers_t||0) < 3600 ? d.river_sup : null, M = rs && rs.soc != null ? riverMorning(d) : null, tr = tileColor(tileRivers(d, h), d, h);
+    const lv = M && !M.ok ? "crit" : OV_LV[tr.cls] === "warn" || OV_LV[tr.cls] === "crit" ? OV_LV[tr.cls] : rs ? "ok" : "";
+    T.push(piTile("pwr", "River", rs ? (rs.until ? `do ${hmT(rs.until)}` : "napájí") : "Nenapájí", lv,
+      rs ? `${escH(pn(rs.name))}${rs.soc != null ? ` · ${nf(rs.soc)} %` : ""}${rs.until && relDay(rs.until) !== "dnes" ? ` · ${relDay(rs.until)}` : ""}` : "chata jede ze soláru")); }
+  /* Teplo */
+  { const cfg = d.cfg || {}, th = (d.inverter && d.inverter.th) || [], H = d.heat || {}, hs = heatSt(d);
+    const room = th.find(x=>x.n === (d.cool||{}).room) || th.find(x=>![cfg.chladnuti_venku_teplomer || "OUTDOOR", cfg.teplomer_lednice, cfg.teplomer_baterie].includes(x.n));
+    const lv = hs === "below" ? "crit" : hs === "cool" && H.warn && now >= H.warn - 3600 ? "warn" : room ? "ok" : "none";
+    T.push(piTile("temp", "Teplo", room && room.t != null ? `${nf(room.t,1)} °C` : "?", lv,
+      hs === "below" ? "zatop teď" : hs === "cool" && H.warn ? `zatop do ${hmT(H.warn)}` : hs === "heat" ? "topí se" : hs === "leave" ? "odjíždíš – nezatápět" : hs === "away" ? "jsi pryč" : "teplo v pořádku")); }
+  /* Zítra */
+  { const t = tileTomorrow(d, h);
+    T.push(piTile("sun", "Zítra", ovTx(t.v).replace(/kWh$/, " kWh"), OV_LV[t.cls] === "crit" ? "warn" : OV_LV[t.cls] || "", ovTx(t.st))); }
+  /* Generátor a palivo */
+  { const GP = genLive(d), E = d.gen_tank_est, pct = E && E.pct != null ? E.pct : null;
+    T.push(piTile("fuel", "Generátor", GP ? `${nf(GP.gw ?? GP.tot_in)} W` : "Neběží", GP ? "ok" : pct != null && pct < 20 ? "warn" : "",
+      `${GP ? "nabíjí · " : ""}benzín v nádrži ${pct != null ? `~${nf(pct)} %` : "?"}`)); }
+  /* Chata online – Raspberry, Wi‑Fi, data */
+  { const S = piNow(d), P_ = d.pi ? piProblems(S) : [], rt = (d.inverter||{}).rt || {}, Q = d.dq;
+    const L = [...P_]; if(rt.b != null && rt.b < 25) L.push(["crit", `Router ${nf(rt.b)} %`]);
+    if(Q && Q.rem < 500) L.push([Q.rem < 200 ? "crit" : "warn", `Dat zbývá ${nf(Math.max(0, Q.rem))} MB`]);
+    L.sort((a,b)=>(a[0]==="crit"?0:1)-(b[0]==="crit"?0:1));
+    if(L[0] && L[0][0] === "crit") pb.push([L[0][0], L[0][1], "flip"]);
+    T.push(piTile("wifi", "Chata online", L[0] ? (L[0][0] === "crit" ? "Problém" : "Pozor") : "V pořádku", L[0] ? L[0][0] : "ok",
+      [L[0] ? escH(L[0][1]) : "", Q && !(L[0] && /^Dat zbývá/.test(L[0][1])) ? `dat zbývá ${Q.rem >= 1000 ? nf(Q.rem/1000,1) + " GB" : nf(Math.max(0,Q.rem)) + " MB"}` : ""].filter(Boolean).join(" · "))); }
+  /* věci bez vlastní dlaždice → do semaforu */
+  { const tf = tileFridge(d, h); if(tf && (tf.cls === "bad" || tf.cls === "warn")) pb.push([tf.cls, cap1(ovTx(tf.st)) || "Lednice", "fridge"]); }
+  { const th = (d.inverter && d.inverter.th) || [], deaf = th.filter(x=>thWhy(x) || x.old || (x.tm && now - x.tm > 1800)).length;
+    if(deaf) pb.push(["warn", `${deaf} ${deaf === 1 ? "teploměr neslyší" : "teploměry neslyší"}`, "temps"]); }
+  const top = pb.sort((a,b)=>(OV_LV[a[0]]==="crit"?0:1)-(OV_LV[b[0]]==="crit"?0:1))[0];
+  const upd = d.checked || d.updated;
+  const hero = ovHero(top ? top[0] : "ok", top ? escH(top[1]) : "Vše v pořádku",
+    `${pb.length > 1 ? `a ještě ${pb.length - 1}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}`);
+  const heroGo = top ? hero.replace('<div class="card" style="', `<div class="card" data-go='${escH(JSON.stringify([null, null, "det:" + top[2]]))}' role="button" tabindex="0" style="cursor:pointer;`) : hero;
+  const g = k => [null, null, "det:" + k];
+  return heroGo + ovGrid(ovGoAll(T, {"Solární baterie": g("bat"), "River": g("river"), "Teplo": g("temps"), "Zítra": g("wx"), "Generátor": g("gen"), "Chata online": g("flip")}))
+    + `<button type="button" id="super_more" style="margin:auto auto 6px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px"><span style="font-size:20px;line-height:1">⌃</span>posuň nahoru – celá stránka</button>`;
+}
+function superFit(){ const el = $("super"); if(!el) return; el.style.minHeight = Math.max(0, window.innerHeight - el.getBoundingClientRect().top - window.scrollY) + "px"; }
+document.addEventListener("click", e => { if(e.target.closest && e.target.closest("#super_more")){ const hm = $("home"); if(hm) hm.scrollIntoView({behavior:"smooth", block:"start"}); } });
+window.addEventListener("resize", superFit);
+/* návrat do aplikace → zase super stránka (zavřít otevřený detail, nahoru) */
+document.addEventListener("visibilitychange", () => { if(document.hidden || !DATA) return;
+  if(!$("detm").classList.contains("hide")) $("detclose").click();
+  window.scrollTo({top:0}); });
 function piDiagHtml(){
   const d = DATA || {}, S = piNow(d), D = S.D, now = Date.now(), live = RL_WS && RL_WS.readyState === 1;
   if(!d.pi && !D) return "";
@@ -6532,6 +6590,7 @@ function tileColor(t, d, h){
 }
 function renderHome(d){
   const h = homeData(d);
+  try{ $("super").innerHTML = superHtml(d, h); superFit(); }catch(e){ console.error("super", e); }
   const C_ = (f, ...x) => tileColor(f(d, h, ...x), d, h);         // 6.25: barva podle pravidla 6.24
   // chata jede z River → River první (jde o chatu), po přepojení na solár zase solární baterie první
   if(!SCP) $("h_scene").innerHTML = sceneCard(d, h);   // 6.186: během přehrávání plánu obrázek nepřepisovat   // 6.106: živá chata (6.140: první – ať se překreslí, i kdyby dlaždice níž spadly)
