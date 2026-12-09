@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.306 – 9. 12. 2026
+- Dlaždice se dají ťuknout (vpravo nahoře ›): přepne na správnou záložku, rozbalí, co je potřeba, sjede na příslušný graf / část a krátce ji zvýrazní. U baterie, River, generátoru, Wi‑Fi, teplot, lednice i Raspberry. U Flipu ne.
+- Záložka Flip až úplně vpravo a šedá (Raspberry · Wi‑Fi · Flip) – na dlaždici i v detailu; bez uložené volby se otevře Raspberry. Flip časem zrušíme.
+
 ## 6.305 – 9. 12. 2026
 - Jména Wi‑Fi zařízení se nesmí ztratit (Petr: „zajisti, ať nic nepřepíše moje pojmenování“): hlídač si pamatuje každé jméno, které kdy bylo uložené; když ze souboru zmizí (např. ho přepíše stará verze aplikace v jiném telefonu), platí dál a web ho při další úpravě vrátí do souboru. Smazání jména je jen záměrné (✎ a prázdné → zapíše se „MAC=“). Web navíc odmítne uložit seznam, ze kterého by nějaké jméno vypadlo.
 

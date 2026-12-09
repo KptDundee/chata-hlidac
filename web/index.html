@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.305", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.306", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3563,10 +3563,10 @@ function tileFlip(d, h){
   // 5.270 (Petr: proč žlutá?): Flip se vybíjí, ale řízení nabíjení funguje a pod 30 % nabíječku zapne samo → v pořádku;
   // žlutá jen když řízení nefunguje (zásuvka (9) chybí / nejde ovládat) a Flip do 12 h klesne pod 15 %
   // 5.61: přepínač Flip / Wi‑Fi přímo na dlaždici (stejná volba jako v detailu)
-  let tab = "flip"; try{ tab = localStorage.getItem("df_tab") || "flip"; }catch(_){}
+  let tab = d.pi ? "pi" : "wifi"; try{ tab = localStorage.getItem("df_tab") || tab; }catch(_){}   /* 6.306: Flip až vpravo a šedě */
   const PI = d.pi, piOld = PI && h.now - PI.t > 3600;          /* 6.207: Raspberry na chatě – třetí záložka */
   if(noFlip && tab === "flip") tab = "pi";
-  const tabs = `<div class="rtabs">${noFlip ? "" : `<button data-ftab="flip" class="${tab==="flip"?"sel":""}">📱 Flip ${nf(ph.b)} %</button>`}<button data-ftab="wifi" class="${tab==="wifi"?"sel":""}">📶 Wi‑Fi${rt && rt.b!=null ? ` ${nf(rt.b)} %` : ""}</button>${PI ? `<button data-ftab="pi" class="${tab==="pi"?"sel":""}">🍓 Raspberry${piOld ? " !" : ""}</button>` : ""}</div>`;
+  const tabs = `<div class="rtabs">${PI ? `<button data-ftab="pi" class="${tab==="pi"?"sel":""}">🍓 Raspberry${piOld ? " !" : ""}</button>` : ""}<button data-ftab="wifi" class="${tab==="wifi"?"sel":""}">📶 Wi‑Fi${rt && rt.b!=null ? ` ${nf(rt.b)} %` : ""}</button>${noFlip ? "" : `<button data-ftab="flip" class="${tab==="flip"?"sel":""}" style="opacity:.45">📱 Flip ${nf(ph.b)} %</button>`}</div>`;
   const rows = [];
   let v;
   if(tab === "pi" && PI){
@@ -3964,7 +3964,7 @@ function piDet(d, tab){
   const up = P.up!=null ? (P.up >= 86400 ? `${Math.floor(P.up/86400)} d ${Math.floor(P.up%86400/3600)} h` : hmH(P.up/3600)) : "–";
   const miss = {c:"šifrování", w:"spojení s prostředníkem", t:"účet Tapo", m:"balíček MQTT (EcoFlow)", e:"účet EcoFlow", b:"balíček Bluetooth (python3-bleak)", k:"klíče teploměrů a Victronu (Brána → Předat klíče Raspberry)", n:"nftables – data počítá i provoz uvnitř chaty (sudo apt install -y nftables)"};
   /* 6.301 (Petr: „základní věci na první pohled, až když chci zkoumat, scrolluju“): nahoře přehled (piDiagHtml), dole sbalené podrobnosti */
-  const sec = (t, s, body, tog) => `<details class="pidet"${tog ? ` ontoggle="if(this.open) ${tog}"` : ""}><summary><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:500">${t}</span><span class="sub" style="font-size:12.5px">${s}</span></span><span class="pichev" aria-hidden="true">›</span></summary><div style="padding:4px 0 10px">${body}</div></details>`;
+  const sec = (t, s, body, tog, id) => `<details class="pidet"${id ? ` id="${id}"` : ""}${tog ? ` ontoggle="if(this.open) ${tog}"` : ""}><summary><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:500">${t}</span><span class="sub" style="font-size:12.5px">${s}</span></span><span class="pichev" aria-hidden="true">›</span></summary><div style="padding:4px 0 10px">${body}</div></details>`;
   return `<div id="df_pi" style="${tab==="pi"?"":"display:none"}">` + `<div id="pid_box">${piDiagHtml()}</div>`
     + `<div class="card" style="padding:6px 14px"><div class="sub" style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:8px 0 2px">Další grafy a údaje</div>`
     + sec("Všechny činnosti Raspberry", "graf: co kdy udělalo, ťukni na název = co znamená", `<div class="cs"><span style="color:var(--good)">■</span> povedlo se · <span style="color:var(--crit)">■</span> nepovedlo · <span style="color:#9aa0a8">■</span> nevím</div>
@@ -3972,7 +3972,7 @@ function piDet(d, tab){
       <div id="pi_ev" style="margin-top:8px"></div>`, "piCharts(DATA)")
     + sec("Teplota za 7 dní a data po dnech", "grafy z hlášení každých 15 min", chartCard("df_pit", "Teplota procesoru Raspberry", `°C · 7 dní · <span style="color:var(--crit)">■</span> 80 °C – začne zpomalovat · <span style="color:var(--warn)">■</span> ${nf(d.cfg?.pi_teplota_max ?? 75)} °C – přijde upozornění`)
       + chartCard("df_pin", "Data Raspberry po dnech", `MB · tarif M7000 se obnovuje 12. · od 12. celkem ${MB((P.prx||0) + (P.ptx||0))}`), "piCharts(DATA)")
-    + sec("Technické údaje", "verze, Tapo, Bluetooth, kamery, porovnání s Flipem", `<div>
+    + sec("Technické údaje", "verze, Tapo, Bluetooth, kamery, porovnání s Flipem", `<div id="pi_tech">
       ${rowI("Naposledy se ozvalo", `${agoS(P.t)} <span class="sub">(${relDay(P.t)} ${hmT(P.t)})</span>${old ? ` <b style="color:var(--warn)">– déle než hodinu ticho</b>` : ""}`)}
       ${rowI("Verze", `${escH(P.ver || "–")} · běží ${up}${P.temp!=null ? ` · procesor ${nf(P.temp,1)} °C` : ""}`)}
       ${rowI("Zásuvky a světla Tapo", P.ntapo ? `vidí ${nf(P.ntapo)} zařízení` : "zatím nevidí žádné")}
@@ -4221,7 +4221,7 @@ function piStripHtml(d, S){
   const rows = R.map(([n, A])=>`<span class="sub" style="font-size:13px;white-space:nowrap">${n}</span><div style="display:flex;gap:2px;height:18px">${A.map((v,i)=>`<span title="${hmT(t0 + i*3600)}–${hmT(t0 + (i+1)*3600)}: ${nm[v]}" style="flex:1;border-radius:3px;background:${col[v]}"></span>`).join("")}</div>`).join("");
   const ax = [0, 6, 12, 18].map(i=>`<span>${hmT(t0 + i*3600)}</span>`).join("") + "<span>teď</span>";
   const lg = [["o","v pořádku"], ["b","výpadek / chyba"], ["c","kamery hlídají"], ["","bez záznamu / kamery vypnuté"]].map(([k, t])=>`<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:${col[k]}${k === "" ? ";border:1px solid var(--line)" : ""}"></span>${t}</span>`).join("");
-  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0">Posledních 24 hodin</h2><span class="sub" style="font-size:12px">1 dílek = 1 h</span></div>
+  return `<div class="card" id="pi_strip"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0">Posledních 24 hodin</h2><span class="sub" style="font-size:12px">1 dílek = 1 h</span></div>
     <div style="display:grid;grid-template-columns:auto 1fr;gap:10px 10px;align-items:center;margin-top:12px">${rows}<span></span><div class="sub" style="display:flex;justify-content:space-between;font-size:11.5px">${ax}</div></div>
     <div class="sub" style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin-top:10px">${lg}</div>
     ${S.Df ? "" : `<div class="sub" style="font-size:12px;margin-top:6px">Internet podle toho, jestli šlo spustit hlídač a spojit se s prostředníkem (přesně ukáže živé spojení).</div>`}</div>`;
@@ -4253,6 +4253,23 @@ function piNotable(d, n){
   }
   return L.slice(0, n);
 }
+/* 6.306 (Petr: „ťuknutí na dlaždici ať ukáže příslušnou sekci – graf atd.“): dlaždice s cílem [záložky, záložka, cíl]
+   – cíl = id prvku (víc oddělených čárkou = první, který existuje) nebo „det:…“ (jiný detail) */
+const ovGoT = (h, g) => h.replace('<div style="background:var(--surface)', `<div data-go='${escH(JSON.stringify(g))}' role="button" tabindex="0" style="cursor:pointer;background:var(--surface)`)
+  .replace("</div>", `<span aria-hidden="true" style="margin-left:auto;font-size:18px;line-height:1">›</span></div>`);
+function ovGoAll(T, M){ return T.filter(Boolean).map(h=>{ const m = h.match(/<\/svg>(.*?)<\/div>/); const lab = m ? m[1].replace(/<[^>]+>/g, "").trim() : ""; const g = M[lab]; return g ? ovGoT(h, g) : h; }); }
+function ovGo(g){
+  const [seg, key, tg] = g || [];
+  if(tg && tg.startsWith("det:")){ openDet(tg.slice(4)); return; }
+  if(seg && $(seg)){ const b = $(seg).querySelector(`button[data-t="${key}"]`); if(b && b.getAttribute("aria-pressed") !== "true") b.click(); }
+  const el = String(tg||"").split(",").map(x=>x.trim() && $(x.trim())).find(Boolean); if(!el) return;
+  for(let q = el.parentElement; q; q = q.parentElement) if(q.tagName === "DETAILS" && !q.open) q.open = true;
+  if(el.tagName === "DETAILS" && !el.open) el.open = true;
+  setTimeout(()=>{ const box = el.closest(".card") || el.querySelector(".card") || el; box.scrollIntoView({behavior:"smooth", block:"start"});
+    box.style.transition = "box-shadow .4s"; box.style.boxShadow = "0 0 0 3px var(--s1)"; setTimeout(()=>{ box.style.boxShadow = ""; }, 1800); }, 180);
+}
+document.addEventListener("click", e => { const t = e.target.closest && e.target.closest("[data-go]"); if(!t || e.target.closest("a,button:not([data-go])")) return; try{ ovGo(JSON.parse(t.dataset.go)); }catch(_){} });
+document.addEventListener("keydown", e => { if(e.key !== "Enter" && e.key !== " ") return; const t = e.target.closest && e.target.closest("[data-go]"); if(!t) return; e.preventDefault(); try{ ovGo(JSON.parse(t.dataset.go)); }catch(_){} });
 function piTile(ic, lab, val, lv, sub, extra){
   return `<div style="background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 13px;display:flex;flex-direction:column;gap:7px;min-width:0">
     <div class="sub" style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500">${piIc(ic)}${lab}</div>
@@ -4312,7 +4329,9 @@ function batOverview(d, h){
   { const lv = F.c === "--good" ? "ok" : F.c === "--serious" ? "warn" : "";
     T.push(piTile("flow", "Do / z baterie", balW != null ? `${sgn(balW)} W` : "–", lv, F.t)); }
   T.push(piTile("cpu", "Regulátor", R.stale ? "Mlčí" : mode, R.stale ? "crit" : "ok", R.t ? `data ${relDay(R.t)} ${hmT(R.t)}${last.bat_t != null ? ` · baterie ${nf(last.bat_t,1)} °C` : ""}` : "bez dat"));
-  return ovHero(tb.cls, escH(String(tb.st).replace(/<[^>]+>/g,"")), tb.a ? escH(String(tb.a).replace(/<[^>]+>/g,"")) : "") + ovGrid(T);
+  const bg = t => ["bt_tab_seg", "data", t];
+  return ovHero(tb.cls, escH(String(tb.st).replace(/<[^>]+>/g,"")), tb.a ? escH(String(tb.a).replace(/<[^>]+>/g,"")) : "")
+    + ovGrid(ovGoAll(T, {"Nabití": bg("dc_hash,dc_hmin"), "Napětí": bg("dc_v,dc_min"), "Panely": bg("dc_pv,dc_prod"), "Odběr": bg("dc_load,dc_prod"), "Do / z baterie": bg("dc_bal,dc_hmin"), "Regulátor": ["bt_tab_seg", "now", "bt_tab_now"]}));
 }
 /* River */
 const ovTx = x => String(x||"").replace(/<br\s*\/?>/g, " · ").replace(/<[^>]+>/g, "");
@@ -4327,11 +4346,13 @@ function riverOverview(d, h, MM){
     return piTile("bat", `<span style="color:${x.color};font-weight:700">${escH(x.short)}</span>`, soc != null ? `${nf(soc)} %` : "?", Q.old ? "none" : "",
       `${ovTx(rivState(x, h, MM))}${Q.old ? ` · údaj ${relDay(Q.t)} ${hmT(Q.t)}` : ""}`,
       soc != null ? `<div style="height:8px;border-radius:4px;background:var(--grid);overflow:hidden" aria-hidden="true"><div style="width:${Math.max(0,Math.min(100,soc))}%;height:100%;border-radius:4px;background:${Q.old ? "var(--muted)" : x.color}"></div></div>` : ""); });
-  T.push(piTile("fuel", "Generátor", GP ? `${nf(GP.gw ?? GP.tot_in)} W` : "Neběží", GP ? "ok" : "", GP ? `nabíjí${GP.fin ? ` · vypnout ~${hmT(GP.fin)}` : ""}` : `<a href="#" onclick="event.preventDefault();openDet('gen')">detail generátoru ›</a>`));
+  T.push(piTile("fuel", "Generátor", GP ? `${nf(GP.gw ?? GP.tot_in)} W` : "Neběží", GP ? "ok" : "", GP ? `nabíjí${GP.fin ? ` · vypnout ~${hmT(GP.fin)}` : ""}` : "ťukni pro detail generátoru"));
   if(C.known) T.push(piTile("sun", "Ze soláru", C.on ? "Nabíjí" : "Vypnuto", C.on ? "ok" : "", C.on ? (C.tgt ? `nabíjí ${escH(C.tgt.short)}` : "zásuvka zapnutá") : "zásuvka nabíjení ze soláru"));
   { const W = d.wplan && h.now - d.wplan.t < 3600 ? d.wplan : null;
     if(W) T.push(piTile("clock", "Plán", W.ok ? "Vydrží" : W.need ? "Nabít" : "Nevydrží", W.ok ? "ok" : W.need ? "warn" : "crit", ovTx(wplanShort(W)))); }
-  return hero + ovGrid(T);
+  const M_ = {"Generátor": [null, null, "det:gen"], "Ze soláru": ["rv_seg", "data", "rv_tl,rv_out"], "Plán": [null, null, "det:plan"]};
+  for(const x of R) M_[x.short] = ["rv_seg", "data", `rv_soc_${x.ef ? String(x.ef.sn||"").slice(-6) : x.sn},rv_out`];
+  return hero + ovGrid(ovGoAll(T, M_));
 }
 /* Generátor */
 function genOverview(d, h){
@@ -4349,7 +4370,7 @@ function genOverview(d, h){
   { const kg = (L.conn_kg||0) + (L.spare_kg||0), has = L.conn_kg != null || (L.bot||[]).length;
     T.push(piTile("fuel", "Plyn (PB)", has ? `~${nf(kg,1)} kg` : "?", has ? "" : "none", has ? `připojená ${L.conn_kg != null ? "~" + nf(L.conn_kg,1) + " kg" : "?"}${(L.bot||[]).length ? ` · lahví v záloze ${(L.bot||[]).length}${L.unknown ? ` (${L.unknown}× ?)` : ""}` : ""}` : "zadej lahve v záložce Lahve")); }
   T.push(piTile("data", "Za 7 dní", kWh(wk.reduce((a,k)=>a+genWh(k),0)), "", `${(d.gen_log||[]).filter(r=>wk.includes(dkey(r.t0))).length}× běžel · dnes ${kWh(genWh(dkey(h.now)))}`));
-  return hero + ovGrid(T);
+  return hero + ovGrid(ovGoAll(T, {"Do River": ["gn_tab_seg", "data", "dg_rv"], "Benzín v nádrži": ["gn_tab_seg", "benz", "gn_tab_benz"], "Zásoba benzínu": ["gn_tab_seg", "benz", "gn_tab_benz"], "Plyn (PB)": ["gn_tab_seg", "lahve", "gn_tab_lahve"], "Za 7 dní": ["gn_tab_seg", "data", "dg_d"]}));
 }
 /* Flip */
 function flipOverview(d){
@@ -4388,11 +4409,12 @@ function wifiOverview(d){
   const cnt = (ic, lab, A) => { if(!A) return piTile(ic, lab, "?", "none", "zatím nevím"); const [c, a, lim] = A, lv = c >= lim ? "crit" : c + a > lim ? "warn" : "ok";
     return piTile(ic, lab, `${c} z ${lim}`, lv, a ? `při nabíjení +${a} = ${c + a}` : "volné místo je", ovBar(100*c/lim, lv)); };
   T.push(cnt("wifi", "Hlavní síť", WR && WR.r), cnt("wifi", "Opakovač", WR && WR.x));
-  T.push(piTile("fuel", "Vejde se nabíjení", WR ? (WR.ok ? "Ano" : "Ne") : "?", WR ? (WR.ok ? "ok" : "crit") : "none", WR ? (WR.ok ? "co při nabíjení přibude, se připojí" : `chybí místo – <a href="#" onclick="event.preventDefault();goWifiRoom()">co odpojit ›</a>`) : "spočítá se z Raspberry"));
+  T.push(piTile("fuel", "Vejde se nabíjení", WR ? (WR.ok ? "Ano" : "Ne") : "?", WR ? (WR.ok ? "ok" : "crit") : "none", WR ? (WR.ok ? "co při nabíjení přibude, se připojí" : "chybí místo – ťukni, co odpojit") : "spočítá se z Raspberry"));
   T.push(piTile("data", "Data dnes", MB(x.rt ?? x.ph), "", x.ph != null ? `z toho Flip ${MB(x.ph)}` : "router"));
   { const q = (d.wdq||[]).filter(z=>z.sig != null).slice(-1)[0], v = q ? q.sig : null;
     T.push(piTile("wifi", "Signál Raspberry", v != null ? `${v} dBm` : "?", v == null ? "none" : v < -70 ? "warn" : "ok", v == null ? "zatím nevím" : v >= -60 ? "dobrý" : v >= -70 ? "slušný" : "slabý")); }
-  return hero + ovGrid(T);
+  const wr = [null, null, "wroomBox,df_rdev"];
+  return hero + ovGrid(ovGoAll(T, {"Router – baterie": [null, null, "df_r"], "Hlavní síť": wr, "Opakovač": wr, "Vejde se nabíjení": wr, "Data dnes": [null, null, "df_net,df_nh"], "Signál Raspberry": [null, null, "df_wds"]}));
 }
 /* Teploty */
 function tempsOverview(d, th){
@@ -4410,7 +4432,8 @@ function tempsOverview(d, th){
   const T = th.map(x=>{ const lv = lvOf(x), role = x.n === fr ? "v lednici" : x.n === bt ? "u solární baterie" : "";
     return piTile(x.n === fr ? "snow" : "temp", escH(x.n), x.t != null && !thWhy(x) ? `${nf(x.t,1)} °C` : "?", lv,
       [thWhy(x) ? ovTx(thWhy(x)) : x.old ? "teď neslyší – poslední hodnota" : "", x.h != null ? `vlhkost ${nf(x.h)} %` : "", role, x.n === fr ? `nad ${nf(lim)} °C upozornění` : ""].filter(Boolean).join(" · ") || "teploměr Xiaomi"); });
-  return hero + ovGrid(T);
+  const M_ = {}; for(const x of th) M_[escH(x.n)] = ["tt_tab_seg", "data", "dt_" + String(x.n).replace(/^[\s,;:.]+|[\s,;:.]+$/g, "").replace(/[^a-z0-9]/gi, "_")];
+  return hero + ovGrid(ovGoAll(T, M_));
 }
 /* Lednice */
 function fridgeOverview(d){
@@ -4425,7 +4448,7 @@ function fridgeOverview(d){
   if(S1) T.push(piTile("plug", "Kompresor teď", S1.last.w > 20 ? "Běží" : "Stojí", "", S1.last.w > 20 ? `${nf(S1.last.w)} W` : "~0 W"));
   if(S1) T.push(piTile("clock", "Běžel za 24 h", `${S1.duty} %`, S7 && S7.duty > 0 && S1.duty > S7.duty*1.4 && S1.duty > 40 ? "warn" : "ok", S7 ? `obvykle ${S7.duty} % · ${S1.cyc}× rozběh` : `${S1.cyc}× rozběh`, ovBar(S1.duty, "")));
   T.push(piTile("data", "Spotřeba dnes", kWh(tpd ?? null), "", "zásuvka lednice"));
-  return hero + ovGrid(T);
+  return hero + ovGrid(ovGoAll(T, {"V lednici": [null, null, "dl_t"], "Kompresor teď": [null, null, "dl_w"], "Běžel za 24 h": [null, null, "dl_duty"], "Spotřeba dnes": [null, null, "dl_d"]}));
 }
 function piDiagHtml(){
   const d = DATA || {}, S = piNow(d), D = S.D, now = Date.now(), live = RL_WS && RL_WS.readyState === 1;
@@ -4464,7 +4487,7 @@ function piDiagHtml(){
     const bad = !(S.P.ntapo > 0) || (S.ble && S.ble[2] === 0);
     T.push(piTile("bt", "Zařízení", off ? "?" : bad ? "Něco nevidí" : "Vše vidí", off ? "none" : bad ? "warn" : "ok",
       `Tapo ${nf(S.P.ntapo||0)} · teploměry ${okT}/${th.length}<br>${V ? `Victron ${vok ? "✓" : "✗"} · ` : ""}kamery ${cams.length}`)); }
-  const tiles = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">${T.join("")}</div>`;
+  const tiles = ovGrid(ovGoAll(T, {"Internet": [null, null, "pi_strip"], "Wi‑Fi signál": [null, null, "pid_dbm,pi_dbox"], "Paměť": [null, null, "pid_mem,pi_dbox"], "Teplota": [null, null, "df_pit"], "Napájení": [null, null, "pid_live,pi_dbox"], "Zařízení": [null, null, "pi_tech"]}));
   /* malé grafy */
   const H = (D && D.h) || [];
   const tp = S.Df && H.some(h=>h[4]!=null) ? H.map(h=>[h[0], h[4]]) : (d.pi_temp||[]).map(x=>[x[0], x[1]]);
@@ -4485,7 +4508,7 @@ function piDiagHtml(){
   const ovl = `<div class="card"><h2 style="margin:0 0 10px">Ovládání</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${bt("restart", "rst", "Restart programu")}${bt("reboot", "boot", "Restart Raspberry")}</div>${ctl}
     <div class="sub" style="font-size:12.5px;line-height:1.4;margin-top:8px">Restart programu trvá asi 20 s, restart Raspberry asi 2 min – mezitím nic nehlídá ani neřídí. Funguje, jen když je Raspberry na internetu.</div></div>`;
   /* podrobnosti (sbalené) */
-  const sec = (t, s, body, tog) => `<details class="pidet"${tog ? ` ontoggle="if(this.open) ${tog}"` : ""}><summary><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:500">${t}</span><span class="sub" style="font-size:12.5px">${s}</span></span><span class="pichev" aria-hidden="true">›</span></summary><div style="padding:4px 0 10px">${body}</div></details>`;
+  const sec = (t, s, body, tog, id) => `<details class="pidet"${id ? ` id="${id}"` : ""}${tog ? ` ontoggle="if(this.open) ${tog}"` : ""}><summary><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:500">${t}</span><span class="sub" style="font-size:12.5px">${s}</span></span><span class="pichev" aria-hidden="true">›</span></summary><div style="padding:4px 0 10px">${body}</div></details>`;
   let det = "";
   if(D){
     const M = D.mem || {}, memK = M.av == null ? "" : M.av < 60 ? "var(--crit)" : M.av < 120 ? "var(--warn)" : "var(--good)";
@@ -4504,7 +4527,7 @@ function piDiagHtml(){
       + (out ? row("Výpadky internetu", out) : "")
       + chartCard("pid_mem", "Volná paměť Raspberry", `MB · 24 h · <span style="color:var(--crit)">■</span> pod 60 MB hrozí zamrznutí`)
       + chartCard("pid_load", "Zátěž procesoru", "24 h · do 1 = v klidu, nad 2 = přetížený")
-      + chartCard("pid_dbm", "Signál Wi‑Fi Raspberry", "dBm · 24 h · nad −60 dobrý, pod −70 slabý"), "piDiagCharts()");
+      + chartCard("pid_dbm", "Signál Wi‑Fi Raspberry", "dBm · 24 h · nad −60 dobrý, pod −70 slabý"), "piDiagCharts()", "pid_live");
     det += sec("Co Raspberry právě dělá", `posledních ${(D.log||[]).length} záznamů lidskou řečí`,
       `<div class="cs">nejnovější nahoře · stejné za sebou sloučené</div><div id="pid_log" style="margin-top:6px;max-height:420px;overflow-y:auto">${piHumanList(D.log)}</div>
       <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Původní záznam (technicky)</summary><div style="max-height:300px;overflow-y:auto">${piHumanList(D.log, true)}</div></details>`);
@@ -4512,7 +4535,7 @@ function piDiagHtml(){
       `<div style="max-height:360px;overflow-y:auto">${piHumanList(pi >= 0 ? prevH.slice(0, pi) : prevH)}</div>
       ${pi >= 0 ? `<details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Síť, systém a napájení (technicky)</summary><pre style="white-space:pre-wrap;font-size:11.5px;margin:6px 0 0">${escH(prevH.slice(pi).join("\n"))}</pre></details>` : ""}`);
   }
-  const dbox = `<div class="card" style="padding:6px 14px"><div class="sub" style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:8px 0 2px">Pro podrobné zkoumání</div>${det || `<div class="sub" style="font-size:13px;padding:6px 0 10px">Živé hodnoty, záznamy a černá skříňka se ukážou, jakmile Raspberry odpoví na živý dotaz (stránka se ptá každou minutu).</div>`}</div>`;
+  const dbox = `<div class="card" id="pi_dbox" style="padding:6px 14px"><div class="sub" style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:8px 0 2px">Pro podrobné zkoumání</div>${det || `<div class="sub" style="font-size:13px;padding:6px 0 10px">Živé hodnoty, záznamy a černá skříňka se ukážou, jakmile Raspberry odpoví na živý dotaz (stránka se ptá každou minutu).</div>`}</div>`;
   return hero + tiles + piStripHtml(d, S) + spark + ev + ovl + dbox;
 }
 function piDiagDraw(){
@@ -4566,8 +4589,8 @@ function detFlip(body){
   const d = DATA, g = d.inverter || {}, ph = g.ph || {}, ff = d.flip_fc, ch = d.flip_chg || {}, fc = g.fc && !g.fc.miss ? g.fc : null;
   const pts = (d.points||[]).filter(p=>p.t >= Date.now()/1000 - 48*3600);
   // 5.52: dvě záložky – Flip a Wi‑Fi (router, data internetu)
-  let tab = "flip"; try{ tab = localStorage.getItem("df_tab") || "flip"; }catch(_){}
-  body.insertAdjacentHTML("beforeend", `<div class="seg" id="df_seg" style="margin-bottom:12px"><button data-t="flip" aria-pressed="${tab==="flip"}">📱 Flip</button><button data-t="wifi" aria-pressed="${tab==="wifi"}">📶 Wi‑Fi a data</button>${d.pi ? `<button data-t="pi" aria-pressed="${tab==="pi"}">🍓 Raspberry</button>` : ""}</div>
+  let tab = d.pi ? "pi" : "wifi"; try{ tab = localStorage.getItem("df_tab") || tab; }catch(_){}
+  body.insertAdjacentHTML("beforeend", `<div class="seg" id="df_seg" style="margin-bottom:12px">${d.pi ? `<button data-t="pi" aria-pressed="${tab==="pi"}">🍓 Raspberry</button>` : ""}<button data-t="wifi" aria-pressed="${tab==="wifi"}">📶 Wi‑Fi a data</button><button data-t="flip" aria-pressed="${tab==="flip"}" style="opacity:.45" title="Flip – časem zrušíme">📱 Flip</button></div>
     ${piDet(d, tab)}
     <div id="df_flip" style="${tab==="flip"?"":"display:none"}">` + flipOverview(d)
     + chartCard("df_b", "Baterie Flipu", "% · 48 h · šedé pozadí = nabíjí se")
