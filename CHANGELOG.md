@@ -29,10 +29,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 ## 6.291 – 9. 12. 2026
-- „Vejde se nabíjení na Wi‑Fi?“ radilo uvolnit místo, i když nabíjení fungovalo. Příčiny: (1) limit opakovače 11 z nastavení,
-  ale 7. 12. při nabíjení na něm bylo 12 zařízení a všechno šlo; (2) mezi tím, co při nabíjení přibude, byl i Flip (.116),
-  který už je odpojený. Teď: limit = víc z nastavení a z toho, kolik zařízení na opakovači najednou skutečně bylo (7 dní);
-  naučené „co přibude“ platí podle posledních 4 nabíjení.
+- „Vejde se nabíjení na Wi‑Fi?“ radilo uvolnit místo, i když nabíjení fungovalo. Příčina: limit opakovače 11 z nastavení,
+  ale 7. 12. při nabíjení na něm bylo 12 zařízení a všechno šlo. Teď: limit = víc z nastavení a z toho, kolik zařízení na
+  opakovači najednou skutečně bylo (7 dní). Naučené „co přibude“ platí podle posledních 4 nabíjení (staré záznamy jen
+  7 dní). Za opakovačem se při nabíjení 7. 12. připojovalo i zařízení na .116 (MAC skrytá opakovačem) – co to je, nevím.
 - Ze záznamu nabíjení 7. 12.: zásuvka 7 (40-AE-30-83-56-51, „P110“) i generátor (60-55-F9-C9-FC-90, „espressif“) jsou
   v hlavní síti.
 
