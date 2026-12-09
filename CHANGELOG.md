@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.312 – 10. 12. 2026
+- Super stránka bez hlavičky – je nad ní přes celou obrazovku; hlavička s tlačítky je až po posunutí nahoru.
+
 ## 6.311 – 9. 12. 2026
 - Nová „super“ hlavní stránka (Petr: „po otevření jen dlaždice na jednu obrazovku, posunutím nahoru současná hlavní stránka“): semafor s tím nejdůležitějším, co je teď potřeba udělat (z „Co teď udělat“; i lednice, teploměr, Raspberry…), a 6 dlaždic – Solární baterie, River, Teplo, Zítra, Generátor, Chata online (Raspberry, Wi‑Fi, data). Vše rozkliknutelné. Ukáže se při otevření aplikace i při každém návratu do ní (otevřený detail se zavře).
 
