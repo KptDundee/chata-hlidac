@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.300", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.301", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -271,6 +271,10 @@ details.sec>.in{margin-top:8px}
 .qh{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:6px;padding:0;border-radius:50%;border:1.5px solid var(--muted);background:transparent;color:var(--muted);font:600 12px/1 inherit;vertical-align:1px;cursor:pointer}
 .qh.on{border-color:var(--accent,var(--text));color:var(--accent,var(--text))}
 .qb{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:13px;line-height:1.5;color:var(--text2,var(--text))}
+details.pidet{border-bottom:1px solid var(--line)}details.pidet:last-child{border-bottom:0}
+details.pidet>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer}
+details.pidet>summary::-webkit-details-marker{display:none}
+details.pidet .pichev{font-size:22px;color:var(--text2);transition:transform .2s}details.pidet[open] .pichev{transform:rotate(90deg)}
 </style>
 </head>
 <body>
@@ -3937,14 +3941,16 @@ function piDet(d, tab){
   const old = Date.now()/1000 - P.t > 3600, MB = b => `${nf((b||0)/1e6, (b||0) < 1e7 ? 1 : 0)} MB`;
   const up = P.up!=null ? (P.up >= 86400 ? `${Math.floor(P.up/86400)} d ${Math.floor(P.up%86400/3600)} h` : hmH(P.up/3600)) : "–";
   const miss = {c:"šifrování", w:"spojení s prostředníkem", t:"účet Tapo", m:"balíček MQTT (EcoFlow)", e:"účet EcoFlow", b:"balíček Bluetooth (python3-bleak)", k:"klíče teploměrů a Victronu (Brána → Předat klíče Raspberry)", n:"nftables – data počítá i provoz uvnitř chaty (sudo apt install -y nftables)"};
+  /* 6.301 (Petr: „základní věci na první pohled, až když chci zkoumat, scrolluju“): nahoře přehled (piDiagHtml), dole sbalené podrobnosti */
+  const sec = (t, s, body, tog) => `<details class="pidet"${tog ? ` ontoggle="if(this.open) ${tog}"` : ""}><summary><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:500">${t}</span><span class="sub" style="font-size:12.5px">${s}</span></span><span class="pichev" aria-hidden="true">›</span></summary><div style="padding:4px 0 10px">${body}</div></details>`;
   return `<div id="df_pi" style="${tab==="pi"?"":"display:none"}">` + `<div id="pid_box">${piDiagHtml()}</div>`
-    + `<div class="card chart"><h2>Co Raspberry dělalo</h2>
-      <div class="cs"><span style="color:var(--good)">■</span> povedlo se · <span style="color:var(--crit)">■</span> nepovedlo · <span style="color:#9aa0a8">■</span> nevím</div>
+    + `<div class="card" style="padding:6px 14px"><div class="sub" style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:8px 0 2px">Další grafy a údaje</div>`
+    + sec("Všechny činnosti Raspberry", "graf: co kdy udělalo, ťukni na název = co znamená", `<div class="cs"><span style="color:var(--good)">■</span> povedlo se · <span style="color:var(--crit)">■</span> nepovedlo · <span style="color:#9aa0a8">■</span> nevím</div>
       <div class="seg" id="pi_sp" style="margin-top:6px"><button data-s="6" aria-pressed="false">6 h</button><button data-s="24" aria-pressed="true">24 h</button><button data-s="168" aria-pressed="false">7 dní</button></div>
-      <div id="pi_ev" style="margin-top:8px"></div></div>`
-    + chartCard("df_pit", "Teplota procesoru Raspberry", `°C · 7 dní · <span style="color:var(--crit)">■</span> 80 °C – začne zpomalovat · <span style="color:var(--warn)">■</span> ${nf(d.cfg?.pi_teplota_max ?? 75)} °C – přijde upozornění`)
-    + chartCard("df_pin", "Data Raspberry po dnech", `MB · tarif M7000 se obnovuje 12. · od 12. celkem ${MB((P.prx||0) + (P.ptx||0))}`)
-    + `<div class="card">
+      <div id="pi_ev" style="margin-top:8px"></div>`, "piCharts(DATA)")
+    + sec("Teplota za 7 dní a data po dnech", "grafy z hlášení každých 15 min", chartCard("df_pit", "Teplota procesoru Raspberry", `°C · 7 dní · <span style="color:var(--crit)">■</span> 80 °C – začne zpomalovat · <span style="color:var(--warn)">■</span> ${nf(d.cfg?.pi_teplota_max ?? 75)} °C – přijde upozornění`)
+      + chartCard("df_pin", "Data Raspberry po dnech", `MB · tarif M7000 se obnovuje 12. · od 12. celkem ${MB((P.prx||0) + (P.ptx||0))}`), "piCharts(DATA)")
+    + sec("Technické údaje", "verze, Tapo, Bluetooth, kamery, porovnání s Flipem", `<div>
       ${rowI("Naposledy se ozvalo", `${agoS(P.t)} <span class="sub">(${relDay(P.t)} ${hmT(P.t)})</span>${old ? ` <b style="color:var(--warn)">– déle než hodinu ticho</b>` : ""}`)}
       ${rowI("Verze", `${escH(P.ver || "–")} · běží ${up}${P.temp!=null ? ` · procesor ${nf(P.temp,1)} °C` : ""}`)}
       ${rowI("Zásuvky a světla Tapo", P.ntapo ? `vidí ${nf(P.ntapo)} zařízení` : "zatím nevidí žádné")}
@@ -3961,8 +3967,8 @@ function piDet(d, tab){
         return rowI("Kamery", C.length ? C.map(c=>`${escH(c.n)} ${c.priv ? `<span class="sub">soukromí</span>` : c.priv === false ? "<b>zapnutá</b>" : "?"}`).join(" · ") : (B.cam_ok === false ? "chybí balíček pytapo (návod v chatu)" : "nenalezeny" + (B.cam_err ? ` – ${escH(B.cam_err)}` : ""))); })()}
       ${rowI("Spouští hlídač", `${nf(P.ok||0)}× · nepovedlo se ${nf(P.fail||0)}× <span class="sub">(od posledního startu)</span>`)}
       ${rowI(verGE(P.ver, "0.22") && !/n/.test(P.miss||"") ? "Data přes internet" : "Data (celé Wi‑Fi)", `dnes ${MB((P.rx||0) + (P.tx||0))} · od 12. ${MB((P.prx||0) + (P.ptx||0))}`)}
-    </div>
-    <div class="sub" style="margin:0 4px 12px;line-height:1.5">Raspberry na chatě spouští hlídač každých 10 min, zapíná zásuvky a světla Tapo přímo v síti chaty a hlásí se každých 15 min. Když se přes hodinu neozve, přijde upozornění a světla zase obstará hlídač přes Flip. Nové verze si stahuje samo.</div></div>`;
+      <div class="sub" style="margin:8px 0 0;line-height:1.5">Raspberry na chatě spouští hlídač každých 10 min, zapíná zásuvky a světla Tapo přímo v síti chaty a hlásí se každých 15 min. Když se přes hodinu neozve, přijde upozornění a světla zase obstará hlídač přes Flip. Nové verze si stahuje samo.</div></div>`)
+    + `</div></div>`;
 }
 /* 6.224 (krok 3B): Raspberry řídí výkon River (stav „pig“ přes prostředníka, nejvýš 75 s starý) */
 const pigOn = d => !!(d && d.pig && d.pig.c && Date.now()/1000 - (d.pig.t||0) < 75);
@@ -4120,55 +4126,220 @@ function piHumanList(lines, raw){
     <span class="sub" style="white-space:nowrap;min-width:42px">${escH(h.tm)}</span><span style="width:18px;text-align:center;color:${col[h.k]}">${escH(h.ic)}</span>
     <span style="${h.k === "bad" ? "color:var(--crit);font-weight:600" : h.k === "warn" ? "color:var(--warn)" : ""}">${escH(raw ? h.raw : h.tx)}${h.n ? ` <span class="sub">×${h.n}${h.tm0 && h.tm0 !== h.tm ? ` (od ${escH(h.tm)} do ${escH(h.tm0)})` : ""}</span>` : ""}</span></div>`).join("");
 }
+/* 6.301: přehled Raspberry na první pohled – semafor, 6 dlaždic, pruhy za 24 h, malé grafy, co se dělo, ovládání; podrobnosti sbalené.
+   Bere živá data (PI_DIAG, když je stránka otevřená a Raspberry odpovídá), jinak poslední hlášení z hlídače (d.pi, d.pi_pkts, d.pi_ev). */
+const PI_IC = {
+  ok:'<polyline points="20 6 9 17 4 12"/>',
+  net:'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  wifi:'<path d="M5 12.55a11 11 0 0 1 14 0"/><path d="M1.5 9a16 16 0 0 1 21 0"/><path d="M8.5 16.1a6 6 0 0 1 7 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>',
+  nowifi:'<line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>',
+  mem:'<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/>',
+  temp:'<path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>',
+  pwr:'<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  bt:'<polyline points="7 7 17 17 12 22 12 2 17 7 7 17"/>',
+  warn:'<line x1="12" y1="7" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+  x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  rst:'<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
+  boot:'<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>'
+};
+const piIc = (k, s=18, w=2, c="currentColor") => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PI_IC[k]}</svg>`;
+const piDur = s => { s = Math.max(0, s); const m = Math.round(s/60); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m/60)} h${m%60 ? ` ${m%60} min` : ""}` : `${Math.floor(m/1440)} d ${Math.floor(m%1440/60)} h`; };
+const PI_LV = {ok:"var(--good)", warn:"var(--warn)", crit:"var(--crit)", none:"var(--muted)"};
+/* co víme teď – živě, nebo z posledního hlášení */
+function piNow(d){
+  const P = d.pi || {}, D = PI_DIAG, now = Date.now()/1000, Df = !!(D && D.rx && Date.now() - D.rx < 150000);
+  const pk = (d.pi_pkts||[]).filter(x=>x && x.thr!=null).slice(-1)[0];
+  const sg = (d.wdq||[]).filter(x=>x.sig!=null && x.t >= now - 2*3600).slice(-1)[0];
+  const lastBle = (d.pi_ev||[]).filter(e=>e[1]==="ble" && e[2]!=null).slice(-1)[0];
+  const last = Math.max(P.t||0, Df ? D.rx/1000 : 0);
+  return {P, D, Df, now, last, age: now - last,
+    up: Df ? D.up : P.up, ver: Df ? D.ver : P.ver,
+    temp: Df && D.temp!=null ? D.temp : P.temp,
+    thr: Df && D.thr!=null ? D.thr : pk ? pk.thr : null,
+    net: Df ? D.net : null, dbm: Df && D.dbm!=null ? D.dbm : sg ? sg.sig : null,
+    mem: Df && D.mem && D.mem.av!=null ? D.mem : null,
+    outs: Df ? (D.out||[]).filter(([a,b])=>!b || b >= now - 86400) : null,
+    ble: lastBle, tmax: d.cfg?.pi_teplota_max ?? 75};
+}
+function piProblems(S){
+  const L = [], M = S.mem;
+  if(S.age > 25*60) L.push(["crit", `Neozývá se ${piDur(S.age)}`]);
+  if(S.thr!=null && S.thr & 1) L.push(["crit", "Slabé napájení (podpětí)"]);
+  if(S.net === false) L.push(["crit", "Nejde internet"]);
+  if(M && M.av < 60) L.push(["crit", "Dochází paměť"]); else if(M && M.av < 120) L.push(["warn", "Málo volné paměti"]);
+  if(S.temp!=null && S.temp >= 80) L.push(["crit", "Přehřívá se"]); else if(S.temp!=null && S.temp >= S.tmax) L.push(["warn", "Je moc teplé"]);
+  if(S.dbm!=null && S.dbm < -70) L.push(["warn", "Slabý signál Wi‑Fi"]);
+  if(S.P.miss) L.push(["warn", "Něco mu chybí (viz Technické údaje)"]);
+  if(S.ble && S.ble[2] === 0) L.push(["warn", "Bluetooth něco neslyší"]);
+  if(S.thr!=null && !(S.thr & 1) && S.thr & 0x10000) L.push(["warn", "Od startu bylo podpětí"]);
+  return L.sort((a,b)=>(a[0]==="crit"?0:1) - (b[0]==="crit"?0:1));
+}
+/* pruhy za 24 h po hodinách: "b" chyba > "c" kamery hlídají > "o" v pořádku > "" bez záznamu */
+function piStrips(d, S){
+  const E = d.pi_ev || [], now = S.now, t0 = now - 24*3600, bin = t => Math.floor((t - t0)/3600);
+  const mk = () => Array(24).fill(""), put = (A, t, v) => { const i = bin(t); if(i < 0 || i > 23) return; if(v === "b" || (v === "c" && A[i] !== "b") || (v === "o" && !A[i])) A[i] = v; };
+  const fromEv = kinds => { const A = mk(); for(const e of E){ if(!kinds.includes(e[1]) || e[2] == null) continue; put(A, e[0], e[2] ? "o" : "b"); } return A; };
+  let inet;
+  if(S.Df && (S.D.h||[]).length){ inet = mk(); for(const h of S.D.h){ if(h[6] != null) put(inet, h[0], h[6] ? "o" : "b"); }
+    for(const [a, b] of S.D.out||[]) for(let t = Math.max(a, t0); t <= (b || now); t += 600) put(inet, t, "b"); }
+  else inet = fromEv(["disp", "rl"]);
+  const cam = mk(), st = {}, anyOn = () => Object.values(st).some(v=>v); let tp = t0;
+  const fill = t1 => { if(anyOn()) for(let t = Math.max(tp, t0); t < t1; t += 900) put(cam, t, "c"); };
+  for(const e of E.filter(e=>e[1]==="cam" && e[0] <= now).sort((a,b)=>a[0]-b[0])){
+    if(e[2] === 0){ put(cam, e[0], "b"); continue; }
+    const g = String(e[3]||"").match(/^(.*?) (zap|vyp) \(/); if(!g) continue;
+    fill(e[0]); st[g[1]] = g[2] === "zap"; tp = e[0]; }
+  fill(now);
+  return [["Internet", inet], ["Data do aplikace", fromEv(["pkt"])], ["Bluetooth", fromEv(["ble"])],
+    ["Zásuvky Tapo", fromEv(["scan", "web", "cmd", "gen7", "rtchg", "sim", "vit"])], ["Kamery", cam]];
+}
+function piStripHtml(d, S){
+  const R = piStrips(d, S), col = {b:"var(--crit)", c:"var(--s1)", o:"var(--good)", "":"var(--grid)"}, nm = {b:"výpadek / chyba", c:"kamery hlídají", o:"v pořádku", "":"bez záznamu"};
+  const t0 = S.now - 24*3600;
+  const rows = R.map(([n, A])=>`<span class="sub" style="font-size:13px;white-space:nowrap">${n}</span><div style="display:flex;gap:2px;height:18px">${A.map((v,i)=>`<span title="${hmT(t0 + i*3600)}–${hmT(t0 + (i+1)*3600)}: ${nm[v]}" style="flex:1;border-radius:3px;background:${col[v]}"></span>`).join("")}</div>`).join("");
+  const ax = [0, 6, 12, 18].map(i=>`<span>${hmT(t0 + i*3600)}</span>`).join("") + "<span>teď</span>";
+  const lg = [["o","v pořádku"], ["b","výpadek / chyba"], ["c","kamery hlídají"], ["","bez záznamu / kamery vypnuté"]].map(([k, t])=>`<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:${col[k]}${k === "" ? ";border:1px solid var(--line)" : ""}"></span>${t}</span>`).join("");
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0">Posledních 24 hodin</h2><span class="sub" style="font-size:12px">1 dílek = 1 h</span></div>
+    <div style="display:grid;grid-template-columns:auto 1fr;gap:10px 10px;align-items:center;margin-top:12px">${rows}<span></span><div class="sub" style="display:flex;justify-content:space-between;font-size:11.5px">${ax}</div></div>
+    <div class="sub" style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;margin-top:10px">${lg}</div>
+    ${S.Df ? "" : `<div class="sub" style="font-size:12px;margin-top:6px">Internet podle toho, jestli šlo spustit hlídač a spojit se s prostředníkem (přesně ukáže živé spojení).</div>`}</div>`;
+}
+/* malý graf: [[t, v]] za 24 h, popisky nejmenší a největší hodnoty */
+function piSpark(pts, color, unit){
+  const now = Date.now()/1000, t0 = now - 24*3600, P = pts.filter(p=>p[1]!=null && p[0] >= t0);
+  if(P.length < 2) return `<div class="sub" style="font-size:12px;padding:18px 0">${unit === "MB" ? "jen při živém spojení" : "zatím málo měření"}</div>`;
+  let lo = Math.min(...P.map(p=>p[1])), hi = Math.max(...P.map(p=>p[1])); if(hi - lo < 1){ hi += 1; lo -= 1; }
+  const W = 150, H = 64, y = v => 8 + (H - 16)*(1 - (v - lo)/(hi - lo)), x = t => (W - 6)*(t - t0)/(now - t0);
+  const ln = P.map(p=>`${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" "), L = P[P.length-1];
+  return `<svg viewBox="0 0 ${W} ${H + 14}" style="width:100%;height:auto;display:block" role="img" aria-label="za 24 h od ${nf(lo,0)} do ${nf(hi,0)} ${unit}">
+    <line x1="0" x2="${W}" y1="8" y2="8" style="stroke:var(--grid)"/><line x1="0" x2="${W}" y1="${H-8}" y2="${H-8}" style="stroke:var(--grid)"/>
+    <polyline points="${ln}" fill="none" style="stroke:${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${x(L[0]).toFixed(1)}" cy="${y(L[1]).toFixed(1)}" r="3" style="fill:${color};stroke:var(--surface)" stroke-width="2"/>
+    <text x="0" y="6" style="font-size:9px;fill:var(--text2)">${nf(hi,0)}</text><text x="0" y="${H + 2}" style="font-size:9px;fill:var(--text2)">${nf(lo,0)}</text>
+    <text x="${W}" y="${H + 12}" text-anchor="end" style="font-size:10px;fill:var(--text)">teď ${nf(L[1],0)} ${unit}</text></svg>`;
+}
+/* co se dělo: důležité události z d.pi_ev (chyby všeho, úspěchy jen u toho, co Petra zajímá) */
+const PI_NOTE = ["cam", "gen", "gen7", "rsol", "upd", "alert", "ctl", "vit", "blekey", "rtchg", "camscan"];
+function piNotable(d, n){
+  const nm = k => (PI_EV.find(r=>r[0]===k)||[k,k])[1], L = [];
+  for(const e of (d.pi_ev||[]).slice().reverse()){
+    if(!(e[2] === 0 || PI_NOTE.includes(e[1]))) continue;
+    const p = L[L.length-1];
+    if(p && p.k === e[1] && p.ok === e[2] && (e[2] === 0 || p.tx === String(e[3]||""))){ p.n++; p.t0 = e[0]; continue; }
+    L.push({t: e[0], t0: e[0], k: e[1], ok: e[2], tx: String(e[3]||""), n: 1, nm: nm(e[1])});
+    if(L.length > n) break;
+  }
+  return L.slice(0, n);
+}
+function piTile(ic, lab, val, lv, sub, extra){
+  return `<div style="background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 13px;display:flex;flex-direction:column;gap:7px;min-width:0">
+    <div class="sub" style="display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500">${piIc(ic)}${lab}</div>
+    <div style="font-size:22px;font-weight:700;line-height:1.1;${lv === "none" ? "color:var(--muted)" : ""}">${val}</div>${extra||""}
+    <div class="sub" style="display:flex;align-items:flex-start;gap:6px;font-size:12.5px;line-height:1.35">${lv ? `<span style="flex:none;width:8px;height:8px;border-radius:50%;margin-top:4px;background:${PI_LV[lv]}"></span>` : ""}<span>${sub}</span></div></div>`;
+}
 function piDiagHtml(){
-  const D = PI_DIAG, now = Date.now(), live = RL_WS && RL_WS.readyState === 1;
-  const btn = (w, t) => `<button type="button" onclick="piDiagCtl('${w}')" style="font:inherit;font-size:13.5px;padding:6px 12px;border-radius:10px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">${t}</button>`;
-  const st = !live ? `<span style="color:var(--warn)">nejsem spojený s prostředníkem</span>`
-    : !D ? (PI_DIAG_REQ && now - PI_DIAG_REQ > 15000 ? `<span style="color:var(--crit)">Raspberry neodpovídá</span>` : "čekám na odpověď…")
-    : now - D.rx > 150000 ? `<span style="color:var(--crit)">Raspberry neodpovídá – poslední odpověď ${agoS(D.rx/1000)}</span>`
-    : `<span style="color:var(--good)">●</span> živě · ${new Date(D.rx).toLocaleTimeString("cs-CZ")} · obnovuje se každou minutu`;
-  const ctl = PI_DIAG_CTL && now - PI_DIAG_CTL.t < 180000 ? `<div class="sub" style="margin-top:6px">🔁 ${PI_DIAG_CTL.w === "reboot" ? "Raspberry se restartuje" : "program se restartuje"}${PI_DIAG_CTL.sent ? " (povel odeslán)" : " (Raspberry potvrdilo)"}…</div>` : "";
-  if(!D) return `<div class="card"><h2 style="margin:0 0 4px">🔍 Živě z Raspberry</h2><div class="cs">${st}</div>${ctl}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${btn("restart","🔁 Restartovat program")}${btn("reboot","⏻ Restartovat Raspberry")}</div></div>`;
-  const up = D.up >= 86400 ? `${Math.floor(D.up/86400)} d ${Math.floor(D.up%86400/3600)} h` : `${Math.floor(D.up/3600)} h ${Math.floor(D.up%3600/60)} min`;
-  const M = D.mem || {}, memK = M.av == null ? "" : M.av < 60 ? "var(--crit)" : M.av < 120 ? "var(--warn)" : "var(--good)";
-  const dq = v => v == null ? "–" : `${v} dBm <span class="sub">(${v >= -60 ? "dobrý" : v >= -70 ? "slušný" : "slabý"})</span>`;
-  const out = (D.out||[]).slice().reverse().slice(0,5).map(([a,b])=>`${relDay(a)} ${hmT(a)} – ${b ? `${hmT(b)} (${Math.max(1, Math.round((b-a)/60))} min)` : "<b>trvá</b>"}`).join("<br>");
-  const row = (k, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span class="sub">${k}</span><span style="text-align:right">${v}</span></div>`;
-  const prevH = D.prev ? D.prev.split("\n") : [], pi = prevH.findIndex(l=>/^--- /.test(l));
-  return `<div class="card"><h2 style="margin:0 0 4px">🔍 Živě z Raspberry</h2><div class="cs">${st}</div>${ctl}
-    <div style="margin-top:8px">
-    ${row("Stav", `běží ${up} · verze ${escH(D.ver)}`)}
-    ${row("Paměť", M.av == null ? "–" : `<b style="color:${memK}">volno ${M.av} MB</b> z ${M.tot} · program ${D.rss ?? "–"} MB${M.sw ? ` · swap ${M.sw} MB` : ""}`)}
-    ${row("Zátěž procesoru", D.load == null ? "–" : `${nf(D.load, 2)} <span class="sub">(${D.load < 1 ? "v klidu" : D.load < 2 ? "pracuje" : "přetížený"})</span>`)}
-    ${row("Teplota", D.temp == null ? "–" : `${nf(D.temp, 1)} °C`)}
-    ${row("Napájení", D.thr == null ? "–" : D.thr & 1 ? `<b style="color:var(--crit)">⚡ podpětí – slabé napájení</b>` : D.thr & 0x10000 ? `<span style="color:var(--warn)">teď v pořádku, od startu bylo podpětí</span>` : `<span style="color:var(--good)">v pořádku</span>`)}
-    ${row("Internet", D.net === false ? `<b style="color:var(--crit)">nejde</b>` : D.net ? `<span style="color:var(--good)">jde</span>` : "zatím nevím")}
-    ${row("Signál Wi‑Fi", dq(D.dbm))}
-    ${out ? row("Výpadky internetu", out) : ""}
-    </div></div>`
-    + chartCard("pid_mem", "Volná paměť Raspberry", `MB · 24 h · <span style="color:var(--crit)">■</span> pod 60 MB hrozí zamrznutí`)
-    + chartCard("pid_load", "Zátěž procesoru", "24 h · do 1 = v klidu, nad 2 = přetížený")
-    + chartCard("pid_dbm", "Signál Wi‑Fi Raspberry", "dBm · 24 h · nad −60 dobrý, pod −70 slabý")
-    + `<div class="card"><h2 style="margin:0 0 4px">📜 Co Raspberry právě dělá</h2><div class="cs">posledních ${(D.log||[]).length} záznamů, nejnovější nahoře · stejné za sebou sloučené</div>
-      <div id="pid_log" style="margin-top:6px;max-height:420px;overflow-y:auto">${piHumanList(D.log)}</div>
-      <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Původní záznam (pro mě / technicky)</summary><div style="max-height:300px;overflow-y:auto">${piHumanList(D.log, true)}</div></details></div>`
-    + (D.prev ? `<div class="card"><h2 style="margin:0 0 4px">🗃 Černá skříňka – před posledním restartem</h2><div class="cs">uloženo ${D.prev_t ? `${relDay(D.prev_t)} ${hmT(D.prev_t)}` : "?"} · nejnovější nahoře</div>
-      <div style="margin-top:6px;max-height:360px;overflow-y:auto">${piHumanList(pi >= 0 ? prevH.slice(0, pi) : prevH)}</div>
-      ${pi >= 0 ? `<details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Síť, systém a napájení (technicky)</summary><pre style="white-space:pre-wrap;font-size:11.5px;margin:6px 0 0">${escH(prevH.slice(pi).join("\n"))}</pre></details>` : ""}</div>` : "")
-    + `<div class="card"><h2 style="margin:0 0 4px">🔁 Restart</h2><div class="cs">Funguje, jen když je Raspberry na internetu. Když zamrzne úplně, pomůže jen vytáhnout a zapojit napájení.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${btn("restart","🔁 Restartovat program")}${btn("reboot","⏻ Restartovat Raspberry")}</div></div>`;
+  const d = DATA || {}, S = piNow(d), D = S.D, now = Date.now(), live = RL_WS && RL_WS.readyState === 1;
+  if(!d.pi && !D) return "";
+  const pb = piProblems(S), off = S.age > 25*60, top = pb[0], lv = top ? top[0] : "ok";
+  /* semafor */
+  const heroC = {ok:"var(--good)", warn:"var(--warn)", crit:"var(--crit)"}[lv];
+  const hero = `<div class="card" style="display:flex;flex-direction:column;gap:14px;${lv === "crit" ? "border:2px solid var(--crit)" : ""}">
+    <div style="display:flex;align-items:center;gap:16px">
+      <div style="width:60px;height:60px;border-radius:50%;background:${heroC};display:flex;align-items:center;justify-content:center;flex:none">${piIc(off ? "nowifi" : lv === "ok" ? "ok" : "warn", 32, lv === "ok" ? 3 : 2.6, "#fff")}</div>
+      <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+        <div style="font-size:21px;font-weight:700;line-height:1.2">${top ? escH(top[1]) : "Vše v pořádku"}</div>
+        <div class="sub" style="font-size:14px;line-height:1.4">${pb.length > 1 ? `a ještě: ${pb.slice(1).map(x=>escH(x[1].toLowerCase())).join(", ")}<br>` : ""}${S.last ? `Poslední zpráva ${off ? `v ${hmT(S.last)} <span class="sub">(${relDay(S.last)})</span>` : (agoS(S.last) === "teď" ? "právě teď" : `před ${agoS(S.last)}`)}` : "Zatím žádná zpráva"}${!off && S.up!=null ? `<br>Běží bez přerušení ${piDur(S.up)}` : ""}</div>
+      </div></div>
+    ${off ? `<div style="background:var(--grid);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5"><b>Co udělat</b><br>1. Počkej – při výpadku internetu se Raspberry samo znovu připojuje (po 5 a 15 min), po 30 min se samo restartuje.<br>2. Jsi‑li na chatě, podívej se na zelenou kontrolku: svítí, nebo bliká?<br>3. Nepomůže‑li nic, odpoj a zapoj napájení.</div>
+      ${D && (D.log||[]).length ? `<div><div style="font-size:13px;font-weight:600;margin-bottom:4px">Poslední záznamy před výpadkem</div>${piHumanList((D.log||[]).slice(-3))}</div>` : ""}` : ""}
+    <div class="sub" style="font-size:12px">${live ? (S.Df ? `<span style="color:var(--good)">●</span> živě z Raspberry · obnovuje se každou minutu` : PI_DIAG_REQ && now - PI_DIAG_REQ > 15000 ? "Raspberry na živý dotaz neodpovídá – údaje z posledního hlášení" : "ptám se Raspberry…") : "bez živého spojení – údaje z posledního hlášení"}${S.ver ? ` · program ${escH(S.ver)}` : ""}</div></div>`;
+  /* dlaždice */
+  const T = [];
+  { const o = S.outs, cur = o && o.some(([a,b])=>!b), n = o ? o.filter(([a,b])=>b).length : null;
+    const v = S.net === false || cur ? "Nejde" : S.net || !off ? "Jde" : "?";
+    T.push(piTile("net", "Internet", v, v === "Nejde" ? "crit" : v === "?" ? "none" : n ? "warn" : "ok",
+      cur ? `nejde od ${hmT(o.find(([a,b])=>!b)[0])}` : n != null ? (n ? `${n}× výpadek za 24 h` : "bez výpadku 24 h") : v === "?" ? "nevím – Raspberry se neozývá" : "podle posledního hlášení")); }
+  { const v = S.dbm, q = v == null ? null : v >= -60 ? "Dobrý" : v >= -70 ? "Slušný" : "Slabý", nb = v == null ? 0 : v >= -55 ? 4 : v >= -60 ? 3 : v >= -70 ? 2 : 1;
+    const bars = `<div style="display:flex;align-items:flex-end;gap:3px;height:20px" aria-hidden="true">${[6,10,15,20].map((h,i)=>`<span style="width:5px;height:${h}px;border-radius:2px;background:${i < nb ? (nb > 1 ? "var(--good)" : "var(--warn)") : "var(--grid)"}"></span>`).join("")}</div>`;
+    T.push(piTile("wifi", "Wi‑Fi signál", q || "?", v == null ? "none" : v < -70 ? "warn" : "ok", v == null ? "zatím nevím" : `${v} dBm${off ? " (naposledy)" : ""}`, v == null ? "" : bars)); }
+  { const M = S.mem, l = !M ? "none" : M.av < 60 ? "crit" : M.av < 120 ? "warn" : "ok", pf = M && M.tot ? Math.round(100*M.av/M.tot) : null;
+    T.push(piTile("mem", "Paměť", M ? (pf != null ? `${pf} % volná` : `${M.av} MB`) : "?", l, M ? `volno ${M.av} MB z ${M.tot}${M.av < 120 ? " – pod 60 MB hrozí zamrznutí" : ""}` : "jen při živém spojení",
+      M && M.tot ? `<div style="height:8px;border-radius:4px;background:var(--grid);overflow:hidden" aria-hidden="true"><div style="width:${100 - pf}%;height:100%;border-radius:4px;background:${PI_LV[l]}"></div></div>` : "")); }
+  { const v = S.temp, l = v == null ? "none" : v >= 80 ? "crit" : v >= S.tmax ? "warn" : "ok", p = q => Math.min(100, Math.max(0, (q - 30)/60*100));
+    T.push(piTile("temp", "Teplota", v == null ? "?" : `${nf(v,0)} °C`, off ? "none" : l, off ? "naposledy – teď nevím" : `od ${nf(S.tmax)} °C upozornění, od 80 °C zpomaluje`,
+      v == null ? "" : `<div style="position:relative;height:8px;border-radius:4px;background:linear-gradient(to right,var(--good) 0 ${p(S.tmax)}%,var(--warn) ${p(S.tmax)}% ${p(80)}%,var(--crit) ${p(80)}% 100%)" aria-hidden="true"><span style="position:absolute;left:calc(${p(v)}% - 2px);top:-4px;width:4px;height:16px;border-radius:2px;background:var(--text)"></span></div>`)); }
+  { const t = S.thr, l = t == null ? "none" : t & 1 ? "crit" : t & 0x10000 ? "warn" : "ok";
+    T.push(piTile("pwr", "Napájení", t == null ? "?" : t & 1 ? "Podpětí" : "V pořádku", l, t == null ? "zatím nevím" : t & 1 ? "slabý zdroj nebo kabel" : t & 0x10000 ? "od startu bylo podpětí" : "bez podpětí od startu")); }
+  { const B = d.pi_ble || {}, th = B.th || [], okT = th.filter(x=>x.tm && S.now - x.tm < 1800).length, V = B.vic, vok = V && V.tm && S.now - V.tm < 1800, cams = B.cams || [];
+    const bad = !(S.P.ntapo > 0) || (S.ble && S.ble[2] === 0);
+    T.push(piTile("bt", "Zařízení", off ? "?" : bad ? "Něco nevidí" : "Vše vidí", off ? "none" : bad ? "warn" : "ok",
+      `Tapo ${nf(S.P.ntapo||0)} · teploměry ${okT}/${th.length}<br>${V ? `Victron ${vok ? "✓" : "✗"} · ` : ""}kamery ${cams.length}`)); }
+  const tiles = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">${T.join("")}</div>`;
+  /* malé grafy */
+  const H = (D && D.h) || [];
+  const tp = S.Df && H.some(h=>h[4]!=null) ? H.map(h=>[h[0], h[4]]) : (d.pi_temp||[]).map(x=>[x[0], x[1]]);
+  const spark = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+    <div style="background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px"><div style="font-size:13px;font-weight:600">Volná paměť</div><div class="sub" style="font-size:11.5px;margin-bottom:4px">24 h · MB</div>${piSpark(S.Df ? H.map(h=>[h[0], h[1]]) : [], "var(--s1)", "MB")}</div>
+    <div style="background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px"><div style="font-size:13px;font-weight:600">Teplota</div><div class="sub" style="font-size:11.5px;margin-bottom:4px">24 h · °C</div>${piSpark(tp, "var(--s2)", "°C")}</div></div>`;
+  /* co se dělo */
+  const icB = (k, ok) => { const c = ok === 0 ? "var(--crit)" : ok === 1 && k !== "cam" ? "var(--good)" : "var(--s1)";
+    return `<span style="flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid ${c};color:${c};display:flex;align-items:center;justify-content:center">${piIc(ok === 0 ? "x" : ok === 1 ? "ok" : "warn", 12, 3)}</span>`; };
+  const NT = piNotable(d, 5);
+  const ev = `<div class="card"><h2 style="margin:0 0 6px">Co se dělo</h2>${NT.length ? NT.map((e,i)=>`<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 0;${i < NT.length-1 ? "border-bottom:1px solid var(--line)" : ""}">
+      <span class="sub" style="flex:none;width:44px;font-size:13px;font-variant-numeric:tabular-nums">${hmT(e.t)}${relDay(e.t) !== "dnes" ? `<br><span style="font-size:11px">${relDay(e.t)}</span>` : ""}</span>${icB(e.k, e.ok)}
+      <span style="font-size:14px;line-height:1.4"><b style="font-weight:600">${escH(e.nm)}</b>${e.ok === 0 ? " – nepovedlo se" : ""}${e.tx ? `: ${escH(e.tx)}` : ""}${e.n > 1 ? ` <span class="sub">×${e.n} (od ${hmT(e.t0)})</span>` : ""}</span></div>`).join("") : `<div class="sub">Za poslední týden nic zvláštního.</div>`}
+    <div class="sub" style="font-size:12.5px;margin-top:6px">Úplné záznamy jsou níž v „Pro podrobné zkoumání“.</div></div>`;
+  /* ovládání */
+  const bt = (w, ic, t) => `<button type="button" onclick="piDiagCtl('${w}')" style="min-height:64px;border:1px solid var(--btnline);background:var(--btn);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:inherit;font-size:13.5px;font-weight:600;color:var(--text);padding:8px">${piIc(ic, 20)}${t}</button>`;
+  const ctl = PI_DIAG_CTL && now - PI_DIAG_CTL.t < 180000 ? `<div class="sub" style="margin-top:4px">${PI_DIAG_CTL.w === "reboot" ? "Raspberry se restartuje" : "Program se restartuje"}${PI_DIAG_CTL.sent ? " (povel odeslán)" : " (Raspberry potvrdilo)"}…</div>` : "";
+  const ovl = `<div class="card"><h2 style="margin:0 0 10px">Ovládání</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${bt("restart", "rst", "Restart programu")}${bt("reboot", "boot", "Restart Raspberry")}</div>${ctl}
+    <div class="sub" style="font-size:12.5px;line-height:1.4;margin-top:8px">Restart programu trvá asi 20 s, restart Raspberry asi 2 min – mezitím nic nehlídá ani neřídí. Funguje, jen když je Raspberry na internetu.</div></div>`;
+  /* podrobnosti (sbalené) */
+  const sec = (t, s, body, tog) => `<details class="pidet"${tog ? ` ontoggle="if(this.open) ${tog}"` : ""}><summary><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:500">${t}</span><span class="sub" style="font-size:12.5px">${s}</span></span><span class="pichev" aria-hidden="true">›</span></summary><div style="padding:4px 0 10px">${body}</div></details>`;
+  let det = "";
+  if(D){
+    const M = D.mem || {}, memK = M.av == null ? "" : M.av < 60 ? "var(--crit)" : M.av < 120 ? "var(--warn)" : "var(--good)";
+    const dq = v => v == null ? "–" : `${v} dBm <span class="sub">(${v >= -60 ? "dobrý" : v >= -70 ? "slušný" : "slabý"})</span>`;
+    const out = (D.out||[]).slice().reverse().slice(0,5).map(([a,b])=>`${relDay(a)} ${hmT(a)} – ${b ? `${hmT(b)} (${Math.max(1, Math.round((b-a)/60))} min)` : "<b>trvá</b>"}`).join("<br>");
+    const row = (k, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span class="sub">${k}</span><span style="text-align:right">${v}</span></div>`;
+    const prevH = D.prev ? D.prev.split("\n") : [], pi = prevH.findIndex(l=>/^--- /.test(l));
+    det += sec("Všechny živé hodnoty", `paměť, zátěž, signál – grafy za 24 h${S.Df ? "" : ` · odpověď ${agoS(D.rx/1000)} stará`}`,
+      row("Stav", `běží ${piDur(D.up)} · verze ${escH(D.ver)}`)
+      + row("Paměť", M.av == null ? "–" : `<b style="color:${memK}">volno ${M.av} MB</b> z ${M.tot} · program ${D.rss ?? "–"} MB${M.sw ? ` · swap ${M.sw} MB` : ""}`)
+      + row("Zátěž procesoru", D.load == null ? "–" : `${nf(D.load, 2)} <span class="sub">(${D.load < 1 ? "v klidu" : D.load < 2 ? "pracuje" : "přetížený"})</span>`)
+      + row("Teplota", D.temp == null ? "–" : `${nf(D.temp, 1)} °C`)
+      + row("Napájení", D.thr == null ? "–" : D.thr & 1 ? `<b style="color:var(--crit)">podpětí – slabé napájení</b>` : D.thr & 0x10000 ? `teď v pořádku, od startu bylo podpětí` : `v pořádku`)
+      + row("Internet", D.net === false ? `<b style="color:var(--crit)">nejde</b>` : D.net ? "jde" : "zatím nevím")
+      + row("Signál Wi‑Fi", dq(D.dbm))
+      + (out ? row("Výpadky internetu", out) : "")
+      + chartCard("pid_mem", "Volná paměť Raspberry", `MB · 24 h · <span style="color:var(--crit)">■</span> pod 60 MB hrozí zamrznutí`)
+      + chartCard("pid_load", "Zátěž procesoru", "24 h · do 1 = v klidu, nad 2 = přetížený")
+      + chartCard("pid_dbm", "Signál Wi‑Fi Raspberry", "dBm · 24 h · nad −60 dobrý, pod −70 slabý"), "piDiagCharts()");
+    det += sec("Co Raspberry právě dělá", `posledních ${(D.log||[]).length} záznamů lidskou řečí`,
+      `<div class="cs">nejnovější nahoře · stejné za sebou sloučené</div><div id="pid_log" style="margin-top:6px;max-height:420px;overflow-y:auto">${piHumanList(D.log)}</div>
+      <details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Původní záznam (technicky)</summary><div style="max-height:300px;overflow-y:auto">${piHumanList(D.log, true)}</div></details>`);
+    if(D.prev) det += sec("Černá skříňka", `poslední záznamy před minulým restartem · uloženo ${D.prev_t ? `${relDay(D.prev_t)} ${hmT(D.prev_t)}` : "?"}`,
+      `<div style="max-height:360px;overflow-y:auto">${piHumanList(pi >= 0 ? prevH.slice(0, pi) : prevH)}</div>
+      ${pi >= 0 ? `<details style="margin-top:6px"><summary class="sub" style="cursor:pointer">Síť, systém a napájení (technicky)</summary><pre style="white-space:pre-wrap;font-size:11.5px;margin:6px 0 0">${escH(prevH.slice(pi).join("\n"))}</pre></details>` : ""}`);
+  }
+  const dbox = `<div class="card" style="padding:6px 14px"><div class="sub" style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:8px 0 2px">Pro podrobné zkoumání</div>${det || `<div class="sub" style="font-size:13px;padding:6px 0 10px">Živé hodnoty, záznamy a černá skříňka se ukážou, jakmile Raspberry odpoví na živý dotaz (stránka se ptá každou minutu).</div>`}</div>`;
+  return hero + tiles + piStripHtml(d, S) + spark + ev + ovl + dbox;
 }
 function piDiagDraw(){
   const box = $("pid_box"); if(!box) return;
-  const op = box.querySelector("details[open]") ? [...box.querySelectorAll("details")].map(x=>x.open) : null;
+  const op = [...box.querySelectorAll("details")].map(x=>x.open);
   const sc = $("pid_log") ? $("pid_log").scrollTop : 0;
   box.innerHTML = piDiagHtml();
-  if(op) [...box.querySelectorAll("details")].forEach((x,i)=>{ if(op[i]) x.open = true; });
+  [...box.querySelectorAll("details")].forEach((x,i)=>{ if(op[i]) x.open = true; });
   if($("pid_log")) $("pid_log").scrollTop = sc;
+  piDiagCharts();
+}
+function piDiagCharts(){
   const H = (PI_DIAG && PI_DIAG.h) || [], P = H.map(r=>({t:r[0], av:r[1], ld:r[3], db:r[7]}));
-  if($("pid_mem")){ if(P.filter(x=>x.av!=null).length >= 2) lineChart($("pid_mem"), P, "av", css("--s1"), {unit:" MB", dec:0, zero:true, hours:24}); else empty($("pid_mem"), "Zatím málo měření – každých 10 min."); }
-  if($("pid_load")){ if(P.filter(x=>x.ld!=null).length >= 2) lineChart($("pid_load"), P, "ld", css("--s3"), {unit:"", dec:2, zero:true, hours:24}); else empty($("pid_load"), "Zatím málo měření – každých 10 min."); }
-  if($("pid_dbm")){ if(P.filter(x=>x.db!=null).length >= 2) lineChart($("pid_dbm"), P, "db", css("--s2"), {unit:" dBm", dec:0, hours:24}); else empty($("pid_dbm"), "Zatím málo měření – každých 10 min."); }
+  const vis = id => $(id) && $(id).offsetParent;
+  if(vis("pid_mem")){ if(P.filter(x=>x.av!=null).length >= 2) lineChart($("pid_mem"), P, "av", css("--s1"), {unit:" MB", dec:0, zero:true, hours:24}); else empty($("pid_mem"), "Zatím málo měření – každých 10 min."); }
+  if(vis("pid_load")){ if(P.filter(x=>x.ld!=null).length >= 2) lineChart($("pid_load"), P, "ld", css("--s3"), {unit:"", dec:2, zero:true, hours:24}); else empty($("pid_load"), "Zatím málo měření – každých 10 min."); }
+  if(vis("pid_dbm")){ if(P.filter(x=>x.db!=null).length >= 2) lineChart($("pid_dbm"), P, "db", css("--s2"), {unit:" dBm", dec:0, hours:24}); else empty($("pid_dbm"), "Zatím málo měření – každých 10 min."); }
 }
 function piCharts(d){
   const P = d.pi, el = $("df_pin"); if(!P || !el) return;

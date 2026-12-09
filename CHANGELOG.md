@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.301 – 9. 12. 2026
+- 🍓 Raspberry – nový přehled na první pohled (podle návrhu, který Petr schválil): nahoře semafor (vše v pořádku / hlavní problém, poslední zpráva, jak dlouho běží; když se neozývá, co udělat), 6 dlaždic (internet, Wi‑Fi signál, paměť, teplota, napájení, zařízení), pruhy za 24 h po hodinách (internet, data do aplikace, Bluetooth, zásuvky Tapo, kamery), malé grafy paměti a teploty, „Co se dělo“ (5 důležitých událostí), velká tlačítka restartu. Všechno ostatní (živé hodnoty s grafy, záznamy, černá skříňka, graf všech činností, teplota 7 dní, data po dnech, technické údaje) je dole sbalené v „Pro podrobné zkoumání“.
+
 ## 6.300 – 9. 12. 2026 (Raspberry 0.39)
 - Nabíjení River ze soláru zásuvkou 8 (za měničem): jen tím, co solár dává navíc – baterie má vždy přednost. Hlídač
   říká, kdy smí (den, panely vyrábějí, solární baterie ≥ 98 #, chata jede ze soláru, nešetří se solár na odjezd);
