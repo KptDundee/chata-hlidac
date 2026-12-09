@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.296 – 9. 12. 2026
+- Animace plánu: River se „nabíjela“ od teď, ale % jí nepřibývala – nabíjení se v průběhu počítá až od nejpozdějšího
+  začátku, ale značka „nabíjí se“ se ukazovala hned. Teď značka i % od stejné chvíle; a ta chvíle je stejná jako v radě
+  („začni nejpozději ve 20:00“), ne 21:31.
+- Hlavní stránka: záložka Spotřeba před Výrobou.
+- „Co Raspberry dělalo“: řádek „camsca“ → „Hledání kamer“ (hlídač zkracoval druh činnosti na 6 znaků).
+
 ## 6.295 – 9. 12. 2026
 - Dlaždice Výhled radila „přepnout na solár? ano ✓“, i když se šetří solár na odjezd 12. 12. Když plán neměl platný výsledek
   (bylo potřeba nabíjet), dlaždice padala na výhled dne, který o šetření neví. Teď při šetření soláru vždy „ne – šetříme

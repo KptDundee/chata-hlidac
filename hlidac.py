@@ -2542,12 +2542,15 @@ def pie_apply(data, msgs):
     """Záznamy činností Raspberry („druh|t|jméno|ok|s“) → data["pi_ev"] (graf na webu, 7 dní); světla (sim, vit) navíc do
     psim_log (web: ✓ / ✗). Vrací počet nových záznamů světel."""
     E = data.get("pi_ev") or []
+    for e in E:                                            # 6.296: staré zkrácené „camsca“ → „camscan“
+        if e[1] == "camsca":
+            e[1] = "camscan"
     he = {(e[0], e[1], e[3]) for e in E}
     for msg in msgs:                                       # 6.210 (Petr: „graficky pro každou činnost – udělal / neudělal“)
         f = str(msg or "").split("|")
         if len(f) < 5 or not f[1].isdigit():
             continue
-        k_ = (int(f[1]), f[0][:6], f[2][:40])
+        k_ = (int(f[1]), f[0][:10], f[2][:40])          # 6.296: dřív [:6] → „camscan“ se zkrátilo na „camsca“
         if k_ in he:
             continue
         he.add(k_)
@@ -8123,7 +8126,9 @@ def window_plan(data, st, now, topic, cfg):
                 # 6.244 (Petr: „vždy nabíjíme obě“): s radou nabít se nabíjejí všechny velké River, které nejsou plné
                 nk_ = {k for k in RV if soc0[k] < 95} | (set(RV) if need["k"] == "all" else {need["k"]})
                 if not (nk_ & chg_):
-                    c0_ = need["latest"]
+                    # 6.296: stejný čas jako rada („začni nejpozději“ – do 20:00, ať se do 22:00 nabije)
+                    c0_ = min(need["latest"], now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp()) \
+                        if w0_end >= t22 else need["latest"]
                 chg_ |= nk_
                 s_ = dict(soc0)
             stv = lambda t: "s" if any(x <= t < y for x, y in SL) else "h" if home(t) else "a"
@@ -8148,7 +8153,8 @@ def window_plan(data, st, now, topic, cfg):
                 else:
                     L_ = max(-1e9, min(L_ + pr, top) - ia)
                     s_[c_] -= lw / max(1.0, RV[c_]["cap"]) * 100
-                T_.append(int(t_)); C_.append(c_); G_.append(",".join(sorted(chg_)))
+                # 6.296 (Petr: „v animaci se River nabíjel, ale % mu nepřibývala“): před začátkem nabíjení (c0_) se nenabíjí
+                T_.append(int(t_)); C_.append(c_); G_.append(",".join(sorted(chg_)) if t_ >= c0_ else "")
                 SOL_.append(round(max(0.0, min(100.0, M["alarm_soc"] + L_ / M["cap"] * 100)), 1))
                 ST_.append(stv(t_))
                 PV_.append(round(pr / (max(60, dt) / 3600) * 12.4))
