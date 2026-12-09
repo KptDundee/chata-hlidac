@@ -128,3 +128,14 @@ Našel jsem 10 věcí – pro tebe: 4.
 8. 🔧 Oprava v hlídači: **💡 Malá – čas zhasnutí skáče** (23:03 → 4:58 → 0:40 → 7:50) podle okamžitého odběru. Návrh: hodinový průměr. Vliv: jen tato zpráva.
 9. ℹ Jen info: **Raspberry** se znovu restartovalo ~11:00; paměť, napájení i jádro v pořádku (domněnka: ruční restart). Chyba Ble.st po 6.288 zmizela.
 10. ℹ Jen info: 157 běhů úspěšně, bez tracebacku. Nabíjení 1,19 kWh / 0,64 l. **Equalize** i dnes až 15,07 V při ~2 °C (trvá).
+
+=== 2026-12-09 19:39 ===
+Našel jsem 8 věcí – pro tebe: 1.
+1. 🔴 Udělej ty: **Dnes po návratu (od 21:00) nabij z generátoru obě velké River do plna** – ČERV 43 %, ŽLUT 59 %, plán s tím počítá (~40 min, nádrž plná). Bez toho ŽLUT dojde ~5:03, když spíš.
+2. 🔧 Oprava v hlídači: **Po dolití nabíjení nepokračovalo** – v 15:08 „✓ Dolito – nabíjení pokračuje“, ale River 15:08–15:17 braly 0 W, pak konec (ČERV zůstala 43 %). Domněnka: Raspberry se v 15:06 aktualizovalo 0.39→0.40 a restartovalo. Návrh: neaktualizovat při běhu generátoru; „pokračuje“ psát, až River berou. Vliv: jen aktualizace a tato zpráva.
+3. 🔧 Oprava v hlídači: **Nádrž před nabíjením** – odhad 22 % (~0,9 l), na „obě do plna“ bylo potřeba ~1 l; benzín došel v 15:04 uprostřed nabíjení. Návrh: rada k nabíjení a Start řeknou „nejdřív dolij“, když odhad nestačí. Vliv: jen rady k nabíjení benzínem.
+4. 🔧 Oprava v hlídači: **Noční zahlcení** – „🔌 2 zásuvky nejsou vidět“ (lednice 4 + router 5) 4:04–8:54 každých 10 min, 29 zpráv ve spaní. Návrh: v nočním klidu jen 1× nebo do souhrnu, když teploměr lednice ukazuje normální teplotu. Vliv: jen upozornění na zásuvky.
+5. 🔧 Oprava v hlídači: **IndexError v plánu okna** 8. 12. 17:27 (při nabíjení), jednorázově, bez tracebacku. Návrh: zapisovat traceback.
+6. ℹ Jen info: **Wi‑Fi v noci** – lednice i router (5) za opakovačem nedostupné 3:45–8:54, samo se vrátilo (domněnka: vypadl opakovač).
+7. ℹ Jen info: **Noc 8.→9. 12.** – přepnutí na ŽLUT neproběhlo, ČERV spadla na 4 % (upozornění 2:14 a 2:34). Malá River se už nabíjí (72 %). Ranní „poslední chvíle“ a „uvolni Wi‑Fi“ řeší 6.291/6.294.
+8. ℹ Jen info: 179 běhů – 176 úspěšných, 3 zrušené = fronta, bez tracebacku. **Equalize** i dnes až 15,08 V (trvá).
