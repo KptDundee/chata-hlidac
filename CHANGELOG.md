@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.292 – 9. 12. 2026
+- Generátor se občas nepřipojí k Wi‑Fi (pomůže jeho restart). Nabíjení na tom nestojí: motor pozná Raspberry podle
+  zásuvky 7, konec podle River, energie se počítá ze zásuvky 7 / příjmu River, nádrž z naučené spotřeby.
+- Start: když nabíjení běží a generátor není na Wi‑Fi, řádek „ℹ️ Generátor není na Wi‑Fi – nevadí …“.
+- Když se generátor znovu objeví, hlídač dopočítá mezeru: kolik mezitím vyrobil (kWh), kolik spálil (naučená spotřeba),
+  motohodiny a jeho stav nádrže × náš odhad (data gen_gaps, záznam hlídače, řádek na Startu „Naposledy běžel bez Wi‑Fi…“).
+
 ## 6.291 – 9. 12. 2026
 - „Vejde se nabíjení na Wi‑Fi?“ radilo uvolnit místo, i když nabíjení fungovalo. Příčina: limit opakovače 11 z nastavení,
   ale 7. 12. při nabíjení na něm bylo 12 zařízení a všechno šlo. Teď: limit = víc z nastavení a z toho, kolik zařízení na

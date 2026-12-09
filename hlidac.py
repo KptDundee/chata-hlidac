@@ -4856,6 +4856,47 @@ def KEYS_EF():
     return ecoflow.KEYS
 
 
+def gen_gap(data, st, now, cfg, gens):
+    """6.292 (Petr: „generátor se občas nepřipojí k Wi‑Fi – až se znovu objeví, dopočítej zpětně stav paliva, kolik vyrobil,
+    jaká byla spotřeba, ať údaje nechybí“): energie z generátoru se počítá i bez jeho Wi‑Fi (zásuvka 7 / příjem River,
+    st["fuel_e"]). Když se generátor znovu objeví a mezitím vyrobil energii (běžel bez Wi‑Fi), zapíše se mezera:
+    vyrobeno kWh, spotřeba podle naučené l/kWh, motohodiny (pd.motorUseTime) a jeho stav nádrže × náš odhad.
+    data["gen_gaps"] = [{t0, t1, kwh, lit, h, f0, f1, est}]."""
+    ts = now.timestamp()
+    L = st.setdefault("gen_seen", {})
+    fe_ = st.get("fuel_e") or {}
+    e_now = float(fe_.get("benzin", 0.0)) + float(fe_.get("lpg", 0.0))
+    G = next((g for g in gens if g.get("online") and g.get("gd")), None)
+    if G is None:
+        if L.get("t"):
+            L["off"] = L.get("off") or int(ts)
+        return
+    gd = G.get("gd") or {}
+    def num(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+    f_, h_ = num(gd.get("fuel")), num(gd.get("hours"))
+    if L.get("t") and L.get("off") and L.get("e") is not None:
+        kwh = (e_now - float(L["e"])) / 1000
+        if kwh >= 0.05:                               # mezitím běžel bez Wi‑Fi
+            lpk = ((data.get("fuel") or {}).get("benzin") or {}).get("lpk")
+            eb = (float(fe_.get("benzin", 0.0)) - float(L.get("eb", fe_.get("benzin", 0.0)))) / 1000
+            gp = {"t0": int(L["off"]), "t1": int(ts), "kwh": round(kwh, 2), "lit": round(eb * lpk, 2) if lpk and eb > 0 else None,
+                  "h": round(h_ - L["h"], 2) if h_ is not None and L.get("h") is not None and h_ >= L["h"] else None,
+                  "f0": L.get("f"), "f1": f_, "est": (data.get("gen_tank_est") or {}).get("pct")}
+            G_ = data.setdefault("gen_gaps", [])
+            G_.append(gp)
+            del G_[:-30]
+            print(f"Generátor: nebyl na Wi‑Fi {datetime.fromtimestamp(gp['t0'], TZ).strftime('%d. %m. %H:%M')}–{now.strftime('%d. %m. %H:%M')} "
+                  f"a mezitím vyrobil ~{kwh:.2f} kWh (zásuvka 7 / River)" + (f", spálil ~{gp['lit']} l (naučená spotřeba)" if gp["lit"] else "")
+                  + (f", motor běžel {gp['h']} h" if gp["h"] is not None else "")
+                  + (f"; nádrž podle generátoru {gp['f0']} → {f_} %, náš odhad {gp['est']} %" if f_ is not None else ""))
+    L.update(t=int(ts), e=e_now, eb=float(fe_.get("benzin", 0.0)), h=h_, f=f_)
+    L.pop("off", None)
+
+
 def read_ecoflow(data, st, now, topic, cfg):
     """Načte River 2 Pro z EcoFlow API (jen když jsou nastavené klíče) a pohlídá je."""
     ak = os.environ.get("ECOFLOW_ACCESS_KEY", "").strip()
@@ -4917,6 +4958,7 @@ def read_ecoflow(data, st, now, topic, cfg):
     rivers = [r for r in rivers if not r.get("gen")]
     data["ef_gens"] = gens
     data["rivers"] = rivers
+    gen_gap(data, st, now, cfg, gens)                 # 6.292: generátor nebyl na Wi‑Fi → dopočítat, co mezitím vyrobil
     for g_ in gens:                                   # 5.196: do záznamu běhu – přišla data z generátoru? (není citlivé)
         gd_ = g_.get("gd") or {}
         print(f"EcoFlow generátor {g_.get('name') or ''} (model {g_.get('model') or '?'}): {'online' if g_.get('online') else 'offline'}, zdroj {g_.get('src') or '?'}"

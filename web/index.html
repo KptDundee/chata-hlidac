@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.291", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.292", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4368,7 +4368,12 @@ function genPlanHtml(d){
     ? `<div style="margin-top:10px;font-size:13.5px"><b style="color:var(--good)">📶 Wi‑Fi: vejde se ✓</b> <span class="sub">router ${WR.r[0] + WR.r[1]} z ${WR.r[2]}, opakovač ${WR.x[0] + WR.x[1]} z ${WR.x[2]} (i s tím, co při nabíjení přibude)</span></div>`
     : `<button type="button" onclick="goWifiRoom()" style="margin-top:10px;width:100%;text-align:left;font:inherit;font-size:14px;padding:9px 11px;border-radius:12px;border:2px solid var(--crit);background:color-mix(in srgb,var(--crit) 12%,transparent);color:var(--text);cursor:pointer">
         <b>📶 Wi‑Fi: nejdřív uvolni místo!</b> ${[WR.r[0] + WR.r[1] > WR.r[2] ? `router ${WR.r[0] + WR.r[1]} z ${WR.r[2]}` : "", WR.x[0] + WR.x[1] > WR.x[2] ? `opakovač ${WR.x[0] + WR.x[1]} z ${WR.x[2]}` : ""].filter(Boolean).join(", ")} – jinak se ${[...WR.add_r, ...WR.add_x].join(", ")} nepřipojí. <u>Co odpojit →</u></button>`;
-  const ctl = wline + `<div class="sub" style="margin:10px 0 4px">${run ? "Přepnout palivo:" : "Spustit nabíjení na:"}</div><div style="display:flex;gap:8px">${FB("benzin","⛽ Benzín")}${FB("lpg","🔥 Plyn")}</div>`
+  /* 6.292 (Petr: „generátor se občas nepřipojí k Wi‑Fi – nevadí, ale ať to vím; údaje dopočítat zpětně“) */
+  const gOn = (d.ef_gens||[]).some(g=>g.online && g.gd);
+  const GG = (d.gen_gaps||[]).slice(-1)[0];
+  const gline = (run && !gOn ? `<div style="margin-top:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);font-size:13.5px">ℹ️ <b>Generátor není na Wi‑Fi – nevadí.</b> Nabíjení řídím podle zásuvky 7 a River; kolik vyrobil a spálil, dopočítám, až se zase připojí.</div>` : "")
+    + (GG && Date.now()/1000 - GG.t1 < 14*86400 ? `<div class="sub" style="margin-top:8px;font-size:12.5px">Naposledy běžel bez Wi‑Fi ${relDay(GG.t0)} ${hmT(GG.t0)}–${hmT(GG.t1)}: vyrobil ~${nf(GG.kwh, 2)} kWh${GG.lit != null ? `, spálil ~${nf(GG.lit, 2)} l` : ""}${GG.h != null ? `, motor ${nf(GG.h, 1)} h` : ""} <span class="sub">(dopočítáno zpětně)</span>.</div>` : "");
+  const ctl = gline + wline + `<div class="sub" style="margin:10px 0 4px">${run ? "Přepnout palivo:" : "Spustit nabíjení na:"}</div><div style="display:flex;gap:8px">${FB("benzin","⛽ Benzín")}${FB("lpg","🔥 Plyn")}</div>`
     + (run ? `<button onclick="genCmd('stop', this)" style="${sty(false)};width:100%;flex:none;font-weight:600;margin-top:8px">⏹ Ukončit nabíjení</button>` : "");
   const how = `<details style="margin-top:10px"><summary class="sub" style="cursor:pointer">Jak na to</summary><div class="sub" style="margin-top:6px;line-height:1.5">
       <b>Postup:</b> 1) zmáčkni palivo (Benzín / Plyn) – tím se nabíjení spustí, klidně před startem · 2) nastartuj generátor a zapoj River, nech ho 1–2 min zahřát · 3) v aplikaci Tapo zapni zásuvku (7) · 4) za 30 s hlídač nastaví výkony sám · konec: vypni generátor. Po novém startu generátoru zmáčkni palivo, na které jede – spustí se znovu.<br><br>zmáčkni Spustit → nastartuj generátor a zapoj River. Mimo nabíjení mají velké River ${cfgV("gen_po_behu_W", `${nf(c.gen_po_behu_W ?? 200)} W`)} a malá ${cfgV("gen_mala_po_behu_W", `${nf(c.gen_mala_po_behu_W ?? 100)} W`)}, takže start generátoru nic nepřetíží. 30 s po začátku nabíjení hlídač nastaví výkony: palivo <b>${fl}</b> – max. ${cfgV(fuel==="lpg" ? "gen_max_lpg_W" : "gen_max_benzin_W", `${nf(gmax)} W`)} − rezerva ${cfgV("gen_rezerva_W", `${nf(c.gen_rezerva_W ?? 100)} W`)} − co bere malá River, rozdělí mezi River podle toho, kolik které chybí, aby se nabily zároveň (velká 200–870 W, malá 100–360 W). Jakmile je některá plná (přestane brát), vrátí jí klidový výkon. Konec: tlačítko, nebo 10 min nic nenabíjí. Palivo změníš v Nastavení → Generátor.</div></details>`;
