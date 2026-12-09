@@ -8243,6 +8243,8 @@ def window_plan(data, st, now, topic, cfg):
         fzt_ = (" · ⛽ benzín" if fz_ == "benzin" else " · 🔥 plyn")
         data["wplan"]["fuel"] = {"f": fz_, "why": fzw_}
         late_u = min(late, now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp()) if w0_end >= t22 else late
+        if (data["wplan"].get("need") or {}).get("latest") is not None:     # 6.294: web ukáže stejný čas jako rada
+            data["wplan"]["need"]["latest"] = int(late_u)
         msg = (why + f" Nabij {rv_short(need['name'])} – nejlépe do plna, minimum je ~{need['target']} % (~{fmt_h(need['dur'] / 3600)}); nabíjení musí skončit do "
                f"{hm(w0_end)}{' (odjezd)' if w0_end < t22 else ' (generátor jen do 22:00)'}.")
         msg += f"\nPalivo: {'benzín' if fz_ == 'benzin' else 'plyn'}{(' (' + fzw_ + ')') if fzw_ else ''}."
@@ -8276,7 +8278,8 @@ def window_plan(data, st, now, topic, cfg):
         st.pop("wp_need", None)
         wn_ = {}
     if in_win and need and not found and not charging:
-        todo_add(data, 7, f"nabij {rv_short(need['name'])} aspoň na {need['target']} % (když to jde, do plna) – začni nejpozději v "
+        todo_add(data, 7, (f"nabij {rv_short(need['name'])} do plna" if need["target"] >= 100 else
+                           f"nabij {rv_short(need['name'])} aspoň na {need['target']} % (když to jde, do plna)") + f" – začni nejpozději v "
                  f"{hm(late_u)}", "warn", "rv")
     elif wn_ and wn_.get("k") in RV:
         s_ = RV[wn_["k"]]["soc"]
