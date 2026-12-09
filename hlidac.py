@@ -8023,25 +8023,38 @@ def window_plan(data, st, now, topic, cfg):
                     hi = mid - 1
             return best
 
-        nd = None
+        # 6.294 (Petr 9. 12.: „píše nabij teď, poslední chvíle – vždyť je celý den čas a lepší je nabít večer obě River“):
+        # dřív se vzal nejmenší cíl, který vyjde se začátkem HNED, a pro něj nejpozdější začátek – malý cíl (10 %) ale
+        # vychází jen hned. Teď se porovná víc možností (nejmenší cíl, 50 %, 80 %, do plna, obě River do plna) a vybere
+        # se ta s NEJPOZDĚJŠÍM začátkem; při stejném začátku menší nabíjení. Nabít se tak dá večer, když to vyjde.
+        cands = []
         for k in sorted(RV, key=lambda k: (use.get(k, 0.0), -RV[k]["soc"])):
-            for tgt in range(int(math.ceil(RV[k]["soc"] / 5.0) * 5), 101, 5):
-                if tgt <= RV[k]["soc"]:
-                    continue
+            tg_ = [t for t in range(int(math.ceil(RV[k]["soc"] / 5.0) * 5), 101, 5) if t > RV[k]["soc"]]
+            mn = next((t for t in tg_ if srch(soc0, ({k}, ts, t))), None)
+            if mn is None:
+                continue
+            for tgt in sorted({mn} | {t for t in (50, 80, 100) if t > mn and t > RV[k]["soc"]}):
                 f2 = srch(soc0, ({k}, ts, tgt))
-                if f2:
-                    t0_, f2 = latest({k}, tgt, f2)
-                    dur = (tgt - RV[k]["soc"]) / 100 * RV[k]["per100"] / max(100.0, RV[k]["chg_w"]) * 3600
-                    nd = {"k": k, "name": RV[k]["name"], "target": tgt, "dur": int(dur), "latest": t0_, "plan": f2}
-                    break
-            if nd:
-                break
-        if not nd and len(RV) >= 2:
+                if not f2:
+                    continue
+                t0_, f2 = latest({k}, tgt, f2)
+                dur = (tgt - RV[k]["soc"]) / 100 * RV[k]["per100"] / max(100.0, RV[k]["chg_w"]) * 3600
+                cands.append({"k": k, "name": RV[k]["name"], "target": tgt, "dur": int(dur), "latest": t0_, "plan": f2,
+                              "_e": (tgt - RV[k]["soc"]) * RV[k]["per100"]})
+        if len(RV) >= 2:
             f2 = srch(soc0, (set(RV), ts, 100.0))
             if f2:
                 t0_, f2 = latest(set(RV), 100.0, f2)
                 dur = max((100 - RV[k]["soc"]) / 100 * RV[k]["per100"] / max(100.0, RV[k]["chg_w"]) * 3600 for k in RV)
-                nd = {"k": "all", "name": "obě River", "target": 100, "dur": int(dur), "latest": t0_, "plan": f2}
+                cands.append({"k": "all", "name": "obě River", "target": 100, "dur": int(dur), "latest": t0_, "plan": f2,
+                              "_e": sum((100 - RV[k]["soc"]) * RV[k]["per100"] for k in RV)})
+        if not cands:
+            return None
+        # nejpozdější začátek (po 30 min se považuje za stejný); pak obě River (levnější – jedno nabíjení), pak menší nabíjení
+        nd = max(cands, key=lambda c: (c["latest"] // 1800, c["k"] == "all", -c["_e"]))
+        print("Nabíjení – možnosti: " + "; ".join(f"{pn_(c['name'])} na {c['target']} % od {datetime.fromtimestamp(c['latest'], TZ).strftime('%H:%M')}" for c in cands)
+              + f" → {pn_(nd['name'])} na {nd['target']} % nejpozději v {datetime.fromtimestamp(nd['latest'], TZ).strftime('%H:%M')}")
+        nd.pop("_e", None)
         return nd
 
     # 5.249 (Petr: River skoro prázdné a plán „vyšel“ jen díky vybití solární baterie v noci – v zimě nesmysl):

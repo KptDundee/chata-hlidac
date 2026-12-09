@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.294 – 9. 12. 2026
+- Rada „nabij ČERV teď – poslední chvíle“ v 10:52, i když byl celý den čas. Příčina: vybral se nejmenší cíl (10 %), který
+  vyjde se začátkem hned, a pro něj nejpozdější začátek – s tak malým cílem to vychází jen hned. Teď se porovná víc
+  možností (nejmenší cíl, 50 %, 80 %, do plna, obě River do plna) a vybere se ta s nejpozdějším začátkem; při stejném
+  začátku obě River (jedno nabíjení, levnější), pak menší nabíjení. Výpis „Nabíjení – možnosti“ v záznamu hlídače.
+
 ## 6.293 – 9. 12. 2026
 - Odhad nádrže generátoru ukazoval 0 %, i když v ní bylo ~25 %: po vyjetí nádrže 6. 12. 16:11 se dolilo do plna, ale
   tankování nebylo zadané ručně, takže se počítalo od prázdné nádrže. Teď se použije i dolití, které pozná generátor
