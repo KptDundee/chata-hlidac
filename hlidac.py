@@ -8407,7 +8407,12 @@ def window_plan(data, st, now, topic, cfg):
                     last_ = nx2 and nx2[0] - t_ <= 600               # poslední chvíle před spaním / odjezdem
                     if last_ and RV:
                         nd_ = sum(M["load_w"](x) for x in range(int(nx2[0]), int(nx2[1]), 1800)) / 2
-                        okr = [k for k in RV if s_[k] - nd_ / max(1.0, RV[k]["cap"]) * 100 >= res]
+                        # 6.317 (Petr 10. 12.: „plán nechá na noc ČERV, ráno je na 0 a ŽLUT na 100 – správně je před spaním dát
+                        # ŽLUT“): na noc / odjezd musí River skončit aspoň s noční rezervou (river_rezerva_noc_pct, 15 % – stejně
+                        # jako hlavní plán), ne jen s minimem 5 %; když to žádná nesplní, aspoň minimum
+                        mgn_ = float(cfg.get("river_rezerva_noc_pct") or 15)
+                        end_ = lambda k: s_[k] - nd_ / max(1.0, RV[k]["cap"]) * 100
+                        okr = [k for k in RV if end_(k) >= mgn_] or [k for k in RV if end_(k) >= res]
                         sol_ok = M["alarm_soc"] + (L_ - sum(M["load_a"](x) for x in range(int(nx2[0]), int(nx2[1]), 1800)) / 2
                                                    + sum(M["prod_ah"](x, 1800) for x in range(int(nx2[0]), int(nx2[1]), 1800))) / M["cap"] * 100 >= set_
                         if want == "s" and (not sol_ok or sv_on):

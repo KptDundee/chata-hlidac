@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.317 – 10. 12. 2026
+- Plán (průběh dál než do okna generátoru): před spaním / odjezdem musí River, která zůstane zapojená, skončit aspoň s noční rezervou (river_rezerva_noc_pct, 15 % – stejně jako hlavní plán), ne jen s minimem 5 %. Petr: „plán nechá na noc ČERV, ráno je na 0 a ŽLUT na 100 – správně je před spaním dát ŽLUT“.
+
 ## 6.316 – 10. 12. 2026
 - Super stránka: podržením dlaždice (asi půl vteřiny) se všechny rozkmitají – režim úprav. Dlaždici pak jde přetáhnout na jiné místo; pořadí se uloží v tomto zařízení. Konec: „Hotovo“ nebo ťuknutí mimo dlaždice (i návrat do aplikace).
 
