@@ -8437,9 +8437,9 @@ def window_plan(data, st, now, topic, cfg):
             print(f"Průběh plánu: {len(T_)} kroků do {datetime.fromtimestamp(T_[-1], TZ).strftime('%d. %m. %H:%M')} (plán do "
                   f"{datetime.fromtimestamp(T_[max(0, est_ - 1)], TZ).strftime('%H:%M') if ok_ else 'nevychází – celé odhad'}, dál odhad), zdroje "
                   f"{''.join('s' if c == 's' else 'R' for c in C_[::6])}, nabíjení {sum(1 for g in G_ if g)} kroků")
-            print("Průběh po 30 min: " + " | ".join(f"{datetime.fromtimestamp(T_[i], TZ):%H:%M} {'s' if C_[i] == 's' else RV[C_[i]]['name'][:4]}"
+            print("Průběh po hodinách: " + " | ".join(f"{datetime.fromtimestamp(T_[i], TZ):%H:%M} {'s' if C_[i] == 's' else RV[C_[i]]['name'][:4]}"
                   f" g={G_[i] and '+'.join(RV[x]['name'][:4] for x in G_[i].split(','))} "
-                  + "/".join(f"{RVS_[k][i]:.0f}" for k in RV) for i in range(0, min(len(T_), 60), 3)))
+                  + "/".join(f"{RVS_[k][i]:.0f}" for k in RV) for i in range(0, len(T_), 6)))
         else:
             data.pop("wtl", None)
     except Exception as e_:
