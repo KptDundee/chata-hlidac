@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.322", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.323", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4365,9 +4365,11 @@ function riverOverview(d, h, MM){
   else if(rs) hero = ovHero("ok", `Chatu napájí ${escH(pn(rs.name))}`, `~${nf(rs.w)} W · % a výdrž až EcoFlow pošle nabití`);
   else hero = ovHero("none", h.rvOn ? "Chata jede z River" : "River chatu nenapájí", h.rvOn ? "" : "Chata jede ze solární baterie.", "", "home");
   const T = R.map(x=>{ const Q = rvSoc(x), soc = Q.soc;
-    return piTile("bat", `<span style="color:${x.color};font-weight:700">${escH(x.short)}</span>`, soc != null ? `${nf(soc)} %` : "?", Q.old ? "none" : "",
+    /* 6.323 (Petr: „Červená v červené barvě evokuje problém – vždy zeleně, červeně až pod 15 %“): barva sloupce podle nabití, barva River jen jako ■ u jména */
+    const lvS = soc == null || Q.old ? "none" : soc <= 15 ? "crit" : "ok";
+    return piTile("bat", `<span style="color:${x.color}">■</span> ${escH(x.short)}`, soc != null ? `${nf(soc)} %` : "?", lvS,
       `${ovTx(rivState(x, h, MM))}${Q.old ? ` · údaj ${relDay(Q.t)} ${hmT(Q.t)}` : ""}`,
-      soc != null ? `<div style="height:8px;border-radius:4px;background:var(--grid);overflow:hidden" aria-hidden="true"><div style="width:${Math.max(0,Math.min(100,soc))}%;height:100%;border-radius:4px;background:${Q.old ? "var(--muted)" : x.color}"></div></div>` : ""); });
+      soc != null ? ovHLin(soc, lvS) : ""); });
   T.push(piTile("fuel", "Generátor", GP ? `${nf(GP.gw ?? GP.tot_in)} W` : "Neběží", GP ? "ok" : "", GP ? `nabíjí${GP.fin ? ` · vypnout ~${hmT(GP.fin)}` : ""}` : "ťukni pro detail generátoru"));
   if(C.known) T.push(piTile("sun", "Ze soláru", C.on ? "Nabíjí" : "Vypnuto", C.on ? "ok" : "", C.on ? (C.tgt ? `nabíjí ${escH(C.tgt.short)}` : "zásuvka zapnutá") : "zásuvka nabíjení ze soláru"));
   { const W = d.wplan && h.now - d.wplan.t < 3600 ? d.wplan : null;
@@ -4598,9 +4600,10 @@ function superHtml(d, h){
   /* River */
   { const rs = d.river_sup && now - (d.rivers_t||0) < 3600 ? d.river_sup : null, M = rs && rs.soc != null ? riverMorning(d) : null, tr = tileColor(tileRivers(d, h), d, h);
     const lv = M && !M.ok ? "crit" : OV_LV[tr.cls] === "warn" || OV_LV[tr.cls] === "crit" ? OV_LV[tr.cls] : rs ? "ok" : "";
-    T.push(piTile("pwr", "River", rs ? (rs.until ? `do ${hmT(rs.until)}` : "napájí") : "Nenapájí", lv,
+    const lvR = rs && rs.soc != null ? (rs.soc <= 15 ? "crit" : "ok") : lv;    /* 6.323: zeleně, červeně až pod 15 % */
+    T.push(piTile("pwr", "River", rs ? (rs.until ? `do ${hmT(rs.until)}` : "napájí") : "Nenapájí", lvR,
       rs ? `${escH(pn(rs.name))}${rs.soc != null ? ` · ${nf(rs.soc)} %` : ""}${rs.until && relDay(rs.until) !== "dnes" ? ` · ${relDay(rs.until)}` : ""}` : "chata jede ze soláru",
-      rs && rs.soc != null ? ovHLin(rs.soc, lv || "ok") : "")); }
+      rs && rs.soc != null ? ovHLin(rs.soc, lvR) : "")); }
   /* Teplo */
   { const cfg = d.cfg || {}, th = (d.inverter && d.inverter.th) || [], H = d.heat || {}, hs = heatSt(d);
     const room = th.find(x=>x.n === (d.cool||{}).room) || th.find(x=>![cfg.chladnuti_venku_teplomer || "OUTDOOR", cfg.teplomer_lednice, cfg.teplomer_baterie].includes(x.n));
@@ -4609,8 +4612,10 @@ function superHtml(d, h){
       hs === "below" ? "zatop teď" : hs === "cool" && H.warn ? `zatop do ${hmT(H.warn)}` : hs === "heat" ? "topí se" : hs === "leave" ? "odjíždíš – nezatápět" : hs === "away" ? "jsi pryč" : "teplo v pořádku",
       room && room.t != null ? ovThermo(room.t, 10, 30, OV_C(lv === "none" ? "ok" : lv)) : "")); }
   /* Zítra */
-  { const t = tileTomorrow(d, h);
-    T.push(piTile("sun", "Zítra", ovTx(t.v).replace(/kWh$/, " kWh"), OV_LV[t.cls] === "crit" ? "warn" : OV_LV[t.cls] || "", ovTx(t.st))); }
+  /* 6.323 (Petr: „místo karty Zítra dej malou River“) */
+  { const MM = rivModel(d, h), x = MM.R.find(r=>(r.ef && (r.ef.wh||768) < 500) || /mal/i.test(r.short));
+    if(x){ const Q = rvSoc(x), soc = Q.soc, lvS = soc == null || Q.old ? "none" : soc <= 15 ? "crit" : "ok";
+      T.push(piTile("bat", "Malá River", soc != null ? `${nf(soc)} %` : "?", lvS, ovTx(small12(x) || rivState(x, h, MM)) + (Q.old ? ` · údaj ${relDay(Q.t)} ${hmT(Q.t)}` : ""), soc != null ? ovHLin(soc, lvS) : "")); } }
   /* Generátor a palivo */
   { const GP = genLive(d), E = d.gen_tank_est, pct = E && E.pct != null ? E.pct : null;
     T.push(supTile("fuel", "Generátor", GP ? `${nf(GP.gw ?? GP.tot_in)} W` : "Neběží", GP ? "ok" : pct != null && pct < 20 ? "warn" : "",
@@ -4648,7 +4653,7 @@ function superHtml(d, h){
     `${pb.length > 1 ? `a ještě ${pb.length - 1}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}`);
   const heroGo = top ? hero.replace('<div class="card" style="', `<div class="card" data-go='${escH(JSON.stringify([null, null, "det:" + top[2]]))}' role="button" tabindex="0" style="cursor:pointer;`) : hero;
   const g = k => [null, null, "det:" + k];
-  const TT = superOrder(ovGoAll(T, {"Solární baterie": g("bat"), "River": g("river"), "Teplo": g("temps"), "Zítra": g("wx"), "Generátor": g("gen"), "Chata online": [null, null, "det:flip", {ls:["df_tab", "pi"]}],
+  const TT = superOrder(ovGoAll(T, {"Solární baterie": g("bat"), "River": g("river"), "Teplo": g("temps"), "Malá River": g("river"), "Generátor": g("gen"), "Chata online": [null, null, "det:flip", {ls:["df_tab", "pi"]}],
       "Dnes": g("today"), "Data": [null, null, "det:flip", {ls:["df_tab", "wifi"], then:"df_dq"}], "Světla": g("svetla"), "Venku": g("wx")}));
   return heroGo + `<div id="super_grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">${TT.join("")}</div>`
     + `<button type="button" id="super_done">Hotovo – pořadí uloženo</button>`

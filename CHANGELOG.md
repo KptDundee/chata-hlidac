@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.323 – 10. 12. 2026
+- River: sloupec nabití vždy zeleně, červeně až od 15 % a níž (Petr: „Červená v červené barvě evokuje problém“) – na super stránce i v detailu River; barva River jen jako ■ u jména.
+- Super stránka: místo dlaždice Zítra dlaždice Malá River (%, co dělá – třeba napájí 12 V světla a do kdy vydrží).
+
 ## 6.322 – 10. 12. 2026
 - Super stránka: solární baterie, River a data jako vodorovný sloupec přes celou dlaždici se stupnicí; benzín v generátoru jako palivoměr v autě (E–F, červená rezerva); teploty zůstávají teploměrem.
 
