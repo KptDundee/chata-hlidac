@@ -28,6 +28,16 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.325 – 10. 12. 2026
+- Super stránka podle situace (Petr vybral):
+  - Malá River jen když je zapnutá (napájí 12 V nebo se nabíjí).
+  - Když jsi pryč: místo Tepla dlaždice Hlídání – kamery hlídají / vypnuté, zdání přítomnosti, teplota v chatě (pod 3 °C červeně a do semaforu „hrozí mráz“), kdy přijedeš.
+  - Když je třeba zatopit (do hodiny nebo hned): Teplo na první místo, orámované oranžově / červeně.
+  - Generátor jen když běží, benzínu je pod 30 % nebo plán chce do 12 h nabíjet.
+  - Světla jen když něco svítí nebo běží zdání přítomnosti.
+  - Večer (3 h před spaním): místo Dnes dlaždice Na noc – vydrží do rána / přepni na … před spaním / nevydrží (to i do semaforu).
+  - Uvolněné místo vyplní Zítra (výhled).
+
 ## 6.324 – 10. 12. 2026
 - Nabíjení na první pohled (Petr: „nabíjím, ale na super stránce není vidět, co se nabíjí a jak moc“): když se nabíjí (generátor běží nebo River hlásí příkon), super stránka místo semaforu ukáže kartu „Nabíjí se“ – zdroj (generátor W, od kdy, vypnout ~, zatím kWh / ze soláru) a každou nabíjenou River s velkým %, sloupcem, příkonem a odhadem, kdy bude plná. Problém, pokud je, jako řádek v kartě. Aby se vše vešlo, při nabíjení zmizí dlaždice Světla a Venku (a Dnes při 2 River). Po skončení zase semafor. Stejná karta nahoře v detailu River.
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.324", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.325", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4614,6 +4614,10 @@ function chgCard(d, h, C, extra){
 }
 function superHtml(d, h){
   const now = h.now, T = [], pb = [];
+  /* 6.325 (Petr vybral): super stránka podle situace – pryč, zatápění, generátor, světla, malá River, večer výdrž na noc */
+  const AWAY = (d.away||[]).find(a=>a[0] <= now && now < a[1]), HS = heatSt(d), HH = d.heat || {};
+  const BED = HH.bed && HH.bed > now && HH.bed - now <= 3*3600 && !AWAY ? HH.bed : null;
+  const HEATNOW = !AWAY && (HS === "below" || (HS === "cool" && HH.warn && now >= HH.warn - 3600));
   /* 1 – co teď udělat (todo hlídače) */
   const TD = d.todo && now - d.todo.t <= 1800 ? (d.todo.list||[]).filter(x=>x.lvl === "crit" || x.lvl === "warn") : [];
   TD.sort((a,b)=>(a.lvl === "crit" ? 0 : 1) - (b.lvl === "crit" ? 0 : 1));
@@ -4632,16 +4636,28 @@ function superHtml(d, h){
   { const cfg = d.cfg || {}, th = (d.inverter && d.inverter.th) || [], H = d.heat || {}, hs = heatSt(d);
     const room = th.find(x=>x.n === (d.cool||{}).room) || th.find(x=>![cfg.chladnuti_venku_teplomer || "OUTDOOR", cfg.teplomer_lednice, cfg.teplomer_baterie].includes(x.n));
     const lv = hs === "below" ? "crit" : hs === "cool" && H.warn && now >= H.warn - 3600 ? "warn" : room ? "ok" : "none";
+    if(AWAY){
+      /* pryč: místo Tepla hlídání – kamery, zdání přítomnosti, teplota v chatě (mráz), kdy přijedeš */
+      const B = d.pi_ble || {}, C = B.cams || [], rec = C.filter(c=>c.priv === false).length, P = d.psim_st, ps = P && now - P.t < 1800 && P.active;
+      const cold = room && room.t != null && room.t < 3, lvH = cold ? "crit" : C.length && !rec ? "warn" : "ok";
+      if(cold) pb.push(["crit", `V chatě jen ${nf(room.t,1)} °C – hrozí mráz`, "temps"]);
+      T.push(supTile("home", "Hlídání", C.length ? (rec ? "Kamery hlídají" : "Kamery vypnuté") : "Jsi pryč", lvH,
+        [ps ? "zdání přítomnosti běží" : "", room && room.t != null ? `v chatě ${nf(room.t,1)} °C` : "", `přijedeš ${relDay(AWAY[1]) !== "dnes" ? relDay(AWAY[1]) + " " : ""}${hmT(AWAY[1])}`].filter(Boolean).join(" · "),
+        room && room.t != null ? ovThermo(room.t, -5, 25, OV_C(cold ? "crit" : "ok")) : ""));
+    } else
     T.push(supTile("temp", "Teplo", room && room.t != null ? `${nf(room.t,1)} °C` : "?", lv,
       hs === "below" ? "zatop teď" : hs === "cool" && H.warn ? `zatop do ${hmT(H.warn)}` : hs === "heat" ? "topí se" : hs === "leave" ? "odjíždíš – nezatápět" : hs === "away" ? "jsi pryč" : "teplo v pořádku",
       room && room.t != null ? ovThermo(room.t, 10, 30, OV_C(lv === "none" ? "ok" : lv)) : "")); }
   /* Zítra */
   /* 6.323 (Petr: „místo karty Zítra dej malou River“) */
   { const MM = rivModel(d, h), x = MM.R.find(r=>(r.ef && (r.ef.wh||768) < 500) || /mal/i.test(r.short));
-    if(x){ const Q = rvSoc(x), soc = Q.soc, lvS = soc == null || Q.old ? "none" : soc <= 15 ? "crit" : "ok";
+    const on_ = x && x.ef && x.ef.online !== false && ((x.ef.out_w||0) > 2 || (x.ef.in_w||0) > 20);   /* 6.325: jen zapnutá (napájí 12 V / nabíjí se) */
+    if(x && on_){ const Q = rvSoc(x), soc = Q.soc, lvS = soc == null || Q.old ? "none" : soc <= 15 ? "crit" : "ok";
       T.push(piTile("bat", "Malá River", soc != null ? `${nf(soc)} %` : "?", lvS, ovTx(small12(x) || rivState(x, h, MM)) + (Q.old ? ` · údaj ${relDay(Q.t)} ${hmT(Q.t)}` : ""), soc != null ? ovHLin(soc, lvS) : "")); } }
   /* Generátor a palivo */
-  { const GP = genLive(d), E = d.gen_tank_est, pct = E && E.pct != null ? E.pct : null;
+  { const GP = genLive(d), E = d.gen_tank_est, pct = E && E.pct != null ? E.pct : null, W_ = d.wplan && now - d.wplan.t < 3600 ? d.wplan : null;
+    /* 6.325: jen když běží, dochází benzín (< 30 %) nebo plán chce brzy nabíjet */
+    if(GP || (pct != null && pct < 30) || (W_ && W_.need && W_.need.latest && W_.need.latest - now < 12*3600))
     T.push(supTile("fuel", "Generátor", GP ? `${nf(GP.gw ?? GP.tot_in)} W` : "Neběží", GP ? "ok" : pct != null && pct < 20 ? "warn" : "",
       `${GP ? "nabíjí · " : ""}benzín v nádrži ${pct != null ? `~${nf(pct)} %` : "?"}`, pct != null ? ovFuel(pct, pct < 20 ? "warn" : "ok") : "")); }
   /* Chata online – Raspberry, Wi‑Fi, data */
@@ -4655,6 +4671,14 @@ function superHtml(d, h){
   /* 6.313 (Petr vybral): Výroba a spotřeba dnes, Data, Světla, Venku a počasí */
   { const cc = d.cons_cmp && now - d.cons_cmp.t < 3600 ? d.cons_cmp : null, L = ledger(d, h), hi = cc && cc.typ_wh && cc.now_wh > cc.typ_wh*1.3 && cc.now_wh - cc.typ_wh >= 150;
     const use = cc ? cc.now_wh/1000 : L.ac;
+    if(BED){
+      /* večer (3 h před spaním): na kterou River jít spát a jestli vydrží do rána */
+      const rs = d.river_sup && now - (d.rivers_t||0) < 3600 ? d.river_sup : null, M = rs && rs.soc != null ? riverMorning(d) : null, W_ = d.wplan && now - d.wplan.t < 3600 ? d.wplan : null;
+      const sw = W_ && W_.sw_to && W_.sw_at && W_.sw_at <= BED + 600 ? W_.sw_to : null;
+      if(sw) pb.push(["warn", `Před spaním přepni na ${pn(sw)}`, "river"]); else if(M && !M.ok) pb.push(["crit", "Na noc River nevydrží do rána", "river"]);
+      T.push(piTile("clock", "Na noc", sw ? `Přepni na ${escH(pn(sw))}` : M ? (M.ok ? "Vydrží" : "Nevydrží") : rs ? escH(pn(rs.name)) : "ze soláru", sw ? "warn" : M ? (M.ok ? "ok" : "crit") : "",
+        sw ? `před spaním (${hmT(BED)})` : M ? (M.ok ? `${escH(pn(rs.name))} – ráno zbude ~${nf(Math.max(0, M.socM))} %` : "připrav druhou River nebo omez odběr") : `spaní ${hmT(BED)}`));
+    } else
     T.push(piTile("data", "Dnes", `☀ ${nf(h.prod||0, h.prod < 1 ? 2 : 1)} kWh`, hi ? "warn" : "",
       use != null ? `spotřeba ${nf(use,2)} kWh${cc && cc.typ_wh ? ` · obvykle ${nf(cc.typ_wh/1000,2)}` : ""}` : "vyrobeno dnes")); }
   { const Q = d.dq; if(Q){ const lv = Q.rem < 500 ? "crit" : Q.rem < 1000 ? "warn" : "ok";
@@ -4662,7 +4686,7 @@ function superHtml(d, h){
       T.push(piTile("data", "Data", Q.used >= 1000 ? `${nf(Q.used/1000,2)} GB` : `${nf(Q.used,0)} MB`, lv,
         `vyčerpáno z ${nf(Q.lim/1000,0)} GB · zbývá ${Q.rem >= 1000 ? nf(Q.rem/1000,1) + " GB" : nf(Math.max(0,Q.rem),0) + " MB"} do ${new Date((Q.t1-86400)*1000).getDate()}.`, ovHLin(100*Q.used/Q.lim, lv))); } }
   { const L = lightsNow(d), on = L.filter(x=>x.on).length, P = d.psim_st, fresh = P && now - P.t < 1800;
-    if(L.length) T.push(piTile("bulb", "Světla", on ? `${on} svítí` : "Zhasnuto", "", fresh && P.active ? "zdání přítomnosti běží" : `z ${L.length} světel`)); }
+    if(L.length && (on || (fresh && P.active))) T.push(piTile("bulb", "Světla", on ? `${on} svítí` : "Zhasnuto", "", fresh && P.active ? "zdání přítomnosti běží" : `z ${L.length} světel`)); }
   { const cfg = d.cfg || {}, th = (d.inverter && d.inverter.th) || [], o = th.find(x=>x.n === (cfg.chladnuti_venku_teplomer || "OUTDOOR"));
     const w = d.wxo, pr = w && (w.preds||[]).find(x=>x.d === dkey(now)), prT = w && (w.preds||[]).find(x=>x.d === dkey(now + 86400));
     T.push(supTile("temp", "Venku", o && o.t != null ? `${nf(o.t,1)} °C` : "?", "", [pr && pr.txt ? `dnes ${escH(pr.txt)}` : "", prT && prT.txt ? `zítra ${escH(prT.txt)}` : ""].filter(Boolean).join(" · ") || "bez předpovědi",
@@ -4685,8 +4709,14 @@ function superHtml(d, h){
   }
   const g = k => [null, null, "det:" + k];
   const TT = superOrder(ovGoAll(T, {"Solární baterie": g("bat"), "River": g("river"), "Teplo": g("temps"), "Malá River": g("river"), "Generátor": g("gen"), "Chata online": [null, null, "det:flip", {ls:["df_tab", "pi"]}],
-      "Dnes": g("today"), "Data": [null, null, "det:flip", {ls:["df_tab", "wifi"], then:"df_dq"}], "Světla": g("svetla"), "Venku": g("wx")}))
+      "Dnes": g("today"), "Na noc": g("river"), "Hlídání": g("temps"), "Data": [null, null, "det:flip", {ls:["df_tab", "wifi"], then:"df_dq"}], "Světla": g("svetla"), "Venku": g("wx")}))
     .filter(h_=>!drop.includes(superLab(h_)));
+  /* 6.325: uvolněné místo – výhled na zítra (do 10 dlaždic) */
+  if(TT.length < 10 - drop.length){ const t = tileTomorrow(d, h);
+    TT.push(ovGoT(piTile("sun", "Zítra", ovTx(t.v).replace(/kWh$/, " kWh"), OV_LV[t.cls] === "crit" ? "warn" : OV_LV[t.cls] || "", ovTx(t.st)), g("wx")).replace("<div ", `<div data-lab="Zítra" `)); }
+  /* 6.325: když je třeba zatopit, Teplo na první místo a zvýrazněné */
+  if(HEATNOW){ const i = TT.findIndex(x=>superLab(x) === "Teplo"); if(i >= 0){ const [x] = TT.splice(i, 1);
+    TT.unshift(x.replace("background:var(--surface);", `background:var(--surface);border:2px solid ${HS === "below" ? "var(--crit)" : "var(--warn)"}!important;`)); } }
   return heroGo + `<div id="super_grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">${TT.join("")}</div>`
     + `<button type="button" id="super_done">Hotovo – pořadí uloženo</button>`
     + `<button type="button" id="super_more" style="margin:auto auto 6px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px"><span style="font-size:20px;line-height:1">⌃</span>táhni nahoru – pod tím je celá stránka</button>`;
