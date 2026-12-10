@@ -139,3 +139,13 @@ Našel jsem 8 věcí – pro tebe: 1.
 6. ℹ Jen info: **Wi‑Fi v noci** – lednice i router (5) za opakovačem nedostupné 3:45–8:54, samo se vrátilo (domněnka: vypadl opakovač).
 7. ℹ Jen info: **Noc 8.→9. 12.** – přepnutí na ŽLUT neproběhlo, ČERV spadla na 4 % (upozornění 2:14 a 2:34). Malá River se už nabíjí (72 %). Ranní „poslední chvíle“ a „uvolni Wi‑Fi“ řeší 6.291/6.294.
 8. ℹ Jen info: 179 běhů – 176 úspěšných, 3 zrušené = fronta, bez tracebacku. **Equalize** i dnes až 15,08 V (trvá).
+
+=== 2026-12-10 19:38 ===
+Našel jsem 7 věcí – pro tebe: 2.
+1. 🔴 Udělej ty: **Před spaním (do 00:00) přepoj chatu z ČERV (64 %) na ŽLUT (100 %)** – ČERV podle hlídače dojde ~5:53, kdy spíš; plán s přepnutím počítá. Ráno v 9:00 plán počítá s nabitím ČERV generátorem před odjezdem 12. 12.
+2. 🔴 Udělej ty: **Malá River 44 %** – při včerejším i dnešním nabíjení nic nebrala („nebere přes 2 min“) a za den ubylo ~28 %, i když výstup v EcoFlow ukazuje 0 W. Při zítřejším ranním nabíjení ji připoj ke generátoru; v aplikaci EcoFlow zkontroluj, jestli nemá zbytečně zapnutý AC výstup (domněnka: vybíjí ji naprázdno).
+3. 🔧 Oprava v hlídači: **Protichůdná rada v souhrnu** – 9. 12. ve 22:00 v „K pozornosti“ „☀️ Zítra můžeš chatu připojit na solární baterii… od 7:48“, zatímco plán šetří solár na odjezd 12. 12. („nezapojuj ho“). Večerní zpráva o připojení soláru (zimní výhled) šetření nebere v úvahu. Návrh: při šetření soláru ji neposílat. Vliv: jen tato zpráva v zimním režimu.
+4. 🔧 Oprava v hlídači: **Malá River v plánu** (trvá ze 6. 12.) – plán počítá ~9 Wh/den a že ji generátor nabije („za 24 h ~77 %“), skutečně ubývá ~70 Wh/den a nenabíjí se. Návrh: odběr z úbytku % a nabíjení jen když se při minulém nabíjení nabíjela. Vliv: odhad malé a rada k jejímu nabití.
+5. ℹ Jen info: **Nabíjení** dnes 13:48–14:26 z benzínu, 0,95 kWh, obě velké do 100 % (~850 W každá). Ve 12:01 plán radil přepnout na ŽLUT, chata zůstala na ČERV – nevadí, nabíjení obě srovnalo. Nádrž ~67 %, kanystry 16 l.
+6. ℹ Jen info: **Pokoj v noci až 39,3 °C** (1–2 h) – domněnka: teploměr blízko kamen. Equalize i dnes ráno až 15,07 V (trvá). Data: zbývá 408 MB do 12. 12., tempo 87 MB/den – vystačí; falešné „5,8 GB z 5 GB“ (9. 12. 22:12) opravila 6.319.
+7. ℹ Jen info: 187 běhů – 186 úspěšných, 1 zrušený = fronta, bez tracebacku. Kalendář 3×, Solar Guardian 2× a živý balíček při nabíjení 3× selhaly – obejito.
