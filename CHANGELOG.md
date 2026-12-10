@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.321 – 10. 12. 2026
+- Super stránka: % a # jako svislý lineární sloupec se stupnicí místo budíku (Petr: „lineární teploměr je lepší“). Data ukazují, kolik se vyčerpalo (sloupec = vyčerpáno z limitu), zbytek v popisku.
+
 ## 6.320 – 10. 12. 2026
 - Super stránka: hodnoty v % a # jako budík (solární baterie #, River %, benzín v nádrži %, data – kolik zbývá z limitu) a teploty jako teploměr (pokoj, venku – modře pod nulou). Petr: „některé hodnoty jako budík nebo teploměr, ne jen číslo“.
 
