@@ -8415,6 +8415,9 @@ def window_plan(data, st, now, topic, cfg):
                         okr = [k for k in RV if end_(k) >= mgn_] or [k for k in RV if end_(k) >= res]
                         sol_ok = M["alarm_soc"] + (L_ - sum(M["load_a"](x) for x in range(int(nx2[0]), int(nx2[1]), 1800)) / 2
                                                    + sum(M["prod_ah"](x, 1800) for x in range(int(nx2[0]), int(nx2[1]), 1800))) / M["cap"] * 100 >= set_
+                        print(f"Odhad před {datetime.fromtimestamp(nx2[0], TZ):%d. %H:%M}: jede {c_ if c_ == 's' else RV[c_]['name'][:4]}, chce "
+                              f"{want if want == 's' else RV[want]['name'][:4]}, potřeba ~{nd_:.0f} Wh, konec: "
+                              + ", ".join(f"{RV[k]['name'][:4]} {end_(k):.0f} %" for k in RV) + f" → vydrží {[RV[k]['name'][:4] for k in okr]}")
                         if want == "s" and (not sol_ok or sv_on):
                             want = c_ if c_ in okr else (max(okr, key=lambda k: s_[k]) if okr else rvb)
                         elif want != "s" and want not in okr and okr:
