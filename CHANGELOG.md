@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.327 – 10. 12. 2026
+- Super stránka = animace (Petr: „nejlepší přehled dává naše animace“): nahoře úzký semafor (co je teď potřeba udělat / vše v pořádku), pod ním animace chaty (ťuknutí na věc v obrázku otevře její detail, ▶ přehraje plán), dole jen tři dlaždice, které v obrázku nejsou – Chata online, Data, Zítra. Nabíjení, River, generátor, teploty a světla jsou vidět v obrázku.
+
 ## 6.326 – 10. 12. 2026
 - Dlaždice Na noc ukazovala místo jména River její kód („Přepni na 9P1167“) – plán posílá kód (konec výrobního čísla); teď se převede na jméno („→ Červená“, „před spaním přepni chatu na tuhle River“).
 
