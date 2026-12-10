@@ -4148,6 +4148,7 @@ def net_usage(data, st, now, cfg):
         if cur is None:
             return
         last = c.get(name)
+        lt_ = c.get(name + "_t")
         if last is None:
             d = 0                                   # první hodnota – jen zapamatovat
         elif reset or cur < last:
@@ -4155,6 +4156,24 @@ def net_usage(data, st, now, cfg):
         else:
             d = cur - last
         c[name] = cur
+        c[name + "_t"] = int(ts)
+        # 6.319 (Petr: „skoro 1 GB za den je s jistotou blbost“ – router 4 dny nehlásil a celý přírůstek spadl do jedné
+        # hodiny 9. 12. 22:00): přírůstek po mezeře delší než 2 h se rozdělí rovnoměrně na celou mezeru (po dnech);
+        # od konce mezery se počítá tempo (since)
+        if lt_ and ts - lt_ > 2 * 3600 and d > 0:
+            c[name + "_since"] = int(ts)
+            t_, span = float(lt_), ts - lt_
+            while t_ < ts:
+                dt_ = datetime.fromtimestamp(t_, TZ)
+                nxt = min(ts, (dt_.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)).timestamp())
+                dd = data["days"].setdefault(dt_.strftime("%Y-%m-%d"), {}).setdefault("net", {})
+                dd[name] = round(dd.get(name, 0) + d * (nxt - t_) / span)
+                dd[name + "_gap"] = 1               # den s doplněným (rozpočítaným) přírůstkem
+                t_ = nxt
+            print(f"Data routeru: {name} po mezeře {(ts - lt_) / 3600:.1f} h – přírůstek {d / 1e6:.0f} MB rozpočítán na celou mezeru")
+            return
+        if last is None or lt_ is None:
+            c.setdefault(name + "_since", int(ts))
         if d > 0:
             day[name] = round(day.get(name, 0) + d)
             pd[name] = d
@@ -4212,10 +4231,30 @@ def data_quota(data, st, now, cfg, topic):
     while k_ < b and k_ <= now:
         k = k_.strftime("%Y-%m-%d")
         n = (days.get(k) or {}).get("net") or {}
-        rows.append([k, round((n.get("rt") or 0) / 1e6, 1), round(float(P.get(k) or 0), 1), round((n.get("ph") or 0) / 1e6, 1)])
+        rows.append([k, round((n.get("rt") or 0) / 1e6, 1), round(float(P.get(k) or 0), 1), round((n.get("ph") or 0) / 1e6, 1), 1 if n.get("rt_gap") else 0])
         k_ += timedelta(days=1)
-    rt_sum = sum(r[1] for r in rows)
     q = st.setdefault("dq", {})
+    # 6.319: jednorázová oprava – 9. 12. 22:00 spadl do jedné hodiny přírůstek routeru za 6.–9. 12. (Raspberry čítače
+    # 4 dny neposílalo); to období pokrývá výchozí stav od operátora, takže se z 9. 12. odečte a posun se o něj zvýší
+    if not st.get("fix_rt1209"):
+        st["fix_rt1209"] = 1
+        n9 = ((days.get("2026-12-09") or {}).get("net") or {})
+        jump = 0
+        for p_ in data.get("points") or []:
+            if p_.get("nr") and datetime.fromtimestamp(p_["t"], TZ).strftime("%Y-%m-%d %H") == "2026-12-09 22" and p_["nr"] > 5e8:
+                jump, p_["nr"] = p_["nr"], 0
+                st.setdefault("netc", {})["rt_since"] = int(p_["t"])     # odtud měří router zase nepřetržitě
+        if jump and n9.get("rt", 0) >= jump:
+            n9["rt"] = round(n9["rt"] - jump)
+            for k_ in ("2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09"):
+                days.setdefault(k_, {}).setdefault("net", {})["rt_gap"] = 1
+            if q.get("pk") == "2026-11-13" and q.get("off") is not None:
+                q["off"] = round(q["off"] + jump / 1e6, 1)
+            print(f"Data: oprava 9. 12. – přírůstek za 6.–9. 12. ({jump / 1e6:.0f} MB) odečten, pokrývá ho výchozí stav")
+        for r in rows:
+            if r[0] == "2026-12-09":
+                r[1] = round((n9.get("rt") or 0) / 1e6, 1)
+    rt_sum = sum(r[1] for r in rows)
     pk = a.strftime("%Y-%m-%d")
     if q.get("pk") != pk:
         q.clear()
@@ -4235,8 +4274,16 @@ def data_quota(data, st, now, cfg, topic):
     used = max(0.0, rt_sum + (q.get("off") or 0))
     rem = lim - used
     left_d = max(0.0, (b - now).total_seconds() / 86400)
-    full = [r[1] for r in rows[:-1] if r[1] > 0][-7:]         # tempo z posledních (až 7) celých dní s daty
-    avg = sum(full) / len(full) if full else None
+    # 6.319: tempo z nepřetržitého měření (od konce poslední mezery, nejvýš 3 dny) – aspoň 6 h; jinak z celých dní bez mezer
+    c_ = st.get("netc") or {}
+    since = max(c_.get("rt_since") or 0, now.timestamp() - 3 * 86400)
+    hrs = (now.timestamp() - since) / 3600
+    got = sum(p_.get("nr") or 0 for p_ in data.get("points") or [] if p_["t"] > since) / 1e6
+    if hrs >= 6:
+        avg = got / hrs * 24
+    else:
+        full = [r[1] for r in rows[:-1] if r[1] > 0 and not ((days.get(r[0]) or {}).get("net") or {}).get("rt_gap")][-7:]
+        avg = sum(full) / len(full) if full else None
     stp = int(used // step_mb)
     if "n" not in q:
         q["n"] = stp

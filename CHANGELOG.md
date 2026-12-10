@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.319 – 10. 12. 2026
+- Data (Petr: „skoro 1 GB za den je s jistotou blbost“): 9. 12. ve 22:00 spadl do jedné hodiny přírůstek routeru za 4 dny, kdy Raspberry čítače neposílalo – den 9. 12. pak měl 1,3 GB a „tempo“ 559 MB/den. Opraveno: přírůstek odečten (to období pokrývá výchozí stav od operátora, zbývá se nemění), dny 6.–9. 12. v grafu jako „neměřeno“. Do budoucna se přírůstek po mezeře delší než 2 h rozpočítá na celou mezeru. Tempo se počítá z nepřetržitého měření (posledních až 3 dní), ne z dnů s mezerou.
+
 ## 6.318 – 10. 12. 2026
 - Po návratu do aplikace se nejdřív neukazují stará data z paměti (Petr: „vykoukne starý údaj – Raspberry se neozývá 2 h – a za chvilku správný; první obrazovka jen zdržuje“): když jsou starší než 2 min, super stránka je zašedlá s „Načítám čerstvá data…“, dokud nepřijdou čerstvá (nejvýš 12 s, pak ukáže, co má, s poznámkou, z kdy jsou).
 

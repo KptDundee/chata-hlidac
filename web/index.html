@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.318", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.319", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4523,23 +4523,24 @@ function dqCard(d){
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 10px;margin:6px 0"><span style="font-size:22px;font-weight:700;white-space:nowrap">zbývá ${GB(Math.max(0, Q.rem))}</span><span class="sub">z ${GB(Q.lim)} · ${left} ${left === 1 ? "den" : left < 5 ? "dny" : "dní"} do obnovení</span></div>
     ${ovBar(pct, lv)}
     <div class="sub" style="font-size:13px;margin-top:6px;line-height:1.45">vyčerpáno ${GB(Q.used)}${Q.avg ? ` · tempo ~${nf(Q.avg,0)} MB/den → ${Q.fc < 0 ? `<b style="color:var(--crit)">do ${dd(end)} nevystačí – chybělo by ~${GB(-Q.fc)}</b>` : `${dd(end)} zbude ~${GB(Q.fc)}`}` : ""}${Q.off ? `<br>z toho ${GB(Q.off)} před ${relDay(Q.anc_t)} ${hmT(Q.anc_t)} podle tvého zadání (router to nezapočítal)` : ""}</div>
-    <div class="cs" style="margin-top:10px"><span style="color:var(--s1)">■</span> Raspberry · <span style="color:var(--s2)">■</span> Flip · <span style="color:var(--s3)">■</span> kamery a ostatní přes router</div>
+    <div class="cs" style="margin-top:10px"><span style="color:var(--s1)">■</span> Raspberry · <span style="color:var(--s2)">■</span> Flip · <span style="color:var(--s3)">■</span> kamery a ostatní přes router · <span style="color:var(--muted)">┅</span> neměřeno</div>
     <div id="dq_ch" style="margin-top:4px"></div>
     <div class="sub" style="font-size:12px">Upozornění po každých ${cfgV("data_upozornit_MB", `${nf(d.cfg?.data_upozornit_MB ?? 500)} MB`)} · limit ${cfgV("data_limit_MB", GB(Q.lim))} · období 13.–12.</div></div>`;
 }
 function dqChart(d){
   const el = $("dq_ch"), Q = d.dq; if(!el || !Q) return;
-  const R = (Q.rows||[]).map(r=>{ const pi = Math.min(r[2], r[1]), ph = Math.min(r[3], Math.max(0, r[1] - pi)); return {k:r[0], rt:r[1], pi, ph, ot:Math.max(0, r[1] - pi - ph)}; });
+  const R = (Q.rows||[]).map(r=>{ const pi = Math.min(r[2], r[1]), ph = Math.min(r[3], Math.max(0, r[1] - pi)); return {k:r[0], rt:r[1], pi, ph, ot:Math.max(0, r[1] - pi - ph), gap:!!r[4]}; });
   if(!R.some(r=>r.rt > 0)) return empty(el, "Router zatím za toto období nic nenaměřil.");
   const hi = Math.max(...R.map(r=>r.rt))*1.15 || 1, {svg, y} = frame(el, 0, hi, 0);
   const n = Math.max(R.length, 30), bw = (W-M.l-M.r)/n, w = Math.max(3, Math.min(16, bw-2)), C = [["pi","--s1"],["ph","--s2"],["ot","--s3"]];
   let o = "";
   R.forEach((r,i)=>{ const cx = M.l + bw*i + bw/2; let base = 0;
     for(const [k, c] of C){ const v = r[k]; if(v <= 0) continue; const y0 = y(base), y1 = y(base+v); o += `<rect x="${cx-w/2}" y="${y1}" width="${w}" height="${Math.max(0.5, y0-y1)}" fill="var(${c})" stroke="var(--card)" stroke-width="1"/>`; base += v; }
+    if(r.gap) o += `<rect x="${cx-w/2}" y="${y(0)-6}" width="${w}" height="6" fill="none" stroke="var(--muted)" stroke-dasharray="2 2"/>`;
     o += `<rect data-i="${i}" x="${cx-bw/2}" y="${M.t}" width="${bw}" height="${H-M.t-M.b}" fill="transparent"/>`;
     if(i % 5 === 0) o += `<text x="${cx}" y="${H-6}" text-anchor="middle">${+r.k.slice(8)}.${+r.k.slice(5,7)}.</text>`; });
   svg.insertAdjacentHTML("beforeend", o);
-  hover(svg, R, r=>`${+r.k.slice(8)}. ${+r.k.slice(5,7)}.<br><b>${nf(r.rt,0)} MB</b> přes router<br><span style="color:var(--s1)">■</span> Raspberry ${nf(r.pi,0)} MB<br><span style="color:var(--s2)">■</span> Flip ${nf(r.ph,0)} MB<br><span style="color:var(--s3)">■</span> kamery a ostatní ${nf(r.ot,0)} MB`);
+  hover(svg, R, r=>r.gap ? `${+r.k.slice(8)}. ${+r.k.slice(5,7)}.<br>router neměřil (Raspberry čítač neposílalo) – pokrývá to tvůj zadaný stav` : `${+r.k.slice(8)}. ${+r.k.slice(5,7)}.<br><b>${nf(r.rt,0)} MB</b> přes router<br><span style="color:var(--s1)">■</span> Raspberry ${nf(r.pi,0)} MB<br><span style="color:var(--s2)">■</span> Flip ${nf(r.ph,0)} MB<br><span style="color:var(--s3)">■</span> kamery a ostatní ${nf(r.ot,0)} MB`);
 }
 /* 6.311: super hlavní stránka – semafor (co je teď nejdůležitější udělat) + 6 dlaždic na jednu obrazovku */
 function superHtml(d, h){
