@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.326 – 10. 12. 2026
+- Dlaždice Na noc ukazovala místo jména River její kód („Přepni na 9P1167“) – plán posílá kód (konec výrobního čísla); teď se převede na jméno („→ Červená“, „před spaním přepni chatu na tuhle River“).
+
 ## 6.325 – 10. 12. 2026
 - Super stránka podle situace (Petr vybral):
   - Malá River jen když je zapnutá (napájí 12 V nebo se nabíjí).

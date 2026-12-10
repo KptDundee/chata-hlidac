@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.325", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.326", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4674,10 +4674,13 @@ function superHtml(d, h){
     if(BED){
       /* večer (3 h před spaním): na kterou River jít spát a jestli vydrží do rána */
       const rs = d.river_sup && now - (d.rivers_t||0) < 3600 ? d.river_sup : null, M = rs && rs.soc != null ? riverMorning(d) : null, W_ = d.wplan && now - d.wplan.t < 3600 ? d.wplan : null;
-      const sw = W_ && W_.sw_to && W_.sw_at && W_.sw_at <= BED + 600 ? W_.sw_to : null;
-      if(sw) pb.push(["warn", `Před spaním přepni na ${pn(sw)}`, "river"]); else if(M && !M.ok) pb.push(["crit", "Na noc River nevydrží do rána", "river"]);
-      T.push(piTile("clock", "Na noc", sw ? `Přepni na ${escH(pn(sw))}` : M ? (M.ok ? "Vydrží" : "Nevydrží") : rs ? escH(pn(rs.name)) : "ze soláru", sw ? "warn" : M ? (M.ok ? "ok" : "crit") : "",
-        sw ? `před spaním (${hmT(BED)})` : M ? (M.ok ? `${escH(pn(rs.name))} – ráno zbude ~${nf(Math.max(0, M.socM))} %` : "připrav druhou River nebo omez odběr") : `spaní ${hmT(BED)}`));
+      /* 6.326: sw_to je kód River (konec výrobního čísla), ne jméno – jméno z úseků plánu, jinak podle River v modelu */
+      const swc = W_ && W_.sw_to && W_.sw_at && W_.sw_at <= BED + 600 ? String(W_.sw_to) : null;
+      const sw = swc ? ((W_.segs||[]).find(x=>String(x.src) === swc && x.name) || {}).name
+        || ((rivModel(d, h).R.find(r=>r.ef && String(r.ef.sn||"").toUpperCase().endsWith(swc.toUpperCase())) || {}).short) || "druhou River" : null;
+      if(sw) pb.push(["warn", `Před spaním přepni chatu → ${pn(sw)}`, "river"]); else if(M && !M.ok) pb.push(["crit", "Na noc River nevydrží do rána", "river"]);
+      T.push(piTile("clock", "Na noc", sw ? `→ ${escH(pn(sw))}` : M ? (M.ok ? "Vydrží" : "Nevydrží") : rs ? escH(pn(rs.name)) : "ze soláru", sw ? "warn" : M ? (M.ok ? "ok" : "crit") : "",
+        sw ? `před spaním (${hmT(BED)}) přepni chatu na tuhle River` : M ? (M.ok ? `${escH(pn(rs.name))} – ráno zbude ~${nf(Math.max(0, M.socM))} %` : "připrav druhou River nebo omez odběr") : `spaní ${hmT(BED)}`));
     } else
     T.push(piTile("data", "Dnes", `☀ ${nf(h.prod||0, h.prod < 1 ? 2 : 1)} kWh`, hi ? "warn" : "",
       use != null ? `spotřeba ${nf(use,2)} kWh${cc && cc.typ_wh ? ` · obvykle ${nf(cc.typ_wh/1000,2)}` : ""}` : "vyrobeno dnes")); }
