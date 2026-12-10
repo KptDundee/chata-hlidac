@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.320 – 10. 12. 2026
+- Super stránka: hodnoty v % a # jako budík (solární baterie #, River %, benzín v nádrži %, data – kolik zbývá z limitu) a teploty jako teploměr (pokoj, venku – modře pod nulou). Petr: „některé hodnoty jako budík nebo teploměr, ne jen číslo“.
+
 ## 6.319 – 10. 12. 2026
 - Data (Petr: „skoro 1 GB za den je s jistotou blbost“): 9. 12. ve 22:00 spadl do jedné hodiny přírůstek routeru za 4 dny, kdy Raspberry čítače neposílalo – den 9. 12. pak měl 1,3 GB a „tempo“ 559 MB/den. Opraveno: přírůstek odečten (to období pokrývá výchozí stav od operátora, zbývá se nemění), dny 6.–9. 12. v grafu jako „neměřeno“. Do budoucna se přírůstek po mezeře delší než 2 h rozpočítá na celou mezeru. Tempo se počítá z nepřetržitého měření (posledních až 3 dní), ne z dnů s mezerou.
 
