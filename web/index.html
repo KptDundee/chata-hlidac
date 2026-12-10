@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.321", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.322", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4559,6 +4559,23 @@ function ovLin(pct, lv){
     + (p > 0 ? `<rect x="5" y="${(top + H*(1-p)).toFixed(1)}" width="10" height="${(H*p).toFixed(1)}" rx="3" fill="${OV_C(lv)}"/>` : "")
     + [0, 0.25, 0.5, 0.75, 1].map(f=>`<line x1="16.5" x2="${f % 0.5 ? 18.5 : 20.5}" y1="${(top + H*(1-f)).toFixed(1)}" y2="${(top + H*(1-f)).toFixed(1)}" stroke="var(--text2)" stroke-width="1"/>`).join("") + `</svg>`;
 }
+/* 6.322 (Petr: „teploměry naležato po celé délce“): vodorovný sloupec přes celou dlaždici se stupnicí */
+function ovHLin(pct, lv){
+  const p = Math.max(0, Math.min(100, pct || 0));
+  return `<div aria-hidden="true" style="position:relative;height:16px;margin-top:2px"><div style="position:absolute;left:0;right:0;top:0;height:10px;border-radius:5px;background:var(--grid);overflow:hidden">`
+    + `<div style="width:${p}%;height:100%;background:${OV_C(lv)};border-radius:5px"></div></div>`
+    + [0, 25, 50, 75, 100].map(f=>`<span style="position:absolute;top:11px;left:calc(${f}% - ${f === 100 ? 1 : f === 0 ? 0 : 0.5}px);width:1px;height:${f % 50 ? 3 : 5}px;background:var(--text2)"></span>`).join("") + `</div>`;
+}
+/* palivoměr jako v autě: oblouk E–F, červené pole rezervy, ručička */
+function ovFuel(pct, lv){
+  const p = Math.max(0, Math.min(100, pct || 0))/100, r = 22, cx = 30, cy = 30, th = Math.PI*(1 - p);
+  const pt = (a, rr) => `${(cx + rr*Math.cos(a)).toFixed(1)} ${(cy - rr*Math.sin(a)).toFixed(1)}`;
+  const arc = (a0, a1, col, w) => `<path d="M${pt(a0, r)} A${r} ${r} 0 0 1 ${pt(a1, r)}" fill="none" stroke="${col}" stroke-width="${w}"/>`;
+  const ticks = [0, .25, .5, .75, 1].map(f=>{ const a = Math.PI*(1 - f); return `<line x1="${pt(a, r - 5).split(" ")[0]}" y1="${pt(a, r - 5).split(" ")[1]}" x2="${pt(a, r + 2).split(" ")[0]}" y2="${pt(a, r + 2).split(" ")[1]}" stroke="var(--text2)" stroke-width="${f % .5 ? 1 : 1.6}"/>`; }).join("");
+  return `<svg width="74" height="47" viewBox="0 0 60 38" aria-hidden="true" style="flex:none">${arc(Math.PI, Math.PI*0.85, "var(--crit)", 4)}${arc(Math.PI*0.85, 0, "var(--grid)", 4)}${ticks}`
+    + `<text x="4" y="37" style="font-size:8px;font-weight:700;fill:var(--text2)">E</text><text x="51" y="37" style="font-size:8px;font-weight:700;fill:var(--text2)">F</text>`
+    + `<line x1="${cx}" y1="${cy}" x2="${pt(th, r - 4).split(" ")[0]}" y2="${pt(th, r - 4).split(" ")[1]}" stroke="${OV_C(lv)}" stroke-width="2.4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="3.2" fill="var(--text)"/></svg>`;
+}
 function ovThermo(t, lo, hi, col){
   const p = t == null ? 0 : Math.max(0.06, Math.min(1, (t - lo)/(hi - lo))), H = 26, top = 3;
   return `<svg width="20" height="40" viewBox="0 0 20 40" aria-hidden="true" style="flex:none"><rect x="6.5" y="${top}" width="7" height="${H+4}" rx="3.5" fill="var(--grid)"/>`
@@ -4577,13 +4594,13 @@ function superHtml(d, h){
   for(const x of TD) pb.push([x.lvl, cap1(ovTx(x.txt).replace(/\s*\(.*$/, "")), x.tile === "rv" ? "river" : x.tile === "gen" ? "gen" : "bat"]);
   /* Solární baterie */
   { const tb = tileBat(d, h), F = batFlow(h), q = d.hq ? d.hq.pct : null, soc = (d.last||{}).bat_soc, lv = OV_LV[tileColor({...tb, k:"bat"}, d, h).cls] || "";
-    T.push(supTile("bat", "Solární baterie", q != null ? `${nf(q)} #` : soc != null ? `${nf(soc)} %` : "?", lv === "none" ? "none" : lv, ovTx(F.t), q != null || soc != null ? ovLin(q ?? soc, lv) : "")); }
+    T.push(piTile("bat", "Solární baterie", q != null ? `${nf(q)} #` : soc != null ? `${nf(soc)} %` : "?", lv === "none" ? "none" : lv, ovTx(F.t), q != null || soc != null ? ovHLin(q ?? soc, lv) : "")); }
   /* River */
   { const rs = d.river_sup && now - (d.rivers_t||0) < 3600 ? d.river_sup : null, M = rs && rs.soc != null ? riverMorning(d) : null, tr = tileColor(tileRivers(d, h), d, h);
     const lv = M && !M.ok ? "crit" : OV_LV[tr.cls] === "warn" || OV_LV[tr.cls] === "crit" ? OV_LV[tr.cls] : rs ? "ok" : "";
-    T.push(supTile("pwr", "River", rs ? (rs.until ? `do ${hmT(rs.until)}` : "napájí") : "Nenapájí", lv,
+    T.push(piTile("pwr", "River", rs ? (rs.until ? `do ${hmT(rs.until)}` : "napájí") : "Nenapájí", lv,
       rs ? `${escH(pn(rs.name))}${rs.soc != null ? ` · ${nf(rs.soc)} %` : ""}${rs.until && relDay(rs.until) !== "dnes" ? ` · ${relDay(rs.until)}` : ""}` : "chata jede ze soláru",
-      rs && rs.soc != null ? ovLin(rs.soc, lv || "ok") : "")); }
+      rs && rs.soc != null ? ovHLin(rs.soc, lv || "ok") : "")); }
   /* Teplo */
   { const cfg = d.cfg || {}, th = (d.inverter && d.inverter.th) || [], H = d.heat || {}, hs = heatSt(d);
     const room = th.find(x=>x.n === (d.cool||{}).room) || th.find(x=>![cfg.chladnuti_venku_teplomer || "OUTDOOR", cfg.teplomer_lednice, cfg.teplomer_baterie].includes(x.n));
@@ -4597,7 +4614,7 @@ function superHtml(d, h){
   /* Generátor a palivo */
   { const GP = genLive(d), E = d.gen_tank_est, pct = E && E.pct != null ? E.pct : null;
     T.push(supTile("fuel", "Generátor", GP ? `${nf(GP.gw ?? GP.tot_in)} W` : "Neběží", GP ? "ok" : pct != null && pct < 20 ? "warn" : "",
-      `${GP ? "nabíjí · " : ""}benzín v nádrži ${pct != null ? `~${nf(pct)} %` : "?"}`, pct != null ? ovLin(pct, pct < 20 ? "warn" : "ok") : "")); }
+      `${GP ? "nabíjí · " : ""}benzín v nádrži ${pct != null ? `~${nf(pct)} %` : "?"}`, pct != null ? ovFuel(pct, pct < 20 ? "warn" : "ok") : "")); }
   /* Chata online – Raspberry, Wi‑Fi, data */
   { const S = piNow(d), P_ = d.pi ? piProblems(S) : [], rt = (d.inverter||{}).rt || {}, Q = d.dq;
     const L = [...P_]; if(rt.b != null && rt.b < 25) L.push(["crit", `Router ${nf(rt.b)} %`]);
@@ -4613,8 +4630,8 @@ function superHtml(d, h){
       use != null ? `spotřeba ${nf(use,2)} kWh${cc && cc.typ_wh ? ` · obvykle ${nf(cc.typ_wh/1000,2)}` : ""}` : "vyrobeno dnes")); }
   { const Q = d.dq; if(Q){ const lv = Q.rem < 500 ? "crit" : Q.rem < 1000 ? "warn" : "ok";
       /* 6.321 (Petr): kolik se vyčerpalo, ne kolik zbývá */
-      T.push(supTile("data", "Data", Q.used >= 1000 ? `${nf(Q.used/1000,2)} GB` : `${nf(Q.used,0)} MB`, lv,
-        `vyčerpáno z ${nf(Q.lim/1000,0)} GB · zbývá ${Q.rem >= 1000 ? nf(Q.rem/1000,1) + " GB" : nf(Math.max(0,Q.rem),0) + " MB"} do ${new Date((Q.t1-86400)*1000).getDate()}.`, ovLin(100*Q.used/Q.lim, lv))); } }
+      T.push(piTile("data", "Data", Q.used >= 1000 ? `${nf(Q.used/1000,2)} GB` : `${nf(Q.used,0)} MB`, lv,
+        `vyčerpáno z ${nf(Q.lim/1000,0)} GB · zbývá ${Q.rem >= 1000 ? nf(Q.rem/1000,1) + " GB" : nf(Math.max(0,Q.rem),0) + " MB"} do ${new Date((Q.t1-86400)*1000).getDate()}.`, ovHLin(100*Q.used/Q.lim, lv))); } }
   { const L = lightsNow(d), on = L.filter(x=>x.on).length, P = d.psim_st, fresh = P && now - P.t < 1800;
     if(L.length) T.push(piTile("bulb", "Světla", on ? `${on} svítí` : "Zhasnuto", "", fresh && P.active ? "zdání přítomnosti běží" : `z ${L.length} světel`)); }
   { const cfg = d.cfg || {}, th = (d.inverter && d.inverter.th) || [], o = th.find(x=>x.n === (cfg.chladnuti_venku_teplomer || "OUTDOOR"));

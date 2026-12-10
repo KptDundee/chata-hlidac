@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.322 – 10. 12. 2026
+- Super stránka: solární baterie, River a data jako vodorovný sloupec přes celou dlaždici se stupnicí; benzín v generátoru jako palivoměr v autě (E–F, červená rezerva); teploty zůstávají teploměrem.
+
 ## 6.321 – 10. 12. 2026
 - Super stránka: % a # jako svislý lineární sloupec se stupnicí místo budíku (Petr: „lineární teploměr je lepší“). Data ukazují, kolik se vyčerpalo (sloupec = vyčerpáno z limitu), zbytek v popisku.
 
