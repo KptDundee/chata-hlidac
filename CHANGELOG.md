@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.318 – 10. 12. 2026
+- Po návratu do aplikace se nejdřív neukazují stará data z paměti (Petr: „vykoukne starý údaj – Raspberry se neozývá 2 h – a za chvilku správný; první obrazovka jen zdržuje“): když jsou starší než 2 min, super stránka je zašedlá s „Načítám čerstvá data…“, dokud nepřijdou čerstvá (nejvýš 12 s, pak ukáže, co má, s poznámkou, z kdy jsou).
+
 ## 6.317 – 10. 12. 2026
 - Plán (průběh dál než do okna generátoru): před spaním / odjezdem musí River, která zůstane zapojená, skončit aspoň s noční rezervou (river_rezerva_noc_pct, 15 % – stejně jako hlavní plán), ne jen s minimem 5 %. Petr: „plán nechá na noc ČERV, ráno je na 0 a ŽLUT na 100 – správně je před spaním dát ŽLUT“.
 - Hlavní chyba: odhad bral jako „příští spaní / odjezd“ první v seznamu (odjezdy byly před spaním), ne nejbližší – přepnutí před dnešním spaním se proto vůbec nezvažovalo. Opraveno (nejbližší podle času); teď vychází „před spaním ŽLUT“.

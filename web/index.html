@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.317", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.318", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -275,6 +275,8 @@ details.sec>.in{margin-top:8px}
   padding:max(12px, env(safe-area-inset-top)) 16px max(6px, env(safe-area-inset-bottom));box-sizing:border-box;touch-action:none;will-change:transform}
 #super>*{width:100%;max-width:860px;margin-left:auto;margin-right:auto}
 #super.gone{display:none}
+#super.loading>*{opacity:.18;filter:grayscale(1);pointer-events:none}
+#super.loading::after{content:attr(data-msg);position:absolute;left:0;right:0;top:42%;text-align:center;font-size:17px;font-weight:600;color:var(--text)}
 #super [data-lab]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 @keyframes supwig{0%{transform:rotate(-1.3deg)}50%{transform:rotate(1.3deg)}100%{transform:rotate(-1.3deg)}}
 #super.edit [data-lab]{animation:supwig .26s ease-in-out infinite}#super.edit [data-lab]:nth-child(even){animation-delay:.13s}
@@ -763,7 +765,9 @@ async function liveRequest(){
 }
 setInterval(liveRequest, 30000);
 document.addEventListener("visibilitychange", () => { if(!document.hidden){ liveRequest(); livePoll(true); } });
-async function load(pw){
+let LOADED_AT = 0;          /* 6.318: kdy se naposledy povedlo načíst data (stará data z paměti po návratu nezobrazovat) */
+async function load(pw){ const d = await load0(pw); LOADED_AT = Date.now(); return d; }
+async function load0(pw){
   // s tokenem rovnou z GitHubu (bez čekání na zveřejnění stránky, ~1 min rychlejší); jinak ze stránky
   const tok = store.get("ghtok");
   if(tok){
@@ -4669,7 +4673,13 @@ document.addEventListener("click", e => { if(e.target.closest && e.target.closes
 document.addEventListener("visibilitychange", () => { if(document.hidden || !DATA) return;
   if(SUPER_EDIT) superEdit(false);
   if(!$("detm").classList.contains("hide")) $("detclose").click();
-  superShow(); });
+  superShow();
+  /* 6.318 (Petr: „po otevření na mě vykoukne starý údaj – Raspberry se neozývá 2 h – a za chvilku správný“): data z paměti
+     starší než 2 min se neukazují – super stránka čeká na čerstvá (nejvýš 12 s, pak ukáže, co má, s poznámkou) */
+  if(Date.now() - LOADED_AT > 120000){ const el = $("super"); el.classList.add("loading"); el.dataset.msg = "Načítám čerstvá data…";
+    clearTimeout(superShow.tm); superShow.tm = setTimeout(()=>{ if(el.classList.contains("loading")){ el.classList.remove("loading");
+      const n = document.createElement("div"); n.className = "sub"; n.style.cssText = "text-align:center;font-size:12.5px;margin:-4px 0 6px;color:var(--warn)";
+      n.textContent = `Čerstvá data se nepodařilo načíst – údaje z ${hmT(LOADED_AT/1000)}`; el.insertBefore(n, el.children[1] || null); } }, 12000); } });
 function piDiagHtml(){
   const d = DATA || {}, S = piNow(d), D = S.D, now = Date.now(), live = RL_WS && RL_WS.readyState === 1;
   if(!d.pi && !D) return "";
@@ -6681,7 +6691,7 @@ function tileColor(t, d, h){
 }
 function renderHome(d){
   const h = homeData(d);
-  try{ if(!SUPER_EDIT) $("super").innerHTML = superHtml(d, h); if(!renderHome.sup){ renderHome.sup = 1; superShow(); } }catch(e){ console.error("super", e); }
+  try{ if(!SUPER_EDIT) $("super").innerHTML = superHtml(d, h); if(Date.now() - LOADED_AT < 60000) $("super").classList.remove("loading"); if(!renderHome.sup){ renderHome.sup = 1; superShow(); } }catch(e){ console.error("super", e); }
   const C_ = (f, ...x) => tileColor(f(d, h, ...x), d, h);         // 6.25: barva podle pravidla 6.24
   // chata jede z River → River první (jde o chatu), po přepojení na solár zase solární baterie první
   if(!SCP) $("h_scene").innerHTML = sceneCard(d, h);   // 6.186: během přehrávání plánu obrázek nepřepisovat   // 6.106: živá chata (6.140: první – ať se překreslí, i kdyby dlaždice níž spadly)
