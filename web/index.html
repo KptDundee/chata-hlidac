@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.315", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.316", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -275,6 +275,12 @@ details.sec>.in{margin-top:8px}
   padding:max(12px, env(safe-area-inset-top)) 16px max(6px, env(safe-area-inset-bottom));box-sizing:border-box;touch-action:none;will-change:transform}
 #super>*{width:100%;max-width:860px;margin-left:auto;margin-right:auto}
 #super.gone{display:none}
+#super [data-lab]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@keyframes supwig{0%{transform:rotate(-1.3deg)}50%{transform:rotate(1.3deg)}100%{transform:rotate(-1.3deg)}}
+#super.edit [data-lab]{animation:supwig .26s ease-in-out infinite}#super.edit [data-lab]:nth-child(even){animation-delay:.13s}
+#super.edit [data-lab].drag{animation:none;z-index:5;position:relative;opacity:.92;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#super_done{display:none;margin:auto auto 6px;border:0;border-radius:12px;background:var(--s1);color:#fff;font:inherit;font-weight:600;padding:12px 22px}
+#super.edit #super_done{display:block}#super.edit #super_more{display:none!important}
 #super [data-go]{padding:9px 11px!important;gap:4px!important}#super [data-go]>div:last-child>span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#super [data-go]>div:nth-child(2){font-size:19px!important}
 #super .card{margin-bottom:10px}#super>div[style*="grid"]{gap:8px!important;margin-bottom:6px!important}
 details.pidet{border-bottom:1px solid var(--line)}details.pidet:last-child{border-bottom:0}
@@ -4590,12 +4596,54 @@ function superHtml(d, h){
     `${pb.length > 1 ? `a ještě ${pb.length - 1}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}`);
   const heroGo = top ? hero.replace('<div class="card" style="', `<div class="card" data-go='${escH(JSON.stringify([null, null, "det:" + top[2]]))}' role="button" tabindex="0" style="cursor:pointer;`) : hero;
   const g = k => [null, null, "det:" + k];
-  return heroGo + ovGrid(ovGoAll(T, {"Solární baterie": g("bat"), "River": g("river"), "Teplo": g("temps"), "Zítra": g("wx"), "Generátor": g("gen"), "Chata online": [null, null, "det:flip", {ls:["df_tab", "pi"]}],
-      "Dnes": g("today"), "Data": [null, null, "det:flip", {ls:["df_tab", "wifi"], then:"df_dq"}], "Světla": g("svetla"), "Venku": g("wx")}))
+  const TT = superOrder(ovGoAll(T, {"Solární baterie": g("bat"), "River": g("river"), "Teplo": g("temps"), "Zítra": g("wx"), "Generátor": g("gen"), "Chata online": [null, null, "det:flip", {ls:["df_tab", "pi"]}],
+      "Dnes": g("today"), "Data": [null, null, "det:flip", {ls:["df_tab", "wifi"], then:"df_dq"}], "Světla": g("svetla"), "Venku": g("wx")}));
+  return heroGo + `<div id="super_grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">${TT.join("")}</div>`
+    + `<button type="button" id="super_done">Hotovo – pořadí uloženo</button>`
     + `<button type="button" id="super_more" style="margin:auto auto 6px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px"><span style="font-size:20px;line-height:1">⌃</span>táhni nahoru – pod tím je celá stránka</button>`;
 }
 /* 6.314 (Petr: „ne jako pás – jako vrstvy: odsunu a objeví se vrstva pod tím“): super stránka = vrstva přes hlavní stránku;
    tažením prstem nahoru se odsune (jde za prstem), pod ní je hlavní stránka. Při návratu do aplikace se vrátí. */
+/* 6.316 (Petr: „podržím dlaždici → všechny se rozkmitají a jde ji přesunout jinam“): pořadí dlaždic super stránky,
+   uložené v tomto zařízení (localStorage) */
+const superLab = h => { const m = h.match(/<\/svg>(.*?)<\/div>/); return m ? m[1].replace(/<[^>]+>/g, "").replace(/›/g, "").trim() : ""; };
+function superOrder(TT){
+  let O = []; try{ O = JSON.parse(localStorage.getItem("super_order") || "[]"); }catch(_){}
+  const X = TT.map((h, i) => ({h: h.replace("<div ", `<div data-lab="${escH(superLab(h))}" `), l: superLab(h), i}));
+  const pos = x => { const j = O.indexOf(x.l); return j < 0 ? 1000 + x.i : j; };
+  return X.sort((a, b) => pos(a) - pos(b)).map(x => x.h);
+}
+let SUPER_EDIT = false, SUPER_NOCLICK = 0;
+function superEdit(on){
+  SUPER_EDIT = on; const el = $("super"); if(!el) return; el.classList.toggle("edit", on);
+  if(on && navigator.vibrate) try{ navigator.vibrate(30); }catch(_){}
+  if(!on){ superSave(); if(DATA) try{ el.innerHTML = superHtml(DATA, homeData(DATA)); }catch(_){} }
+}
+function superSave(){ const L = [...document.querySelectorAll("#super_grid [data-lab]")].map(x=>x.dataset.lab); if(L.length) try{ localStorage.setItem("super_order", JSON.stringify(L)); }catch(_){} }
+{ let lp = null, drag = null, gx = 0, gy = 0, sx = 0, sy = 0;
+  document.addEventListener("pointerdown", e => { const t = e.target.closest && e.target.closest("#super [data-lab]"); if(!t) return;
+    sx = e.clientX; sy = e.clientY;
+    if(SUPER_EDIT){ drag = t; const r = t.getBoundingClientRect(); gx = e.clientX - r.left; gy = e.clientY - r.top; t.classList.add("drag"); try{ t.setPointerCapture(e.pointerId); }catch(_){} return; }
+    clearTimeout(lp); lp = setTimeout(()=>{ lp = null; SUPER_NOCLICK = Date.now(); superEdit(true); }, 550); });
+  document.addEventListener("pointermove", e => {
+    if(lp && Math.hypot(e.clientX - sx, e.clientY - sy) > 10){ clearTimeout(lp); lp = null; }
+    if(!drag) return;
+    drag.style.transform = "none";
+    drag.style.pointerEvents = "none"; const o = document.elementFromPoint(e.clientX, e.clientY); drag.style.pointerEvents = "";
+    const t = o && o.closest && o.closest("#super_grid [data-lab]");
+    if(t && t !== drag){ const G = $("super_grid"), K = [...G.children]; G.insertBefore(drag, K.indexOf(drag) < K.indexOf(t) ? t.nextSibling : t); }
+    const r2 = drag.getBoundingClientRect();
+    drag.style.transform = `translate(${e.clientX - gx - r2.left}px, ${e.clientY - gy - r2.top}px)`; });
+  const end = () => { clearTimeout(lp); lp = null; if(!drag) return; drag.style.transform = ""; drag.classList.remove("drag"); drag = null; superSave(); SUPER_NOCLICK = Date.now(); };
+  document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+  /* v režimu úprav ani hned po podržení dlaždice neotevírat; ťuknutí mimo dlaždice nebo „Hotovo“ = konec úprav */
+  document.addEventListener("click", e => { const inS = $("super") && $("super").contains(e.target);
+    if(!inS) return;
+    if(e.target.closest("#super_done")){ e.stopPropagation(); superEdit(false); return; }
+    if(SUPER_EDIT || Date.now() - SUPER_NOCLICK < 600){ e.stopPropagation(); e.preventDefault();
+      if(SUPER_EDIT && !e.target.closest("[data-lab]") && Date.now() - SUPER_NOCLICK > 600) superEdit(false); } }, true);
+  document.addEventListener("contextmenu", e => { if($("super") && $("super").contains(e.target)) e.preventDefault(); });
+}
 function superFit(){}
 function superShow(){ const el = $("super"); if(!el) return; el.classList.remove("gone"); el.style.transition = "none"; el.style.transform = "translateY(0)";
   document.body.style.overflow = "hidden"; window.scrollTo({top:0}); }
@@ -4603,9 +4651,9 @@ function superHide(){ const el = $("super"); if(!el || el.classList.contains("go
   el.style.transition = "transform .28s ease-out"; el.style.transform = "translateY(-100%)";
   setTimeout(()=>{ el.classList.add("gone"); if($("detm").classList.contains("hide")) document.body.style.overflow = ""; }, 290); }
 { let y0 = null, t0 = 0, dy = 0, moved = false;
-  document.addEventListener("touchstart", e => { const el = $("super"); if(!el || el.classList.contains("gone") || !el.contains(e.target)) return;
+  document.addEventListener("touchstart", e => { const el = $("super"); if(!el || SUPER_EDIT || el.classList.contains("gone") || !el.contains(e.target)) return;
     y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; moved = false; el.style.transition = "none"; }, {passive:true});
-  document.addEventListener("touchmove", e => { if(y0 == null) return; dy = Math.min(0, e.touches[0].clientY - y0);
+  document.addEventListener("touchmove", e => { if(y0 == null) return; if(SUPER_EDIT){ y0 = null; $("super").style.transform = "translateY(0)"; return; } dy = Math.min(0, e.touches[0].clientY - y0);
     if(dy < -8) moved = true; if(moved) $("super").style.transform = `translateY(${dy}px)`; }, {passive:true});
   document.addEventListener("touchend", () => { if(y0 == null) return; const el = $("super"), v = -dy / Math.max(1, Date.now() - t0);
     y0 = null; if(!moved) return;
@@ -4619,6 +4667,7 @@ function superHide(){ const el = $("super"); if(!el || el.classList.contains("go
 document.addEventListener("click", e => { if(e.target.closest && e.target.closest("#super_more")) superHide(); });
 /* návrat do aplikace → zase super stránka (otevřený detail se zavře) */
 document.addEventListener("visibilitychange", () => { if(document.hidden || !DATA) return;
+  if(SUPER_EDIT) superEdit(false);
   if(!$("detm").classList.contains("hide")) $("detclose").click();
   superShow(); });
 function piDiagHtml(){
@@ -6632,7 +6681,7 @@ function tileColor(t, d, h){
 }
 function renderHome(d){
   const h = homeData(d);
-  try{ $("super").innerHTML = superHtml(d, h); if(!renderHome.sup){ renderHome.sup = 1; superShow(); } }catch(e){ console.error("super", e); }
+  try{ if(!SUPER_EDIT) $("super").innerHTML = superHtml(d, h); if(!renderHome.sup){ renderHome.sup = 1; superShow(); } }catch(e){ console.error("super", e); }
   const C_ = (f, ...x) => tileColor(f(d, h, ...x), d, h);         // 6.25: barva podle pravidla 6.24
   // chata jede z River → River první (jde o chatu), po přepojení na solár zase solární baterie první
   if(!SCP) $("h_scene").innerHTML = sceneCard(d, h);   // 6.186: během přehrávání plánu obrázek nepřepisovat   // 6.106: živá chata (6.140: první – ať se překreslí, i kdyby dlaždice níž spadly)

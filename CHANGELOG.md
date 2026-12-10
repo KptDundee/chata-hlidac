@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.316 – 10. 12. 2026
+- Super stránka: podržením dlaždice (asi půl vteřiny) se všechny rozkmitají – režim úprav. Dlaždici pak jde přetáhnout na jiné místo; pořadí se uloží v tomto zařízení. Konec: „Hotovo“ nebo ťuknutí mimo dlaždice (i návrat do aplikace).
+
 ## 6.315 – 10. 12. 2026
 - Záložka 🌡️ Chata zase s původními dlaždicemi (teploty, lednice, Raspberry/Wi‑Fi, plyn a voda, světla) – Petr: „takhle se má chovat jen super stránka, ostatní mají být přístupné jako dřív; některé údaje se nedaly dohledat“. Dlaždicový přehled je jen na super stránce (a nahoře v detailech, nad dosavadním obsahem).
 
