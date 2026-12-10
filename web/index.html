@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.323", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.324", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4376,7 +4376,8 @@ function riverOverview(d, h, MM){
     if(W) T.push(piTile("clock", "Plán", W.ok ? "Vydrží" : W.need ? "Nabít" : "Nevydrží", W.ok ? "ok" : W.need ? "warn" : "crit", ovTx(wplanShort(W)))); }
   const M_ = {"Generátor": [null, null, "det:gen"], "Ze soláru": ["rv_seg", "data", "rv_tl,rv_out"], "Plán": [null, null, "det:plan"]};
   for(const x of R) M_[x.short] = ["rv_seg", "data", `rv_soc_${x.ef ? String(x.ef.sn||"").slice(-6) : x.sn},rv_out`];
-  return hero + ovGrid(ovGoAll(T, M_));
+  const CH = chgList(d, h);           /* 6.324: při nabíjení nahoře karta nabíjení */
+  return (CH.L.length || CH.GP ? chgCard(d, h, CH) : "") + hero + ovGrid(ovGoAll(T, M_));
 }
 /* Generátor */
 function genOverview(d, h){
@@ -4588,6 +4589,29 @@ function ovThermo(t, lo, hi, col){
 function supTile(ic, lab, val, lv, sub, vis){
   return piTile(ic, lab, `<span style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span>${val}</span>${vis||""}</span>`, lv, sub);
 }
+/* 6.324 (Petr: „nabíjím, ale na super stránce není vidět, co se nabíjí a jak moc; při nabíjení ať se podoba změní, aby byl
+   průběh vidět, po skončení zpět“): karta nabíjení – které River se nabíjejí, %, výkon, kdy budou plné, zdroj (generátor / solár) */
+function chgList(d, h){
+  const MM = rivModel(d, h), now = h.now;
+  const L = MM.R.filter(x=>x.ef && x.ef.online !== false && x.ef.soc != null && (x.ef.in_w||0) > 20).map(x=>{
+    const w = x.ef.in_w, soc = x.ef.soc, wh = x.ef.wh || 768;
+    return {x, soc, w, full: soc < 100 ? now + (100 - soc)/100*wh/(w*0.9)*3600 : null}; });
+  return {MM, L, GP: genLive(d)};
+}
+function chgCard(d, h, C, extra){
+  const {MM, L, GP} = C;
+  const src = GP ? `generátor ${nf(GP.gw ?? GP.tot_in)} W${GP.t_on ? ` · od ${hmT(GP.t_on)}` : ""}${GP.fin ? ` · vypnout ~${hmT(GP.fin)}` : ""}${GP.wh ? ` · zatím ${kWh(GP.wh)}` : ""}`
+    : MM.C.on ? "ze soláru (zásuvka nabíjení ze soláru)" : "";
+  const rows = L.map(r=>`<div style="display:flex;flex-direction:column;gap:4px;padding:6px 0">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><span style="font-size:15px;font-weight:600"><span style="color:${r.x.color}">■</span> ${escH(r.x.short)}</span>
+        <span style="font-size:24px;font-weight:700">${nf(r.soc)} %</span></div>
+      ${ovHLin(r.soc, "ok")}
+      <div class="sub" style="font-size:13px">+${nf(r.w)} W${r.full ? ` · plná ~${relDay(r.full) !== "dnes" ? relDay(r.full) + " " : ""}${hmT(r.full)}` : " · plná"}</div></div>`).join("");
+  return `<div class="card" style="border:2px solid var(--good);display:flex;flex-direction:column;gap:2px">
+    <div style="display:flex;align-items:center;gap:12px"><div style="width:44px;height:44px;border-radius:50%;background:var(--good);display:flex;align-items:center;justify-content:center;flex:none">${piIc(GP ? "fuel" : "sun", 24, 2.4, "#fff")}</div>
+      <div style="min-width:0"><div style="font-size:20px;font-weight:700">Nabíjí se</div>${src ? `<div class="sub" style="font-size:13px;line-height:1.35">${src}</div>` : ""}</div></div>
+    ${rows || `<div class="sub" style="padding:6px 0">River zatím nehlásí příkon</div>`}${extra||""}</div>`;
+}
 function superHtml(d, h){
   const now = h.now, T = [], pb = [];
   /* 1 – co teď udělat (todo hlídače) */
@@ -4651,10 +4675,18 @@ function superHtml(d, h){
   const upd = d.checked || d.updated;
   const hero = ovHero(top ? top[0] : "ok", top ? escH(top[1]) : "Vše v pořádku",
     `${pb.length > 1 ? `a ještě ${pb.length - 1}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}`);
-  const heroGo = top ? hero.replace('<div class="card" style="', `<div class="card" data-go='${escH(JSON.stringify([null, null, "det:" + top[2]]))}' role="button" tabindex="0" style="cursor:pointer;`) : hero;
+  let heroGo = top ? hero.replace('<div class="card" style="', `<div class="card" data-go='${escH(JSON.stringify([null, null, "det:" + top[2]]))}' role="button" tabindex="0" style="cursor:pointer;`) : hero;
+  /* 6.324: při nabíjení místo semaforu karta nabíjení (problém jako řádek pod ní) a méně dlaždic, aby se vše vešlo */
+  const CH = chgList(d, h); let drop = [];
+  if(CH.L.length || CH.GP){
+    heroGo = chgCard(d, h, CH, top ? `<div style="font-size:13.5px;font-weight:600;color:${OV_LV[top[0]] === "crit" ? "var(--crit)" : "var(--text)"};padding-top:4px">⚠ ${escH(top[1])}</div>` : "")
+      .replace('<div class="card" style="', `<div class="card" data-go='${escH(JSON.stringify([null, null, "det:river"]))}' role="button" tabindex="0" style="cursor:pointer;`);
+    drop = ["Světla", "Venku", "Dnes"].slice(0, 2 + Math.min(1, Math.max(0, CH.L.length - 1)));
+  }
   const g = k => [null, null, "det:" + k];
   const TT = superOrder(ovGoAll(T, {"Solární baterie": g("bat"), "River": g("river"), "Teplo": g("temps"), "Malá River": g("river"), "Generátor": g("gen"), "Chata online": [null, null, "det:flip", {ls:["df_tab", "pi"]}],
-      "Dnes": g("today"), "Data": [null, null, "det:flip", {ls:["df_tab", "wifi"], then:"df_dq"}], "Světla": g("svetla"), "Venku": g("wx")}));
+      "Dnes": g("today"), "Data": [null, null, "det:flip", {ls:["df_tab", "wifi"], then:"df_dq"}], "Světla": g("svetla"), "Venku": g("wx")}))
+    .filter(h_=>!drop.includes(superLab(h_)));
   return heroGo + `<div id="super_grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">${TT.join("")}</div>`
     + `<button type="button" id="super_done">Hotovo – pořadí uloženo</button>`
     + `<button type="button" id="super_more" style="margin:auto auto 6px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px"><span style="font-size:20px;line-height:1">⌃</span>táhni nahoru – pod tím je celá stránka</button>`;

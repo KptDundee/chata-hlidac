@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.324 – 10. 12. 2026
+- Nabíjení na první pohled (Petr: „nabíjím, ale na super stránce není vidět, co se nabíjí a jak moc“): když se nabíjí (generátor běží nebo River hlásí příkon), super stránka místo semaforu ukáže kartu „Nabíjí se“ – zdroj (generátor W, od kdy, vypnout ~, zatím kWh / ze soláru) a každou nabíjenou River s velkým %, sloupcem, příkonem a odhadem, kdy bude plná. Problém, pokud je, jako řádek v kartě. Aby se vše vešlo, při nabíjení zmizí dlaždice Světla a Venku (a Dnes při 2 River). Po skončení zase semafor. Stejná karta nahoře v detailu River.
+
 ## 6.323 – 10. 12. 2026
 - River: sloupec nabití vždy zeleně, červeně až od 15 % a níž (Petr: „Červená v červené barvě evokuje problém“) – na super stránce i v detailu River; barva River jen jako ■ u jména.
 - Super stránka: místo dlaždice Zítra dlaždice Malá River (%, co dělá – třeba napájí 12 V světla a do kdy vydrží).
