@@ -8403,7 +8403,9 @@ def window_plan(data, st, now, topic, cfg):
                         want = c_
                     else:
                         want = rvb if rvb and (s_[rvb] > res + 3 or sv_on) else "s"
-                    nx2 = next(((a, b) for a, b in AWS if a > t_), None)
+                    # 6.317: nejbližší spaní / odjezd – AWS není seřazené (nejdřív odjezdy, pak spaní), next() bral třeba zítřejší
+                    # odjezd místo dnešního spaní, a přepnutí před spaním se proto nikdy nezvažovalo
+                    nx2 = min(((a, b) for a, b in AWS if a > t_), default=None)
                     last_ = nx2 and nx2[0] - t_ <= 600               # poslední chvíle před spaním / odjezdem
                     if last_ and RV:
                         nd_ = sum(M["load_w"](x) for x in range(int(nx2[0]), int(nx2[1]), 1800)) / 2
