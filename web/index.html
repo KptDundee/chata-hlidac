@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.331", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.332", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4740,10 +4740,14 @@ function superHtml(d, h){
       + (run ? `<div style="font-size:14px;font-weight:700"><span style="color:var(--good)">●</span> ${P.gw != null ? `${nf(P.gw)} W` : "nabíjí"}</div><div class="sub" style="font-size:11.5px">${P.fin ? `vypnout ~${hmT(P.fin)}` : "nabíjí"}</div>`
              : `<div style="font-size:14px;font-weight:700">Generátor</div><div class="sub" style="font-size:11.5px">${WR && !WR.ok ? `<span style="color:var(--crit);font-weight:600">nejdřív uvolni Wi‑Fi</span>` : pct != null ? `benzín ~${nf(pct)} %` : "start nabíjení"}</div>`)
       + `</div></div>`;
+    /* 6.332 (Petr: „na kartě zůstane zelené, tady se nestalo nic“): po ťuknutí drží potvrzení i přes obnovení dat, dokud hlídač nehlásí chod (max 10 min) */
+    const GP = !run && GEN_PENDING && Date.now() - GEN_PENDING.t < 600e3 ? GEN_PENDING : null;
+    const fb = (f, lab) => { const on = GP && GP.f === f; return `<button type="button" data-fuel="${f}" onclick="genFuel('${f}', this, 0)" style="${bs}${on ? ";border:2px solid var(--good);background:color-mix(in srgb,var(--good) 22%,transparent)" : ""}">${lab}${on ? " ✓" : ""}</button>`; };
     const btns = run ? `<button type="button" onclick="genCmd('stop', this)" style="${bs}">⏹ Ukončit</button>`
       : (WR && !WR.ok ? `<button type="button" onclick="goWifiRoom()" style="${bs};border:2px solid var(--crit)">📶</button>` : "")
-        + `<button type="button" data-fuel="benzin" onclick="genFuel('benzin', this, 0)" style="${bs}">⛽ Benzín</button><button type="button" data-fuel="lpg" onclick="genFuel('lpg', this, 0)" style="${bs}">🔥 Plyn</button>`;
-    return `<div class="card supgen" data-go='${escH(JSON.stringify([null, null, "det:gen"]))}' role="button" tabindex="0" style="cursor:pointer;padding:8px 10px;display:flex;align-items:center;gap:6px">${left}${btns}</div><div class="sub" style="font-size:12px;margin:-4px 2px 6px"></div>`; })();
+        + fb("benzin", "⛽ Benzín") + fb("lpg", "🔥 Plyn");
+    const gnote = GP ? (GP.err ? `<b style="color:var(--crit)">${escH(GP.err)}</b>` : GP.ok ? `<b style="color:var(--good)">✓ Spuštěno na ${GP.f === "lpg" ? "plyn" : "benzín"}</b> – nastartuj generátor a zapoj River · ${agoS(GP.t/1000) === "teď" ? "právě teď" : "před " + agoS(GP.t/1000)}` : `Odesílám start na ${GP.f === "lpg" ? "plyn" : "benzín"}…`) : "";
+    return `<div class="card supgen" data-go='${escH(JSON.stringify([null, null, "det:gen"]))}' role="button" tabindex="0" style="cursor:pointer;padding:8px 10px;display:flex;align-items:center;gap:6px">${left}${btns}</div><div class="sub" data-gnote style="font-size:12px;margin:-4px 2px 6px">${gnote}</div>`; })();
   return strip + sceneCard(d, h) + gen + `<div id="super_grid" style="display:grid;grid-template-columns:repeat(${three.length}, 1fr);gap:6px;margin-bottom:6px">${three.join("")}</div>`
     + `<button type="button" id="super_done">Hotovo – pořadí uloženo</button>`
     + `<button type="button" id="super_more" style="margin:auto auto 6px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px"><span style="font-size:20px;line-height:1">⌃</span>táhni nahoru – pod tím je celá stránka</button>`;
@@ -5345,7 +5349,12 @@ async function setCfgKey(tok, key, val){
   if(!w.ok) throw new Error("Nastavení nejde uložit ("+w.status+")");
   if(DATA && DATA.cfg) DATA.cfg[key] = val;
 }
+let GEN_PENDING = null;   // 6.332: {f, t, ok, err} – start odeslaný z webu, než ho hlídač potvrdí
 function genFuel(f, el, running){     // 4.92: přepínač paliva – vždy platí jen jedno
+  /* 6.332: druhé ťuknutí na stejné palivo do 2 min nic neposílá (předtím šel povel 2×) */
+  if(GEN_PENDING && GEN_PENDING.f === f && !GEN_PENDING.err && Date.now() - GEN_PENDING.t < 120e3) return;
+  GEN_PENDING = {f, t: Date.now()};
+  const sn = el && el.closest(".supgen")?.nextElementSibling; if(sn) sn.innerHTML = `Odesílám start na ${f === "lpg" ? "plyn" : "benzín"}…`;
   document.querySelectorAll("button[data-fuel]").forEach(b=>{ const on = b.dataset.fuel===f;
     b.style.border = on ? "2px solid var(--good)" : "1px solid var(--line)";
     b.style.background = on ? "color-mix(in srgb,var(--good) 22%,transparent)" : "transparent";
@@ -5827,7 +5836,7 @@ function costGraphsDraw(d){
 }
 async function genCmd(cmd, el, fel){
   const tok = store.get("ghtok");
-  if(!tok){ $("tokbox").classList.remove("hide"); $("tok").focus(); return; }
+  if(!tok){ GEN_PENDING = null; $("tokbox").classList.remove("hide"); $("tok").focus(); return; }
   const [c0, fuel] = cmd.split(":");
   if(el){ el.disabled = true; el.textContent = "Ukončuji…"; }
   try{
@@ -5845,10 +5854,14 @@ async function genCmd(cmd, el, fel){
         if(RL_WS && RL_WS.readyState === 1) snd(); else setTimeout(snd, 3000); }catch(_){}
     }
     if(el) el.textContent = "✓ Ukončeno";
+    if(c0 === "start" && GEN_PENDING) GEN_PENDING.ok = 1;
+    document.querySelectorAll("[data-gnote]").forEach(n=>{ if(c0 === "start") n.innerHTML = `<b style="color:var(--good)">✓ Spuštěno na ${fuel==="lpg"?"plyn":"benzín"}</b> – nastartuj generátor a zapoj River`; });
     const note = document.querySelector("button[data-fuel]")?.parentElement?.nextElementSibling;
     if(note && c0!=="stop") note.innerHTML = c0==="start" ? `<b>Spuštěno na ${fuel==="lpg"?"plyn":"benzín"}</b> – nastartuj generátor a zapoj River` : `<b>Spuštěno na ${fuel==="lpg"?"plyn":"benzín"}</b>`;
     if(c0 !== "fuel") setTimeout(()=>{ try{ triggerLive(); }catch(e){} }, 1500);
   }catch(e){ if(el){ el.disabled = false; el.textContent = e.message; }
+    if(c0 === "start" && GEN_PENDING) GEN_PENDING.err = e.message;
+    document.querySelectorAll("[data-gnote]").forEach(n=>{ if(c0 === "start") n.innerHTML = `<b style="color:var(--crit)">${escH(e.message)}</b>`; });
     const note = document.querySelector("button[data-fuel]")?.parentElement?.nextElementSibling; if(note) note.innerHTML = `<b style="color:var(--crit)">${e.message}</b>`; }
 }
 const escH = t => String(t).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));

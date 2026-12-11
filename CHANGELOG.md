@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.332 – 11. 12. 2026
+- Super stránka, pruh Generátor: po ťuknutí na ⛽ Benzín / 🔥 Plyn tlačítko hned zezelená s ✓ a pod pruhem je „✓ Spuštěno na … – nastartuj generátor a zapoj River“. Potvrzení vydrží i obnovení dat, dokud hlídač nehlásí chod (nejdéle 10 min).
+- Druhé ťuknutí na stejné palivo do 2 minut už povel neposílá znovu (dřív šel start 2×).
+
 ## 6.331 – 11. 12. 2026
 - Super stránka: Generátor jako nízký široký pruh v jednom řádku (Petr: „ať zbyde místo na 6 dlaždic“) – vlevo stav (benzín ~% / nabíjí W, vypnout ~), vpravo ⛽ Benzín a 🔥 Plyn (Start jedním ťuknutím), při nabíjení ⏹ Ukončit; když se nevejde Wi‑Fi, červeně „nejdřív uvolni Wi‑Fi“ a tlačítko 📶.
 
