@@ -1997,6 +1997,10 @@ def main():
     except (ValueError, IndexError):
         pass
     PLAN = load_plan()                                     # 5.118: plán nepřítomnosti (web)
+    global GEO
+    GEO = st.setdefault("geo", {})                         # 6.345: poloha telefonu má přednost před kalendářem (away_list)
+    if GEO.get("t"):
+        print(f"Poloha telefonu – poslední: {GEO.get('ev')} {datetime.fromtimestamp(GEO['t'], TZ):%d.%m. %H:%M}")
     if not st.get("mig_kuch"):                             # 5.242 (Petr): teploměr Kuchyne je teď venku (OUTDOOR) – stará data pryč
         n_ = 0
         for p_ in data.get("points", []):
@@ -7280,6 +7284,7 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
 # ---- 5.118: plán nepřítomnosti (plan.txt, zapisuje web) ----
 PLAN_FILE = "plan.txt"
 PLAN = {}                                             # načte main() – {datum: [(od, do, tlačítko)]}
+GEO = {}                                              # 6.345: poslední událost polohy telefonu {ev: prijezd / odjezd, t}
 CAL_EV = []                                           # 5.241: [(od, do, index kalendáře)] – události bez cesty, pro přehled
 CAL = None                                            # 5.240: {datum: [(od, do, False)]} z kalendářů, None = kalendáře nejsou / nešly načíst
 CAL_N = 0
@@ -7480,6 +7485,19 @@ def away_list(cfg, plan, t0, days=3):
             out[-1] = (out[-1][0], max(out[-1][1], b), out[-1][2] or f)
         else:
             out.append((a, b, f))
+    # 6.345 (Petr: „hlídání polohy by mělo vidět, že doma už jsem – a mít větší váhu než kalendář“): příjezd podle polohy
+    # telefonu ukončí úsek „pryč“, ve kterém nastal (od příjezdu jsem doma, i když kalendář říká pryč déle)
+    g_ = GEO or {}
+    if g_.get("ev") == "prijezd" and g_.get("t"):
+        ta = datetime.fromtimestamp(int(g_["t"]), TZ)
+        out2 = []
+        for a, b, f in out:
+            if a <= ta < b:
+                if ta - a >= timedelta(minutes=10):
+                    out2.append((a, ta, f))
+            else:
+                out2.append((a, b, f))
+        out = out2
     return out
 
 
