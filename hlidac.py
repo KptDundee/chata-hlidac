@@ -2953,7 +2953,7 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
         pv8_ = sum(pvs8_) / len(pvs8_) if pvs8_ else 0
         hq8_ = (data.get("hq") or {}).get("pct")
         sv8_ = st.get("sol_save") or {}
-        why8_ = ("šetříme solár na odjezd" if sv8_ and ts < sv8_.get("dep", 0) else
+        why8_ = ("šetříme solár na odjezd" if sv8_ and ts < sol_cut(st, cfg, now) else
                  "chata nejede ze soláru" if cs8_ != "s" else
                  f"baterie {hq8_} # (potřeba {int(cfg.get('rsol_plna_pct') or 98)} #)" if hq8_ is None or hq8_ < float(cfg.get("rsol_plna_pct") or 98) else
                  f"panely {pv8_:.0f} W" if pv8_ < 30 else "")
@@ -7137,7 +7137,7 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     fullchg_ = bool(fp_.get("cur")) and (data.get("last_full") or 0) < ts - 12 * 3600   # dnes se dobíjí do plna (ještě nebyl Float)
     # 6.240 (Petr): šetření soláru na dlouhý odjezd – jako den dobíjení do plna: solár se nenabízí, na soláru → zpátky na River
     sv_ = st.get("sol_save") or {}
-    save_ = bool(sv_) and ts < sv_.get("dep", 0)
+    save_ = bool(sv_) and ts < sol_cut(st, cfg, now)          # 6.339: do začátku úseku pryč + spaní
     # 6.298 (sjednocení rad, PLAN_RADY.md): když je plán čerstvý, rady „přepni“ dává jen plán (window_plan) – Výhled dne
     # už jen informuje a hlídá spodní hranici baterie (pojistka). Bez plánu (chyba výpočtu) platí staré rady jako záloha.
     wp0_ = data.get("wplan") or {}
@@ -7405,6 +7405,51 @@ def plan_day(plan, d):
         if d0 in plan:
             return [(a + timedelta(days=7 * k), b + timedelta(days=7 * k), False) for a, b, f in plan[d0] if not f], d0
     return [], None
+
+
+def sleep_ivs(cfg, now):
+    """5.261/5.283: spaní po dnech [(od, do)] v sekundách (od včerejška na 4 dny) – od spaní do vstávání nejde nic dělat."""
+    ts, SL = now.timestamp(), []
+    try:
+        for i_ in range(-1, 4):
+            d_ = now.date() + timedelta(days=i_)
+            hs_, ms_ = bed_time(cfg, d_)
+            a_ = datetime(d_.year, d_.month, d_.day, hs_, ms_, tzinfo=TZ) + (timedelta(days=1) if hs_ < 12 else timedelta())
+            d1_ = d_ + timedelta(days=1)
+            hr_, mr_ = wake_time(cfg, d1_)
+            b_ = datetime(d1_.year, d1_.month, d1_.day, hr_, mr_, tzinfo=TZ)
+            if b_ > a_ and b_.timestamp() > ts:
+                SL.append((a_.timestamp(), b_.timestamp()))
+    except ValueError:
+        pass
+    return SL
+
+
+def unavail_blocks(cfg, now):
+    """6.339: souvislé úseky, kdy nejde nic udělat (pryč + spaní, sloučené, mezera do 10 min) [(od, do)]."""
+    ivs = sorted([(a.timestamp(), b.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=3)] + sleep_ivs(cfg, now))
+    out = []
+    for a, b in ivs:
+        if out and a <= out[-1][1] + 600:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def sol_cut(st, cfg, now):
+    """6.339 (Petr 11. 12.: „zase mi to neřeklo, že mám přepnout na solár, a nechalo vycucat ŽLUTOU na 0“ – odjezd v 3:00
+    spadl do spaní od 0:00): šetření soláru na dlouhý odjezd platí jen do chvíle, kdy jde naposled něco udělat = začátek
+    souvislého úseku pryč + spaní, ve kterém odjezd je. Od té chvíle má chata jet ze soláru (proto se šetřil)."""
+    sv = st.get("sol_save") or {}
+    dep = sv.get("dep") or 0
+    if not dep:
+        return 0
+    try:
+        return next((a for a, b in unavail_blocks(cfg, now) if a <= dep < b), dep)
+    except Exception as e:
+        print("Šetření soláru – začátek úseku:", e)
+        return dep
 
 
 def away_list(cfg, plan, t0, days=3):
@@ -8033,20 +8078,14 @@ def window_plan(data, st, now, topic, cfg):
     AW = [(a.timestamp(), b.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=3) if b > now]
     # 5.261 (Petr: „ráno chci spát“ – plán počítal, že v 6:00 můžu přepnout / nabíjet): od spaní (chladnuti_spat) do
     # vstávání (chladnuti_rano) nejde nic dělat – jako bych byl pryč (přepnout ani pustit generátor)
-    SL = []
-    try:
-        for i_ in range(-1, 4):
-            d_ = now.date() + timedelta(days=i_)
-            hs_, ms_ = bed_time(cfg, d_)                       # 5.283: spaní po dnech
-            a_ = datetime(d_.year, d_.month, d_.day, hs_, ms_, tzinfo=TZ) + (timedelta(days=1) if hs_ < 12 else timedelta())
-            d1_ = d_ + timedelta(days=1)
-            hr_, mr_ = wake_time(cfg, d1_)                     # 5.262: vstávání po dnech (Nastavení → Plán)
-            b_ = datetime(d1_.year, d1_.month, d1_.day, hr_, mr_, tzinfo=TZ)
-            if b_ > a_ and b_.timestamp() > ts:
-                SL.append((a_.timestamp(), b_.timestamp()))
-    except ValueError:
-        pass
+    SL = sleep_ivs(cfg, now)
     AWS = AW + SL
+    BLK = []                                       # 6.339: pryč + spaní sloučené do souvislých úseků
+    for a, b in sorted(AWS):
+        if BLK and a <= BLK[-1][1] + 600:
+            BLK[-1] = (BLK[-1][0], max(BLK[-1][1], b))
+        else:
+            BLK.append((a, b))
     _sv = st.get("sol_save") or {}
     print("Pryč podle kalendáře / plánu: " + (", ".join(f"{datetime.fromtimestamp(a, TZ):%d.%m. %H:%M}–{datetime.fromtimestamp(b, TZ):%d.%m. %H:%M}" for a, b in AW[:6]) or "nic")
           + " · spaní: " + ", ".join(f"{datetime.fromtimestamp(a, TZ):%d.%m. %H:%M}–{datetime.fromtimestamp(b, TZ):%H:%M}" for a, b in SL[:4])
@@ -8151,7 +8190,11 @@ def window_plan(data, st, now, topic, cfg):
     fullchg_w = bool((data.get("fullplan") or {}).get("cur")) and (data.get("last_full") or 0) < ts - 12 * 3600
     _r_, _z_ = sun_times(cfg["sirka"], cfg["delka"], now.date())
     fc_end = _z_.timestamp() if (fullchg_w and _z_) else 0
-    sv_end = (st.get("sol_save") or {}).get("dep") or 0                    # 6.240: šetření soláru do odjezdu
+    sv_dep = (st.get("sol_save") or {}).get("dep") or 0                    # 6.240: šetření soláru do odjezdu
+    sv_end = sol_cut(st, cfg, now) if sv_dep else 0                       # 6.339: … jen do začátku úseku pryč + spaní
+    if sv_end and sv_end != sv_dep:
+        print(f"Šetření soláru: odjezd {datetime.fromtimestamp(sv_dep, TZ):%d.%m. %H:%M} je ve spaní / pryč od "
+              f"{datetime.fromtimestamp(sv_end, TZ):%d.%m. %H:%M} → solár je pro chatu od {datetime.fromtimestamp(sv_end, TZ):%H:%M}")
     # 6.75 (Petr: „ráno odjedu na solár, přijedu pozdě a baterie bude třeba na 49 # – to je v pořádku, jinak by výroba
     # propadla; pod ~20 # se ale dostat nesmí“): když jsem pryč, smí solár až na solar_pryc_pct (25 # = alarm + rezerva),
     # bez noční hranice – přepnout stejně nejde a každá Wh ze soláru je Wh, kterou neplatí River
@@ -8466,7 +8509,9 @@ def window_plan(data, st, now, topic, cfg):
                         want = rvb if rvb and (s_[rvb] > res + 3 or sv_on) else "s"
                     # 6.317: nejbližší spaní / odjezd – AWS není seřazené (nejdřív odjezdy, pak spaní), next() bral třeba zítřejší
                     # odjezd místo dnešního spaní, a přepnutí před spaním se proto nikdy nezvažovalo
-                    nx2 = min(((a, b) for a, b in AWS if a > t_), default=None)
+                    # 6.339 (Petr 11. 12.: „zase nechalo vycucat ŽLUTOU na 0“ – spaní 0:00–9:00 a odjezd 3:00 se nesloučily,
+                    # zvažovala se jen noc): úseky pryč + spaní jdou za sebou → jeden úsek (BLK), potřeba na celý
+                    nx2 = min(((a, b) for a, b in BLK if a > t_), default=None)
                     last_ = nx2 and nx2[0] - t_ <= 600               # poslední chvíle před spaním / odjezdem
                     if last_ and RV:
                         nd_ = sum(M["load_w"](x) for x in range(int(nx2[0]), int(nx2[1]), 1800)) / 2
@@ -8481,7 +8526,9 @@ def window_plan(data, st, now, topic, cfg):
                         print(f"Odhad před {datetime.fromtimestamp(nx2[0], TZ):%d. %H:%M}: jede {c_ if c_ == 's' else RV[c_]['name'][:4]}, chce "
                               f"{want if want == 's' else RV[want]['name'][:4]}, potřeba ~{nd_:.0f} Wh, konec: "
                               + ", ".join(f"{RV[k]['name'][:4]} {end_(k):.0f} %" for k in RV) + f" → vydrží {[RV[k]['name'][:4] for k in okr]}")
-                        if want == "s" and (not sol_ok or sv_on):
+                        if sv_dep and nx2[0] <= sv_dep < nx2[1]:
+                            want = "s"                    # 6.339: solár se šetřil právě na tenhle odjezd
+                        elif want == "s" and (not sol_ok or sv_on):
                             want = c_ if c_ in okr else (max(okr, key=lambda k: s_[k]) if okr else rvb)
                         elif want != "s" and want not in okr and okr:
                             want = max(okr, key=lambda k: s_[k])
@@ -8490,6 +8537,22 @@ def window_plan(data, st, now, topic, cfg):
                 charge(t_, chg_, lambda t: stv(t) == "h" and gen_ok(t))
                 put(t_, c_, pr, la, ia, lw)
                 t_ += 600
+            # 6.339 (Petr: „jak to, že tam není pojistka, aby se tohle nestalo?“): pojistka nad celým průběhem – když chata
+            # podle průběhu dojede River na 0 % (nebo solár pod alarm) ve chvíli, kdy spím / jsem pryč a přepnout nejde,
+            # je to chyba plánu → rada „zkontroluj“ (s časem) a výpis do logu, ať je vidět hned, ne až ráno
+            risk_ = None
+            for i_r in range(len(T_)):
+                if ST_[i_r] == "h":
+                    continue
+                c_r = C_[i_r]
+                if (c_r in RV and RVS_[c_r][i_r] <= 1) or (c_r == "s" and SOL_[i_r] <= 0):
+                    risk_ = (T_[i_r], c_r, ST_[i_r])
+                    break
+            if risk_:
+                nm_r = "solár" if risk_[1] == "s" else f"River {rv_short(RV[risk_[1]]['name'])}"
+                print(f"⚠ POJISTKA průběhu: {nm_r} dojde {rd(risk_[0])} {hm(risk_[0])}, kdy {'spíš' if risk_[2] == 's' else 'jsi pryč'} – plán to neřeší")
+                todo_add(data, 7, f"⚠ podle plánu dojde {nm_r} {rd(risk_[0])} {hm(risk_[0])} ({'spíš' if risk_[2] == 's' else 'budeš pryč'}) "
+                                  f"– plán to neřeší, napiš mi", "warn", "sol" if risk_[1] == "s" else "rv")
             data["wtl"] = {"t": T_, "src": C_, "sol": SOL_, "st": ST_, "pv": PV_, "rv": RVS_, "g": G_, "est": est_,
                            "nok": not ok_, "nm": {k_: RV[k_]["name"] for k_ in RV}, "w1": int(w1)}
             # 6.245 (Petr: „malá River napájí světla 12 V a v animaci není vidět; v plánu nějaký průměr“): obvyklý odběr malé
@@ -8589,12 +8652,7 @@ def window_plan(data, st, now, topic, cfg):
     # kdykoli doma a vzhůru – rozhoduje, jestli River dojde ve chvíli, kdy spím nebo jsem pryč. Pak přepnout nejpozději
     # před tím úsekem (před spaním / před odjezdem) a upozornit až 30 min předem; dojde-li, když jsem doma a vzhůru, nic
     # (stačí běžná upozornění na River). Dřív se počítalo s další možností až v okně generátoru (14:08) → „přepni teď“.
-    blk_ = []
-    for a, b in sorted(AWS):
-        if blk_ and a <= blk_[-1][1] + 600:
-            blk_[-1] = (blk_[-1][0], max(blk_[-1][1], b))
-        else:
-            blk_.append((a, b))
+    blk_ = list(BLK)
     U_ = sup_.get("until")
     cut_ = next(((a, b) for a, b in blk_ if U_ and a <= U_ < b and a > ts), None) if home(ts) else None
     is_sleep = cut_ and any(abs(cut_[0] - a) < 60 for a, b in SL)
@@ -8781,7 +8839,7 @@ def away_surplus(data, st, now, topic, cfg):
     # 6.299 (Petr 9. 12.: „dobíjení River by nikdy nemělo oslabovat baterii – ta má vždy přednost, River jsou jen
     # doplněk“): když se šetří solár na dlouhý odjezd, rada „zapoj nabíjení River ze soláru“ se neposílá
     sv_ = st.get("sol_save") or {}
-    if sv_ and ts < sv_.get("dep", 0):
+    if sv_ and ts < sol_cut(st, cfg, now):
         print("Přebytek při odjezdu: šetříme solár na dlouhý odjezd → nabíjení River ze soláru neradím")
         return
     ivs = [(a.timestamp(), b.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=3)
@@ -10762,7 +10820,7 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
         sol_ = (hq_.get("pct") or 0) >= (cfg.get("baterie_setrna_pct") or 50)
         # 6.242: šetření soláru na dlouhý odjezd → solár jen v nouzi (hlavní rada generátor)
         sv_ = (st or {}).get("sol_save") or {}
-        sav_ = sol_ and bool(sv_) and time.time() < sv_.get("dep", 0)
+        sav_ = sol_ and bool(sv_) and time.time() < sol_cut(st or {}, cfg, datetime.now(TZ))   # 6.339
         if sav_:
             sol_ = False
         what = (f"Přepoj chatu na River {oth['name']} ({fmt(oth.get('soc'))} %) a tuhle nabij." if oth

@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.339 – 11. 12. 2026
+- Oprava (Petr: „zase mi to neřeklo, že mám přepnout na solár, a nechalo vycucat ŽLUTOU na 0“): odjezd so 3:00 spadl do spaní od 0:00. Plán zakazoval solár až do 3:00 (šetření na odjezd) a ve spánku přepnout nejde – solár se tak nedal použít vůbec a odhad nechal ŽLUTOU dojet na 0. Nově šetření soláru platí jen do začátku souvislého úseku pryč + spaní (tady 0:00) – od té chvíle má chata jet ze soláru a rada zní „před spaním (do 0:00) přepni na solár“.
+- Odhad průběhu (animace) bere spaní a odjezd jdoucí za sebou jako jeden úsek (dřív jen noc 0–9 h, ~155 Wh) a na odjezd, na který se šetřil solár, přepne na solár.
+- Pojistka: když podle průběhu dojde River na 0 % (nebo solár pod alarm) ve chvíli, kdy spíš / jsi pryč, objeví se rada „⚠ podle plánu dojde … – plán to neřeší“ a v logu „POJISTKA průběhu“.
+
 ## 6.338 – 11. 12. 2026
 - Převod napětí solární baterie → % se kalibruje na tvoji baterii (Petr: „když víme bezpečně, že je plná, je to objektivně 100 # a měření musí ukazovat totéž“). Hlídač se učí klidové napětí plné baterie z ranních kontrol po Float (předtím potvrzeně plná, v noci aspoň 6 h v klidu); platí medián posledních 10 rán (aspoň 3), 12,50–12,95 V. Prázdná zůstává 11,80 V, stupnice mezi nimi se poměrně posune.
 - Když nová rána nejsou (např. v létě chata stále na solaru), platí poslední naučená hodnota.
