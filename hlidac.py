@@ -8460,8 +8460,12 @@ def window_plan(data, st, now, topic, cfg):
                       f"{datetime.fromtimestamp(st_, TZ):%H:%M} (~{dur_ / 3600:.1f} h, konec do {datetime.fromtimestamp(w0_end, TZ):%H:%M}), "
                       f"do té doby chata z {RV[kf_]['name']}")
             else:
+                d1_ = bool(search(soc0, chg=(set(RV), st_, 99.0)))
+                d2_ = bool(search(soc0, floor_s, dis=floor_x))
                 pre_force = None
-                print("Plné na dlouhou pauzu: plán s tím nevychází – beze změny")
+                d3_ = bool(search(soc0, floor_s, dis=floor_x, chg=(set(RV), st_, 99.0)))
+                print(f"Plné na dlouhou pauzu: plán s tím nevychází – beze změny (start {datetime.fromtimestamp(st_, TZ):%H:%M}, "
+                      f"z {RV[kf_]['name'][:4]}; bez hranic {d1_}, jen vynucená River {d2_}, jen nabíjení {d3_})")
     except Exception as e_:
         pre_force, pre_ = None, None
         print("Plné na dlouhou pauzu:", e_)
