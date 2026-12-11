@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.328", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.329", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4800,7 +4800,16 @@ function superHide(){ const el = $("super"); if(!el || el.classList.contains("go
 }
 document.addEventListener("click", e => { if(e.target.closest && e.target.closest("#super_more")) superHide(); });
 /* návrat do aplikace → zase super stránka (otevřený detail se zavře) */
-document.addEventListener("visibilitychange", () => { if(document.hidden || !DATA) return;
+/* 6.329 (Petr: „dívám se na stránku, načtou se data a objeví se super stránka – chci zůstat, kde jsem“): super stránka se
+   ukáže jen při návratu po delší době (aplikace byla pryč aspoň 5 min); krátké odběhnutí (zhasnutí displeje, notifikace)
+   nic nemění – data se jen tiše načtou. Nová verze webu se načte až při takovém návratu, ne pod rukama. */
+let HIDDEN_AT = 0, RELOAD_PENDING = false;
+document.addEventListener("visibilitychange", () => {
+  if(document.hidden){ HIDDEN_AT = Date.now(); return; }
+  if(!DATA) return;
+  const long = HIDDEN_AT && Date.now() - HIDDEN_AT >= 5*60*1000; HIDDEN_AT = 0;
+  if(!long) return;
+  if(RELOAD_PENDING){ location.reload(); return; }
   if(SUPER_EDIT) superEdit(false);
   if(!$("detm").classList.contains("hide")) $("detclose").click();
   superShow();
@@ -7659,7 +7668,10 @@ let VERCHK = 0;
 async function checkWebVer(){
   if(Date.now() - VERCHK < 5*60*1000) return; VERCHK = Date.now();
   try{ const t = await (await fetch("./index.html?v="+Date.now(), {cache:"no-store"})).text(), m = t.match(/WEB_VER = "([\d.]+)"/);
-       if(m && m[1] !== WEB_VER && !ZOOM && $("set").classList.contains("hide")) location.reload(); }catch(_){}
+       if(m && m[1] !== WEB_VER && !ZOOM && $("set").classList.contains("hide")){
+         /* 6.329: novou verzi načíst hned jen na super stránce bez otevřeného detailu; jinak až při návratu do aplikace */
+         const onSuper = $("super") && !$("super").classList.contains("gone") && $("detm").classList.contains("hide") && !SUPER_EDIT;
+         if(onSuper || document.hidden) location.reload(); else RELOAD_PENDING = true; } }catch(_){}
 }
 async function refresh(){
   checkWebVer();
