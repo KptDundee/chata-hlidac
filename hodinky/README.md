@@ -14,8 +14,8 @@ Data posílá hlídač každých 10 minut do ntfy kanálu `<téma>-hodinky`; hod
 ## Dlaždice
 Přejeď z ciferníku do strany → na konci *+ Přidat dlaždici* → **Chata**. Ťuknutím na dlaždici se obnoví.
 
-## Dlaždice Chata – obrázek (1.12)
-Obrázek chaty – stejný jako na super stránce webu (baterie, River, panely, generátor, teploty, světla).
+## Dlaždice Chata – obrázek (1.12, kulatá od 1.13)
+Kulatý obrázek chaty přes celý displej: nahoře teploty venku / pokoj, uprostřed kresba chaty (stejná jako na webu), dole velká čísla baterií (River %, solární #) a při chodu výkon generátoru.
 Kreslí ho hlídač při každém běhu a posílá do ntfy `<téma>-obrazek`; hodinky si stáhnou poslední.
 Přidání: přejeď z ciferníku do strany → na konci *+ Přidat dlaždici* → **Chata – obrázek**. Ťuknutím se změří hned.
 Pod obrázkem je jeho stáří; když je starší než hodina, je oranžově.

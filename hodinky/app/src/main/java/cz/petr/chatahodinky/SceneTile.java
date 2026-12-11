@@ -36,7 +36,7 @@ import java.nio.charset.StandardCharsets;
 public class SceneTile extends TileService {
     private static final int GREY = 0xFFAAAAAA, WHITE = 0xFFFFFFFF;
     private static final String IMG = "scene";
-    private static final float W_PART = 0.86f, RATIO = 284f / 360f;   // šířka obrázku z displeje; poměr stran obrázku z webu
+    private static final float W_PART = 1f;   // 1.13: obrázek je kulatý přes celý displej (hlídač 6.335+)
 
     @NonNull
     @Override
@@ -63,7 +63,7 @@ public class SceneTile extends TileService {
                 try {
                     ResourceBuilders.Resources.Builder rb = new ResourceBuilders.Resources.Builder().setVersion(req.getVersion());
                     DeviceParametersBuilders.DeviceParameters dp = req.getDeviceConfiguration();
-                    int wPx = Math.min(400, Math.round(dp.getScreenWidthDp() * dp.getScreenDensity() * W_PART));
+                    int wPx = Math.min(400, Math.round(dp.getScreenWidthDp() * dp.getScreenDensity() * W_PART));   // RGB 565: 400×400 = 320 kB
                     Bitmap b = BitmapFactory.decodeFile(file(this).getPath());
                     if (b != null && wPx > 0) {
                         int hPx = Math.round(wPx * (float) b.getHeight() / b.getWidth());
@@ -100,18 +100,38 @@ public class SceneTile extends TileService {
             col.addContent(text("zatím nedorazil – ťukni", 12, GREY, 1));
         } else {
             float w = dp.getScreenWidthDp() * W_PART;
-            col.addContent(new LayoutElementBuilders.Image.Builder()
-                    .setResourceId(IMG)
-                    .setWidth(DimensionBuilders.dp(w))
-                    .setHeight(DimensionBuilders.dp(w * RATIO))
-                    .setContentScaleMode(LayoutElementBuilders.CONTENT_SCALE_MODE_FIT)
-                    .build());
-            col.addContent(new LayoutElementBuilders.Spacer.Builder().setHeight(DimensionBuilders.dp(3)).build());
             long m = (System.currentTimeMillis() / 1000 - imgT) / 60;
             String age = m < 1 ? "teď" : m < 60 ? "před " + m + " min" : m < 48 * 60 ? "před " + (m / 60) + " h" : "starý obrázek";
             boolean wait = System.currentTimeMillis() - Data.prefs(this).getLong("wake_t", 0) < 5 * 60_000 && imgT * 1000 < Data.prefs(this).getLong("wake_t", 0);
-            col.addContent(text(wait ? "⏳ měří se…" : age, 11, m > 60 ? 0xFFFFB020 : GREY, 1));
+            // obrázek přes celý displej, stáří dole přes něj (v obrázku je tam černý pruh)
+            return wrap(new LayoutElementBuilders.Box.Builder()
+                    .setWidth(DimensionBuilders.expand())
+                    .setHeight(DimensionBuilders.expand())
+                    .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+                    .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_BOTTOM)
+                    .addContent(new LayoutElementBuilders.Box.Builder()
+                            .setWidth(DimensionBuilders.expand())
+                            .setHeight(DimensionBuilders.expand())
+                            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+                            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+                            .addContent(new LayoutElementBuilders.Image.Builder()
+                                    .setResourceId(IMG)
+                                    .setWidth(DimensionBuilders.dp(w))
+                                    .setHeight(DimensionBuilders.dp(w))
+                                    .setContentScaleMode(LayoutElementBuilders.CONTENT_SCALE_MODE_FIT)
+                                    .build())
+                            .build())
+                    .addContent(new LayoutElementBuilders.Column.Builder()
+                            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+                            .addContent(text(wait ? "⏳ měří se…" : age, 12, m > 60 ? 0xFFFFB020 : GREY, 1))
+                            .addContent(new LayoutElementBuilders.Spacer.Builder().setHeight(DimensionBuilders.dp(w * 0.05f)).build())
+                            .build())
+                    .build(), imgT);
         }
+        return wrap(col.build(), imgT);
+    }
+
+    private TileBuilders.Tile wrap(LayoutElementBuilders.LayoutElement content, long imgT) {
         LayoutElementBuilders.Box root = new LayoutElementBuilders.Box.Builder()
                 .setWidth(DimensionBuilders.expand())
                 .setHeight(DimensionBuilders.expand())
@@ -123,7 +143,7 @@ public class SceneTile extends TileService {
                                 .setOnClick(new ActionBuilders.LoadAction.Builder().build())
                                 .build())
                         .build())
-                .addContent(col.build())
+                .addContent(content)
                 .build();
         boolean wait = System.currentTimeMillis() - Data.prefs(this).getLong("wake_t", 0) < 5 * 60_000;
         return new TileBuilders.Tile.Builder()

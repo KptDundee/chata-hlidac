@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.334", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.335", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3254,6 +3254,32 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-trip
   location.href = `intent://${b.dataset.trip}#Intent;scheme=chatapoloha;package=cz.petr.chatapoloha;end`;
   setTimeout(()=>{ try{ renderHome(DATA); }catch(_){} if(SCF) scfUpd(); }, 800); }, true);
 document.addEventListener("click", e => { const b = e.target.closest("[data-scplay]"); if(!b) return; e.stopPropagation(); e.preventDefault(); scPlay(b.closest(".scard, #scfull")); }, true);
+/* 6.335 (Petr: „na kulatých hodinkách oříznuté rohy, čísla strašně malá“): obrázek chaty pro hodinky – kulatý 400×400.
+   Kresba chaty stejná jako na webu (sceneSvg), jen bez drobných popisků a oříznutá nahoře / dole; čísla zvlášť velká,
+   rozmístěná tak, aby se vešla do kruhu (nahoře teploty, dole baterie). Volá hodinky_obrazek.py v Chrome bez okna. */
+function watchScene(d){
+  const s = sceneState(d, homeData(d)), R = 200, Y0 = 28, SH = 190, K = 400 / 360;   // výřez kresby: y 28–218
+  const nf1 = v => v == null ? "–" : nf(v, 1) + "°";
+  const big = (x, y, t, sz, c, a="middle") => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${sz}" font-weight="800" fill="${c}" stroke="#000" stroke-width="5" style="paint-order:stroke">${t}</text>`;
+  const cap = (x, y, t) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="15" font-weight="700" fill="#b0bec5">${t}</text>`;
+  let o = "";
+  /* nahoře teploty (tětiva kruhu u y≈60 je ~290 px) */
+  o += cap(140, 30, "venku") + big(140, 66, nf1(s.tOut), 34, "#fff") + cap(262, 30, "pokoj") + big(262, 66, nf1(s.tIn), 34, "#fff");
+  /* dole baterie: River (%), solární (#) – čipy 76 px, max. 4 vedle sebe (tětiva kruhu u y≈318 je ~320 px) */
+  const chips = s.R.map(r => ({t: r.soc != null ? Math.round(r.soc) + "%" : "–", c: r.color, low: r.soc != null && r.soc <= 15, dim: !r.on || r.old}))
+    .concat([{t: s.pct != null ? Math.round(s.pct) + "#" : "–", c: "#2e7d32", low: s.pct != null && s.pct < 30, dim: s.stale}]);
+  const CW = chips.length > 4 ? 62 : 76, GAP = 6, x0 = R - (chips.length * CW + (chips.length - 1) * GAP) / 2, cy = 272;
+  chips.forEach((q, i) => { const x = x0 + i * (CW + GAP);
+    o += `<rect x="${x}" y="${cy}" width="${CW}" height="46" rx="10" fill="${q.c}" fill-opacity="${q.dim ? .25 : .55}" stroke="${q.c}" stroke-width="3"/>`
+      + big(x + CW/2, cy + 34, q.t, chips.length > 4 ? 24 : 29, q.low ? "#ff5a4e" : q.dim ? "#9e9e9e" : "#fff"); });
+  /* generátor, když běží */
+  if(s.gen) o += big(R, 343, `generátor ${s.genW != null ? nf(s.genW) + " W" : "běží"}`, 22, "#ffcc80");
+  const svg = sceneSvg(s).replace(/<text\b[\s\S]*?<\/text>/g, "");   // drobné popisky pryč – čísla jsou velká kolem
+  return `<div style="position:relative;width:400px;height:400px;background:#000;border-radius:50%;overflow:hidden">
+    <div style="position:absolute;left:0;top:${80}px;width:400px;height:${Math.round(SH*K)}px;overflow:hidden">
+      <div style="width:400px;margin-top:${-Math.round(Y0*K)}px">${svg.replace('style="width:100%;height:auto;display:block;border-radius:12px"', 'style="width:400px;height:auto;display:block"')}</div></div>
+    <svg viewBox="0 0 400 400" width="400" height="400" style="position:absolute;left:0;top:0">${o}</svg></div>`;
+}
 function sceneCard(d, h){
   let s; try{ s = sceneState(d, h); }catch(e){ console.log("scene", e); return ""; }
   return `<div class="card scard" data-det="scene" role="button" style="padding:8px;cursor:pointer;position:relative">${sceneSvg(s)}${d.wtl ? `<button type="button" data-scplay="1" aria-label="Přehrát plán na 24 hodin" style="position:absolute;top:12px;right:52px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:13px;font-weight:800;padding:0 10px">▶ plán</button>` : ""}<button type="button" data-scfull="scene" aria-label="Na celou obrazovku" style="position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:9px;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:19px;line-height:1;padding:0">⤢</button><div class="sub" style="margin:6px 4px 0">${sceneLine(s)}</div></div>`;

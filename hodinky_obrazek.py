@@ -9,8 +9,8 @@ ntfy přílohy drží 3 hodiny, hodinky si poslední obrázek pamatují samy.
 """
 import json, os, shutil, subprocess, sys, tempfile, time, urllib.request
 
-W, H = 360, 284          # velikost obrázku chaty na webu (sceneSvg, ne-široký)
-OUT_W = 440               # šířka JPEGu pro hodinky (displej ~466 px)
+W, H = 400, 400          # 6.335: kulatý obrázek pro hodinky (watchScene na webu)
+OUT_W = 400               # šířka JPEGu pro hodinky
 
 
 def main():
@@ -27,9 +27,7 @@ def main():
         page = open("web/index.html", encoding="utf-8").read()
         inj = ("<script>window.WATCH_DATA=" + data.replace("<", "\\u003c") + ";"
                "window.addEventListener('load',()=>setTimeout(()=>{try{DATA=WATCH_DATA;"
-               "const s=sceneState(DATA,homeData(DATA));"
-               f"document.body.innerHTML='<div id=\"ws\" style=\"width:{W}px;height:{H}px;overflow:hidden\">'+sceneSvg(s)+'</div>';"
-               "const g=document.querySelector('#ws svg');if(g){g.style.width='100%';g.style.height='100%';g.style.display='block';}"
+               "document.body.innerHTML=watchScene(DATA);"
                "document.body.style.cssText='margin:0;background:#000;overflow:hidden';document.title='OK';"
                "}catch(e){document.title='ERR '+e.message;}},300));</script>")
         page = page.replace("</body>", inj + "</body>", 1) if "</body>" in page else page + inj

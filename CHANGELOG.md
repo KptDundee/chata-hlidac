@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.335 – 11. 12. 2026
+- Obrázek pro hodinky je teď kulatý přes celý displej (Petr: „oříznutý v rozích, čísla strašně malá“): nahoře velké teploty venku / pokoj, uprostřed kresba chaty (stejná jako na webu, bez drobných popisků), dole velké čipy baterií (River %, solární #), při chodu generátoru jeho výkon. Nic důležitého není v rozích.
+- Hodinky 1.13: dlaždice Chata – obrázek ukazuje obrázek přes celý displej, stáří dole.
+
 ## 6.334 – 11. 12. 2026
 - Planý poplach „River nabíjejí jen na ~200 W“: když výkon River řídí Raspberry, hlídač teď porovnává odběr s výkonem, který nastavilo Raspberry (ne se svým plánem). Malá brala 104 W, protože ji Raspberry samo nastavilo na 110 W, aby doběhla s velkými zároveň.
 
