@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.343 – 11. 12. 2026
+- Super stránka: rada se už neusekne na první závorce (Petr: „rada ‚Zítra před odjezdem‘ a nic dál“). „(do 05:30)“ zůstane jako „do 05:30“, ostatní doplňky v závorkách se vynechají – „Zítra před odjezdem do 05:30 přepni na solár“.
+
 ## 6.342 – 11. 12. 2026
 - Obrázek pro hodinky (Petr: „roztáhni malinko víc do šířky, ať River nejsou přes sebe; kraje jsou jakoby dokreslené“): výřez přesně podle kresby (bez rozmazaného doplňování okrajů), popisky ×1,25, čísla v bateriích ×1,1 – nepřetékají z rámečků, River vedle sebe.
 

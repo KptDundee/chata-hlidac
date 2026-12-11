@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.342", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.343", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4640,7 +4640,9 @@ function superHtml(d, h){
   /* 1 – co teď udělat (todo hlídače) */
   const TD = d.todo && now - d.todo.t <= 1800 ? (d.todo.list||[]).filter(x=>x.lvl === "crit" || x.lvl === "warn") : [];
   TD.sort((a,b)=>(a.lvl === "crit" ? 0 : 1) - (b.lvl === "crit" ? 0 : 1));
-  for(const x of TD) pb.push([x.lvl, cap1(ovTx(x.txt).replace(/\s*\(.*$/, "")), x.tile === "rv" ? "river" : x.tile === "gen" ? "gen" : "bat"]);
+  /* 6.343 (Petr: „na superstránce je rada ‚Zítra před odjezdem‘ a nic dál“): závorka se uprostřed rady neusekne i se zbytkem –
+     „(do 05:30)“ zůstane jako „do 05:30“, ostatní závorky (doplňky) pryč */
+  for(const x of TD) pb.push([x.lvl, cap1(ovTx(x.txt).replace(/\(\s*(do\s[^)]*)\)/g, "$1").replace(/\s*\([^)]*\)/g, "").replace(/\s{2,}/g, " ").trim()), x.tile === "rv" ? "river" : x.tile === "gen" ? "gen" : "bat"]);
   /* Solární baterie */
   { const tb = tileBat(d, h), F = batFlow(h), q = d.hq ? d.hq.pct : null, soc = (d.last||{}).bat_soc, lv = OV_LV[tileColor({...tb, k:"bat"}, d, h).cls] || "";
     T.push(piTile("bat", "Solární baterie", q != null ? `${nf(q)} #` : soc != null ? `${nf(soc)} %` : "?", lv === "none" ? "none" : lv, ovTx(F.t), q != null || soc != null ? ovHLin(q ?? soc, lv) : "")); }
