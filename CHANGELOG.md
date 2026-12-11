@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.344 – 11. 12. 2026
+- Plné River na dlouhou pauzu (Petr: „zítra celý den pryč – až přijedu, ať jsou River co nejplnější; nabít obě co nejpozději, a do té doby jet z ČERVENÉ, ať se nabíjí obě, ne jen ŽLUTÁ“): když po konci dnešního okna generátoru aspoň 18 h nepůjde nabíjet a solár River nedobije (přebytek < 200 Wh), plán nabije obě River do plna co nejpozději (nabíjení skončí do konce okna, nejpozději 22:00) a do té doby jede chata z plnější River – generátor pak nabíjí obě najednou. Rady: „přepni na … – ať se do nabíjení vybijí obě“ a „nabij obě River do plna – začni v HH:MM“, upozornění 30 min předem. Animace s tím počítá. Neplatí, když jsou obě nad 90 % nebo když plán stejně radí nabíjet.
+
 ## 6.343 – 11. 12. 2026
 - Super stránka: rada se už neusekne na první závorce (Petr: „rada ‚Zítra před odjezdem‘ a nic dál“). „(do 05:30)“ zůstane jako „do 05:30“, ostatní doplňky v závorkách se vynechají – „Zítra před odjezdem do 05:30 přepni na solár“.
 

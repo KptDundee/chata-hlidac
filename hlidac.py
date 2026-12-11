@@ -8238,6 +8238,8 @@ def window_plan(data, st, now, topic, cfg):
     late_to = sa_.get("to") if (sa_ and sa_.get("a", 0) <= ts < sa_.get("b", 0) and cur in srcs
                                 and sa_.get("to") in srcs and sa_.get("to") != cur) else None
 
+    pre_force = None       # 6.344: (River, do kdy) – před nabíjením obou do plna na dlouhou pauzu jede chata z plnější River
+
     def search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True, chg=None):
         # 6.242 (Petr: „animovaný plán vůbec nesimuluje realitu“ – rada „nabij obě, začni nejpozději ve 20:00“, ale ŽLUT
         # 13 % došla ve 12:57): chg = (River, od kdy, na kolik %) – nabíjení se počítá v čase (doma, 6–22, chg_w), do té
@@ -8297,6 +8299,8 @@ def window_plan(data, st, now, topic, cfg):
             # spaním / odjezdem – tehdy plán zase smí radit kteroukoli River
             if excl_ and not fixed[i] and segs[i][0] < nxb_ - 3600:
                 choices = [c_ for c_ in choices if c_ != excl_] or choices            # 6.75: nesplněná rada
+            if pre_force and segs[i][0] < pre_force[1] and pre_force[0] in choices:
+                choices = [pre_force[0]]                                         # 6.344: do nabíjení z plnější River
             # 6.76 (Petr: „důležitější je úspora peněz při zachování zdraví baterie“): při odjezdu (úsek, kdy jsem pryč) 90 #
             # neplatí – na solár, kdykoli to vyjde levněji a baterie nespadne pod solar_pryc_pct
             if st0 and not on_s and L < start_L and not away_seg[i]:
@@ -8410,6 +8414,39 @@ def window_plan(data, st, now, topic, cfg):
         found = search(soc0, floor_s) or search(soc0) or search(soc0, minrun=False) or search(soc0, minrun=False, st0=False)
         if not found and RV:
             need = find_need(False)
+    # 6.344 (Petr 11. 12.: „zítra jsem celý den pryč, nabíjet nepůjde – až přijedu, ať jsou River co nejplnější: dnes co
+    # nejpozději nabít obě do plna; do té doby ale ne z ŽLUTÉ – pak bych nabíjel jen jednu, to není výhodné; lepší je přepnout
+    # na ČERVENOU, ať se vybijí obě a nabíjí se obě“): když po konci dnešního okna generátoru dlouho (≥ 18 h) nepůjde
+    # nabíjet a solár River nedobije (přebytek < 200 Wh), nabijí se obě River do plna co nejpozději (konec do konce okna)
+    # a do té doby jede chata z plnější River – generátor pak nabíjí obě najednou (5.291, 6.244)
+    pre_ = None
+    try:
+        gap_ = (w1 - w0_end) if in_win else 0
+        exs_ = (sur_ - M["room"]) * 12.4 if M.get("room") is not None else 0
+        if in_win and found and not need and len(RV) >= 2 and gap_ >= 18 * 3600 and exs_ < 200 and any(soc0[k] < 90 for k in RV):
+            kf_ = max(RV, key=lambda k: soc0[k])
+            st_ = w0_end
+            for _ in range(3):
+                lw_ = sum(M["load_w"](x) or 0 for x in range(int(ts), int(max(ts, st_)), 600)) / 6
+                sc_ = dict(soc0)
+                sc_[kf_] -= lw_ / max(1.0, RV[kf_]["cap"]) * 100
+                dur_ = max((99 - sc_[k]) / 100 * RV[k]["per100"] / max(100.0, RV[k]["chg_w"]) * 3600 for k in RV)
+                st_ = w0_end - dur_ - 600
+            st_ = int(max(ts, st_ // 600 * 600))
+            pre_force = (kf_, st_)
+            f_ = search(soc0, floor_s, dis=floor_x, chg=(set(RV), st_, 99.0)) or search(soc0, floor_s, chg=(set(RV), st_, 99.0))
+            if f_:
+                found = f_
+                pre_ = {"run": kf_, "start": st_, "end": int(w0_end), "gap_h": round(gap_ / 3600), "dur": int(dur_)}
+                print(f"Plné na dlouhou pauzu: {gap_ / 3600:.0f} h bez generátoru → obě River do plna od "
+                      f"{datetime.fromtimestamp(st_, TZ):%H:%M} (~{dur_ / 3600:.1f} h, konec do {datetime.fromtimestamp(w0_end, TZ):%H:%M}), "
+                      f"do té doby chata z {RV[kf_]['name']}")
+            else:
+                pre_force = None
+                print("Plné na dlouhou pauzu: plán s tím nevychází – beze změny")
+    except Exception as e_:
+        pre_force, pre_ = None, None
+        print("Plné na dlouhou pauzu:", e_)
     hm = lambda x: datetime.fromtimestamp(x, TZ).strftime("%H:%M")
     rd = lambda x: rel_day(x, now)
     nm = lambda c: "solár" if c == "s" else pn_(RV[c]["name"])
@@ -8466,6 +8503,8 @@ def window_plan(data, st, now, topic, cfg):
                         if w0_end >= t22 else need["latest"]
                 chg_ |= nk_
                 s_ = dict(soc0)
+            if pre_ and not (chg_ & set(RV)):
+                c0_, chg_ = pre_["start"], chg_ | set(RV)              # 6.344: nabíjení obou do plna na dlouhou pauzu
             stv = lambda t: "s" if any(x <= t < y for x, y in SL) else "h" if home(t) else "a"
 
             def charge(t, ch, end_ok):
@@ -8639,7 +8678,18 @@ def window_plan(data, st, now, topic, cfg):
         alarm(st, topic, "wp_chg1", ts >= late_u, f"⛽ Nabij {rv_short(need['name'])} teď – poslední chvíle{fzt_}", msg, 5, "rotating_light,battery",
               ok_title=False, cat=1)
         alarm(st, topic, "wp_none", False, ok_title=False)
+    if pre_ and not charging and home(ts):
+        fz2_, _w = fuel_choice(data, st, cfg, pre_["start"])
+        txt_ = f"nabij obě River do plna – začni v {hm(pre_['start'])} (pak ~{pre_['gap_h']} h bez generátoru)"
+        todo_add(data, 6, txt_, "warn", "rv", at=pre_["start"])
+        data["wplan"]["pre"] = pre_
+        alarm(st, topic, "wp_pre", ts >= pre_["start"] - 1800,
+              f"🔋 Nabij obě River do plna – začni v {hm(pre_['start'])}{' · ⛽ benzín' if fz2_ == 'benzin' else ' · 🔥 plyn'}",
+              f"Po {hm(pre_['end'])} ~{pre_['gap_h']} h nepůjde nabíjet generátorem – ať jsou River po návratu plné. "
+              f"Nabíjení obou najednou trvá ~{fmt_h(pre_['dur'] / 3600)} a musí skončit do {hm(pre_['end'])}.", 3, "battery", ok_title=False, cat=2)
     else:
+        alarm(st, topic, "wp_pre", False, ok_title=False)
+    if not (act and need):
         alarm(st, topic, "wp_chg", False, ok_title=False)
         alarm(st, topic, "wp_chg1", False, ok_title=False)
         late_n = min(w0_end - 2 * 3600, now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp())
@@ -8778,7 +8828,9 @@ def window_plan(data, st, now, topic, cfg):
     if seg_n and cur_w and home(ts) and not asleep(cfg, now) and seg_n["src"] != cur_w and not data["wplan"].get("sw_to") \
             and not (cur_w != "s" and seg_n["src"] != "s" and keep_ == cur_w):
         to_n = "solár" if seg_n["src"] == "s" else f"River {rv_short(seg_n['name'])}"
-        why_n = (f"šetříme solár na {wd_cz(sv_end)}" if sv_end and seg_n["src"] != "s" and cur_w == "s" else
+        why_n = (f"ať se do nabíjení v {hm(pre_['start'])} vybijí obě River (generátor pak nabíjí obě najednou)"
+                 if pre_ and seg_n["src"] == pre_["run"] else
+                 f"šetříme solár na {wd_cz(sv_end)}" if sv_end and seg_n["src"] != "s" and cur_w == "s" else
                  "dnes dobití solární baterie do plna" if fc_end and seg_n["src"] != "s" and cur_w == "s" else
                  "plán s tím počítá – šetří River (palivo)" if seg_n["src"] == "s" else
                  "plán s tím počítá" + (" – obě River vybité k nabíjení podobně" if cur_w != "s" else ""))
