@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.334 – 11. 12. 2026
+- Planý poplach „River nabíjejí jen na ~200 W“: když výkon River řídí Raspberry, hlídač teď porovnává odběr s výkonem, který nastavilo Raspberry (ne se svým plánem). Malá brala 104 W, protože ji Raspberry samo nastavilo na 110 W, aby doběhla s velkými zároveň.
+
 ## 6.333 – 11. 12. 2026
 - Hodinky 1.12: nová dlaždice **Chata – obrázek** (vedle stávající dlaždice Chata, ta zůstává beze změny). Ukazuje stejný obrázek chaty jako super stránka webu, pod ním stáří obrázku.
 - Hlídač po každém běhu nakreslí obrázek chaty (web v Chrome bez okna – stejná kresba jako na webu) a pošle ho jako JPEG do ntfy `<téma>-obrazek` (krok „Obrázek pro hodinky“; jeho chyba hlídání neovlivní).

@@ -10434,7 +10434,11 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         # hlídač pro ni chce ≥ 350 W, a ona přes 2 min bere jen ~200 W → naléhavě každou minutu (s posledním důvodem)
         # 6.79 (24. 11. 20:30 „malá bere 248 W (chci 360 W)“ – byla na ~94 % a sama ubírala, jak se plní): River nad 90 %
         # nabíjí pomaleji sama od sebe (konec nabíjení) – pojistka jen pod 90 %
-        lw_ = [r for r in con if r.get("online") and (soc_(r) or 0) < 90 and acw(r) < 260 and (plan.get(r["sn"]) or 0) >= 350] \
+        # 6.334 (Petr 11. 12.: „malá bere 104 W (chci 360 W)“ – Raspberry ji ale samo nastavilo na 110 W, ať doběhne se
+        # velkými zároveň): když výkon řídí Raspberry, porovnává se s tím, co nastavilo ono, ne s plánem hlídače
+        pgw_ = (data.get("pig") or {}).get("w") or {} if pi_ctl(data) else {}
+        want_ = lambda r: float((pgw_.get(str(r["sn"])[-6:]) if pgw_.get(str(r["sn"])[-6:]) is not None else plan.get(r["sn"])) or 0)
+        lw_ = [r for r in con if r.get("online") and (soc_(r) or 0) < 90 and acw(r) < 260 and want_(r) >= 350] \
             if gs.get("active") and charging and gs.get("first") and tnow - gs["first"] >= 120 and not gs.get("manual") else []
         if lw_:
             gs["w200_t"] = gs.get("w200_t") or tnow
@@ -10451,7 +10455,7 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 out += res_
             if tnow - gs["w200_t"] >= 120 and tnow - (gs.get("w200_al") or 0) >= 60:
                 gs["w200_al"] = tnow
-                nm_ = ", ".join(f"{pn_(byid(r['sn']).get('name'))} bere {acw(r):.0f} W (chci {plan[r['sn']]:.0f} W)" for r in lw_)
+                nm_ = ", ".join(f"{pn_(byid(r['sn']).get('name'))} bere {acw(r):.0f} W (chci {float(want_(r)):.0f} W)" for r in lw_)
                 ntfy(topic, "🚨 River nabíjejí jen na ~200 W – nastavení se nedaří",
                      f"{nm_}. " + (f"Poslední chyba: {gs['last_err']}. " if gs.get("last_err") else "")
                      + "Nastav výkon v aplikaci EcoFlow (nebo zadej výkon v kartě ⚡ Výkon generátoru). Opakuju každou minutu.",
