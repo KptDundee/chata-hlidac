@@ -8047,6 +8047,10 @@ def window_plan(data, st, now, topic, cfg):
     except ValueError:
         pass
     AWS = AW + SL
+    _sv = st.get("sol_save") or {}
+    print("Pryč podle kalendáře / plánu: " + (", ".join(f"{datetime.fromtimestamp(a, TZ):%d.%m. %H:%M}–{datetime.fromtimestamp(b, TZ):%d.%m. %H:%M}" for a, b in AW[:6]) or "nic")
+          + " · spaní: " + ", ".join(f"{datetime.fromtimestamp(a, TZ):%d.%m. %H:%M}–{datetime.fromtimestamp(b, TZ):%H:%M}" for a, b in SL[:4])
+          + (f" · šetření soláru na odjezd {datetime.fromtimestamp(_sv['dep'], TZ):%d.%m. %H:%M}–{datetime.fromtimestamp(_sv['ret'], TZ):%d.%m. %H:%M}" if _sv.get("dep") else ""))
     home = lambda t: not any(a <= t < b for a, b in AWS)
     gen_ok = lambda t: 6 <= datetime.fromtimestamp(t, TZ).hour < 22
     in_win = home(ts) and gen_ok(ts)
