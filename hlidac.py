@@ -1602,25 +1602,22 @@ def v_from_soc(soc):
     return e + (g - 11.80) * (f - e) / (12.85 - 11.80)
 
 
-def calibrate(data):
-    """Klidové napětí „plné“ baterie: začátek noci (západ + 2 h) po dni, kdy byla ve Float.
-    5.101: vypnuto – naučená „plná“ (napětí pod nočním odběrem) dávala 12,40 V = 77 % místo ~55 %. Platí obecná
-    tabulka AGM (stejná jako u #)."""
+def calibrate(data, st=None):
+    """Klidové napětí „plné“ baterie (100 % převodu napětí → %).
+    5.101: učení z večerního napětí pod nočním odběrem vypnuto (dávalo 12,40 V = 77 % místo ~55 %).
+    6.338 (Petr: „když víme bezpečně, že je plná, je to objektivně 100 # – měření musí ukazovat totéž“): učí se z ranních
+    kontrol po Float – baterie předtím potvrzeně plná (Float do 30 h a # podle Ah ≥ 97), v noci aspoň 6 h v klidu
+    (bez proudu, bez slunce). Body sbírá hash_soc do st["vcal_pts"]; platí medián posledních 10 (aspoň 3), 12,50–12,95 V.
+    Prázdná zůstává 11,80 V, tabulka mezi nimi se poměrně posune. Když nová rána nejsou (např. v létě chata stále
+    na solaru), platí poslední naučená hodnota – body se nemažou."""
+    pts = [p for p in ((st or {}).get("vcal_pts") or []) if isinstance(p, (list, tuple)) and len(p) == 2][-10:]
     VCAL["full"], VCAL["empty"] = 12.85, 11.80
-    data["vcal"] = {"full": 12.85, "empty": 11.80, "n": 0, "off": True}
-    return
-    days = data.get("days", {})
-    vals = []
-    for k in sorted(days)[-90:]:
-        nv = days[k].get("nv")
-        prev = (datetime.strptime(k, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
-        if nv and (days.get(prev) or {}).get("fl"):
-            vals.append(nv["vs"] + 0.04)          # +0,04 V za pokles pod malým nočním odběrem
-    vals = vals[-30:]
-    if len(vals) >= 5:
-        vals.sort()
-        VCAL["full"] = max(12.30, min(12.95, vals[len(vals) // 2]))
-    data["vcal"] = {"full": round(VCAL["full"], 2), "empty": VCAL["empty"], "n": len(vals)}
+    if len(pts) >= 3:
+        vals = sorted(p[1] for p in pts)
+        VCAL["full"] = max(12.50, min(12.95, vals[len(vals) // 2]))
+    data["vcal"] = {"full": round(VCAL["full"], 2), "empty": VCAL["empty"], "n": len(pts),
+                    "t": int(pts[-1][0]) if pts else None, "pts": [[int(t), v] for t, v in pts]}
+    print(f"Převod napětí → %: plná {VCAL['full']:.2f} V ({len(pts)} rán po Float" + (", platí výchozí 12,85 V – potřeba aspoň 3" if len(pts) < 3 else "") + ")")
 
 
 def battery_health(data, now, cfg):
@@ -2034,7 +2031,7 @@ def main():
     data["sun"] = [int(rise.timestamp()), int(set_.timestamp())] if rise else None
     data["checked"] = int(now.timestamp())
     try:
-        calibrate(data)
+        calibrate(data, st)
     except Exception as e:
         print("Kalibrace napětí:", e)
     try:
@@ -5341,6 +5338,15 @@ def hash_soc(data, st, now, cfg):
             base, h = (p["qr"], 0.0), 0.0
         p["q"] = p["hq"] = round(h, 2)
     data["mchk"] = checks[-30:]
+    # 6.338: ranní kontroly po potvrzeně plné baterii → body pro kalibraci převodu napětí → % (calibrate, příští běh)
+    vp = [p for p in (st.get("vcal_pts") or []) if isinstance(p, (list, tuple)) and len(p) == 2]
+    have = {int(p[0]) for p in vp}
+    for c in checks:
+        if c["k"] == "M" and not c["fix"] and (c.get("p") or 0) >= 97 and int(c["t"]) not in have \
+                and any(0 < c["t"] - ft <= 30 * 3600 for ft in ftimes):
+            vp.append([int(c["t"]), round(float(c["v"]), 2)])
+            have.add(int(c["t"]))
+    st["vcal_pts"] = sorted(vp)[-30:]
     print("Kontroly #: " + (", ".join(f"{datetime.fromtimestamp(c['t'], TZ).strftime('%d.%m. %H:%M')} "
           + (f"Float (# bylo {c['p']})" if c["k"] == "F" else f"ráno {c['v']} V = {c['soc']} % / # {c['p']}{f" → opraveno na {c['n']}" if c['fix'] else ' ✓'}")
           for c in checks[-8:]) or "žádná"))
@@ -5378,12 +5384,8 @@ AGM_OCV = [(11.95, 10), (12.05, 20), (12.15, 30), (12.25, 40), (12.35, 50), (12.
 
 
 def ocv_soc(v):
-    if v <= AGM_OCV[0][0]:
-        return AGM_OCV[0][1]
-    for (v0, s0), (v1, s1) in zip(AGM_OCV, AGM_OCV[1:]):
-        if v <= v1:
-            return s0 + (s1 - s0) * (v - v0) / (v1 - v0)
-    return 100
+    """6.338: stejný (kalibrovaný) převod jako soc_from_v – dřív samostatná obecná tabulka bez kalibrace."""
+    return soc_from_v(v)
 
 
 WD = ["po", "út", "st", "čt", "pá", "so", "ne"]

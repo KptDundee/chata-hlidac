@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.338 – 11. 12. 2026
+- Převod napětí solární baterie → % se kalibruje na tvoji baterii (Petr: „když víme bezpečně, že je plná, je to objektivně 100 # a měření musí ukazovat totéž“). Hlídač se učí klidové napětí plné baterie z ranních kontrol po Float (předtím potvrzeně plná, v noci aspoň 6 h v klidu); platí medián posledních 10 rán (aspoň 3), 12,50–12,95 V. Prázdná zůstává 11,80 V, stupnice mezi nimi se poměrně posune.
+- Když nová rána nejsou (např. v létě chata stále na solaru), platí poslední naučená hodnota.
+- Jeden převod pro všechno: ranní kontroly, klidové kotvy, hranice alarmu v # i odhady (dřív dvě různé tabulky).
+- Detail solární baterie: řádek „Plná baterie v klidu“ (naučené napětí, z kolika rán).
+
 ## 6.337 – 11. 12. 2026
 - Ranní kontrola # (Petr: „solár týden nepoužívám, a na obrázku pořád # −10 % čeká“): odchylku ranní kontroly ruší Float, který přišel po ní – hlídač ji pak nepoužije (plná je plná). Web to teď ukazuje stejně: na obrázku chaty ✓ místo „čeká“, v seznamu kontrol šedě „neplatí – pak Float (plná)“.
 
