@@ -8256,6 +8256,7 @@ def window_plan(data, st, now, topic, cfg):
     late_to = sa_.get("to") if (sa_ and sa_.get("a", 0) <= ts < sa_.get("b", 0) and cur in srcs
                                 and sa_.get("to") in srcs and sa_.get("to") != cur) else None
 
+    DBG_ = {}
     pre_force = None       # 6.344: (River, do kdy) – před nabíjením obou do plna na dlouhou pauzu jede chata z plnější River
 
     def search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True, chg=None):
@@ -8344,6 +8345,8 @@ def window_plan(data, st, now, topic, cfg):
                         fl_ = min(floor, floor_aw) if away_seg[i] else dis if dis is not None and pr < 0.01 else floor
                         if L2 < 0 or (L2 < fl_ and L2 < Lp_):
                             ok = False
+                            if i >= DBG_.get("i", -1):
+                                DBG_.update(i=i, why=f"{datetime.fromtimestamp(segs[i][0], TZ):%d. %H:%M} solár {L2:.1f} Ah < hranice {fl_:.1f}")
                             break
                     else:
                         L2 = max(-1e9, min(L2 + pr, top) - ia)
@@ -8351,6 +8354,8 @@ def window_plan(data, st, now, topic, cfg):
                         wh += lw
                         if s2[c] < res:
                             ok = False
+                            if i >= DBG_.get("i", -1):
+                                DBG_.update(i=i, why=f"{datetime.fromtimestamp(segs[i][0], TZ):%d. %H:%M} {RV[c]['name'][:4]} {s2[c]:.0f} % < {res}")
                             break
                 if ok:
                     uw = dict(used_wh)
@@ -8463,7 +8468,9 @@ def window_plan(data, st, now, topic, cfg):
                 d1_ = bool(search(soc0, chg=(set(RV), st_, 99.0)))
                 d2_ = bool(search(soc0, floor_s, dis=floor_x))
                 pre_force = None
+                DBG_.clear()
                 d3_ = bool(search(soc0, floor_s, dis=floor_x, chg=(set(RV), st_, 99.0)))
+                print("Plné na dlouhou pauzu – nejdál:", DBG_, "úseky:", ", ".join(f"{datetime.fromtimestamp(a, TZ):%d. %H:%M}" for a, b in segs))
                 print(f"Plné na dlouhou pauzu: plán s tím nevychází – beze změny (start {datetime.fromtimestamp(st_, TZ):%H:%M}, "
                       f"z {RV[kf_]['name'][:4]}; bez hranic {d1_}, jen vynucená River {d2_}, jen nabíjení {d3_})")
     except Exception as e_:
