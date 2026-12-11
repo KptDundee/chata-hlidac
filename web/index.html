@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.336", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.337", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2425,7 +2425,10 @@ function tileLights(d, h){
    kam klepnutím; s časem („v 16:30…“, „při 50 #“) = přijde brzy → jen štítek */
 /* 6.176 (Petr: „kde se dvě hodnoty musí protínat“): poslední klid – nabití podle klidového napětí × podle ampérhodin */
 /* 6.220 (Petr): oprava až po dvou ránech stejným směrem (10 % + 7 %, o průměr) → velká odchylka bez opravy „čeká na další ráno“ */
-const chkWait = (d, c) => !c.fix && Math.abs(c.soc - c.p) >= parseFloat(d.cfg?.ranni_kontrola2_pct ?? 7);
+/* 6.337 (Petr: „solár týden nepoužívám, a na obrázku pořád # −10 % čeká“): odchylku ranní kontroly zruší Float, který přišel
+   po ní (hlídač pak nic neopravuje – plná je plná) → už nečeká; na obrázku ✓, v seznamu „neplatí – pak Float“ */
+const chkVoid = (d, c) => (d.mchk||[]).some(x=>x.k==="F" && x.t > c.t);
+const chkWait = (d, c) => !c.fix && !chkVoid(d, c) && Math.abs(c.soc - c.p) >= parseFloat(d.cfg?.ranni_kontrola2_pct ?? 7);
 function batChk(d, h){
   const r = (d.mchk||[]).filter(x=>x.k==="M" && h.now - x.t < 36*3600).pop();   /* 6.179: ranní kontrola */
   return r ? {t:r.t, v:r.fix && r.n!=null ? r.n : r.soc, p:r.p, diff:r.soc - r.p, fix:r.fix, wait:chkWait(d, r)} : null;   /* 6.220: opraveno na průměr */
@@ -7037,13 +7040,13 @@ function chkCard(d){
   const days = []; for(let t = Math.ceil(t0/86400)*86400; t < t1; t += 86400){ const dd = new Date(t*1000); if(dd.getDate() % 2) continue; days.push(`<text x="${X(t).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="9.5" fill="var(--text2)">${dd.getDate()}.${dd.getMonth()+1}.</text>`); }
   const C = (d.mchk||[]).filter(c=>c.t >= t0), M = C.filter(c=>c.k==="M"), F = C.filter(c=>c.k==="F");
   /* 6.242 (Petr: „−17 % a tečka zelená“): velká odchylka bez opravy = čeká na další ráno → prázdný oranžový kroužek */
-  const dots = M.map(c=>{ const wt = chkWait(d, c), ok = !c.fix && !wt, df = c.soc - c.p;
-    return `<line x1="${X(c.t).toFixed(1)}" x2="${X(c.t).toFixed(1)}" y1="${Y(c.soc).toFixed(1)}" y2="${Y(c.p).toFixed(1)}" stroke="${ok ? "var(--good)" : "var(--warn)"}" stroke-width="1.2" stroke-dasharray="2 2"/>
-      <circle cx="${X(c.t).toFixed(1)}" cy="${Y(c.soc).toFixed(1)}" r="${wt ? 3.6 : 4.2}" fill="${wt ? "var(--surface)" : ok ? "var(--good)" : "var(--warn)"}" stroke="${wt ? "var(--warn)" : "none"}" stroke-width="2"><title>${dTxt(dkey(c.t))} ${hmT(c.t)}: ráno ${nf(c.v,2)} V = ${c.soc} % · # bylo ${c.p} · rozdíl ${df>0?"+":""}${Math.round(df)} %${c.fix ? ` → opraveno na ${c.n ?? c.soc} #` : wt ? " · čeká na další ráno" : ""}</title></circle>`; }).join("");
+  const dots = M.map(c=>{ const wt = chkWait(d, c), df = c.soc - c.p, vd = chkVoid(d, c) && !c.fix && Math.abs(df) >= parseFloat(d.cfg?.ranni_kontrola2_pct ?? 7), ok = !c.fix && !wt && !vd;
+    return `<line x1="${X(c.t).toFixed(1)}" x2="${X(c.t).toFixed(1)}" y1="${Y(c.soc).toFixed(1)}" y2="${Y(c.p).toFixed(1)}" stroke="${ok ? "var(--good)" : vd ? "var(--muted)" : "var(--warn)"}" stroke-width="1.2" stroke-dasharray="2 2"/>
+      <circle cx="${X(c.t).toFixed(1)}" cy="${Y(c.soc).toFixed(1)}" r="${wt ? 3.6 : 4.2}" fill="${wt ? "var(--surface)" : ok ? "var(--good)" : vd ? "var(--muted)" : "var(--warn)"}" stroke="${wt ? "var(--warn)" : "none"}" stroke-width="2"><title>${dTxt(dkey(c.t))} ${hmT(c.t)}: ráno ${nf(c.v,2)} V = ${c.soc} % · # bylo ${c.p} · rozdíl ${df>0?"+":""}${Math.round(df)} %${c.fix ? ` → opraveno na ${c.n ?? c.soc} #` : wt ? " · čeká na další ráno" : vd ? " · neplatí – pak Float (plná)" : ""}</title></circle>`; }).join("");
   const fl = F.map(c=>`<path d="M${(X(c.t)-4.5).toFixed(1)} ${T-2} h9 l-4.5 7 z" fill="var(--s1)"><title>Float ${dTxt(dkey(c.t))} ${hmT(c.t)} – # bylo ${c.p}, nastaveno 100</title></path>`).join("");
   const rows = C.slice(-4).reverse().map(c=>{ if(c.k==="F") return `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span>${relDay(c.t)} ${hmT(c.t)} · Float</span><span style="white-space:nowrap">bylo ${c.p} # → 100 # · <b style="color:var(${Math.abs(100 - c.p) <= 10 ? "--good" : "--warn"})">${Math.abs(100 - c.p) <= 10 ? "✓ sedí" : `${c.p - 100} %`}</b></span></div>`;
     const df = c.soc - c.p;
-    return `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span>${relDay(c.t)} ${hmT(c.t)} · ráno ${nf(c.v,2)} V</span><span style="white-space:nowrap">${c.soc} % / ${c.p} # · <b style="color:var(${c.fix || chkWait(d, c) ? "--warn" : "--good"})">${c.fix ? `${df>0?"+":"−"}${Math.abs(Math.round(df))} % → opraveno na ${c.n ?? c.soc} #` : chkWait(d, c) ? `${df>0?"+":"−"}${Math.abs(Math.round(df))} % · čeká na další ráno` : "✓ sedí"}</b></span></div>`; }).join("");
+    return `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span>${relDay(c.t)} ${hmT(c.t)} · ráno ${nf(c.v,2)} V</span><span style="white-space:nowrap">${c.soc} % / ${c.p} # · <b style="color:var(${c.fix || chkWait(d, c) ? "--warn" : "--good"})">${c.fix ? `${df>0?"+":"−"}${Math.abs(Math.round(df))} % → opraveno na ${c.n ?? c.soc} #` : chkWait(d, c) ? `${df>0?"+":"−"}${Math.abs(Math.round(df))} % · čeká na další ráno` : chkVoid(d, c) && Math.abs(df) >= parseFloat(d.cfg?.ranni_kontrola2_pct ?? 7) ? `<span style="color:var(--muted);font-weight:600">${df>0?"+":"−"}${Math.abs(Math.round(df))} % · neplatí – pak Float (plná)</span>` : "✓ sedí"}</b></span></div>`; }).join("");
   return `<div class="card" id="dc_chk"><h2 style="margin:0 0 4px">Kontrola přesnosti</h2>
     <div class="cs" style="font-size:13px">━ nabití # (ampérhodiny) · <span style="color:var(--good)">●</span> ranní kontrola sedí · <span style="color:var(--warn)">○</span> odchylka – čeká na další ráno · <span style="color:var(--warn)">●</span> # opraveno · <span style="color:var(--s1)">▼</span> Float = 100 #</div>
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${grid}${days}<path d="${path}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>${dots}${fl}</svg>

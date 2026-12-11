@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.337 – 11. 12. 2026
+- Ranní kontrola # (Petr: „solár týden nepoužívám, a na obrázku pořád # −10 % čeká“): odchylku ranní kontroly ruší Float, který přišel po ní – hlídač ji pak nepoužije (plná je plná). Web to teď ukazuje stejně: na obrázku chaty ✓ místo „čeká“, v seznamu kontrol šedě „neplatí – pak Float (plná)“.
+
 ## 6.336 – 11. 12. 2026
 - Obrázek pro hodinky znovu (Petr: „obrázek malý, velký černý rámeček; teploty nahoře nemusí být – mám je na ciferníku“): kresba chaty roztažená přes celý kulatý displej (na výšku víc – poměry jiné, ale nic podstatného v rozích), bez černých pruhů a bez teplot; dole velké čipy baterií, nad nimi výkon generátoru, když běží.
 - Web: sceneSvg má volbu bez spodní řady baterií (jen pro hodinky).
