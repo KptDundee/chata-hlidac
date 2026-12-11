@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.330", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.331", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -283,7 +283,7 @@ details.sec>.in{margin-top:8px}
 #super.edit [data-lab].drag{animation:none;z-index:5;position:relative;opacity:.92;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 #super_done{display:none;margin:auto auto 6px;border:0;border-radius:12px;background:var(--s1);color:#fff;font:inherit;font-weight:600;padding:12px 22px}
 #super.edit #super_done{display:block}#super.edit #super_more{display:none!important}
-#super [data-go]{padding:9px 11px!important;gap:4px!important}#super [data-go]>div:last-child>span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#super [data-go]>div:nth-child(2){font-size:19px!important}#super_grid [data-go]{padding:8px 9px!important}#super_grid [data-go]>div:nth-child(2){font-size:16px!important}#super_grid [data-go]>div:first-child{font-size:12px!important}#super_grid [data-go]>div:last-child{font-size:11.5px!important}#super .scard{margin-bottom:8px}#super .supgen>div:nth-child(2){font-size:12.5px!important}
+#super [data-go]{padding:9px 11px!important;gap:4px!important}#super [data-go]>div:last-child>span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#super [data-go]>div:nth-child(2){font-size:19px!important}#super_grid [data-go]{padding:8px 9px!important}#super_grid [data-go]>div:nth-child(2){font-size:16px!important}#super_grid [data-go]>div:first-child{font-size:12px!important}#super_grid [data-go]>div:last-child{font-size:11.5px!important}#super .scard{margin-bottom:8px}#super .supgen>div:first-child{font-size:inherit!important}
 #super .card{margin-bottom:10px}#super>div[style*="grid"]{gap:8px!important;margin-bottom:6px!important}
 details.pidet{border-bottom:1px solid var(--line)}details.pidet:last-child{border-bottom:0}
 details.pidet>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer}
@@ -4733,16 +4733,17 @@ function superHtml(d, h){
   const zt = ovGoT(piTile("sun", "Zítra", ovTx(t_.v).replace(/kWh$/, " kWh"), OV_LV[t_.cls] === "crit" ? "warn" : OV_LV[t_.cls] || "", t_.cls === "na" ? ovTx(t_.st) : `zítra: ${ovTx(t_.st).replace(/^./, c=>c.toLowerCase())}`), g("wx"));
   const three = [pick("Chata online"), pick("Data"), zt].filter(Boolean);
   /* 6.330 (Petr: „často používám start generátoru – dlaždici tak, abych ho spustil na co nejméně kliknutí“): Start jedním ťuknutím */
+  /* 6.330 Start generátoru jedním ťuknutím; 6.331 (Petr: „široký nízký pruh, ať zbyde místo na 6 dlaždic“): jeden řádek */
   const gen = (()=>{ const P = d.gen_plan, run = P && !P.end && now - P.t < 900, E = d.gen_tank_est, pct = E && E.pct != null ? E.pct : null;
-    const WR = d.wroom && now - d.wroom.t < 3600 ? d.wroom : null, bs = "font:inherit;font-size:16px;font-weight:700;flex:1;min-height:50px;border-radius:12px;cursor:pointer;color:var(--text);border:1px solid var(--btnline);background:var(--btn)";
-    const head = `<div style="display:flex;align-items:center;gap:8px">${piIc("fuel", 18)}<b style="font-size:15px;flex:1">Generátor</b>${pct != null ? `<span class="sub" style="font-size:12.5px">benzín ~${nf(pct)} %</span>` : ""}<span aria-hidden="true" style="font-size:18px">›</span></div>`;
-    const body = run
-      ? `<div style="font-size:14.5px;margin:6px 0 8px"><b style="color:var(--good)">● Nabíjí</b>${P.gw != null ? ` · ${nf(P.gw)} W` : ""}${P.fin ? ` · vypnout ~${hmT(P.fin)}` : ""}</div>
-         <button type="button" onclick="genCmd('stop', this)" style="${bs};width:100%;font-size:15px;font-weight:600">⏹ Ukončit nabíjení</button>`
-      : (WR && !WR.ok ? `<button type="button" onclick="goWifiRoom()" style="margin:6px 0;width:100%;text-align:left;font:inherit;font-size:13.5px;padding:8px 10px;border-radius:10px;border:2px solid var(--crit);background:color-mix(in srgb,var(--crit) 12%,transparent);color:var(--text)"><b>📶 Nejdřív uvolni místo na Wi‑Fi</b> – ťukni</button>` : "")
-        + `<div class="sub" style="font-size:12.5px;margin:6px 0 4px">Spustit nabíjení na:</div><div style="display:flex;gap:8px">`
-        + `<button type="button" data-fuel="benzin" onclick="genFuel('benzin', this, 0)" style="${bs}">⛽ Benzín</button><button type="button" data-fuel="lpg" onclick="genFuel('lpg', this, 0)" style="${bs}">🔥 Plyn</button></div><div class="sub" style="font-size:12.5px;margin-top:4px"></div>`;
-    return `<div class="card supgen" data-go='${escH(JSON.stringify([null, null, "det:gen"]))}' role="button" tabindex="0" style="cursor:pointer;padding:10px 12px">${head}${body}</div>`; })();
+    const WR = d.wroom && now - d.wroom.t < 3600 ? d.wroom : null, bs = "font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 12px;border-radius:11px;cursor:pointer;color:var(--text);border:1px solid var(--btnline);background:var(--btn);white-space:nowrap";
+    const left = `<div style="display:flex;align-items:center;gap:7px;flex:1;min-width:0">${piIc("fuel", 18)}<div style="min-width:0;line-height:1.25">`
+      + (run ? `<div style="font-size:14px;font-weight:700"><span style="color:var(--good)">●</span> ${P.gw != null ? `${nf(P.gw)} W` : "nabíjí"}</div><div class="sub" style="font-size:11.5px">${P.fin ? `vypnout ~${hmT(P.fin)}` : "nabíjí"}</div>`
+             : `<div style="font-size:14px;font-weight:700">Generátor</div><div class="sub" style="font-size:11.5px">${WR && !WR.ok ? `<span style="color:var(--crit);font-weight:600">nejdřív uvolni Wi‑Fi</span>` : pct != null ? `benzín ~${nf(pct)} %` : "start nabíjení"}</div>`)
+      + `</div></div>`;
+    const btns = run ? `<button type="button" onclick="genCmd('stop', this)" style="${bs}">⏹ Ukončit</button>`
+      : (WR && !WR.ok ? `<button type="button" onclick="goWifiRoom()" style="${bs};border:2px solid var(--crit)">📶</button>` : "")
+        + `<button type="button" data-fuel="benzin" onclick="genFuel('benzin', this, 0)" style="${bs}">⛽ Benzín</button><button type="button" data-fuel="lpg" onclick="genFuel('lpg', this, 0)" style="${bs}">🔥 Plyn</button>`;
+    return `<div class="card supgen" data-go='${escH(JSON.stringify([null, null, "det:gen"]))}' role="button" tabindex="0" style="cursor:pointer;padding:8px 10px;display:flex;align-items:center;gap:6px">${left}${btns}</div><div class="sub" style="font-size:12px;margin:-4px 2px 6px"></div>`; })();
   return strip + sceneCard(d, h) + gen + `<div id="super_grid" style="display:grid;grid-template-columns:repeat(${three.length}, 1fr);gap:6px;margin-bottom:6px">${three.join("")}</div>`
     + `<button type="button" id="super_done">Hotovo – pořadí uloženo</button>`
     + `<button type="button" id="super_more" style="margin:auto auto 6px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px"><span style="font-size:20px;line-height:1">⌃</span>táhni nahoru – pod tím je celá stránka</button>`;

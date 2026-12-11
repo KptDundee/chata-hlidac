@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.331 – 11. 12. 2026
+- Super stránka: Generátor jako nízký široký pruh v jednom řádku (Petr: „ať zbyde místo na 6 dlaždic“) – vlevo stav (benzín ~% / nabíjí W, vypnout ~), vpravo ⛽ Benzín a 🔥 Plyn (Start jedním ťuknutím), při nabíjení ⏹ Ukončit; když se nevejde Wi‑Fi, červeně „nejdřív uvolni Wi‑Fi“ a tlačítko 📶.
+
 ## 6.330 – 11. 12. 2026
 - Super stránka: karta Generátor pod animací – Start nabíjení jedním ťuknutím (⛽ Benzín / 🔥 Plyn), stejně jako v detailu generátoru; když se nevejde Wi‑Fi, nad tlačítky červené upozornění s proklikem. Když nabíjí: výkon, kdy vypnout a ⏹ Ukončit nabíjení. Ťuknutím mimo tlačítka detail generátoru.
 
