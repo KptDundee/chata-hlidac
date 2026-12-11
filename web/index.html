@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.340", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.341", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2768,7 +2768,7 @@ function sceneSvg(s, wide, opt){
       <path d="M8 6 V1.5 H18 V6" fill="none" stroke="#5d0f0f" stroke-width="2"/><path d="M${kw-6} 6 L${kw-1} 0" stroke="#444" stroke-width="2.6"/>
       <rect x="4" y="10" width="${kw-8}" height="${kh-14}" rx="2" fill="#1e2228"/>
       ${fp!=null ? `<rect x="5" y="${(11 + (kh-16)*(1-fp/100)).toFixed(1)}" width="${kw-10}" height="${((kh-16)*fp/100).toFixed(1)}" rx="1.5" fill="${fc}"/>` : ""}
-      <text x="${kw/2}" y="${kh/2+8}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${s.gen ? "#fff" : DIS.txt}" style="paint-order:stroke" stroke="#000" stroke-width="3">${fp!=null ? `~${Math.round(fp)}%` : "?"}</text></g>`; }   /* 6.175: vždy odhad („~“); šedé = bez tankování do plna / neznámé */
+      <text x="${kw/2}" y="${kh/2+8}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${fp!=null ? "#fff" : DIS.txt}" style="paint-order:stroke" stroke="#000" stroke-width="3">${fp!=null ? `~${Math.round(fp)}%` : "?"}</text></g>`; }   /* 6.175: vždy odhad („~“); šedé = neznámé; 6.341 (Petr): bíle vždy, ne jen když generátor běží */
   // 6.143 (Petr): hadička nádrž → generátor; když běží, teče benzín (~l/h = naučená spotřeba l/kWh × výkon – odhad, průtok se neměří)
   { const kp = SG(GX1+5, 0, GZ0-2), a0 = [kp[0]+2, kp[1]-8], g0 = SG(GX1-1, 6, GZ0-0.5), pth = `M${pt(a0)} Q${(a0[0]-4).toFixed(1)} ${(a0[1]+12).toFixed(1)} ${pt(g0)}`;
     o += `<path d="${pth}" fill="none" stroke="${D ? "#333" : "#111"}" stroke-width="3" stroke-linecap="round"/>`;
@@ -3262,22 +3262,16 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-scpl
    chaty pro hodinky 400×400 – kresba chaty (stejná jako na webu, sceneSvg) roztažená přes celý kruh (na výšku víc než
    na šířku – poměry jiné, ale vše čitelné), bez drobných popisků; dole velké čipy baterií uvnitř kruhu. */
 function watchScene(d){
-  const s = sceneState(d, homeData(d)), R = 200, X0 = 10, XW = 340;     // výřez kresby na šířku 10–350 (celá výška 0–284)
-  const big = (x, y, t, sz, c) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${sz}" font-weight="800" fill="${c}" stroke="#000" stroke-width="6" style="paint-order:stroke">${t}</text>`;
-  let o = "";
-  /* baterie: River (%), solární (#) – čipy 72 px; tětiva kruhu u spodku čipů (y≈330) je ~300 px */
-  const chips = s.R.map(r => ({t: r.soc != null ? Math.round(r.soc) + "%" : "–", c: r.color, low: r.soc != null && r.soc <= 15, dim: !r.on || r.old}))
-    .concat([{t: s.pct != null ? Math.round(s.pct) + "#" : "–", c: "#2e7d32", low: s.pct != null && s.pct < 30, dim: s.stale}]);
-  const CW = chips.length > 4 ? 58 : 72, GAP = 5, x0 = R - (chips.length * CW + (chips.length - 1) * GAP) / 2, cy = 282;
-  chips.forEach((q, i) => { const x = x0 + i * (CW + GAP);
-    o += `<rect x="${x}" y="${cy}" width="${CW}" height="46" rx="10" fill="#000" fill-opacity=".55"/><rect x="${x}" y="${cy}" width="${CW}" height="46" rx="10" fill="${q.c}" fill-opacity="${q.dim ? .3 : .75}" stroke="#000" stroke-width="2"/>`
-      + big(x + CW/2, cy + 34, q.t, chips.length > 4 ? 23 : 28, q.low ? "#ff5a4e" : q.dim ? "#bdbdbd" : "#fff"); });
-  if(s.gen) o += big(R, 270, `generátor ${s.genW != null ? nf(s.genW) + " W" : "běží"}`, 25, "#ffe082");
-  const svg = sceneSvg(s, false, {noRow: 1}).replace(/<text\b[\s\S]*?<\/text>/g, "")
-    .replace(/viewBox="0 0 360 284"/, `viewBox="${X0} 0 ${XW} 284" preserveAspectRatio="none"`)
-    .replace('style="width:100%;height:auto;display:block;border-radius:12px"', 'style="width:400px;height:400px;display:block"');
-  return `<div style="position:relative;width:400px;height:400px;background:#000;overflow:hidden">${svg}
-    <svg viewBox="0 0 400 400" width="400" height="400" style="position:absolute;left:0;top:0">${o}</svg></div>`;
+  /* 6.341: celá kresba včetně řady baterií a všech popisků (W, nádrž, teploty), popisky ×1,3; výřez širší (−40…400),
+     na výšku roztažená jen ×1,24 – nic podstatného nevyjede z kruhu (řada baterií je dole uvnitř kruhu) */
+  const s = sceneState(d, homeData(d));
+  const svg = sceneSvg(s, false).replace(/font-size="([\d.]+)"/g, (m, v) => `font-size="${(parseFloat(v) * 1.3).toFixed(1)}"`)
+    .replace(/viewBox="0 0 360 284"/, `viewBox="-40 0 440 284" preserveAspectRatio="none"`)
+    .replace('style="width:100%;height:auto;display:block;border-radius:12px"', 'style="width:400px;height:322px;display:block"');
+  /* okraje mimo kresbu (vlevo / vpravo) vyplní tatáž kresba roztažená a rozmazaná – barvy nebe / trávy i v noci */
+  const bg = sceneSvg(s, false).replace(/<text\b[\s\S]*?<\/text>/g, "").replace(/viewBox="0 0 360 284"/, `viewBox="0 0 360 284" preserveAspectRatio="none"`)
+    .replace('style="width:100%;height:auto;display:block;border-radius:12px"', 'style="width:400px;height:322px;display:block"');
+  return `<div style="position:relative;width:400px;height:400px;background:#000;overflow:hidden"><div style="position:absolute;left:0;top:4px;filter:blur(14px);transform:scale(1.15)">${bg}</div><div style="position:absolute;left:0;top:4px">${svg}</div></div>`;
 }
 function sceneCard(d, h){
   let s; try{ s = sceneState(d, h); }catch(e){ console.log("scene", e); return ""; }
@@ -4688,6 +4682,9 @@ function superHtml(d, h){
   /* Chata online – Raspberry, Wi‑Fi, data */
   { const S = piNow(d), P_ = d.pi ? piProblems(S) : [], rt = (d.inverter||{}).rt || {}, Q = d.dq;
     const L = [...P_]; if(rt.b != null && rt.b < 25) L.push(["crit", `Router ${nf(rt.b)} %`]);
+    /* 6.341 (Petr: „na superstránce vše v pořádku, na stránce pod regulátor neposílá data – jak to, že jsou to jiné údaje“):
+       stejná kontrola jako dlaždice baterie (regStale) */
+    { const RS = regStale(d); if(RS.stale) L.push(["crit", `${RS.who} ${durTxt(RS.min)}`]); }
     if(Q && Q.rem < 200) pb.push(["crit", `Dat zbývá jen ${nf(Math.max(0, Q.rem))} MB`, "flip"]);     /* 6.313: data mají vlastní dlaždici */
     L.sort((a,b)=>(a[0]==="crit"?0:1)-(b[0]==="crit"?0:1));
     if(L[0] && L[0][0] === "crit") pb.push([L[0][0], L[0][1], "flip"]);

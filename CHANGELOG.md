@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.341 – 11. 12. 2026
+- Rada na přepnutí před odjezdem / spaním i za dosahem plánu (Petr: „plán ví, kdy se mám vrátit, a má na to reagovat“): hlavní plán počítá do návratu, za ním odhad průběhu (24 h). Když odhad přepne zdroj těsně před úsekem spaní / pryč a žádná jiná rada to neříká, je rada s časem hned (např. „zítra před odjezdem (do 05:30) přepni na solár“). Upozornění 30 min předem dál posílá plán.
+- Super stránka, dlaždice Chata online: hlásí i „Regulátor mlčí …“ – stejná kontrola jako dlaždice baterie na hlavní stránce (dřív tam bylo „V pořádku“).
+- Obrázek chaty: stav nádrže benzínu bíle vždy, ne jen když běží generátor.
+- Obrázek pro hodinky: zase celá kresba se všemi popisky (W, nádrž, teploty ložnice / baterie / venku, řada baterií), popisky ×1,3, kresba zúžená tak, aby nic nevyjelo z kruhu; okraje vyplní rozmazaná kresba.
+
 ## 6.340 – 11. 12. 2026
 - Odjezd přepisuje spaní (Petr: „když ve 3:00 odjíždím, logicky jsem vzhůru – přepnu co nejpozději, ve 3:00“): když odjezd z kalendáře začne během spaní, spaní pro plán končí 30 min před odjezdem. Při odjezdu jde přepnout (rada „před odjezdem (do 3:00) přepni na solár“), generátor ne (noční klid 22–6 h platí dál). Platí i pro „teď spíš“ v radách.
 - Šetření soláru tím končí přesně v čase odjezdu (6.339 ho kvůli spaní posunulo na 0:00).

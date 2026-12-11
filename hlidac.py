@@ -8725,6 +8725,26 @@ def window_plan(data, st, now, topic, cfg):
         print(f"Přepnutí podle plánu: {when2} na {to_} (teď {'solár' if cur_w == 's' else sup_.get('name')}), upozornění od {hm(nb_[0] - 1800)}")
         todo_add(data, 6, f"{when2} přepni na {to_}", "warn", "sol" if tgt_["src"] == "s" or cur_w == "s" else "rv", at=nb_[0])
         data["wplan"]["sw_to"] = tgt_["src"]               # 6.273: viz výš
+    # 6.341 (Petr: „proč se rada objeví až po návratu? plán ví, kdy se mám vrátit, a má na to reagovat“): hlavní plán počítá
+    # jen do příštího okna (návratu); co je za ním, ví odhad průběhu (wtl, 24 h). Když odhad přepne zdroj těsně před úsekem,
+    # kdy budu spát / pryč, a plán ani rady výš to ještě neříkají → rada s časem už teď (bez upozornění – to přijde od plánu,
+    # až bude úsek v jeho dosahu, 30 min předem)
+    W_ = data.get("wtl") or {}
+    if not plan_sw and not need_sw and not data["wplan"].get("sw_to") and W_.get("t"):
+        Tw, Cw, e_ = W_["t"], W_["src"], max(1, W_.get("est") or 1)
+        for i_w in range(e_, len(Tw)):
+            if Cw[i_w] == Cw[i_w - 1]:
+                continue
+            bk_ = next(((a, b) for a, b in blk_ if 0 <= a - Tw[i_w] <= 1200), None)
+            if bk_:
+                to_w = "solár" if Cw[i_w] == "s" else f"River {rv_short(RV[Cw[i_w]]['name'])}"
+                sl_w = any(abs(bk_[0] - a) < 60 for a, b in SL)
+                when_w = f"{rd(bk_[0])} {'před spaním' if sl_w else 'před odjezdem'} (do {hm(bk_[0])})"
+                print(f"Přepnutí podle odhadu (za plánem): {when_w} na {to_w}")
+                todo_add(data, 6, f"{when_w} přepni na {to_w}", "warn", "sol" if "s" in (Cw[i_w], Cw[i_w - 1]) else "rv", at=bk_[0])
+                data["wplan"]["sw_to"] = Cw[i_w]
+                data["wplan"]["sw_at"] = int(bk_[0])
+            break
     sw2_ = plan_sw and ts >= nb_[0] - 1800
     if sw2_ and cur_w == "s" and tgt_["src"] != "s" and sw_dup(st, "wp_sw2"):
         print(f"Přepnutí podle plánu: už běží upozornění na přepnutí ({sw_dup(st, 'wp_sw2')}) – druhé se neposílá")
