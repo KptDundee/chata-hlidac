@@ -2326,6 +2326,18 @@ def away_bounds(now):
     return a_, b_
 
 
+def geo_away(now):
+    """6.346 (Petr: „zdání přítomnosti začíná podle kalendáře, ale když podle polohy zjistí, že jsem pryč, spustit se může“):
+    poslední zpráva polohy je „odjezd“ (ne starší než 7 dní) → úsek pryč od odjezdu, konec neznámý (+24 h, posouvá se
+    s každým během, dokud nepřijde „příjezd“). Jen pro zdání přítomnosti – plán z něj nic nebere (rady před odjezdem
+    by už přišly pozdě)."""
+    g_ = GEO or {}
+    t_ = int(g_.get("t") or 0)
+    if g_.get("ev") == "odjezd" and t_ and now.timestamp() - 7 * 86400 < t_ <= now.timestamp():
+        return datetime.fromtimestamp(t_, TZ), now + timedelta(hours=24)
+    return None
+
+
 def lights_by(data, names):
     inv = data.get("inverter") or {}
     names = [x.strip().lower() for x in names if x.strip()]
@@ -2908,7 +2920,11 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
     vit_ = 0                                           # 6.205: vítání podle příjezdu (poloha), ne podle času
     g_ = st.get("geo") or {}
     win, vit = [], []
-    for a, b, f in away_list(cfg, PLAN, now, days=2):
+    AL_ = away_list(cfg, PLAN, now, days=2)
+    ga_ = geo_away(now)
+    if ga_ and not any(a <= now < b for a, b, f in AL_):
+        AL_ = sorted(AL_ + [(ga_[0], ga_[1], "geo")])         # 6.346: pryč jen podle polohy → zdání přítomnosti
+    for a, b, f in AL_:
         if b <= now or a > now + timedelta(hours=24):
             continue
         a2, od2 = a, od_
@@ -3166,6 +3182,8 @@ def presence_sim(data, st, now, topic, cfg):
     # 6.99 (Petr: „když odcházím, tu dobu simulovat nemusíme – byl jsem tam; až hodinu po odchodu“; cesta = jsem pryč –
     # úseky pryč z kalendáře už hodinu cesty tam i zpět obsahují): první hodinu úseku pryč (od odchodu) nic
     a_, b_ = away_bounds(now)
+    if a_ is None and geo_away(now):
+        a_, b_ = geo_away(now)                 # 6.346: pryč jen podle polohy (kalendář nic) – zdání se spustit smí
     od_ = float(cfg.get("svetla_simulace_od_h") or 1)
     # 6.101: posledních ~15 min před příchodem nic – svítí vítání (terasa)
     vit_ = 0                                   # 6.205: vítání už není podle času (podle příjezdu) → bez mezery před příchodem

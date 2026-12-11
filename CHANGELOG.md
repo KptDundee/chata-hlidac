@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.346 – 11. 12. 2026
+- Zdání přítomnosti i podle polohy (Petr: „začíná podle kalendáře, ale když podle polohy zjistí, že jsem pryč, spustit se může“): když poloha telefonu hlásí odjezd a kalendář nic nemá, zdání přítomnosti se spustí jako při odjezdu z kalendáře (15 min po odjezdu, od západu do půlnoci) a běží, dokud poloha nehlásí příjezd. Plán a rady z odjezdu podle polohy nic neberou (rady před odjezdem by přišly pozdě). Vítání při příjezdu (terasa) je podle polohy už od 6.205.
+
 ## 6.345 – 11. 12. 2026
 - Poloha telefonu má přednost před kalendářem (Petr: „hlídání polohy by mělo vidět, že doma už jsem“): příjezd podle polohy ukončí úsek „pryč“ z kalendáře, ve kterém nastal – plán, rady, kamery i zdání přítomnosti berou, že jsi doma od příjezdu.
 
