@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.328 – 11. 12. 2026
+- Super stránka: dlaždice Zítra výslovně „zítra: zataženo – …“ (Petr: „na obrázku slunce, v dlaždici zataženo“) – obrázek ukazuje oblohu teď (předpověď na tuto hodinu), dlaždice předpověď na zítřek.
+
 ## 6.327 – 10. 12. 2026
 - Super stránka = animace (Petr: „nejlepší přehled dává naše animace“): nahoře úzký semafor (co je teď potřeba udělat / vše v pořádku), pod ním animace chaty (ťuknutí na věc v obrázku otevře její detail, ▶ přehraje plán), dole jen tři dlaždice, které v obrázku nejsou – Chata online, Data, Zítra. Nabíjení, River, generátor, teploty a světla jsou vidět v obrázku.
 

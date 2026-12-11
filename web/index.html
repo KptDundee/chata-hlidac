@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.327", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.328", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4728,7 +4728,9 @@ function superHtml(d, h){
       <div style="min-width:0;flex:1"><div style="font-size:16px;font-weight:700;line-height:1.25">${top ? escH(top[1]) : "Vše v pořádku"}</div>
         <div class="sub" style="font-size:12px">${pb.length > 1 ? `a ještě ${pb.length - 1}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}</div></div></div>`;
   const pick = l => TT.find(x=>superLab(x) === l);
-  let zt = pick("Zítra"); if(!zt){ const t = tileTomorrow(d, h); zt = ovGoT(piTile("sun", "Zítra", ovTx(t.v).replace(/kWh$/, " kWh"), OV_LV[t.cls] === "crit" ? "warn" : OV_LV[t.cls] || "", ovTx(t.st)), g("wx")); }
+  /* 6.328 (Petr: „na obrázku slunce, v dlaždici zataženo“): obrázek je obloha TEĎ, dlaždice předpověď na ZÍTRA – v textu to říct */
+  const t_ = tileTomorrow(d, h);
+  const zt = ovGoT(piTile("sun", "Zítra", ovTx(t_.v).replace(/kWh$/, " kWh"), OV_LV[t_.cls] === "crit" ? "warn" : OV_LV[t_.cls] || "", t_.cls === "na" ? ovTx(t_.st) : `zítra: ${ovTx(t_.st).replace(/^./, c=>c.toLowerCase())}`), g("wx"));
   const three = [pick("Chata online"), pick("Data"), zt].filter(Boolean);
   return strip + sceneCard(d, h) + `<div id="super_grid" style="display:grid;grid-template-columns:repeat(${three.length}, 1fr);gap:6px;margin-bottom:6px">${three.join("")}</div>`
     + `<button type="button" id="super_done">Hotovo – pořadí uloženo</button>`
