@@ -31,6 +31,7 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 ## 6.340 – 11. 12. 2026
 - Odjezd přepisuje spaní (Petr: „když ve 3:00 odjíždím, logicky jsem vzhůru – přepnu co nejpozději, ve 3:00“): když odjezd z kalendáře začne během spaní, spaní pro plán končí 30 min před odjezdem. Při odjezdu jde přepnout (rada „před odjezdem (do 3:00) přepni na solár“), generátor ne (noční klid 22–6 h platí dál). Platí i pro „teď spíš“ v radách.
 - Šetření soláru tím končí přesně v čase odjezdu (6.339 ho kvůli spaní posunulo na 0:00).
+- Odhad průběhu: před úsekem, kdy nejde nic udělat (spaní / pryč), když žádná River úsek nevydrží a solár ano, přepne na solár (když jsi pryč, smí solár až na 25 # – jako hlavní plán). Dřív zůstal na River, i když došla.
 
 ## 6.339 – 11. 12. 2026
 - Oprava (Petr: „zase mi to neřeklo, že mám přepnout na solár, a nechalo vycucat ŽLUTOU na 0“): odjezd so 3:00 spadl do spaní od 0:00. Plán zakazoval solár až do 3:00 (šetření na odjezd) a ve spánku přepnout nejde – solár se tak nedal použít vůbec a odhad nechal ŽLUTOU dojet na 0. Nově šetření soláru platí jen do začátku souvislého úseku pryč + spaní (tady 0:00) – od té chvíle má chata jet ze soláru a rada zní „před spaním (do 0:00) přepni na solár“.

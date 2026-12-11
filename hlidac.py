@@ -8541,17 +8541,21 @@ def window_plan(data, st, now, topic, cfg):
                         mgn_ = float(cfg.get("river_rezerva_noc_pct") or 15)
                         end_ = lambda k: s_[k] - nd_ / max(1.0, RV[k]["cap"]) * 100
                         okr = [k for k in RV if end_(k) >= mgn_] or [k for k in RV if end_(k) >= res]
+                        # 6.340: když jsem v tom úseku pryč, smí solár až na solar_pryc_pct (25 #) – stejně jako hlavní plán (6.75)
+                        fl_ = float(cfg.get("solar_pryc_pct") or 25) if any(a < nx2[1] and b > nx2[0] for a, b in AW) else set_
                         sol_ok = M["alarm_soc"] + (L_ - sum(M["load_a"](x) for x in range(int(nx2[0]), int(nx2[1]), 1800)) / 2
-                                                   + sum(M["prod_ah"](x, 1800) for x in range(int(nx2[0]), int(nx2[1]), 1800))) / M["cap"] * 100 >= set_
+                                                   + sum(M["prod_ah"](x, 1800) for x in range(int(nx2[0]), int(nx2[1]), 1800))) / M["cap"] * 100 >= fl_
                         print(f"Odhad před {datetime.fromtimestamp(nx2[0], TZ):%d. %H:%M}: jede {c_ if c_ == 's' else RV[c_]['name'][:4]}, chce "
                               f"{want if want == 's' else RV[want]['name'][:4]}, potřeba ~{nd_:.0f} Wh, konec: "
-                              + ", ".join(f"{RV[k]['name'][:4]} {end_(k):.0f} %" for k in RV) + f" → vydrží {[RV[k]['name'][:4] for k in okr]}")
+                              + ", ".join(f"{RV[k]['name'][:4]} {end_(k):.0f} %" for k in RV) + f" → vydrží {[RV[k]['name'][:4] for k in okr]}, solár {'ano' if sol_ok else 'ne'}")
                         if sv_dep and nx2[0] <= sv_dep < nx2[1]:
                             want = "s"                    # 6.339: solár se šetřil právě na tenhle odjezd
                         elif want == "s" and (not sol_ok or sv_on):
                             want = c_ if c_ in okr else (max(okr, key=lambda k: s_[k]) if okr else rvb)
                         elif want != "s" and want not in okr and okr:
                             want = max(okr, key=lambda k: s_[k])
+                        elif want != "s" and not okr and sol_ok:
+                            want = "s"                    # 6.340: žádná River úsek nevydrží, solár ano → solár
                     if want != c_ and (last_ or t_ - lsw_ >= 3600):
                         c_, lsw_ = want, t_
                 charge(t_, chg_, lambda t: stv(t) == "h" and gen_ok(t))
