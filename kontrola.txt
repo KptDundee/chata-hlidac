@@ -149,3 +149,14 @@ Našel jsem 7 věcí – pro tebe: 2.
 5. ℹ Jen info: **Nabíjení** dnes 13:48–14:26 z benzínu, 0,95 kWh, obě velké do 100 % (~850 W každá). Ve 12:01 plán radil přepnout na ŽLUT, chata zůstala na ČERV – nevadí, nabíjení obě srovnalo. Nádrž ~67 %, kanystry 16 l.
 6. ℹ Jen info: **Pokoj v noci až 39,3 °C** (1–2 h) – domněnka: teploměr blízko kamen. Equalize i dnes ráno až 15,07 V (trvá). Data: zbývá 408 MB do 12. 12., tempo 87 MB/den – vystačí; falešné „5,8 GB z 5 GB“ (9. 12. 22:12) opravila 6.319.
 7. ℹ Jen info: 187 běhů – 186 úspěšných, 1 zrušený = fronta, bez tracebacku. Kalendář 3×, Solar Guardian 2× a živý balíček při nabíjení 3× selhaly – obejito.
+
+=== 2026-12-11 19:45 ===
+Našel jsem 8 věcí – pro tebe: 2.
+1. 🔴 Udělej ty: **Dnes ve 21:00 nabij obě velké River do plna** – nastartuj generátor (⛽ benzín, nádrž ~39 % stačí), zapoj ČERV (75 %) i ŽLUT (58 %), ~30 min, hotovo do 22:00 (noční klid). Do té doby nech chatu na ČERV.
+2. 🔴 Udělej ty: **Zítra před odjezdem (do 5:30) přepoj chatu na solár** – jsi pryč do 13. 12. 3:25, solár je plný, River zůstanou plné na návrat.
+3. 🔧 Oprava v hlídači: **Generátor nad maximem** – 11:00–11:53 hlásil 1 786–1 820 W (max 1 800 W), i když River měly rozpočet 1 700 W. Domněnka: ztráty nabíječek (~7 %) sní rezervu 100 W. Návrh: ubrat River, když generátor hlásí víc než max − rezerva. Vliv: nabíjení o pár minut delší, i pro plyn.
+4. 🔧 Oprava v hlídači: **Výpadek 230 V se nedoručil** – 15:15–15:19 Raspberry 11× zkusilo „⚡ Chata je bez 230 V“, všechny ✗; router byl nedostupný (domněnka: je na 230 V). Návrh: podržet a poslat po obnovení spojení s časem výpadku, nezkoušet každých 20 s. Vliv: jen tato upozornění.
+5. 🔧 Oprava v hlídači: **Zdvojená rada** – 10:23–11:55 „nabij obě do plna – začni nejpozději v 12:23 | nabij obě (minimum ~100 %) – začni nejpozději v 12:23“. Návrh: sloučit. Vliv: jen text rady.
+6. 🔧 Oprava v hlídači: **Plán vs. rada** – plán okna i průběh počítají s přepnutím na ŽLUT v 0:00, rada ho ale „neradí“ (ČERV vydrží). Animace tak ukáže jiná % na návrat, než budou. Návrh: sjednotit. Vliv: jen odhad průběhu.
+7. ℹ Jen info: **Malá River** se dnes nabila 30 → 100 % (včerejší bod 2 vyřešen). Nádrž: odhad 39 % ≈ generátor 41 % – sedí. Po výpadku 3× „📡 Regulátor neposílá data“ (15:27–15:53), samo se spravilo.
+8. ℹ Jen info: 186 běhů – 182 úspěšných, 4 zrušené = fronta, bez tracebacku. Počasí 3× HTTP 429 – obejito. **Equalize** až 15,08 V (trvá). Data: zbývá 318 MB, tempo 89 MB/den – vystačí.
