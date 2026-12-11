@@ -142,6 +142,9 @@ final class Data {
             TileService.getUpdater(c).requestUpdate(ChataTile.class);
         } catch (Exception ignored) { }
         try {
+            TileService.getUpdater(c).requestUpdate(SceneTile.class);
+        } catch (Exception ignored) { }
+        try {
             ComplicationDataSourceUpdateRequester.create(c, new ComponentName(c, VoltComplication.class)).requestUpdateAll();
         } catch (Exception ignored) { }
         try {

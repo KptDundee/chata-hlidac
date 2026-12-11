@@ -14,6 +14,12 @@ Data posílá hlídač každých 10 minut do ntfy kanálu `<téma>-hodinky`; hod
 ## Dlaždice
 Přejeď z ciferníku do strany → na konci *+ Přidat dlaždici* → **Chata**. Ťuknutím na dlaždici se obnoví.
 
+## Dlaždice Chata – obrázek (1.12)
+Obrázek chaty – stejný jako na super stránce webu (baterie, River, panely, generátor, teploty, světla).
+Kreslí ho hlídač při každém běhu a posílá do ntfy `<téma>-obrazek`; hodinky si stáhnou poslední.
+Přidání: přejeď z ciferníku do strany → na konci *+ Přidat dlaždici* → **Chata – obrázek**. Ťuknutím se změří hned.
+Pod obrázkem je jeho stáří; když je starší než hodina, je oranžově.
+
 ## Komplikace
 Dlouze podrž ciferník → *Upravit / Přizpůsobit* → vyber místo pro komplikaci → **Chata – napětí baterie**.
 Krátká verze ukáže „12,64 V“, kruhová ukazuje napětí mezi vypnutím měniče (11,6 V) a 13 V.

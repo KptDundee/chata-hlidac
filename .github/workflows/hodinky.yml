@@ -1,0 +1,22 @@
+name: Hodinky – kontrola překladu
+
+# 6.333: jen ověří, že se aplikace pro hodinky přeloží (nic nezveřejňuje, APK se instaluje z Android Studia)
+on:
+  workflow_dispatch:
+  push:
+    paths: ["hodinky/app/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Přeložit app
+        working-directory: hodinky
+        run: chmod +x gradlew && ./gradlew -q :app:assembleDebug --no-daemon

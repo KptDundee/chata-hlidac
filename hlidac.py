@@ -1339,6 +1339,14 @@ def save_data(passphrase, data):
     ct = AESGCM(_key(passphrase, salt)).encrypt(iv, json.dumps(data, separators=(",", ":")).encode(), None)
     b = lambda x: base64.b64encode(x).decode()
     json.dump({"v": 1, "salt": b(salt), "iv": b(iv), "ct": b(ct)}, open(DATA_FILE, "w"))
+    # 6.333: kopie pro obrázek chaty do hodinek (hodinky_obrazek.py, další krok běhu) – jen v dočasné složce běhu,
+    # nikam se nenahrává; ten krok ji hned po načtení smaže
+    if os.environ.get("GITHUB_ACTIONS") and os.environ.get("RUNNER_TEMP"):
+        try:
+            with open(os.path.join(os.environ["RUNNER_TEMP"], "chata_scene.json"), "w", encoding="utf-8") as f:
+                json.dump(data, f, separators=(",", ":"))
+        except Exception as e:
+            print("Obrázek pro hodinky – data:", e)
 
 
 # 6.113 (Petr: „řízení generátoru – vidět změny hned“): během nabíjení z generátoru hlídač každých 30 s uloží malý

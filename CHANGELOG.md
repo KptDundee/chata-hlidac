@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.333 – 11. 12. 2026
+- Hodinky 1.12: nová dlaždice **Chata – obrázek** (vedle stávající dlaždice Chata, ta zůstává beze změny). Ukazuje stejný obrázek chaty jako super stránka webu, pod ním stáří obrázku.
+- Hlídač po každém běhu nakreslí obrázek chaty (web v Chrome bez okna – stejná kresba jako na webu) a pošle ho jako JPEG do ntfy `<téma>-obrazek` (krok „Obrázek pro hodinky“; jeho chyba hlídání neovlivní).
+- Kontrola překladu aplikace pro hodinky na GitHubu (workflow „Hodinky – kontrola překladu“).
+
 ## 6.332 – 11. 12. 2026
 - Super stránka, pruh Generátor: po ťuknutí na ⛽ Benzín / 🔥 Plyn tlačítko hned zezelená s ✓ a pod pruhem je „✓ Spuštěno na … – nastartuj generátor a zapoj River“. Potvrzení vydrží i obnovení dat, dokud hlídač nehlásí chod (nejdéle 10 min).
 - Druhé ťuknutí na stejné palivo do 2 minut už povel neposílá znovu (dřív šel start 2×).

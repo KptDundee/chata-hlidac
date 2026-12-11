@@ -1,0 +1,196 @@
+package cz.petr.chatahodinky;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+
+import androidx.annotation.NonNull;
+import androidx.concurrent.futures.CallbackToFutureAdapter;
+import androidx.wear.protolayout.ActionBuilders;
+import androidx.wear.protolayout.ColorBuilders;
+import androidx.wear.protolayout.DeviceParametersBuilders;
+import androidx.wear.protolayout.DimensionBuilders;
+import androidx.wear.protolayout.LayoutElementBuilders;
+import androidx.wear.protolayout.ModifiersBuilders;
+import androidx.wear.protolayout.ResourceBuilders;
+import androidx.wear.protolayout.TimelineBuilders;
+import androidx.wear.tiles.RequestBuilders;
+import androidx.wear.tiles.TileBuilders;
+import androidx.wear.tiles.TileService;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+
+/** 1.12 (Petr: „obrázek chaty i do hodinek – varianta A“): druhá dlaždice – obrázek chaty, stejný jako na super stránce.
+ *  Kreslí ho hlídač (web v Chrome bez okna) a posílá jako přílohu do ntfy <téma>-obrazek; tady se jen stáhne a ukáže.
+ *  Ťuknutí = změřit hned (jako u dlaždice Chata), nový obrázek přijde s dalším během hlídače. */
+public class SceneTile extends TileService {
+    private static final int GREY = 0xFFAAAAAA, WHITE = 0xFFFFFFFF;
+    private static final String IMG = "scene";
+    private static final float W_PART = 0.86f, RATIO = 284f / 360f;   // šířka obrázku z displeje; poměr stran obrázku z webu
+
+    @NonNull
+    @Override
+    protected com.google.common.util.concurrent.ListenableFuture<TileBuilders.Tile> onTileRequest(@NonNull RequestBuilders.TileRequest req) {
+        return CallbackToFutureAdapter.getFuture(completer -> {
+            new Thread(() -> {
+                try {
+                    if ("refresh".equals(req.getCurrentState().getLastClickableId())) Data.wake(this);
+                    fresh(this);
+                    completer.set(tile(req.getDeviceConfiguration()));
+                } catch (Exception e) {
+                    completer.setException(e);
+                }
+            }).start();
+            return "chata-scene-tile";
+        });
+    }
+
+    @NonNull
+    @Override
+    protected com.google.common.util.concurrent.ListenableFuture<ResourceBuilders.Resources> onTileResourcesRequest(@NonNull RequestBuilders.ResourcesRequest req) {
+        return CallbackToFutureAdapter.getFuture(completer -> {
+            new Thread(() -> {
+                try {
+                    ResourceBuilders.Resources.Builder rb = new ResourceBuilders.Resources.Builder().setVersion(req.getVersion());
+                    DeviceParametersBuilders.DeviceParameters dp = req.getDeviceConfiguration();
+                    int wPx = Math.min(400, Math.round(dp.getScreenWidthDp() * dp.getScreenDensity() * W_PART));
+                    Bitmap b = BitmapFactory.decodeFile(file(this).getPath());
+                    if (b != null && wPx > 0) {
+                        int hPx = Math.round(wPx * (float) b.getHeight() / b.getWidth());
+                        Bitmap s = Bitmap.createScaledBitmap(b, wPx, hPx, true).copy(Bitmap.Config.RGB_565, false);
+                        ByteBuffer buf = ByteBuffer.allocate(s.getByteCount());
+                        s.copyPixelsToBuffer(buf);
+                        rb.addIdToImageMapping(IMG, new ResourceBuilders.ImageResource.Builder()
+                                .setInlineResource(new ResourceBuilders.InlineImageResource.Builder()
+                                        .setData(buf.array())
+                                        .setWidthPx(wPx)
+                                        .setHeightPx(hPx)
+                                        .setFormat(ResourceBuilders.IMAGE_FORMAT_RGB_565)
+                                        .build())
+                                .build());
+                    }
+                    completer.set(rb.build());
+                } catch (Exception e) {
+                    completer.setException(e);
+                }
+            }).start();
+            return "chata-scene-res";
+        });
+    }
+
+    private TileBuilders.Tile tile(DeviceParametersBuilders.DeviceParameters dp) {
+        long imgT = Data.prefs(this).getLong("scene_t", 0);
+        boolean has = imgT > 0 && file(this).exists();
+        LayoutElementBuilders.Column.Builder col = new LayoutElementBuilders.Column.Builder()
+                .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER);
+        if (Data.topic(this).isEmpty()) {
+            col.addContent(text("Otevři aplikaci Chata\na zadej téma ntfy", 14, WHITE, 3));
+        } else if (!has) {
+            col.addContent(text("Obrázek chaty", 15, WHITE, 1));
+            col.addContent(text("zatím nedorazil – ťukni", 12, GREY, 1));
+        } else {
+            float w = dp.getScreenWidthDp() * W_PART;
+            col.addContent(new LayoutElementBuilders.Image.Builder()
+                    .setResourceId(IMG)
+                    .setWidth(DimensionBuilders.dp(w))
+                    .setHeight(DimensionBuilders.dp(w * RATIO))
+                    .setContentScaleMode(LayoutElementBuilders.CONTENT_SCALE_MODE_FIT)
+                    .build());
+            col.addContent(new LayoutElementBuilders.Spacer.Builder().setHeight(DimensionBuilders.dp(3)).build());
+            long m = (System.currentTimeMillis() / 1000 - imgT) / 60;
+            String age = m < 1 ? "teď" : m < 60 ? "před " + m + " min" : m < 48 * 60 ? "před " + (m / 60) + " h" : "starý obrázek";
+            boolean wait = System.currentTimeMillis() - Data.prefs(this).getLong("wake_t", 0) < 5 * 60_000 && imgT * 1000 < Data.prefs(this).getLong("wake_t", 0);
+            col.addContent(text(wait ? "⏳ měří se…" : age, 11, m > 60 ? 0xFFFFB020 : GREY, 1));
+        }
+        LayoutElementBuilders.Box root = new LayoutElementBuilders.Box.Builder()
+                .setWidth(DimensionBuilders.expand())
+                .setHeight(DimensionBuilders.expand())
+                .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+                .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
+                .setModifiers(new ModifiersBuilders.Modifiers.Builder()
+                        .setClickable(new ModifiersBuilders.Clickable.Builder()
+                                .setId("refresh")
+                                .setOnClick(new ActionBuilders.LoadAction.Builder().build())
+                                .build())
+                        .build())
+                .addContent(col.build())
+                .build();
+        boolean wait = System.currentTimeMillis() - Data.prefs(this).getLong("wake_t", 0) < 5 * 60_000;
+        return new TileBuilders.Tile.Builder()
+                .setResourcesVersion("s" + imgT)          // nový obrázek = nová verze → hodinky si vyžádají nová data obrázku
+                .setFreshnessIntervalMillis(wait ? 60 * 1000L : 10 * 60 * 1000L)
+                .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(root))
+                .build();
+    }
+
+    static File file(Context c) {
+        return new File(c.getFilesDir(), "chata.jpg");
+    }
+
+    /** Stáhne nejnovější obrázek z ntfy (nejvýš jednou za minutu, po ťuknutí za 20 s); při chybě zůstane starý. */
+    static void fresh(Context c) {
+        String topic = Data.topic(c);
+        long now = System.currentTimeMillis();
+        long gap = now - Data.prefs(c).getLong("wake_t", 0) < 5 * 60_000 ? 20_000 : 60_000;
+        if (topic.isEmpty() || now - Data.prefs(c).getLong("scene_fetched", 0) < gap) return;
+        Data.prefs(c).edit().putLong("scene_fetched", now).apply();
+        HttpURLConnection con = null;
+        try {
+            con = (HttpURLConnection) new URL("https://ntfy.sh/" + topic + "-obrazek/json?poll=1&since=3h").openConnection();
+            con.setConnectTimeout(8000);
+            con.setReadTimeout(8000);
+            JSONObject last = null;
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), StandardCharsets.UTF_8))) {
+                String ln;
+                while ((ln = r.readLine()) != null) {
+                    if (ln.isEmpty()) continue;
+                    JSONObject m = new JSONObject(ln);
+                    if ("message".equals(m.optString("event")) && m.optJSONObject("attachment") != null) last = m;
+                }
+            }
+            con.disconnect();
+            con = null;
+            if (last == null) return;
+            long t = last.optLong("time", 0);
+            if (t <= Data.prefs(c).getLong("scene_t", 0) && file(c).exists()) return;   // tenhle už máme
+            String url = last.getJSONObject("attachment").optString("url");
+            if (url.isEmpty()) return;
+            con = (HttpURLConnection) new URL(url).openConnection();
+            con.setConnectTimeout(8000);
+            con.setReadTimeout(15000);
+            File tmp = new File(c.getFilesDir(), "chata.part");
+            try (InputStream in = con.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
+                byte[] b = new byte[16384];
+                int n;
+                while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            }
+            if (BitmapFactory.decodeFile(tmp.getPath()) == null) { tmp.delete(); return; }   // nedostáhnuto / ne obrázek
+            if (tmp.renameTo(file(c))) Data.prefs(c).edit().putLong("scene_t", t).apply();
+        } catch (Exception ignored) {
+        } finally {
+            if (con != null) con.disconnect();
+        }
+    }
+
+    private static LayoutElementBuilders.LayoutElement text(String s, float sp, int color, int lines) {
+        return new LayoutElementBuilders.Text.Builder()
+                .setText(s)
+                .setFontStyle(new LayoutElementBuilders.FontStyle.Builder()
+                        .setSize(DimensionBuilders.sp(sp))
+                        .setColor(ColorBuilders.argb(color))
+                        .build())
+                .setMaxLines(lines)
+                .setMultilineAlignment(LayoutElementBuilders.TEXT_ALIGN_CENTER)
+                .build();
+    }
+}
