@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.330 – 11. 12. 2026
+- Super stránka: karta Generátor pod animací – Start nabíjení jedním ťuknutím (⛽ Benzín / 🔥 Plyn), stejně jako v detailu generátoru; když se nevejde Wi‑Fi, nad tlačítky červené upozornění s proklikem. Když nabíjí: výkon, kdy vypnout a ⏹ Ukončit nabíjení. Ťuknutím mimo tlačítka detail generátoru.
+
 ## 6.329 – 11. 12. 2026
 - Zůstat na stránce, na kterou se dívám (Petr: „načtou se data a objeví se super stránka – chci zůstat, kde jsem“): super stránka se ukáže jen při otevření aplikace a při návratu po aspoň 5 min; krátké odběhnutí (zhasnutý displej, notifikace) nic nemění, data se jen tiše načtou. Nová verze webu se už nenačte „pod rukama“ – jen když je vidět super stránka, nebo až při návratu do aplikace.
 
