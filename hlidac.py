@@ -7422,7 +7422,21 @@ def sleep_ivs(cfg, now):
                 SL.append((a_.timestamp(), b_.timestamp()))
     except ValueError:
         pass
-    return SL
+    # 6.340 (Petr: „když ve 3:00 odjíždím, logicky jsem vzhůru – kalendář přepisuje spaní; přepnu co nejpozději, ve 3:00“):
+    # odjezd, který začne během spaní, spaní ukončí – posledních 30 min před odjezdem jsem vzhůru a můžu přepnout
+    # (generátor ne – noční klid hlídá gen_ok 6–22 h zvlášť)
+    try:
+        deps = [a.timestamp() for a, b, f in away_list(cfg, PLAN, now, days=3)]
+    except Exception:
+        deps = []
+    out = []
+    for a, b in SL:
+        d_in = [d for d in deps if a < d < b]
+        if d_in:
+            b = min(d_in) - 1800
+        if b > a:
+            out.append((a, b))
+    return out
 
 
 def unavail_blocks(cfg, now):
@@ -8027,7 +8041,13 @@ def bed_time(cfg, d):
 
 
 def asleep(cfg, now):
-    """6.18: spím teď? Od bed_time (večer dne d, před 12:00 = po půlnoci) do wake_time následujícího rána."""
+    """6.18: spím teď? Od bed_time (večer dne d, před 12:00 = po půlnoci) do wake_time následujícího rána.
+    6.340: stejně jako plán (sleep_ivs) – odjezd během spaní spaní ukončí 30 min před odjezdem."""
+    try:
+        ts = now.timestamp()
+        return any(a <= ts < b for a, b in sleep_ivs(cfg, now - timedelta(days=1)))
+    except Exception:
+        pass
     for d in (now.date() - timedelta(days=1), now.date()):
         bh, bm = bed_time(cfg, d)
         b = datetime(d.year, d.month, d.day, bh, bm, tzinfo=TZ) + (timedelta(days=1) if bh < 12 else timedelta())
