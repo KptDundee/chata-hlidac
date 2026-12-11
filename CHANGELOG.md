@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.336 – 11. 12. 2026
+- Obrázek pro hodinky znovu (Petr: „obrázek malý, velký černý rámeček; teploty nahoře nemusí být – mám je na ciferníku“): kresba chaty roztažená přes celý kulatý displej (na výšku víc – poměry jiné, ale nic podstatného v rozích), bez černých pruhů a bez teplot; dole velké čipy baterií, nad nimi výkon generátoru, když běží.
+- Web: sceneSvg má volbu bez spodní řady baterií (jen pro hodinky).
+
 ## 6.335 – 11. 12. 2026
 - Obrázek pro hodinky je teď kulatý přes celý displej (Petr: „oříznutý v rozích, čísla strašně malá“): nahoře velké teploty venku / pokoj, uprostřed kresba chaty (stejná jako na webu, bez drobných popisků), dole velké čipy baterií (River %, solární #), při chodu generátoru jeho výkon. Nic důležitého není v rozích.
 - Hodinky 1.13: dlaždice Chata – obrázek ukazuje obrázek přes celý displej, stáří dole.

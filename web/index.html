@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.335", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.336", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2597,7 +2597,7 @@ function moonPath(cx, cy, r, p){
   return wax ? `M${T} A${r} ${r} 0 0 1 ${B} A${k.toFixed(2)} ${r} 0 0 ${cres ? 0 : 1} ${T} Z`
              : `M${T} A${r} ${r} 0 0 0 ${B} A${k.toFixed(2)} ${r} 0 0 ${cres ? 1 : 0} ${T} Z`;
 }
-function sceneSvg(s, wide){
+function sceneSvg(s, wide, opt){
   // 6.111/6.112 (Petr poslal fotku chaty): podle skutečnosti – lakované prkenné stěny, červenohnědý šindel, zelené okapy; pohled
   // zleva shora: vidět štít (ložnice v podkroví) i střechu s panelem; terasa vpředu pod téměř rovným pokračováním střechy
   // (druhý panel), uvnitř terasy okno pokoje a dveře (chodba), světlo terasy = pásek po obvodu; generátor vpravo v nízkém
@@ -2752,11 +2752,12 @@ function sceneSvg(s, wide){
   const rx = i => XS[i], rcx = i => rx(i) + BW/2;
   const wallY = x => x < O[0] ? O[1] - 0.36*Math.min(DP, (O[0]-x)/0.66) : O[1] - 0.16*Math.min(70, (x-O[0])/0.92);   // 6.117: kabel River rovně nahoru do stěny chaty
   const pill = (x, y, t, c) => `<rect x="${x}" y="${y}" width="44" height="14" rx="7" fill="${c}" stroke="#000" stroke-width=".8"/><text x="${x+22}" y="${y+10.5}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#000">${t}</text>`;
-  s.R.forEach((r, i) => { o += box(rx(i), RY, BW, BH, r.soc, r.color, r.soc!=null ? `${Math.round(r.soc)}%` : "–", r.color, !r.on)
+  const noRow = opt && opt.noRow;   /* 6.336: hodinky – řadu baterií kreslí watchScene zvlášť velkými čipy */
+  if(!noRow) s.R.forEach((r, i) => { o += box(rx(i), RY, BW, BH, r.soc, r.color, r.soc!=null ? `${Math.round(r.soc)}%` : "–", r.color, !r.on)
     ;
     [r.v12 ? ["12 V", "#ffe08a"] : null, r.v230 && !r.sup ? ["230 V", "#9fe0ff"] : null]   /* 6.120: River, ze které jede chata, štítek nepotřebuje – je vidět tok do chaty */.filter(Boolean).forEach((q, k) => { o += pill(rx(i)+BW+3, RY + 1 + k*15, q[0], q[1]); }); });
   const BX = S(140,0,-44)[0] - BW/2;
-  o += box(BX, RY, BW+4, BH, pc, pcol, pc!=null ? `${Math.round(pc)}#` : "–", null, s.stale);
+  if(!noRow) o += box(BX, RY, BW+4, BH, pc, pcol, pc!=null ? `${Math.round(pc)}#` : "–", null, s.stale);
   // 6.116 (Petr): kanystr = symbol benzínu v nádrži generátoru (vypnutý generátor → poslední známý stav)
   { const fp = s.fuel!=null ? Math.max(0, Math.min(100, s.fuel)) : null, fc = fp==null ? "#888" : fp <= 5 ? "#e53935" : fp <= 20 ? "#fb8c00" : "#f0b400";
     const kp = SG(GX1+5, 0, GZ0-2), kw = 24, kh = 28, kx = kp[0], ky = kp[1] - kh;     // 6.119: kanystr vedle dřevníku s generátorem
@@ -3254,30 +3255,25 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-trip
   location.href = `intent://${b.dataset.trip}#Intent;scheme=chatapoloha;package=cz.petr.chatapoloha;end`;
   setTimeout(()=>{ try{ renderHome(DATA); }catch(_){} if(SCF) scfUpd(); }, 800); }, true);
 document.addEventListener("click", e => { const b = e.target.closest("[data-scplay]"); if(!b) return; e.stopPropagation(); e.preventDefault(); scPlay(b.closest(".scard, #scfull")); }, true);
-/* 6.335 (Petr: „na kulatých hodinkách oříznuté rohy, čísla strašně malá“): obrázek chaty pro hodinky – kulatý 400×400.
-   Kresba chaty stejná jako na webu (sceneSvg), jen bez drobných popisků a oříznutá nahoře / dole; čísla zvlášť velká,
-   rozmístěná tak, aby se vešla do kruhu (nahoře teploty, dole baterie). Volá hodinky_obrazek.py v Chrome bez okna. */
+/* 6.335 / 6.336 (Petr: „obrázek malý, velký černý rámeček; teploty nahoře nemusí být – mám je na ciferníku“): obrázek
+   chaty pro hodinky 400×400 – kresba chaty (stejná jako na webu, sceneSvg) roztažená přes celý kruh (na výšku víc než
+   na šířku – poměry jiné, ale vše čitelné), bez drobných popisků; dole velké čipy baterií uvnitř kruhu. */
 function watchScene(d){
-  const s = sceneState(d, homeData(d)), R = 200, Y0 = 28, SH = 190, K = 400 / 360;   // výřez kresby: y 28–218
-  const nf1 = v => v == null ? "–" : nf(v, 1) + "°";
-  const big = (x, y, t, sz, c, a="middle") => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${sz}" font-weight="800" fill="${c}" stroke="#000" stroke-width="5" style="paint-order:stroke">${t}</text>`;
-  const cap = (x, y, t) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="15" font-weight="700" fill="#b0bec5">${t}</text>`;
+  const s = sceneState(d, homeData(d)), R = 200, X0 = 10, XW = 340;     // výřez kresby na šířku 10–350 (celá výška 0–284)
+  const big = (x, y, t, sz, c) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${sz}" font-weight="800" fill="${c}" stroke="#000" stroke-width="6" style="paint-order:stroke">${t}</text>`;
   let o = "";
-  /* nahoře teploty (tětiva kruhu u y≈60 je ~290 px) */
-  o += cap(140, 30, "venku") + big(140, 66, nf1(s.tOut), 34, "#fff") + cap(262, 30, "pokoj") + big(262, 66, nf1(s.tIn), 34, "#fff");
-  /* dole baterie: River (%), solární (#) – čipy 76 px, max. 4 vedle sebe (tětiva kruhu u y≈318 je ~320 px) */
+  /* baterie: River (%), solární (#) – čipy 72 px; tětiva kruhu u spodku čipů (y≈330) je ~300 px */
   const chips = s.R.map(r => ({t: r.soc != null ? Math.round(r.soc) + "%" : "–", c: r.color, low: r.soc != null && r.soc <= 15, dim: !r.on || r.old}))
     .concat([{t: s.pct != null ? Math.round(s.pct) + "#" : "–", c: "#2e7d32", low: s.pct != null && s.pct < 30, dim: s.stale}]);
-  const CW = chips.length > 4 ? 62 : 76, GAP = 6, x0 = R - (chips.length * CW + (chips.length - 1) * GAP) / 2, cy = 272;
+  const CW = chips.length > 4 ? 58 : 72, GAP = 5, x0 = R - (chips.length * CW + (chips.length - 1) * GAP) / 2, cy = 282;
   chips.forEach((q, i) => { const x = x0 + i * (CW + GAP);
-    o += `<rect x="${x}" y="${cy}" width="${CW}" height="46" rx="10" fill="${q.c}" fill-opacity="${q.dim ? .25 : .55}" stroke="${q.c}" stroke-width="3"/>`
-      + big(x + CW/2, cy + 34, q.t, chips.length > 4 ? 24 : 29, q.low ? "#ff5a4e" : q.dim ? "#9e9e9e" : "#fff"); });
-  /* generátor, když běží */
-  if(s.gen) o += big(R, 343, `generátor ${s.genW != null ? nf(s.genW) + " W" : "běží"}`, 22, "#ffcc80");
-  const svg = sceneSvg(s).replace(/<text\b[\s\S]*?<\/text>/g, "");   // drobné popisky pryč – čísla jsou velká kolem
-  return `<div style="position:relative;width:400px;height:400px;background:#000;border-radius:50%;overflow:hidden">
-    <div style="position:absolute;left:0;top:${80}px;width:400px;height:${Math.round(SH*K)}px;overflow:hidden">
-      <div style="width:400px;margin-top:${-Math.round(Y0*K)}px">${svg.replace('style="width:100%;height:auto;display:block;border-radius:12px"', 'style="width:400px;height:auto;display:block"')}</div></div>
+    o += `<rect x="${x}" y="${cy}" width="${CW}" height="46" rx="10" fill="#000" fill-opacity=".55"/><rect x="${x}" y="${cy}" width="${CW}" height="46" rx="10" fill="${q.c}" fill-opacity="${q.dim ? .3 : .75}" stroke="#000" stroke-width="2"/>`
+      + big(x + CW/2, cy + 34, q.t, chips.length > 4 ? 23 : 28, q.low ? "#ff5a4e" : q.dim ? "#bdbdbd" : "#fff"); });
+  if(s.gen) o += big(R, 270, `generátor ${s.genW != null ? nf(s.genW) + " W" : "běží"}`, 25, "#ffe082");
+  const svg = sceneSvg(s, false, {noRow: 1}).replace(/<text\b[\s\S]*?<\/text>/g, "")
+    .replace(/viewBox="0 0 360 284"/, `viewBox="${X0} 0 ${XW} 284" preserveAspectRatio="none"`)
+    .replace('style="width:100%;height:auto;display:block;border-radius:12px"', 'style="width:400px;height:400px;display:block"');
+  return `<div style="position:relative;width:400px;height:400px;background:#000;overflow:hidden">${svg}
     <svg viewBox="0 0 400 400" width="400" height="400" style="position:absolute;left:0;top:0">${o}</svg></div>`;
 }
 function sceneCard(d, h){
