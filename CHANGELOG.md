@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.342 – 11. 12. 2026
+- Obrázek pro hodinky (Petr: „roztáhni malinko víc do šířky, ať River nejsou přes sebe; kraje jsou jakoby dokreslené“): výřez přesně podle kresby (bez rozmazaného doplňování okrajů), popisky ×1,25, čísla v bateriích ×1,1 – nepřetékají z rámečků, River vedle sebe.
+
 ## 6.341 – 11. 12. 2026
 - Rada na přepnutí před odjezdem / spaním i za dosahem plánu (Petr: „plán ví, kdy se mám vrátit, a má na to reagovat“): hlavní plán počítá do návratu, za ním odhad průběhu (24 h). Když odhad přepne zdroj těsně před úsekem spaní / pryč a žádná jiná rada to neříká, je rada s časem hned (např. „zítra před odjezdem (do 05:30) přepni na solár“). Upozornění 30 min předem dál posílá plán.
 - Super stránka, dlaždice Chata online: hlásí i „Regulátor mlčí …“ – stejná kontrola jako dlaždice baterie na hlavní stránce (dřív tam bylo „V pořádku“).
