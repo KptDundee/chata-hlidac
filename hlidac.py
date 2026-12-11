@@ -8449,7 +8449,7 @@ def window_plan(data, st, now, topic, cfg):
                 sc_ = dict(soc0)
                 sc_[kf_] -= lw_ / max(1.0, RV[kf_]["cap"]) * 100
                 dur_ = max((99 - sc_[k]) / 100 * RV[k]["per100"] / max(100.0, RV[k]["chg_w"]) * 3600 for k in RV)
-                st_ = w0_end - dur_ - 600
+                st_ = w0_end - dur_ - 1500                     # rezerva 25 min (chata mezitím bere z nabíjené River)
             st_ = int(max(ts, st_ // 600 * 600))
             pre_force = (kf_, st_)
             ch_ = (set(RV), st_, 99.0)                     # stejné stupně hranic jako hlavní plán (found) výš
