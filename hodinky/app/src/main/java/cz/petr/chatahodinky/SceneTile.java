@@ -42,15 +42,9 @@ public class SceneTile extends TileService {
     @Override
     protected com.google.common.util.concurrent.ListenableFuture<TileBuilders.Tile> onTileRequest(@NonNull RequestBuilders.TileRequest req) {
         return CallbackToFutureAdapter.getFuture(completer -> {
-            new Thread(() -> {
-                try {
-                    if ("refresh".equals(req.getCurrentState().getLastClickableId())) Data.wake(this);
-                    fresh(this);
-                    completer.set(tile(req.getDeviceConfiguration()));
-                } catch (Exception e) {
-                    completer.setException(e);
-                }
-            }).start();
+            // 1.14: hned z uloženého obrázku; stažení nového na pozadí (Data.background), pak se dlaždice obnoví sama
+            completer.set(tile(req.getDeviceConfiguration()));
+            Data.background(this, "refresh".equals(req.getCurrentState().getLastClickableId()));
             return "chata-scene-tile";
         });
     }
@@ -158,15 +152,16 @@ public class SceneTile extends TileService {
     }
 
     /** Stáhne nejnovější obrázek z ntfy (nejvýš jednou za minutu, po ťuknutí za 20 s); při chybě zůstane starý. */
-    static void fresh(Context c) {
+    static boolean fresh(Context c) {
         String topic = Data.topic(c);
         long now = System.currentTimeMillis();
         long gap = now - Data.prefs(c).getLong("wake_t", 0) < 5 * 60_000 ? 20_000 : 60_000;
-        if (topic.isEmpty() || now - Data.prefs(c).getLong("scene_fetched", 0) < gap) return;
+        if (topic.isEmpty() || now - Data.prefs(c).getLong("scene_fetched", 0) < gap) return false;
         Data.prefs(c).edit().putLong("scene_fetched", now).apply();
         HttpURLConnection con = null;
         try {
-            con = (HttpURLConnection) new URL("https://ntfy.sh/" + topic + "-obrazek/json?poll=1&since=3h").openConnection();
+            long since = Math.max(Data.prefs(c).getLong("scene_t", 0) + 1, now / 1000 - 3 * 3600);   // jen novější zprávy
+            con = (HttpURLConnection) new URL("https://ntfy.sh/" + topic + "-obrazek/json?poll=1&since=" + since).openConnection();
             con.setConnectTimeout(8000);
             con.setReadTimeout(8000);
             JSONObject last = null;
@@ -180,11 +175,11 @@ public class SceneTile extends TileService {
             }
             con.disconnect();
             con = null;
-            if (last == null) return;
+            if (last == null) return false;
             long t = last.optLong("time", 0);
-            if (t <= Data.prefs(c).getLong("scene_t", 0) && file(c).exists()) return;   // tenhle už máme
+            if (t <= Data.prefs(c).getLong("scene_t", 0) && file(c).exists()) return false;   // tenhle už máme
             String url = last.getJSONObject("attachment").optString("url");
-            if (url.isEmpty()) return;
+            if (url.isEmpty()) return false;
             con = (HttpURLConnection) new URL(url).openConnection();
             con.setConnectTimeout(8000);
             con.setReadTimeout(15000);
@@ -194,12 +189,16 @@ public class SceneTile extends TileService {
                 int n;
                 while ((n = in.read(b)) > 0) out.write(b, 0, n);
             }
-            if (BitmapFactory.decodeFile(tmp.getPath()) == null) { tmp.delete(); return; }   // nedostáhnuto / ne obrázek
-            if (tmp.renameTo(file(c))) Data.prefs(c).edit().putLong("scene_t", t).apply();
+            if (BitmapFactory.decodeFile(tmp.getPath()) == null) { tmp.delete(); return false; }   // nedostáhnuto / ne obrázek
+            if (tmp.renameTo(file(c))) {
+                Data.prefs(c).edit().putLong("scene_t", t).apply();
+                return true;
+            }
         } catch (Exception ignored) {
         } finally {
             if (con != null) con.disconnect();
         }
+        return false;
     }
 
     private static LayoutElementBuilders.LayoutElement text(String s, float sp, int color, int lines) {

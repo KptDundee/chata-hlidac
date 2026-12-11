@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.347 – 12. 12. 2026
+- Hodinky 1.14 (Petr: „na hodinkách aspoň hodinu starý obrázek; nová data se načítají nepoužitelně dlouho“): obě dlaždice se ukážou hned z uložených dat a obrázku; probuzení, stažení souhrnu i nového obrázku běží na pozadí a po příchodu nového se dlaždice samy obnoví. Dřív dlaždice čekala na síť (až ~30 s přes telefon) a když to hodinky nedočkaly, zůstal starý obrázek. Obrázek se stahuje jen novější než ten uložený.
+
 ## 6.346 – 11. 12. 2026
 - Zdání přítomnosti i podle polohy (Petr: „začíná podle kalendáře, ale když podle polohy zjistí, že jsem pryč, spustit se může“): když poloha telefonu hlásí odjezd a kalendář nic nemá, zdání přítomnosti se spustí jako při odjezdu z kalendáře (15 min po odjezdu, od západu do půlnoci) a běží, dokud poloha nehlásí příjezd. Plán a rady z odjezdu podle polohy nic neberou (rady před odjezdem by přišly pozdě). Vítání při příjezdu (terasa) je podle polohy už od 6.205.
 

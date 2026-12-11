@@ -136,6 +136,29 @@ final class Data {
         return lvl >= 2 ? 0xFFFF5A4E : lvl == 1 ? 0xFFFFB020 : 0xFF4CD964;
     }
 
+    private static volatile boolean bgRun = false;
+
+    /** 1.14: síť na pozadí – po ťuknutí probudit Flip, stáhnout souhrn i obrázek; když přišlo něco nového, obnovit
+     *  dlaždice a komplikace (ty si pak vezmou uložená data hned). Běží nejvýš jednou naráz. */
+    static void background(Context c0, boolean tap) {
+        final Context c = c0.getApplicationContext();
+        if (bgRun && !tap) return;
+        bgRun = true;
+        new Thread(() -> {
+            try {
+                if (tap) wake(c);
+                JSONObject old = cached(c);
+                JSONObject d = fresh(c);
+                boolean nd = d != null && (old == null || d.optLong("t", 0) != old.optLong("t", 0));
+                boolean ni = SceneTile.fresh(c);
+                if (nd || ni || tap) requestUpdates(c);
+            } catch (Exception ignored) {
+            } finally {
+                bgRun = false;
+            }
+        }).start();
+    }
+
     /** Po stažení nových dat obnovit dlaždici i komplikaci. */
     static void requestUpdates(Context c) {
         try {

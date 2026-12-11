@@ -27,15 +27,12 @@ public class ChataTile extends TileService {
     @Override
     protected ListenableFuture<TileBuilders.Tile> onTileRequest(@NonNull RequestBuilders.TileRequest req) {
         return CallbackToFutureAdapter.getFuture(completer -> {
-            new Thread(() -> {
-                try {
-                    // ťuknutí na dlaždici = změřit hned (Flip změří a spustí hlídače), dlaždice se pak obnovuje po minutě
-                    if ("refresh".equals(req.getCurrentState().getLastClickableId())) Data.wake(this);
-                    completer.set(tile(Data.fresh(this)));
-                } catch (Exception e) {
-                    completer.setException(e);
-                }
-            }).start();
+            // 1.14 (Petr: „nová data se načítají nepoužitelně dlouho“): dlaždice se ukáže hned z uložených dat; stahování
+            // a probuzení běží na pozadí a po příchodu nových dat se dlaždice sama obnoví (dřív čekala na síť až ~30 s)
+            JSONObject d0 = Data.cached(this);
+            completer.set(tile(d0));
+            boolean tap = "refresh".equals(req.getCurrentState().getLastClickableId());
+            Data.background(this, tap);
             return "chata-tile";
         });
     }
