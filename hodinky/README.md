@@ -24,6 +24,11 @@ Pod obrázkem je jeho stáří; když je starší než hodina, je oranžově.
 Schéma „V chatě“ z karty Spotřeba dnes: zdroje vlevo, toky proudu, místnosti, světla a teploty. Kreslí ho hlídač
 při každém běhu (ntfy `<téma>-vnitrek`). Přidání stejně jako ostatní dlaždice: **+ Přidat dlaždici** → **Chata – uvnitř**.
 
+## Dlaždice Chata – světla (1.16)
+Čtyři velká tlačítka: Terasa, Ložnice, Pokoj, Chodba. Žlutě = svítí, šedě = zhasnuto. Ťuknutí světlo přepne
+(povel jde přes ntfy `<téma>-cmd` přímo do Raspberry, to pošle nový stav do `<téma>-lt`). Do potvrzení je tlačítko
+oranžově orámované s ⏳ (obvykle pár sekund). Potřebuje Raspberry 0.43+.
+
 ## Komplikace
 Dlouze podrž ciferník → *Upravit / Přizpůsobit* → vyber místo pro komplikaci → **Chata – napětí baterie**.
 Krátká verze ukáže „12,64 V“, kruhová ukazuje napětí mezi vypnutím měniče (11,6 V) a 13 V.

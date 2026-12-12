@@ -3,4 +3,5 @@
     <string name="tile_desc">Solární baterie na chatě: napětí, nabití, panely, odběr a předpověď</string>
     <string name="scene_desc">Obrázek chaty: baterie, River, panely, generátor, teploty a světla</string>
     <string name="inside_desc">Schéma V chatě: odkud jede proud, kam teče, světla a teploty</string>
+    <string name="lights_desc">Světla v chatě – ťuknutím rozsvítit / zhasnout</string>
 </resources>

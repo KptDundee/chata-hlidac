@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.43: světla z hodinek (ntfy -cmd s „n“ = jméno světla) a stav světel do ntfy -lt pro dlaždici Světla
   - 0.42: data routeru i když je router posílá jako text (od 6. 12. se nepočítala)
   - 0.41: období dat od 13. (dřív 12.)
   - 0.40: zásuvka 7 se zapne až 15 s po naskočení (motor se zahřeje, Petr: „chvíli kolísá“)
@@ -88,7 +89,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.42"
+VER = "0.43"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -804,7 +805,27 @@ class Relay:
                     EVQ.pop(0)
 
     def send_lights(self):
-        return self.send({"t": int(time.time()), "lt": self.tapo.lights(), "src": "pi"})
+        lt = self.tapo.lights()
+        self.pub_lights(lt)
+        return self.send({"t": int(time.time()), "lt": lt, "src": "pi"})
+
+    def pub_lights(self, lt=None, force=False):
+        """0.43 (Petr: „na hodinkách obrazovku se světly, ať se dá ťuknout“): stav světel i do ntfy <téma>-lt pro dlaždici
+        Světla na hodinkách – jen při změně (nebo po povelu z hodinek), jinak nejvýš jednou za 30 min."""
+        try:
+            lt = self.tapo.lights() if lt is None else lt
+            key = json.dumps([[x["n"], x["on"]] for x in lt], ensure_ascii=False)
+            now = time.time()
+            if not force and key == getattr(self, "_lt_key", None) and now - getattr(self, "_lt_t", 0) < 1800:
+                return
+            t = conf().get("NTFY_TOPIC", "")
+            if not t or not lt:
+                return
+            self._lt_key, self._lt_t = key, now
+            threading.Thread(target=ntfy_post, args=(t + "-lt", json.dumps({"t": int(now), "lt": [{"n": x["n"], "on": x["on"]} for x in lt]},
+                                                                             ensure_ascii=False), "svetla"), daemon=True).start()
+        except Exception as e:
+            log("Světla do ntfy:", type(e).__name__, str(e)[:80])
 
     def diag(self):
         """0.38: živý pohled do Raspberry pro aplikaci (jen když je stránka otevřená)"""
@@ -971,7 +992,15 @@ class Orders:
             o = json.loads(msg)
         except ValueError:
             return
-        if topic.endswith("-cmd"):
+        if topic.endswith("-cmd") and o.get("n"):
+            # 0.43: světlo z hodinek (dlaždice Světla) – podle jména, povel starší než 2 min neplatí
+            if time.time() - float(o.get("t") or 0) > 120:
+                return
+            r = self.tapo.set(str(o["n"]), bool(o.get("on")), "z hodinek")
+            ev("hod", r is not None and r == (1 if o.get("on") else 0), f"{o['n']} {'zap' if o.get('on') else 'vyp'}")
+            self.relay.pub_lights(force=True)
+            self.relay.send_lights()
+        elif topic.endswith("-cmd"):
             oid = int(o.get("id") or 0)
             with LOCK:
                 if oid <= self.st.get("cmd_done", 0) or time.time() - oid > 3 * 3600:

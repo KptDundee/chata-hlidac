@@ -65,6 +65,20 @@
             <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_preview" />
         </service>
 
+        <!-- 1.16: dlaždice Světla – 4 tlačítka (Terasa, Ložnice, Pokoj, Chodba) -->
+        <service
+            android:name=".LightsTile"
+            android:label="Chata – světla"
+            android:description="@string/lights_desc"
+            android:icon="@drawable/ic_chata"
+            android:exported="true"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_preview" />
+        </service>
+
         <!-- komplikace: napětí baterie na ciferníku -->
         <service
             android:name=".VoltComplication"
