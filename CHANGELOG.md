@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.355 – 12. 12. 2026
+Kontrola změn 6.339–6.354 (Petr: „od kontroly pravidel je to sama chyba – projdi to pečlivě“), opravené chyby:
+- **Zpráva „🚗 Odjezd …“ by chodila každých 10 min**, když poloha drží „ještě jsem na chatě“ a čas odjezdu se posouvá – teď jedna zpráva na odjezd.
+- **Starý příjezd z polohy** (když telefon pak odjezd nezachytil) by při každém odjezdu z kalendáře až 12 h držel „doma“ – kamery by zůstaly vypnuté a chodily by rady. Teď platí jen příjezd z tohoto pobytu (po začátku předchozího odjezdu, nejvýš 7 dní starý).
+- **Pojistka průběhu u soláru** hlásila „dojde“ až na 0 #, ne pod alarmem 12,0 V – opraveno.
+- **„Nabij obě River do plna“** se neradí, když má některá River nejisté % (bez spojení a mezitím nabíjení) – 11. 12. by radila nabít ŽLUTOU s „58 %“, která měla 99 %.
+
 ## 6.354 – 12. 12. 2026
 - Nesmyslné upozornění v 6:04 „nabij obě River do plna … musí skončit do 06:13“ (Petr: „proč mi pořád chodí nesmysly“): (1) hlídač četl polohu až po plánech, takže plán bral polohu z minulého běhu – odjezd 5:57 neviděl a odjezd z kalendáře posouval „za 10 min“; poloha se teď čte před plány. (2) Rada „nabij obě do plna“ jen když se nabíjení do konce okna opravdu stihne.
 

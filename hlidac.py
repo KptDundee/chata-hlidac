@@ -7505,7 +7505,7 @@ def sol_cut(st, cfg, now):
         return dep
 
 
-def away_list(cfg, plan, t0, days=3):
+def away_list(cfg, plan, t0, days=3, geo=True):
     """Úseky nepřítomnosti [(od, do, tlačítko)] od dne t0 na `days` dní – z plánu (plan_day: den v plan.txt přesně,
     jinak jako minulý týden). Seřazené, překryvy sloučené."""
     ivs = []
@@ -7521,7 +7521,7 @@ def away_list(cfg, plan, t0, days=3):
             out.append((a, b, f))
     # 6.345 (Petr: „hlídání polohy by mělo vidět, že doma už jsem – a mít větší váhu než kalendář“): příjezd podle polohy
     # telefonu ukončí úsek „pryč“, ve kterém nastal (od příjezdu jsem doma, i když kalendář říká pryč déle)
-    g_ = GEO or {}
+    g_ = (GEO or {}) if geo else {}
     if g_.get("ev") == "prijezd" and g_.get("t"):
         ta = datetime.fromtimestamp(int(g_["t"]), TZ)
         out2 = []
@@ -7535,10 +7535,19 @@ def away_list(cfg, plan, t0, days=3):
         # 6.353 (Petr 12. 12. 5:41: „jsem na chatě, poloha to musí vidět – animace ukazuje, že jsem pryč“): kalendář říká, že
         # odjezd už začal, ale poslední zpráva polohy je příjezd (před tím odjezdem) a odjezd nepřišel → pořád jsem na chatě;
         # odjezd se posouvá „za 10 min“, dokud poloha neohlásí odjezd (nejdéle 12 h po kalendáři) – plán dál radí „před odjezdem“
+        # 6.355 (kontrola): jen když příjezd patří k tomuhle pobytu – po začátku předchozího úseku pryč z kalendáře (a nejvýš
+        # 7 dní starý). Starý příjezd (poloha pak odjezd nezachytila) by jinak držel „doma“ při každém odjezdu – kamery by
+        # zůstaly vypnuté a rady by šly, i když jsem pryč.
         nw_ = datetime.now(TZ)
+        try:
+            prev_ = [a0 for a0, b0, f0 in away_list(cfg, plan, nw_ - timedelta(days=7), days=8, geo=False) if b0 <= nw_]
+        except Exception:
+            prev_ = []
+        # příjezd až po začátku posledního předchozího úseku pryč = návrat z něj (i dřív, než kalendář čekal)
+        ok_ta = nw_ - ta < timedelta(days=7) and (not prev_ or ta >= max(prev_))
         out2 = []
         for a, b, f in out:
-            if ta <= a <= nw_ < b and nw_ - a < timedelta(hours=12):
+            if ok_ta and ta <= a <= nw_ < b and nw_ - a < timedelta(hours=12):
                 a2 = nw_ + timedelta(minutes=10)
                 if b - a2 >= timedelta(minutes=10):
                     out2.append((a2, b, f))
@@ -8021,7 +8030,8 @@ def dep_confirm(data, st, now, topic, cfg):
     if not nxt:
         return
     a, b = nxt[0]
-    if st.get("dep_ok") == int(a.timestamp()):
+    # 6.355 (kontrola): jedna zpráva na odjezd – i když se jeho čas posouvá (poloha: ještě jsem na chatě → „za 10 min“)
+    if st.get("dep_ok") and abs(st["dep_ok"] - a.timestamp()) < 12 * 3600:
         return
     st["dep_ok"] = int(a.timestamp())
     hm = lambda x: x.strftime("%H:%M")
@@ -8492,7 +8502,12 @@ def window_plan(data, st, now, topic, cfg):
     try:
         gap_ = (w1 - w0_end) if in_win else 0
         exs_ = (sur_ - M["room"]) * 12.4 if M.get("room") is not None else 0
+        # 6.355 (kontrola): River bez spojení, která se mezitím mohla nabít (rv_unsure), má nejisté % – podle ní neradit
+        # (11. 12. by to radilo nabít ŽLUTOU s „58 %“, a ona měla 99 %)
+        unk_ = [k for k in RV if k in (data.get("rv_unsure") or {})]
         if in_win and found and not need and len(RV) >= 2 and gap_ >= 18 * 3600 and exs_ < 200 and any(soc0[k] < 90 for k in RV):
+            if unk_:
+                raise ValueError("% River bez spojení je nejisté (" + ", ".join(RV[k]["name"] for k in unk_) + ") – neradím")
             kf_ = max(RV, key=lambda k: soc0[k])
             st_ = w0_end
             for _ in range(3):
@@ -8693,7 +8708,8 @@ def window_plan(data, st, now, topic, cfg):
                 if ST_[i_r] == "h":
                     continue
                 c_r = C_[i_r]
-                if (c_r in RV and RVS_[c_r][i_r] <= 1) or (c_r == "s" and SOL_[i_r] <= 0):
+                # 6.355 (kontrola): solár „dojde“ = pod alarm 12,0 V (alarm_soc #), ne až na 0 #
+                if (c_r in RV and RVS_[c_r][i_r] <= 1) or (c_r == "s" and SOL_[i_r] < M["alarm_soc"] - 0.5):
                     risk_ = (T_[i_r], c_r, ST_[i_r])
                     break
             if risk_:
