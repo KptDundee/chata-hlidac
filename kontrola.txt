@@ -160,3 +160,14 @@ Našel jsem 8 věcí – pro tebe: 2.
 6. 🔧 Oprava v hlídači: **Plán vs. rada** – plán okna i průběh počítají s přepnutím na ŽLUT v 0:00, rada ho ale „neradí“ (ČERV vydrží). Animace tak ukáže jiná % na návrat, než budou. Návrh: sjednotit. Vliv: jen odhad průběhu.
 7. ℹ Jen info: **Malá River** se dnes nabila 30 → 100 % (včerejší bod 2 vyřešen). Nádrž: odhad 39 % ≈ generátor 41 % – sedí. Po výpadku 3× „📡 Regulátor neposílá data“ (15:27–15:53), samo se spravilo.
 8. ℹ Jen info: 186 běhů – 182 úspěšných, 4 zrušené = fronta, bez tracebacku. Počasí 3× HTTP 429 – obejito. **Equalize** až 15,08 V (trvá). Data: zbývá 318 MB, tempo 89 MB/den – vystačí.
+
+=== 2026-12-12 19:39 ===
+Našel jsem 8 věcí – pro tebe: 1.
+1. 🔴 Udělej ty: **Po příjezdu (~3:25) přepoj chatu ze soláru na ŽLUT (99 %)** – plán nechává chatu na soláru přes spaní až do ~9:25; solár bude ve 3:33 na 50 # a ráno ~30 #, předpověď ~12,1 V. Zítra je výroba ~0, takže solár by nic nedobil a zůstal by vybitý (domněnka: je to proti „v noci doma River“).
+2. 🔧 Oprava v hlídači: **Plán přes noc po příjezdu** – v 6:23 radil „po 03:25 přepni na River“, pak už „nic“, a 8:53–9:33 psal „⚠ ani tak to nevydrží: dojde solár 08:43“, i když ŽLUT 99 % by vydržela. Návrh: po příjezdu v noci radit přepnout na River, když zítra nic nepropadne a solár by šel pod 50 #. Vliv: noční příjezdy.
+3. 🔧 Oprava v hlídači: **„🌙 Před spaním přepni na River“** (od 22:00) nekontroluje, jestli jsi pryč – při předpovědi pod 12,0 V by chodilo každých 10 min cestou (dnes rezerva jen ~0,1 V). Návrh: když jsi pryč, poslat jen 1× „po příjezdu přepni“. Vliv: jen tato zpráva.
+4. 🔧 Oprava v hlídači: **Falešná klidová kotva** 12. 12. 5:52 – 12,48 V „klid 14 h“ = 72 %, ale v 5:41 se chata přepnula na solár a baterie už byla pod zátěží (předtím 12,75 V). Test kapacity pak vyšel nesmyslně (~11 Ah, zahozen). Návrh: kotvu nebrat, když měnič/zásuvka (1) v posledních 30 min odebírá. Vliv: kotvy a test kapacity.
+5. 🔧 Oprava v hlídači: **16× 🚨 „ŽLUT bez spojení“** 11. 12. 21:13–21:54, přitom se nabíjela (generátor dával o ~250 W víc než ČERV). Návrh: když rozdíl výkonu ukazuje, že bere, 1× a pak po 15 min. Vliv: jen toto upozornění.
+6. ℹ Jen info: **Ranní nesmysly** (6:03 „nabij obě do plna… do 06:13“, „přepni na ŽLUT“, „plán to neřeší“) byly před 6.354/6.355 – po nasazení se neopakovaly.
+7. ℹ Jen info: **ČERV 39 %** – plán ji zítra v 9:00 dobije generátorem (nádrž ~32 % stačí, kanystry 16 l). Zdání přítomnosti běží (terasa/chodba od 16:33).
+8. ℹ Jen info: 162 běhů – 161 úspěšných, 1 zrušený = fronta, bez tracebacku. ntfy 1× HTTP 429 (8:33, příště odešlo), počasí 3× 429. **Equalize** až 15,09 V (trvá). Data: období končí dnes, zbývá 262 MB.
