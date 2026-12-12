@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.349", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.350", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3280,6 +3280,16 @@ function watchScene(d){
     .replace(/viewBox="0 0 360 284"/, `viewBox="0 0 360 284" preserveAspectRatio="none"`)
     .replace('style="width:100%;height:auto;display:block;border-radius:12px"', 'style="width:400px;height:322px;display:block"');
   return `<div style="position:relative;width:400px;height:400px;background:#000;overflow:hidden"><div style="position:absolute;left:0;top:4px">${svg}</div></div>`;
+}
+/* 6.350 (Petr: „na hodinkách i tu druhou animaci – na kartě Spotřeba dnes“): schéma V chatě pro hodinky 400×400 –
+   stejná kresba jako na webu (insideSvg), popisky ×1,3, zmenšené tak, aby rohy (solár, ložnice, koupelna) zůstaly v kruhu */
+function watchInside(d){
+  const I = insideData(d, homeData(d));
+  const svg = insideSvg(I).replace(/<text\b([^>]*)>([^<]*)<\/text>/g, (m, at, tx) =>
+      `<text${at.replace(/font-size="([\d.]+)"/, (m2, v) => `font-size="${(parseFloat(v) * 1.3).toFixed(1)}"`)}>${tx}</text>`)
+    .replace(/viewBox="0 0 (\d+) (\d+)"/, (m, w, hh) => `viewBox="0 0 ${w} ${hh}" preserveAspectRatio="none"`)
+    .replace('style="width:100%;height:auto;display:block;border-radius:12px"', 'style="width:300px;height:300px;display:block"');
+  return `<div style="position:relative;width:400px;height:400px;background:#1c2433;overflow:hidden"><div style="position:absolute;left:50px;top:38px">${svg}</div></div>`;
 }
 function sceneCard(d, h){
   let s; try{ s = sceneState(d, h); }catch(e){ console.log("scene", e); return ""; }

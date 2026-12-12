@@ -38,6 +38,13 @@ public class SceneTile extends TileService {
     private static final String IMG = "scene";
     private static final float W_PART = 1f;   // 1.13: obrázek je kulatý přes celý displej (hlídač 6.335+)
 
+    /** 1.15: druh obrázku – "" obrázek chaty (ntfy -obrazek), "in" schéma „V chatě“ z karty Spotřeba dnes (-vnitrek, InsideTile). */
+    String key() { return ""; }
+
+    String title() { return "Obrázek chaty"; }
+
+    static String suffix(String k) { return k.isEmpty() ? "-obrazek" : "-vnitrek"; }
+
     @NonNull
     @Override
     protected com.google.common.util.concurrent.ListenableFuture<TileBuilders.Tile> onTileRequest(@NonNull RequestBuilders.TileRequest req) {
@@ -58,7 +65,7 @@ public class SceneTile extends TileService {
                     ResourceBuilders.Resources.Builder rb = new ResourceBuilders.Resources.Builder().setVersion(req.getVersion());
                     DeviceParametersBuilders.DeviceParameters dp = req.getDeviceConfiguration();
                     int wPx = Math.min(400, Math.round(dp.getScreenWidthDp() * dp.getScreenDensity() * W_PART));   // RGB 565: 400×400 = 320 kB
-                    Bitmap b = BitmapFactory.decodeFile(file(this).getPath());
+                    Bitmap b = BitmapFactory.decodeFile(file(this, key()).getPath());
                     if (b != null && wPx > 0) {
                         int hPx = Math.round(wPx * (float) b.getHeight() / b.getWidth());
                         Bitmap s = Bitmap.createScaledBitmap(b, wPx, hPx, true).copy(Bitmap.Config.RGB_565, false);
@@ -83,14 +90,14 @@ public class SceneTile extends TileService {
     }
 
     private TileBuilders.Tile tile(DeviceParametersBuilders.DeviceParameters dp) {
-        long imgT = Data.prefs(this).getLong("scene_t", 0);
-        boolean has = imgT > 0 && file(this).exists();
+        long imgT = Data.prefs(this).getLong("scene_t" + key(), 0);
+        boolean has = imgT > 0 && file(this, key()).exists();
         LayoutElementBuilders.Column.Builder col = new LayoutElementBuilders.Column.Builder()
                 .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER);
         if (Data.topic(this).isEmpty()) {
             col.addContent(text("Otevři aplikaci Chata\na zadej téma ntfy", 14, WHITE, 3));
         } else if (!has) {
-            col.addContent(text("Obrázek chaty", 15, WHITE, 1));
+            col.addContent(text(title(), 15, WHITE, 1));
             col.addContent(text("zatím nedorazil – ťukni", 12, GREY, 1));
         } else {
             float w = dp.getScreenWidthDp() * W_PART;
@@ -141,27 +148,27 @@ public class SceneTile extends TileService {
                 .build();
         boolean wait = System.currentTimeMillis() - Data.prefs(this).getLong("wake_t", 0) < 5 * 60_000;
         return new TileBuilders.Tile.Builder()
-                .setResourcesVersion("s" + imgT)          // nový obrázek = nová verze → hodinky si vyžádají nová data obrázku
+                .setResourcesVersion("s" + key() + imgT)          // nový obrázek = nová verze → hodinky si vyžádají nová data obrázku
                 .setFreshnessIntervalMillis(wait ? 60 * 1000L : 10 * 60 * 1000L)
                 .setTileTimeline(TimelineBuilders.Timeline.fromLayoutElement(root))
                 .build();
     }
 
-    static File file(Context c) {
-        return new File(c.getFilesDir(), "chata.jpg");
+    static File file(Context c, String k) {
+        return new File(c.getFilesDir(), k.isEmpty() ? "chata.jpg" : "chata_" + k + ".jpg");
     }
 
     /** Stáhne nejnovější obrázek z ntfy (nejvýš jednou za minutu, po ťuknutí za 20 s); při chybě zůstane starý. */
-    static boolean fresh(Context c) {
+    static boolean fresh(Context c, String k) {
         String topic = Data.topic(c);
         long now = System.currentTimeMillis();
         long gap = now - Data.prefs(c).getLong("wake_t", 0) < 5 * 60_000 ? 20_000 : 60_000;
-        if (topic.isEmpty() || now - Data.prefs(c).getLong("scene_fetched", 0) < gap) return false;
-        Data.prefs(c).edit().putLong("scene_fetched", now).apply();
+        if (topic.isEmpty() || now - Data.prefs(c).getLong("scene_fetched" + k, 0) < gap) return false;
+        Data.prefs(c).edit().putLong("scene_fetched" + k, now).apply();
         HttpURLConnection con = null;
         try {
-            long since = Math.max(Data.prefs(c).getLong("scene_t", 0) + 1, now / 1000 - 3 * 3600);   // jen novější zprávy
-            con = (HttpURLConnection) new URL("https://ntfy.sh/" + topic + "-obrazek/json?poll=1&since=" + since).openConnection();
+            long since = Math.max(Data.prefs(c).getLong("scene_t" + k, 0) + 1, now / 1000 - 3 * 3600);   // jen novější zprávy
+            con = (HttpURLConnection) new URL("https://ntfy.sh/" + topic + suffix(k) + "/json?poll=1&since=" + since).openConnection();
             con.setConnectTimeout(8000);
             con.setReadTimeout(8000);
             JSONObject last = null;
@@ -177,21 +184,21 @@ public class SceneTile extends TileService {
             con = null;
             if (last == null) return false;
             long t = last.optLong("time", 0);
-            if (t <= Data.prefs(c).getLong("scene_t", 0) && file(c).exists()) return false;   // tenhle už máme
+            if (t <= Data.prefs(c).getLong("scene_t" + k, 0) && file(c, k).exists()) return false;   // tenhle už máme
             String url = last.getJSONObject("attachment").optString("url");
             if (url.isEmpty()) return false;
             con = (HttpURLConnection) new URL(url).openConnection();
             con.setConnectTimeout(8000);
             con.setReadTimeout(15000);
-            File tmp = new File(c.getFilesDir(), "chata.part");
+            File tmp = new File(c.getFilesDir(), "chata" + k + ".part");
             try (InputStream in = con.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
                 byte[] b = new byte[16384];
                 int n;
                 while ((n = in.read(b)) > 0) out.write(b, 0, n);
             }
             if (BitmapFactory.decodeFile(tmp.getPath()) == null) { tmp.delete(); return false; }   // nedostáhnuto / ne obrázek
-            if (tmp.renameTo(file(c))) {
-                Data.prefs(c).edit().putLong("scene_t", t).apply();
+            if (tmp.renameTo(file(c, k))) {
+                Data.prefs(c).edit().putLong("scene_t" + k, t).apply();
                 return true;
             }
         } catch (Exception ignored) {

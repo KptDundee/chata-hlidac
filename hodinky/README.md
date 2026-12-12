@@ -20,6 +20,10 @@ Kreslí ho hlídač při každém běhu a posílá do ntfy `<téma>-obrazek`; ho
 Přidání: přejeď z ciferníku do strany → na konci *+ Přidat dlaždici* → **Chata – obrázek**. Ťuknutím se změří hned.
 Pod obrázkem je jeho stáří; když je starší než hodina, je oranžově.
 
+## Dlaždice Chata – uvnitř (1.15)
+Schéma „V chatě“ z karty Spotřeba dnes: zdroje vlevo, toky proudu, místnosti, světla a teploty. Kreslí ho hlídač
+při každém běhu (ntfy `<téma>-vnitrek`). Přidání stejně jako ostatní dlaždice: **+ Přidat dlaždici** → **Chata – uvnitř**.
+
 ## Komplikace
 Dlouze podrž ciferník → *Upravit / Přizpůsobit* → vyber místo pro komplikaci → **Chata – napětí baterie**.
 Krátká verze ukáže „12,64 V“, kruhová ukazuje napětí mezi vypnutím měniče (11,6 V) a 13 V.

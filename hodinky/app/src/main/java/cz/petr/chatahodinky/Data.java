@@ -150,7 +150,8 @@ final class Data {
                 JSONObject old = cached(c);
                 JSONObject d = fresh(c);
                 boolean nd = d != null && (old == null || d.optLong("t", 0) != old.optLong("t", 0));
-                boolean ni = SceneTile.fresh(c);
+                boolean ni = SceneTile.fresh(c, "");
+                ni |= SceneTile.fresh(c, "in");
                 if (nd || ni || tap) requestUpdates(c);
             } catch (Exception ignored) {
             } finally {
@@ -166,6 +167,9 @@ final class Data {
         } catch (Exception ignored) { }
         try {
             TileService.getUpdater(c).requestUpdate(SceneTile.class);
+        } catch (Exception ignored) { }
+        try {
+            TileService.getUpdater(c).requestUpdate(InsideTile.class);
         } catch (Exception ignored) { }
         try {
             ComplicationDataSourceUpdateRequester.create(c, new ComponentName(c, VoltComplication.class)).requestUpdateAll();

@@ -22,12 +22,21 @@ def main():
         print("Obrázek pro hodinky: chybí téma ntfy – přeskočeno"); return
     data = open(src, encoding="utf-8").read()
     os.remove(src)                                   # nešifrovaná data nenechávat ležet ani v dočasné složce
+    # 6.350: dva obrázky – obrázek chaty (-obrazek) a schéma V chatě z karty Spotřeba dnes (-vnitrek)
+    for fn, suf, nm in (("watchScene", "obrazek", "chata"), ("watchInside", "vnitrek", "uvnitr")):
+        try:
+            render(data, topic, fn, suf, nm)
+        except Exception as e:
+            print(f"Obrázek pro hodinky ({suf}) selhal:", type(e).__name__, str(e)[:200])
+
+
+def render(data, topic, fn, suf, nm):
     tmp = tempfile.mkdtemp()
     try:
         page = open("web/index.html", encoding="utf-8").read()
         inj = ("<script>window.WATCH_DATA=" + data.replace("<", "\\u003c") + ";"
                "window.addEventListener('load',()=>setTimeout(()=>{try{DATA=WATCH_DATA;"
-               "document.body.innerHTML=watchScene(DATA);"
+               f"document.body.innerHTML={fn}(DATA);"
                "document.body.style.cssText='margin:0;background:#000;overflow:hidden';document.title='OK';"
                "}catch(e){document.title='ERR '+e.message;}},300));</script>")
         page = page.replace("</body>", inj + "</body>", 1) if "</body>" in page else page + inj
@@ -41,21 +50,20 @@ def main():
                             "--virtual-time-budget=4000", f"--screenshot={png}", "file://" + os.path.join(tmp, "index.html")],
                            capture_output=True, text=True, timeout=60)
         if not os.path.exists(png):
-            print("Obrázek pro hodinky: Chrome nic nenakreslil:", (r.stderr or "")[-300:]); return
+            print(f"Obrázek pro hodinky ({suf}): Chrome nic nenakreslil:", (r.stderr or "")[-300:]); return
         from PIL import Image
         im = Image.open(png).convert("RGB")
         im = im.resize((OUT_W, round(OUT_W * im.height / im.width)), Image.LANCZOS)
-        jpg = os.path.join(tmp, "chata.jpg")
+        jpg = os.path.join(tmp, nm + ".jpg")
         im.save(jpg, "JPEG", quality=82, optimize=True)
         body = open(jpg, "rb").read()
-        req = urllib.request.Request(f"https://ntfy.sh/{topic}-obrazek", data=body, method="PUT",
-                                     headers={"Filename": "chata.jpg", "Priority": "1", "Title": "chata",
+        req = urllib.request.Request(f"https://ntfy.sh/{topic}-{suf}", data=body, method="PUT",
+                                     headers={"Filename": nm + ".jpg", "Priority": "1", "Title": "chata",
                                               "X-Tags": str(int(time.time()))})
         urllib.request.urlopen(req, timeout=20).read()
-        print(f"Obrázek pro hodinky: {im.width}×{im.height} px, {len(body)//1024} kB → ntfy")
+        print(f"Obrázek pro hodinky ({suf}): {im.width}×{im.height} px, {len(body)//1024} kB → ntfy")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-
 
 if __name__ == "__main__":
     try:
