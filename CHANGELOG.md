@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.348 – 12. 12. 2026
+- Když na úsek pryč / spaní nevydrží nic (Petr 12. 12. 3:50: River nenabité, místo rady jen varování): odhad vybere zdroj, který vydrží nejdéle (podíl potřeby, který pokryje – River nad rezervou, solár nad alarmem 12,0 V), a rada zní „před odjezdem (do …) přepni na …“. Varování pojistky pak říká „⚠ ani tak to nevydrží: dojde … “.
+- Obrázek chaty: varování „dojde …“ už bublina nečte jako „zapoj …“ – ukáže „⚠ ČERV dojde 12:13“.
+
 ## 6.347 – 12. 12. 2026
 - Hodinky 1.14 (Petr: „na hodinkách aspoň hodinu starý obrázek; nová data se načítají nepoužitelně dlouho“): obě dlaždice se ukážou hned z uložených dat a obrázku; probuzení, stažení souhrnu i nového obrázku běží na pozadí a po příchodu nového se dlaždice samy obnoví. Dřív dlaždice čekala na síť (až ~30 s přes telefon) a když to hodinky nedočkaly, zůstal starý obrázek. Obrázek se stahuje jen novější než ten uložený.
 

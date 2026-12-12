@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.347", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.348", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2455,6 +2455,14 @@ function sceneTask(d, h, R){
     /* 6.259 (Petr: „bublina generátor – neříká co a jinde nabíjení není“): rada o místě na Wi‑Fi jen zmiňuje generátor –
        není to úkol pro generátor, v obrázku se neukazuje (je v „Co teď udělat“) */
     if(/wi.?fi|uvolni misto/.test(lo)) continue;
+    /* 6.348 (Petr: „co je tohle za info – do 12:13 zapoj ČERV“): varování pojistky „dojde …“ není rada k zapojení –
+       v bublině jako ⚠ „ČERV dojde 12:13“ (bez „zapoj“) */
+    if(/dojde/.test(lo) && /plan to neresi|nevydrzi/.test(lo)){
+      const nm = rv ? (String(rv.name||"").split(/[\s.]+/).find(w => !/^river$/i.test(w)) || rv.name) : /solar/.test(lo) ? "solár" : "zdroj";
+      const t2 = (tx.match(/\b(\d{1,2}:\d{2})\b/) || [])[1];
+      out.now = {kind: rv ? "rv" : "sol", rid: rv ? rv.id : null, lvl: "crit", short: `⚠ ${nm} dojde${t2 ? " " + t2 : ""}`, det: rv ? "river:" + rv.id : "bat"};
+      break;
+    }
     /* 6.260 (Petr: „slovo generátor není rada“): bublina říká, co udělat – pusť / vypni / dolij */
     if(/generat|benzin|natank|dolij/.test(lo)){ kind = "gen"; det = "gen";
       short = /benzin|dolij|natank/.test(lo) ? "⛽ dolij benzín" : /vypni|zastav|ukonci|stop/.test(lo) ? "⏹ vypni generátor" : /zmen|prepni.*plyn|lahev/.test(lo) ? "🔥 vyměň lahev"

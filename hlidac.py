@@ -8633,6 +8633,16 @@ def window_plan(data, st, now, topic, cfg):
                             want = max(okr, key=lambda k: s_[k])
                         elif want != "s" and not okr and sol_ok:
                             want = "s"                    # 6.340: žádná River úsek nevydrží, solár ano → solár
+                        elif not okr and not sol_ok:
+                            # 6.348 (Petr 12. 12. 3:50: River nenabité, nevydrží nic – rada nebyla žádná): nevydrží nic →
+                            # to, co vydrží nejdéle (podíl potřeby úseku, který zdroj pokryje: River nad rezervou, solár
+                            # nad alarmem 12,0 V)
+                            sa_ = sum(M["load_a"](x) for x in range(int(nx2[0]), int(nx2[1]), 1800)) / 2 \
+                                - sum(M["prod_ah"](x, 1800) for x in range(int(nx2[0]), int(nx2[1]), 1800))
+                            fr_ = {k: max(0.0, s_[k] - res) / 100 * RV[k]["cap"] / max(1.0, nd_) for k in RV}
+                            fr_["s"] = max(0.0, L_) / max(0.1, sa_)
+                            want = max(fr_, key=fr_.get)
+                            print("Odhad – nevydrží nic, nejdéle: " + ", ".join(f"{'solár' if k == 's' else RV[k]['name'][:4]} {v * 100:.0f} %" for k, v in fr_.items()) + f" → {'solár' if want == 's' else RV[want]['name']}")
                     if want != c_ and (last_ or t_ - lsw_ >= 3600):
                         c_, lsw_ = want, t_
                 charge(t_, chg_, lambda t: stv(t) == "h" and gen_ok(t))
@@ -8652,8 +8662,8 @@ def window_plan(data, st, now, topic, cfg):
             if risk_:
                 nm_r = "solár" if risk_[1] == "s" else f"River {rv_short(RV[risk_[1]]['name'])}"
                 print(f"⚠ POJISTKA průběhu: {nm_r} dojde {rd(risk_[0])} {hm(risk_[0])}, kdy {'spíš' if risk_[2] == 's' else 'jsi pryč'} – plán to neřeší")
-                todo_add(data, 7, f"⚠ podle plánu dojde {nm_r} {rd(risk_[0])} {hm(risk_[0])} ({'spíš' if risk_[2] == 's' else 'budeš pryč'}) "
-                                  f"– plán to neřeší, napiš mi", "warn", "sol" if risk_[1] == "s" else "rv")
+                todo_add(data, 7, f"⚠ ani tak to nevydrží: dojde {nm_r} {rd(risk_[0])} {hm(risk_[0])} ({'spíš' if risk_[2] == 's' else 'budeš pryč'})",
+                         "crit", "sol" if risk_[1] == "s" else "rv")
             data["wtl"] = {"t": T_, "src": C_, "sol": SOL_, "st": ST_, "pv": PV_, "rv": RVS_, "g": G_, "est": est_,
                            "nok": not ok_, "nm": {k_: RV[k_]["name"] for k_ in RV}, "w1": int(w1)}
             # 6.245 (Petr: „malá River napájí světla 12 V a v animaci není vidět; v plánu nějaký průměr“): obvyklý odběr malé
