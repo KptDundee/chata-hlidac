@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.353 – 12. 12. 2026
+- Poloha i při odjezdu podle kalendáře (Petr 5:41: „jsem na chatě, poloha to musí vidět – animace ukazuje, že jsem pryč“): když kalendář říká, že odjezd už začal, ale poslední zpráva polohy je příjezd a odjezd z polohy nepřišel, jsi pořád na chatě – odjezd se posouvá „za 10 min“, dokud poloha neohlásí odjezd (nejdéle 12 h po čase z kalendáře). Plán dál radí „před odjezdem přepni na …“, obrázek ukazuje, že jsi doma.
+
 ## 6.352 – 12. 12. 2026
 - Hodinky 1.16: dlaždice **Chata – světla** (Petr: „samostatnou obrazovku jen se světly, ať se dá ťuknout“) – 4 velká tlačítka (Terasa, Ložnice, Pokoj, Chodba), žlutě svítí / šedě zhasnuto; ťuknutí světlo přepne, do potvrzení z Raspberry oranžový rámeček ⏳.
 - Raspberry 0.43: povel světla z hodinek (ntfy `-cmd` se jménem světla) a stav světel do ntfy `-lt` při každé změně (nejvýš jednou za 30 min bez změny).

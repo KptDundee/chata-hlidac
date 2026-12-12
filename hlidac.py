@@ -7531,6 +7531,19 @@ def away_list(cfg, plan, t0, days=3):
             else:
                 out2.append((a, b, f))
         out = out2
+        # 6.353 (Petr 12. 12. 5:41: „jsem na chatě, poloha to musí vidět – animace ukazuje, že jsem pryč“): kalendář říká, že
+        # odjezd už začal, ale poslední zpráva polohy je příjezd (před tím odjezdem) a odjezd nepřišel → pořád jsem na chatě;
+        # odjezd se posouvá „za 10 min“, dokud poloha neohlásí odjezd (nejdéle 12 h po kalendáři) – plán dál radí „před odjezdem“
+        nw_ = datetime.now(TZ)
+        out2 = []
+        for a, b, f in out:
+            if ta <= a <= nw_ < b and nw_ - a < timedelta(hours=12):
+                a2 = nw_ + timedelta(minutes=10)
+                if b - a2 >= timedelta(minutes=10):
+                    out2.append((a2, b, f))
+            else:
+                out2.append((a, b, f))
+        out = out2
     return out
 
 
