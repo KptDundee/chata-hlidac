@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.351 – 12. 12. 2026
+- Dlaždice Chata – uvnitř překreslená pro kulatý displej (Petr: „stěny nebudou rovné, ale zachovej schéma, kde co je, a využij celou plochu“): vlevo podél okraje zdroje (solár, River, generátor s nádrží, venku), uprostřed ⚡ přívod s odběrem, vpravo místnosti oříznuté kruhem (Terasa, Ložnice, Pokoj, Chodba, Kuchyně s lednicí, Koupelna) se světly a teplotami. Velká čísla.
+- Log hlídače: odběr všech zásuvek při každém běhu („Zásuvky teď“).
+
 ## 6.350 – 12. 12. 2026
 - Hodinky 1.15: třetí dlaždice **Chata – uvnitř** (Petr: „na hodinkách i tu druhou animaci – na kartě Spotřeba dnes“) – schéma V chatě (zdroje s %, toky proudu, místnosti, světla, teploty). Hlídač ho kreslí při každém běhu stejně jako obrázek chaty (web v Chrome bez okna) a posílá do ntfy `<téma>-vnitrek`; hodinky ho stahují na pozadí jako obrázek chaty. Schéma je zmenšené tak, aby se rohy (solár, ložnice, koupelna) vešly do kruhu, popisky ×1,3.
 

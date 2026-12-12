@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.350", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.351", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3281,15 +3281,83 @@ function watchScene(d){
     .replace('style="width:100%;height:auto;display:block;border-radius:12px"', 'style="width:400px;height:322px;display:block"');
   return `<div style="position:relative;width:400px;height:400px;background:#000;overflow:hidden"><div style="position:absolute;left:0;top:4px">${svg}</div></div>`;
 }
-/* 6.350 (Petr: „na hodinkách i tu druhou animaci – na kartě Spotřeba dnes“): schéma V chatě pro hodinky 400×400 –
-   stejná kresba jako na webu (insideSvg), popisky ×1,3, zmenšené tak, aby rohy (solár, ložnice, koupelna) zůstaly v kruhu */
+/* 6.350 / 6.351 (Petr: „překresli to pro kulatý displej – stěny nebudou rovné, ale zachovej schéma, kde co je, a využij celou
+   plochu“): schéma V chatě pro hodinky 400×400 – stejné údaje jako insideSvg (insideData), ale rozložené do kruhu:
+   vlevo podél okraje zdroje (solár, River, generátor + nádrž, venku), uprostřed ⚡ přívod, vpravo místnosti oříznuté kruhem
+   (nahoře Terasa a Ložnice, pod nimi Pokoj | Chodba | Kuchyně / Koupelna). Velká čísla, bez drobností. */
 function watchInside(d){
-  const I = insideData(d, homeData(d));
-  const svg = insideSvg(I).replace(/<text\b([^>]*)>([^<]*)<\/text>/g, (m, at, tx) =>
-      `<text${at.replace(/font-size="([\d.]+)"/, (m2, v) => `font-size="${(parseFloat(v) * 1.3).toFixed(1)}"`)}>${tx}</text>`)
-    .replace(/viewBox="0 0 (\d+) (\d+)"/, (m, w, hh) => `viewBox="0 0 ${w} ${hh}" preserveAspectRatio="none"`)
-    .replace('style="width:100%;height:auto;display:block;border-radius:12px"', 'style="width:300px;height:300px;display:block"');
-  return `<div style="position:relative;width:400px;height:400px;background:#1c2433;overflow:hidden"><div style="position:absolute;left:50px;top:38px">${svg}</div></div>`;
+  const I = insideData(d, homeData(d)), s = I.s, on = x => !!(x && x.on);
+  const C = 200, R = 197, ink = "#eef1f6", sub = "#9aa3b2", roomF = "#1c2433", roomS = "#5a6780", litF = "#5a4a1c", hot = "#ff8a80";
+  const xIn = (y, pad=8) => C - Math.sqrt(Math.max(0, R*R - (y - C)*(y - C))) + pad;      // levý okraj kruhu v dané výšce
+  const txt = (x, y, t, sz, c=ink, a="start", w=800) => `<text x="${x.toFixed ? x.toFixed(1) : x}" y="${y}" text-anchor="${a}" font-size="${sz}" font-weight="${w}" fill="${c}" stroke="#0e1522" stroke-width="3" style="paint-order:stroke">${t}</text>`;
+  const line = (p, c, w=4, dash="") => `<path d="${p}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
+  let o = `<defs><clipPath id="wc"><circle cx="${C}" cy="${C}" r="${R}"/></clipPath><radialGradient id="wg"><stop offset="0" stop-color="#ffe08a" stop-opacity=".95"/><stop offset="1" stop-color="#ffcf5a" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="${C}" cy="${C}" r="${R}" fill="#0e1522"/>`;
+  /* ---- místnosti (vpravo, oříznuté kruhem) ---- */
+  const XL = 186, XC0 = 262, XC1 = 290, YT = 112, YK = 214, YB = 318;
+  const lit = {ter:on(s.lit.terasa), pok:on(s.lit.pokoj), cho:on(s.lit.chodba), loz:on(s.lit.loznice)};
+  const rm = (x, y, w, h, l) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${l ? litF : roomF}" stroke="${roomS}" stroke-width="2.5"/>`;
+  o += `<g clip-path="url(#wc)">` + rm(XL, -10, XC1 - XL, YT + 10, lit.ter) + rm(XC1, -10, 420 - XC1, YT + 10, lit.loz)
+    + rm(XL, YT, XC0 - XL, YB - YT, lit.pok) + rm(XC0, YT, XC1 - XC0, YB - YT, lit.cho) + rm(XC1, YT, 420 - XC1, YK - YT, false) + rm(XC1, YK, 420 - XC1, YB - YK, false)
+    + `</g><circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="${roomS}" stroke-width="3"/>`;
+  o += txt(XL + 10, 100, "Terasa", 15) + txt(XC1 + 6, 100, "Ložnice", 15) + txt(XL + 8, YT + 20, "Pokoj", 15) + txt(XC1 + 6, YT + 20, "Kuchyně", 15) + txt(XC1 + 6, YK + 20, "Koupelna", 15)
+    + `<text x="${(XC0 + XC1)/2 + 5}" y="${YB - 8}" font-size="14" font-weight="800" fill="${ink}" transform="rotate(-90 ${(XC0 + XC1)/2 + 5} ${YB - 8})">Chodba</text>`;
+  const tmp = (x, y, t, a="end") => t == null ? "" : txt(x, y, `${nf(t, 1)}°`, 17, hot, a, 900);
+  o += tmp(XC1 + 6, 80, I.temps.loznice, "start") + tmp(XL + 8, YT + 42, I.temps.pokoj, "start") + tmp(XC1 + 6, YK - 8, I.temps.kuchyne, "start") + tmp(XC1 + 6, YB - 12, I.temps.koupelna, "start");
+  /* ---- zdroje (vlevo podél kruhu) ---- */
+  const BW = 104, BH = 44, SRC = [];
+  const box = (y, fr, col, big, small_, dim, act, extra) => { const x = Math.max(xIn(y), xIn(y + BH)) + 2;
+    return {x, svg: `<rect x="${x}" y="${y}" width="${BW}" height="${BH}" rx="9" fill="#151d2b" stroke="${act ? col : "#3a4558"}" stroke-width="${act ? 3.5 : 1.5}"/>`
+      + (fr != null ? `<rect x="${x + 5}" y="${y + BH - 8}" width="${((BW - 10) * Math.max(0, Math.min(100, fr)) / 100).toFixed(1)}" height="5" rx="2.5" fill="${col}"/>` : "")
+      + txt(x + 7, y + 15, small_, 12, dim ? "#6b7280" : sub, "start", 700) + (extra ? txt(x + BW - 6, y + 15, extra, 12, "#b9adff", "end", 800) : "")
+      + txt(x + BW - 7, y + 34, big, 22, dim ? "#6b7280" : ink, "end", 900)}; };
+  let y = 58;
+  { const act = I.cs === "s", b = box(y, s.pct, "#43a047", s.pct != null ? `${Math.round(s.pct)}#` : "–", "☀ solár", s.stale, act);
+    o += b.svg; SRC.push({y: y + BH/2, x: b.x, col: "#43a047", act}); y += BH + 8; }
+  const supR = I.cs === "r" ? (s.R.find(x => x.sup) || s.R.filter(x => !x.small).sort((a, b) => (b.outw||0) - (a.outw||0))[0]) : null;
+  for(const r of [...I.big.slice(0, 2), ...(I.small ? [I.small] : [])]){ const act = !!supR && r.id === supR.id;
+    const gch = s.flows.find(f => (f.k === "gr" || f.k === "br") && s.R[f.i] && s.R[f.i].id === r.id);
+    const b = box(y, r.soc, r.color, r.soc != null ? `${Math.round(r.soc)}%${r.uns ? "?" : ""}` : "–", escH(String(r.short || r.name || "").split(/[\s.]+/).filter(w => !/^river$/i.test(w))[0] || "River"), r.on === false, act, gch ? `+${nf(r.inw || gch.w || 0)} W` : "");
+    o += b.svg; SRC.push({y: y + BH/2, x: b.x, col: r.color, act, r}); y += BH + 8; }
+  { const gOn = !!s.gen, x = xIn(y + 30) + 2, fp = s.fuel != null ? Math.round(Math.max(0, Math.min(100, s.fuel))) : null;
+    o += `<rect x="${x}" y="${y}" width="${BW}" height="30" rx="9" fill="#151d2b" stroke="${gOn ? "#8f7dff" : "#3a4558"}" stroke-width="${gOn ? 3.5 : 1.5}"/>`
+      + txt(x + 7, y + 21, gOn ? `⛽${s.genW != null ? nf(s.genW) + "W" : ""}` : "⛽", 14, gOn ? ink : sub, "start", 800)
+      + txt(x + BW - 7, y + 22, fp != null ? `~${fp} %` : "?", 17, "#fff", "end", 900);
+    if(I.temps.venku != null) o += txt(xIn(y + 58) + 6, y + 56, `venku ${nf(I.temps.venku, 1)}°`, 16, hot, "start", 900); }
+  if(s.tBat != null) o += txt(xIn(40) + 4, 46, `baterie ${nf(s.tBat, 1)}°`, 13, hot, "start", 800);
+  /* ---- přívod a rozvod ---- */
+  const act = SRC.find(q => q.act), col = act ? act.col : "#6b7280", NX = 164, NY = 196, BX = (XC0 + XC1) / 2;
+  const cab = p => line(p, "#3d4a60", 3);
+  const FX = 362, FY = 172, RX = 198, RY = 262, HX = 212, HY = 214;
+  const W_ = {main: `M${NX + 12} ${NY} H${BX}`, fr: `M${BX} ${NY} V${FY + 4} H${FX - 16}`, rt: `M${BX} ${NY} V${RY + 6} H${RX + 26}`, um: `M${BX} ${NY} V${HY + 4} H${HX + 14}`,
+    pok: `M${BX} ${NY} V${178} H${250}`, ter: `M${BX} ${NY} V${74} H${244}`, loz: `M${BX} ${NY} V${74} H${310}`};
+  o += Object.values(W_).map(cab).join("");
+  for(const q of SRC) o += line(`M${q.x + BW} ${q.y} H${q.act ? NX - 14 : q.x + BW + 8}${q.act ? ` V${NY} H${NX - 12}` : ""}`, q.act ? q.col : "#2c3646", q.act ? 5 : 2);
+  const fw = I.fr ? I.fr.w : null, fOn = fw != null && fw > 5, umOn = I.um != null && I.um >= 5;
+  if(act){ o += line(W_.main, col, 5) + line(W_.rt, col, 3.5); if(fOn) o += line(W_.fr, col, 4.5); if(umOn) o += line(W_.um, col, 3.5);
+    for(const k of ["pok", "ter", "loz"]) if(lit[k]) o += line(W_[k], col, 3); }
+  o += `<circle cx="${NX}" cy="${NY}" r="12" fill="#151d2b" stroke="${col}" stroke-width="3"/>` + txt(NX, NY + 5, "⚡", 13, col, "middle")
+    + txt(NX, NY + 34, act ? (I.cw != null ? `${nf(I.cw)} W` : "") : I.cs === "0" ? "bez proudu" : "?", 17, act ? ink : "#e53935", "middle", 900);
+  /* světla */
+  const bulb = (x, y, l) => (l ? `<ellipse cx="${x}" cy="${y}" rx="24" ry="20" fill="url(#wg)"/>` : "")
+    + `<path d="M${x - 8} ${y + 1} a9 9 0 1 1 16 0 q-3 3.6 -3 7 h-10 q0 -3.4 -3 -7z" fill="${l ? "#ffd84a" : "#4a5260"}" stroke="${l ? "#b58900" : "#888"}" stroke-width="1.4"/><rect x="${x - 4.8}" y="${y + 9}" width="9.6" height="5" rx="1.2" fill="#777"/>`;
+  o += bulb(252, 64, lit.ter) + bulb(318, 64, lit.loz) + bulb(242, 170, lit.pok) + bulb(BX, 146, lit.cho);
+  /* lednice */
+  o += `<rect x="${FX - 15}" y="${FY - 34}" width="30" height="52" rx="5" fill="#d9e3ee" stroke="#7d93a8" stroke-width="1.8"/><path d="M${FX - 15} ${FY - 17} H${FX + 15}" stroke="#7d93a8" stroke-width="1.4"/>`
+    + (fOn ? txt(FX, FY + 9, "❄", 15, "#2f8fe0", "middle") : "")
+    + txt(XC1 + 6, 156, fw != null ? `${nf(fw)} W` : "–", 18, fOn ? "#64b5f6" : sub, "start", 900);
+  /* 🏠 neměřené */
+  o += `<path d="M${HX - 13} ${HY + 1} L${HX} ${HY - 12} L${HX + 13} ${HY + 1} M${HX - 10} ${HY - 1} V${HY + 12} H${HX + 10} V${HY - 1}" fill="${umOn ? "#ffe9a8" : "none"}" stroke="${umOn ? "#ffcf5a" : sub}" stroke-width="2" stroke-linejoin="round"/>`
+    + txt(HX, HY + 32, I.um != null ? `~${nf(I.um)} W` : "?", 15, umOn ? "#ffd84a" : sub, "middle", 900);
+  /* Wi‑Fi + Práce / Flip */
+  o += `<rect x="${RX}" y="${RY}" width="26" height="15" rx="3" fill="#cfd8e3"/><rect x="${RX + 4}" y="${RY + 4}" width="9" height="6" rx="1" fill="#1e88e5"/>
+    <path d="M${RX + 6} ${RY - 4} q7 -7 14 0 M${RX + 2} ${RY - 8} q11 -10 22 0" fill="none" stroke="#64b5f6" stroke-width="2" stroke-linecap="round"/>`
+    + txt(RX - 4, RY + 34, `Wi‑Fi${I.rb != null ? ` ${nf(I.rb)}%` : ""}`, 14, ink, "start", 800)
+    + (I.prid ? txt(RX - 4, RY + 52, `Práce ${I.prp ? (I.prp.off ? "–" : I.prp.on === 0 ? "vyp." : `${nf(I.prp.w || 0)} W`) : "–"}`, 14, ink, "start", 800)
+      : I.fb != null ? txt(RX - 4, RY + 52, `Flip ${nf(I.fb)}%`, 14, ink, "start", 800) : "");
+  /* 12 V z malé River */
+  if(I.small && I.small.v12){ const t = SRC.find(q => q.r && q.r.id === I.small.id); if(t) o += txt(t.x + BW + 6, t.y + 6, `12 V ${nf(I.small.dcw)} W`, 13, "#ffd23f", "start", 900); }
+  return `<div style="width:400px;height:400px;background:#000"><svg viewBox="0 0 400 400" width="400" height="400">${o}</svg></div>`;
 }
 function sceneCard(d, h){
   let s; try{ s = sceneState(d, h); }catch(e){ console.log("scene", e); return ""; }
