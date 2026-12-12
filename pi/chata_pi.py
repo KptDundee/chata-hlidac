@@ -31,7 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
-  - 0.45: výpadek internetu – stav 4G z routeru do záznamů, restart routeru po 10 a 25 min (router v síti odpovídá), tlačítko v aplikaci
+  - 0.45: výpadek internetu – stav 4G z routeru do záznamů, restart routeru po 10 a 25 min (router v síti odpovídá), tlačítko v aplikaci; znovupřipojení Wi‑Fi opakovaně (ne jen jednou)
   - 0.44: stav světel do ntfy -lt hned po startu a pak při změně (0.43 posílalo jen po přepnutí světla)
   - 0.43: světla z hodinek (ntfy -cmd s „n“ = jméno světla) a stav světel do ntfy -lt pro dlaždici Světla
   - 0.42: data routeru i když je router posílá jako text (od 6. 12. se nepočítala)
@@ -330,12 +330,16 @@ def netheal():
                     log(f"Síť: {mm_} min bez internetu, router neodpovídá ani v místní síti – restart routeru nejde")
                     continue
                 NETINFO["rr"] = NETINFO.get("rr", 0) + (1 if router_reboot(f"{mm_} min bez internetu") else 0)
-        if m >= 5 and "r" not in done:
-            done.add("r"); log("Síť: 5 min bez internetu – znovu připojuji Wi‑Fi")
+        # 0.45 (12. 12.: router po výpadku restartován, Raspberry se ale samo nepřipojilo – kroky běžely jen jednou, než
+        # router naběhl): znovu připojit Wi‑Fi po 5 min a pak každých 10 min, vypnout a zapnout Wi‑Fi po 15 min a pak každých 20 min
+        k_r = f"r{int((m - 5) // 10)}" if m >= 5 else None
+        if k_r and k_r not in done:
+            done.add(k_r); log(f"Síť: {int(m)} min bez internetu – znovu připojuji Wi‑Fi")
             log("Síť: " + _sh(["nmcli", "device", "reconnect", "wlan0"], 60)[:200])
             net_snapshot("po znovupřipojení")
-        if m >= 15 and "w" not in done:
-            done.add("w"); log("Síť: 15 min bez internetu – vypínám a zapínám Wi‑Fi")
+        k_w = f"w{int((m - 15) // 20)}" if m >= 15 else None
+        if k_w and k_w not in done:
+            done.add(k_w); log(f"Síť: {int(m)} min bez internetu – vypínám a zapínám Wi‑Fi")
             _sh(["nmcli", "radio", "wifi", "off"]); time.sleep(5); _sh(["nmcli", "radio", "wifi", "on"]); time.sleep(40)
             net_snapshot("po vypnutí a zapnutí Wi‑Fi")
         if m >= 30 and "b" not in done:

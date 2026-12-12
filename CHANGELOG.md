@@ -33,6 +33,7 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
   - při výpadku (2 min) si zapíše, jestli router odpovídá v místní síti a co hlásí o 4G (signál, připojení, síť); po obnovení pošle shrnutí do záznamů činnosti („Výpadky internetu“) – podle toho se pozná příčina;
   - když router v místní síti odpovídá, ale internet 10 min nejde, Raspberry router samo restartuje přes jeho rozhraní (znovu po 25 min, nejvýš 2× za hodinu);
   - tlačítko **Restart routeru** na stránce Raspberry → Ovládání.
+  - Raspberry se při výpadku znovu připojuje k Wi‑Fi opakovaně (po 5 min a pak každých 10 min, vypnout/zapnout Wi‑Fi po 15 min a pak každých 20 min) – 12. 12. se po restartu routeru samo nepřipojilo, kroky běžely jen jednou.
 
 ## 6.355 – 12. 12. 2026
 Kontrola změn 6.339–6.354 (Petr: „od kontroly pravidel je to sama chyba – projdi to pečlivě“), opravené chyby:
