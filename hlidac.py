@@ -4781,6 +4781,8 @@ def read_tp_history(data, topic, cfg):
                 log("ev", f"Zásuvka ({pid}) {dk}: opraveno {fmt(cur / 1000, 2)} → {fmt(new / 1000, 2)} kWh podle historie zásuvky")
     try:                                                   # 5.206: kontrola – odkud je denní energie zásuvek River
         tpd_ = (data["days"].get(today) or {}).get("tp") or {}
+        print("Zásuvky teď: " + ", ".join(f"({p_.get('ip')}) {str(p_.get('n') or '')[:22]} {fmt(p_.get('w'))} W{'' if p_.get('on') != 0 else ' vyp'}"
+                                          for p_ in (data.get("inverter") or {}).get("tp") or [] if not p_.get("lt")))
         print("Zásuvky River dnes: " + ", ".join(f"({i}) {fmt((tpd_.get(i) or 0) / 1000, 2)} kWh, historie zásuvky "
               f"{fmt(sum(x for x in ((th.get(i) or {}).get(today) or []) if x) / 1000, 2)} kWh" for i in ips(cfg.get("zasuvky_river"))))
     except Exception as e:
