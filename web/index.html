@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.355", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.356", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4120,6 +4120,7 @@ const pigOn = d => !!(d && d.pig && d.pig.c && Date.now()/1000 - (d.pig.t||0) < 
 /* 6.210 (Petr: „graficky pro každou činnost Raspberry, jestli ji udělalo – zelený ano, červený ne, na první pohled“) */
 const PI_EV = [["disp","Spouští hlídač"], ["rl","Prostředník"], ["web","Povely z webu"], ["cmd","Zásuvky od hlídače"],
   ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["gen","Start generátoru"], ["genmq","Spojení s EcoFlow"], ["gen7","Zásuvka 7 (generátor)"], ["genw","Výkon River"], ["ble","Bluetooth"], ["blekey","Klíče od Flipu"], ["cam","Kamery"], ["camscan","Hledání kamer"], ["alert","Upozornění"], ["pkt","Balík dat"], ["router","Router M7000"], ["wd","Kontrola Wi‑Fi"], ["rtchg","Nabíjení routeru"], ["hist","Historie zásuvek"], ["rsol","Nabíjení ze soláru"],
+  ["net","Výpadky internetu"], ["rtr","Restart routeru"], ["hod","Světla z hodinek"],
   ["scan","Hledá Tapo"], ["upd","Aktualizace"]];
 /* 6.212 (Petr: „u každé činnosti rozkliknout, co znamená a jaký je výstup – a u nových vždycky přidat“):
    [co dělá, co znamená zelená, co znamená červená]. PRAVIDLO: každá nová činnost Raspberry sem dostane popis. */
@@ -4158,6 +4159,11 @@ const PI_EV_INFO = {
          "Upozornění odešlo.", "Upozornění nešlo poslat (ntfy nedostupné nebo denní limit)."],
   cam:["Kamery Tapo podle přítomnosti (krok 5): když jsi pryč, všechny zapnuté; doma vzhůru režim soukromí (objektiv zakrytý, nesnímá); doma a spíš (spaní → vstávání) zapnuté jen noční (Nastavení → Kamery v noci). Příjezd / odjezd z polohy telefonu platí hned, jinak podle plánu. U záznamu: která kamera, zap / vyp a proč.",
        "Kamera přepnutí potvrdila.", "Přepnutí nešlo (kamera nedostupná, jiná adresa, chybné přihlášení) – zkusí znovu za 5 min."],
+  net:["Raspberry každou minutu zkouší internet. Po výpadku (aspoň 2 min) zapíše, jak dlouho trval, jestli router odpovídal v místní síti a co hlásil o 4G (signál, připojení) – podle toho se pozná, proč internet padá.",
+    "", ""],
+  rtr:["Když router v místní síti odpovídá, ale internet 10 min nejde, Raspberry router samo restartuje (znovu po 25 min, nejvýš 2× za hodinu). Jde i tlačítkem Restart routeru.",
+    "router restart přijal", "restart nešel (router neodpověděl nebo povel odmítl)"],
+  hod:["Rozsvícení / zhasnutí světla z dlaždice Světla na hodinkách.", "světlo se přeplo", "světlo se nepřeplo"],
   camscan:["Raspberry hledá kamery v síti chaty (adresy s otevřeným portem 443, přihlášení účtem Tapo, jméno kamery) – při startu, každých 12 h a když nějakou nenajde. IP adresa se tak může měnit.",
            "Našlo kamery (u záznamu které).", "Nenašlo žádnou – vypnutá kompatibilita s aplikacemi třetích stran v Tapo, jiné heslo, nebo kamery mimo síť."],
   ble:["Raspberry trvale poslouchá Bluetooth: teploměry Xiaomi (teplota, vlhkost, baterie) a měnič Victron (odběr, napětí, stav). Hodnoty posílá každých 5 min; záznam jednou za půl hodiny – kolik teploměrů slyší a jestli Victron. Zatím souběžně s Flipem (porovnání v řádku Bluetooth níž).",
@@ -4207,7 +4213,7 @@ function piDiagStart(){
   ask();
 }
 function piDiagCtl(w){
-  const q = w === "reboot" ? "Restartovat celé Raspberry? Asi 2 minuty nebude nic hlídat ani řídit." : "Restartovat program Raspberry? Asi 20 s nebude nic hlídat ani řídit.";
+  const q = w === "router" ? "Restartovat router? Asi 2 minuty nepůjde internet v chatě." : w === "reboot" ? "Restartovat celé Raspberry? Asi 2 minuty nebude nic hlídat ani řídit." : "Restartovat program Raspberry? Asi 20 s nebude nic hlídat ani řídit.";
   if(!confirm(q)) return;
   if(!(RL_WS && RL_WS.readyState === 1)){ alert("Nejsem spojený s prostředníkem – zkus to za chvíli."); return; }
   try{ RL_WS.send(JSON.stringify({pictl: w, t: Math.round(Date.now()/1000)})); PI_DIAG_CTL = {w, t: Date.now(), sent: 1}; piDiagDraw(); }catch(_){ alert("Nepovedlo se odeslat."); }
@@ -4999,9 +5005,9 @@ function piDiagHtml(){
     <div class="sub" style="font-size:12.5px;margin-top:6px">Úplné záznamy jsou níž v „Pro podrobné zkoumání“.</div></div>`;
   /* ovládání */
   const bt = (w, ic, t) => `<button type="button" onclick="piDiagCtl('${w}')" style="min-height:64px;border:1px solid var(--btnline);background:var(--btn);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:inherit;font-size:13.5px;font-weight:600;color:var(--text);padding:8px">${piIc(ic, 20)}${t}</button>`;
-  const ctl = PI_DIAG_CTL && now - PI_DIAG_CTL.t < 180000 ? `<div class="sub" style="margin-top:4px">${PI_DIAG_CTL.w === "reboot" ? "Raspberry se restartuje" : "Program se restartuje"}${PI_DIAG_CTL.sent ? " (povel odeslán)" : " (Raspberry potvrdilo)"}…</div>` : "";
-  const ovl = `<div class="card"><h2 style="margin:0 0 10px">Ovládání</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${bt("restart", "rst", "Restart programu")}${bt("reboot", "boot", "Restart Raspberry")}</div>${ctl}
-    <div class="sub" style="font-size:12.5px;line-height:1.4;margin-top:8px">Restart programu trvá asi 20 s, restart Raspberry asi 2 min – mezitím nic nehlídá ani neřídí. Funguje, jen když je Raspberry na internetu.</div></div>`;
+  const ctl = PI_DIAG_CTL && now - PI_DIAG_CTL.t < 180000 ? `<div class="sub" style="margin-top:4px">${PI_DIAG_CTL.w === "router" ? "Router se restartuje" : PI_DIAG_CTL.w === "reboot" ? "Raspberry se restartuje" : "Program se restartuje"}${PI_DIAG_CTL.sent ? " (povel odeslán)" : " (Raspberry potvrdilo)"}…</div>` : "";
+  const ovl = `<div class="card"><h2 style="margin:0 0 10px">Ovládání</h2><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">${bt("restart", "rst", "Restart programu")}${bt("reboot", "boot", "Restart Raspberry")}${bt("router", "net", "Restart routeru")}</div>${ctl}
+    <div class="sub" style="font-size:12.5px;line-height:1.4;margin-top:8px">Restart programu trvá asi 20 s, restart Raspberry asi 2 min – mezitím nic nehlídá ani neřídí. Restart routeru: asi 2 min bez internetu (Raspberry ho restartuje i samo, když internet 10 min nejde). Funguje, jen když je Raspberry na internetu.</div></div>`;
   /* podrobnosti (sbalené) */
   const sec = (t, s, body, tog, id) => `<details class="pidet"${id ? ` id="${id}"` : ""}${tog ? ` ontoggle="if(this.open) ${tog}"` : ""}><summary><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:500">${t}</span><span class="sub" style="font-size:12.5px">${s}</span></span><span class="pichev" aria-hidden="true">›</span></summary><div style="padding:4px 0 10px">${body}</div></details>`;
   let det = "";

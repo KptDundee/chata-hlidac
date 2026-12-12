@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.45: výpadek internetu – stav 4G z routeru do záznamů, restart routeru po 10 a 25 min (router v síti odpovídá), tlačítko v aplikaci
   - 0.44: stav světel do ntfy -lt hned po startu a pak při změně (0.43 posílalo jen po přepnutí světla)
   - 0.43: světla z hodinek (ntfy -cmd s „n“ = jméno světla) a stav světel do ntfy -lt pro dlaždici Světla
   - 0.42: data routeru i když je router posílá jako text (od 6. 12. se nepočítala)
@@ -90,7 +91,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.44"
+VER = "0.45"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -214,6 +215,58 @@ def net_ok():
     return False
 
 
+NETINFO = {}                                               # 0.45: co se o probíhajícím výpadku zjistilo (router, 4G, restarty)
+RTR_BOOT = []                                              # 0.45: časy restartů routeru (nejvýš 2 za hodinu)
+
+
+def gw_ok():
+    """odpovídá router v místní síti?"""
+    gw = (_sh(["ip", "route", "show", "default"]).split() + ["", "", ""])[2] or "192.168.0.1"
+    return bool(re.search(r"\b[1-9] received", _sh(["ping", "-c", "2", "-W", "2", gw])))
+
+
+def router_host():
+    gw = (_sh(["ip", "route", "show", "default"]).split() + ["", "", ""])[2]
+    return gw or "192.168.0.1"
+
+
+def router_diag():
+    """0.45: stav 4G z routeru (síla signálu, připojení…) – text pro rozbor výpadků; prázdné, když to nejde"""
+    pw = conf().get("ROUTER_PASSWORD", "")
+    if not pw or not HAVE_CRYPTO:
+        return ""
+    try:
+        r = router_read(router_host(), pw)
+        txt = r.get("wd") or r.get("err") or ""
+        log("Router – stav 4G: " + txt)
+        return txt
+    except Exception as e:
+        return f"chyba {type(e).__name__}"
+
+
+def router_reboot(why):
+    """0.45: restart routeru M7000 přes jeho rozhraní (stejné přihlášení jako čtení dat). True = router povel přijal."""
+    pw = conf().get("ROUTER_PASSWORD", "")
+    now = time.time()
+    RTR_BOOT[:] = [t for t in RTR_BOOT if now - t < 3600]
+    if not pw or not HAVE_CRYPTO:
+        log("Router: restart nejde – chybí heslo správce nebo balíček cryptography")
+        return False
+    if len(RTR_BOOT) >= 2:
+        log("Router: restart už byl 2× za hodinu – nerestartuji")
+        return False
+    RTR_BOOT.append(now)
+    try:
+        r = router_read(router_host(), pw, extra={"module": "reboot", "action": 0})
+    except Exception as e:
+        r = {"err": f"{type(e).__name__} {str(e)[:80]}"}
+    res = (r.get("cmd") or {}).get("result") if isinstance(r.get("cmd"), dict) else None
+    ok = not r.get("err") and res in (0, None)
+    log(f"Router: restart ({why}) → {'povel přijat' if ok else 'nepovedlo se'}: {r.get('err') or json.dumps(r.get('cmd'), ensure_ascii=False)[:200]}")
+    ev("rtr", ok, f"restart routeru ({why})" + ("" if ok else f": {r.get('err') or r.get('cmd')}"))
+    return ok
+
+
 def net_snapshot(tag):
     gw = (_sh(["ip", "route", "show", "default"]).split() + ["", "", ""])[2]
     L = [f"{datetime.now().strftime('%d. %m. %H:%M:%S')} {tag}",
@@ -243,6 +296,17 @@ def netheal():
             if t0:
                 log(f"Síť: internet zase jde (výpadek {int((time.time() - t0) / 60)} min)")
                 net_snapshot("internet zase jde")
+                # 0.45: shrnutí výpadku do záznamů činnosti (hlídač i stránka 🍓): délka, router v místní síti, stav 4G, restart
+                mins_ = int((time.time() - t0) / 60)
+                if mins_ >= 2:
+                    ev("net", None, f"výpadek internetu {mins_} min od {datetime.fromtimestamp(t0).strftime('%H:%M')}"
+                                    f" · router v síti {'odpovídal' if NETINFO.get('gw') else 'neodpovídal' if NETINFO.get('gw') is False else '?'}"
+                                    f"{' · restart routeru ' + str(NETINFO['rr']) + '×' if NETINFO.get('rr') else ''}"
+                                    f" · 4G při výpadku: {NETINFO.get('wd') or '?'}", mins_ * 60)
+                    wd2_ = router_diag()
+                    if wd2_:
+                        ev("net", None, "4G po výpadku: " + wd2_)
+                NETINFO.clear()
                 if NET_OUT and NET_OUT[-1][1] == 0:
                     NET_OUT[-1][1] = int(time.time())
             t0, done = None, set()
@@ -256,6 +320,16 @@ def netheal():
         m = (time.time() - t0) / 60
         if m >= 2 and "d" not in done:
             done.add("d"); net_snapshot("bez internetu 2 min")
+            NETINFO.update(gw=gw_ok(), wd=router_diag())
+        # 0.45 (Petr: „Wi‑Fi vypadlo 3× za 3 dny, restart routeru a ok“): když router na místní síti odpovídá, ale internet
+        # nejde 10 min (pak znovu po 25 min), Raspberry router restartuje samo – nejvýš 2× za hodinu
+        for k_, mm_ in (("rr1", 10), ("rr2", 25)):
+            if m >= mm_ and k_ not in done:
+                done.add(k_)
+                if not gw_ok():
+                    log(f"Síť: {mm_} min bez internetu, router neodpovídá ani v místní síti – restart routeru nejde")
+                    continue
+                NETINFO["rr"] = NETINFO.get("rr", 0) + (1 if router_reboot(f"{mm_} min bez internetu") else 0)
         if m >= 5 and "r" not in done:
             done.add("r"); log("Síť: 5 min bez internetu – znovu připojuji Wi‑Fi")
             log("Síť: " + _sh(["nmcli", "device", "reconnect", "wlan0"], 60)[:200])
@@ -914,6 +988,9 @@ class Relay:
                         GEN.cmd(str(m["gen"]))
                     elif isinstance(m, dict) and "pidiag" in m:   # 0.38: stránka 🍓 v aplikaci – živý pohled do Raspberry
                         threading.Thread(target=self.diag, daemon=True).start()
+                    elif isinstance(m, dict) and m.get("pictl") == "router" and time.time() - float(m.get("t") or 0) < 120:
+                        threading.Thread(target=lambda: self.send({"pid": {"t": int(time.time()), "ctl": "router",
+                                                                           "ok": 1 if router_reboot("z aplikace") else 0}}), daemon=True).start()
                     elif isinstance(m, dict) and m.get("pictl") in ("restart", "reboot") and time.time() - float(m.get("t") or 0) < 120:
                         threading.Thread(target=self.ctl, args=(m["pictl"],), daemon=True).start()
             except Exception as e:
@@ -2463,7 +2540,7 @@ ALERTS = None
 
 
 # ---------- krok 7a/7b: balík dat pro hlídače (jako Flip) a router M7000 ----------
-def router_read(host, password):
+def router_read(host, password, extra=None):
     """Baterie a data routeru TP-Link M7000 – šifrované rozhraní (stejně jako RouterM7000 ve Flipu):
     nonce + RSA klíč → přihlášení (AES-128-CBC, podpis RSA PKCS#1 v1.5 po kouscích) → stav → odhlášení."""
     from cryptography.hazmat.primitives.asymmetric import rsa as _rsa, padding as _pad
@@ -2534,10 +2611,17 @@ def router_read(host, password):
         tok = a1.get("token", "")
         if res != 0 or not tok:
             return {"err": f"router: přihlášení odmítnuto (výsledek {res})"}
+        if extra:                                          # 0.45: povel routeru (restart) – odpověď do r["cmd"]
+            step = "povel"
+            r["cmd"] = call("/cgi-bin/web_cgi", dict(extra, token=tok), False)
+            return r
         step = "3"
         try:
             st = call("/cgi-bin/web_cgi", {"module": "status", "action": 0, "token": tok}, False)
             wan = st.get("wan") or {}
+            # 0.45 (Petr: „Wi‑Fi vypadlo 3× za 3 dny – proč?“): stav 4G pro rozbor výpadků – signál, připojení, síť, SIM
+            r["wd"] = ", ".join(f"{k}={v}" for k, v in sorted(wan.items()) if isinstance(v, (str, int, float))
+                                and re.search(r"connect|signal|network|sim|rssi|rsrp|rsrq|sinr|snr|operator|roam|status|band|type|uptime|time", k, re.I))[:400]
             # 0.42 (data od 6. 12. nulová): router posílá čísla i jako text („123456“) – dřív se zahodila, zůstal jen počet zařízení
             def _num(v):
                 try:

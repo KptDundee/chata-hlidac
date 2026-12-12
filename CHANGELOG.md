@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.356 – 12. 12. 2026
+- Raspberry 0.45 – výpadky internetu (Petr: „Wi‑Fi vypadlo 3× za 3 dny, restart routeru a ok – proč?“):
+  - při výpadku (2 min) si zapíše, jestli router odpovídá v místní síti a co hlásí o 4G (signál, připojení, síť); po obnovení pošle shrnutí do záznamů činnosti („Výpadky internetu“) – podle toho se pozná příčina;
+  - když router v místní síti odpovídá, ale internet 10 min nejde, Raspberry router samo restartuje přes jeho rozhraní (znovu po 25 min, nejvýš 2× za hodinu);
+  - tlačítko **Restart routeru** na stránce Raspberry → Ovládání.
+
 ## 6.355 – 12. 12. 2026
 Kontrola změn 6.339–6.354 (Petr: „od kontroly pravidel je to sama chyba – projdi to pečlivě“), opravené chyby:
 - **Zpráva „🚗 Odjezd …“ by chodila každých 10 min**, když poloha drží „ještě jsem na chatě“ a čas odjezdu se posouvá – teď jedna zpráva na odjezd.
