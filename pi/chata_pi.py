@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.44: stav světel do ntfy -lt hned po startu a pak při změně (0.43 posílalo jen po přepnutí světla)
   - 0.43: světla z hodinek (ntfy -cmd s „n“ = jméno světla) a stav světel do ntfy -lt pro dlaždici Světla
   - 0.42: data routeru i když je router posílá jako text (od 6. 12. se nepočítala)
   - 0.41: období dat od 13. (dřív 12.)
@@ -89,7 +90,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.43"
+VER = "0.44"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -3407,6 +3408,7 @@ def main():
         if first or (now.minute % 15 == 0 and ts - st.get("hb_last", 0) > 600) or (relay.open and relay.nconn != hb_conn):
             hb_conn = relay.nconn if relay.open else hb_conn
             heartbeat(c, st, now, tapo, relay)
+        relay.pub_lights()                           # 0.44: stav světel pro hodinky – po startu hned, pak při změně / po 30 min
         if ts - last_upd > 3600:
             last_upd = ts
             if update(st):

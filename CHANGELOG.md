@@ -31,6 +31,7 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 ## 6.352 – 12. 12. 2026
 - Hodinky 1.16: dlaždice **Chata – světla** (Petr: „samostatnou obrazovku jen se světly, ať se dá ťuknout“) – 4 velká tlačítka (Terasa, Ložnice, Pokoj, Chodba), žlutě svítí / šedě zhasnuto; ťuknutí světlo přepne, do potvrzení z Raspberry oranžový rámeček ⏳.
 - Raspberry 0.43: povel světla z hodinek (ntfy `-cmd` se jménem světla) a stav světel do ntfy `-lt` při každé změně (nejvýš jednou za 30 min bez změny).
+- Raspberry 0.44: stav světel posílá hned po startu (0.43 až po prvním přepnutí světla – dlaždice na hodinkách čekala).
 
 ## 6.351 – 12. 12. 2026
 - Dlaždice Chata – uvnitř překreslená pro kulatý displej (Petr: „stěny nebudou rovné, ale zachovej schéma, kde co je, a využij celou plochu“): vlevo podél okraje zdroje (solár, River, generátor s nádrží, venku), uprostřed ⚡ přívod s odběrem, vpravo místnosti oříznuté kruhem (Terasa, Ložnice, Pokoj, Chodba, Kuchyně s lednicí, Koupelna) se světly a teplotami. Velká čísla.
