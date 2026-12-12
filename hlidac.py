@@ -5146,6 +5146,19 @@ def read_ecoflow(data, st, now, topic, cfg):
     for r in rivers:
         if r.get("online") and r.get("soc") is not None:
             rl[str(r.get("sn", ""))[-6:]] = {"soc": r["soc"], "t": int(now.timestamp())}
+    # 6.349 (Petr 12. 12.: „žlutá má 99 %!“ – hlídač počítal s 58 %): River bez spojení (offline) si nabití drží (6.5), ale
+    # když od jejího posledního údaje běžel generátor (nabíjení), mohla se nabít – poslední % je nejisté
+    uns_ = {}
+    gp_u = data.get("gen_pts") or []
+    for r in rivers:
+        k6_ = str(r.get("sn", ""))[-6:]
+        L_u = rl.get(k6_) or {}
+        if (r.get("wh") or 768) >= 500 and not r.get("online") and L_u.get("t") \
+                and any(x[0] > L_u["t"] and (x[1] or 0) > 100 for x in gp_u):
+            uns_[k6_] = int(L_u["t"])
+            print(f"River {r.get('name')}: bez spojení od {datetime.fromtimestamp(L_u['t'], TZ):%d.%m. %H:%M}, mezitím běžel generátor "
+                  f"→ posledních {L_u.get('soc'):.0f} % je nejisté (mohla se nabít)")
+    data["rv_unsure"] = uns_
     # energie každé River za den (Wh): nabito (vstup) a dodáno (výstup) – lichoběžník mezi dvěma čteními (max 1 h mezera)
     tnow = now.timestamp()
     day = data["days"].setdefault(now.strftime("%Y-%m-%d"), {})
@@ -8382,6 +8395,10 @@ def window_plan(data, st, now, topic, cfg):
         return ((round(w_), ) + r_[:-1], p_, l_, s_)
 
     soc0 = {k: v["soc"] for k, v in RV.items()}
+    for k_u, t_u in (data.get("rv_unsure") or {}).items():          # 6.349: nejisté % offline River (mezitím nabíjení)
+        if k_u in RV:
+            todo_add(data, 6, f"{rv_short(RV[k_u]['name'])} nemá spojení od {rel_day(t_u, now)} {datetime.fromtimestamp(t_u, TZ):%H:%M} a mezitím se nabíjelo "
+                              f"– plán počítá s posledními {RV[k_u]['soc']:.0f} %; zapni ji / připoj k Wi‑Fi, ať ví, kolik má", "warn", "rv")
     print("Plán – River pro nabíjení: " + "; ".join(f"{v['name']} {v['soc']:.0f} %, nabíjení ~{v['chg_w']:.0f} W, na 100 % ~{v['per100']:.0f} Wh"
                                                   f" → 0–100 % ~{v['per100'] / max(100.0, v['chg_w']):.1f} h" for v in RV.values()))
 

@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.349 – 12. 12. 2026
+- River bez spojení, která se mezitím mohla nabít (Petr 12. 12.: „žlutá má 99 %!“ – hlídač počítal s 58 %, ŽLUTÁ byla offline od odpoledne a večer se nabila): když je velká River offline a od jejího posledního údaje běžel generátor, hlídač její % označí jako nejisté – na stránce, v dlaždici i v obrázku „58 %?“ s poznámkou „mezitím se nabíjelo, může mít víc“ – a rada „ŽLUT nemá spojení od … a mezitím se nabíjelo – plán počítá s posledními 58 %; zapni ji / připoj k Wi‑Fi, ať ví, kolik má“. Plán počítá dál s posledním známým % (víc nevíme). Jen vypnutá River bez nabíjení – beze změny (6.5).
+
 ## 6.348 – 12. 12. 2026
 - Když na úsek pryč / spaní nevydrží nic (Petr 12. 12. 3:50: River nenabité, místo rady jen varování): odhad vybere zdroj, který vydrží nejdéle (podíl potřeby, který pokryje – River nad rezervou, solár nad alarmem 12,0 V), a rada zní „před odjezdem (do …) přepni na …“. Varování pojistky pak říká „⚠ ani tak to nevydrží: dojde … “.
 - Obrázek chaty: varování „dojde …“ už bublina nečte jako „zapoj …“ – ukáže „⚠ ČERV dojde 12:13“.

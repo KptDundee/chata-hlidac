@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.348", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.349", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2550,7 +2550,7 @@ function sceneState(d, h){
   const lit = {pokoj: lk("pokoj"), loznice: lk("loznice"), chodba: lk("chodba"), terasa: lk("terasa")};
   const MM = rivModel(d, h), GP = genLive(d);
   const sup = d.river_sup || {}, supSn = String(sup.sn||"").slice(-6);
-  const R = MM.R.slice(0, 3).map(x=>{ const q = rvSoc(x); return {...x, soc:q.soc, old:!!q.old, inw:(x.ef&&x.ef.in_w)||0, outw:(x.ef&&x.ef.out_w)||0,
+  const R = MM.R.slice(0, 3).map(x=>{ const q = rvSoc(x); return {...x, soc:q.soc, old:!!q.old, uns:!!q.uns, inw:(x.ef&&x.ef.in_w)||0, outw:(x.ef&&x.ef.out_w)||0,
     on: !x.ef || !!x.ef.online, sup: h.rvOn && (supSn ? x.sn===supSn : sup.name ? x.ef && x.ef.name===sup.name : false)}; });
   // 6.110: co River napájí – 230 V (výstup měniče) / 12 V (zbytek výstupu: autozásuvka, USB); malá stojí stranou
   R.forEach(x=>{ const e = x.ef || {}, ac = e.online ? (e.ac_out_w||0) : 0, all = e.online ? (e.out_w||0) : 0;
@@ -2764,7 +2764,7 @@ function sceneSvg(s, wide, opt){
   const wallY = x => x < O[0] ? O[1] - 0.36*Math.min(DP, (O[0]-x)/0.66) : O[1] - 0.16*Math.min(70, (x-O[0])/0.92);   // 6.117: kabel River rovně nahoru do stěny chaty
   const pill = (x, y, t, c) => `<rect x="${x}" y="${y}" width="44" height="14" rx="7" fill="${c}" stroke="#000" stroke-width=".8"/><text x="${x+22}" y="${y+10.5}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#000">${t}</text>`;
   const noRow = opt && opt.noRow;   /* 6.336: hodinky – řadu baterií kreslí watchScene zvlášť velkými čipy */
-  if(!noRow) s.R.forEach((r, i) => { o += box(rx(i), RY, BW, BH, r.soc, r.color, r.soc!=null ? `${Math.round(r.soc)}%` : "–", r.color, !r.on)
+  if(!noRow) s.R.forEach((r, i) => { o += box(rx(i), RY, BW, BH, r.soc, r.color, r.soc!=null ? `${Math.round(r.soc)}%${r.uns ? "?" : ""}` : "–", r.color, !r.on)
     ;
     [r.v12 ? ["12 V", "#ffe08a"] : null, r.v230 && !r.sup ? ["230 V", "#9fe0ff"] : null]   /* 6.120: River, ze které jede chata, štítek nepotřebuje – je vidět tok do chaty */.filter(Boolean).forEach((q, k) => { o += pill(rx(i)+BW+3, RY + 1 + k*15, q[0], q[1]); }); });
   const BX = S(140,0,-44)[0] - BW/2;
@@ -4394,8 +4394,8 @@ function riverOverview(d, h, MM){
   const T = R.map(x=>{ const Q = rvSoc(x), soc = Q.soc;
     /* 6.323 (Petr: „Červená v červené barvě evokuje problém – vždy zeleně, červeně až pod 15 %“): barva sloupce podle nabití, barva River jen jako ■ u jména */
     const lvS = soc == null || Q.old ? "none" : soc <= 15 ? "crit" : "ok";
-    return piTile("bat", `<span style="color:${x.color}">■</span> ${escH(x.short)}`, soc != null ? `${nf(soc)} %` : "?", lvS,
-      `${ovTx(rivState(x, h, MM))}${Q.old ? ` · údaj ${relDay(Q.t)} ${hmT(Q.t)}` : ""}`,
+    return piTile("bat", `<span style="color:${x.color}">■</span> ${escH(x.short)}`, soc != null ? `${nf(soc)} %${Q.uns ? "?" : ""}` : "?", lvS,
+      `${ovTx(rivState(x, h, MM))}${Q.old ? ` · údaj ${relDay(Q.t)} ${hmT(Q.t)}${Q.uns ? " – mezitím se nabíjelo, může mít víc" : ""}` : ""}`,
       soc != null ? ovHLin(soc, lvS) : ""); });
   T.push(piTile("fuel", "Generátor", GP ? `${nf(GP.gw ?? GP.tot_in)} W` : "Neběží", GP ? "ok" : "", GP ? `nabíjí${GP.fin ? ` · vypnout ~${hmT(GP.fin)}` : ""}` : "ťukni pro detail generátoru"));
   if(C.known) T.push(piTile("sun", "Ze soláru", C.on ? "Nabíjí" : "Vypnuto", C.on ? "ok" : "", C.on ? (C.tgt ? `nabíjí ${escH(C.tgt.short)}` : "zásuvka zapnutá") : "zásuvka nabíjení ze soláru"));
@@ -6471,9 +6471,10 @@ function small12(x){
 function rvSoc(x){
   if(x.ef && x.ef.online !== false && x.ef.soc!=null) return {soc:x.ef.soc};
   const k6 = x.ef ? String(x.ef.sn||"").slice(-6) : x.sn, L = k6 && (DATA.rv_last||{})[k6];
-  return L ? {soc:L.soc, old:true, t:L.t} : {soc:null};
+  /* 6.349: bez spojení a mezitím běžel generátor → mohla se nabít, % je nejisté („58 %?“) */
+  return L ? {soc:L.soc, old:true, t:L.t, uns: k6 in (DATA.rv_unsure||{})} : {soc:null};
 }
-const socOld = q => `<span style="color:var(--muted)">${nf(q.soc)}<small>%</small></span>`;
+const socOld = q => `<span style="color:var(--muted)">${nf(q.soc)}<small>%${q.uns ? "?" : ""}</small></span>`;
 /* 5.193 (Petr): „?“ u River jen když je to opravdu divné – River dodává (> 20 W), ale zásuvku na jejím výstupu Flip nevidí.
    Vypnutý / vybitý výstup = zásuvka bez proudu, to je normální (vysvětlení je uvnitř karty). */
 /* 5.266 (Petr: psát, že na vypnuté River není vidět zásuvka, je hloupost): o zásuvce na výstupu River dlaždice nemluví vůbec */
