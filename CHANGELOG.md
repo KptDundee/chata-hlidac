@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.354 – 12. 12. 2026
+- Nesmyslné upozornění v 6:04 „nabij obě River do plna … musí skončit do 06:13“ (Petr: „proč mi pořád chodí nesmysly“): (1) hlídač četl polohu až po plánech, takže plán bral polohu z minulého běhu – odjezd 5:57 neviděl a odjezd z kalendáře posouval „za 10 min“; poloha se teď čte před plány. (2) Rada „nabij obě do plna“ jen když se nabíjení do konce okna opravdu stihne.
+
 ## 6.353 – 12. 12. 2026
 - Poloha i při odjezdu podle kalendáře (Petr 5:41: „jsem na chatě, poloha to musí vidět – animace ukazuje, že jsem pryč“): když kalendář říká, že odjezd už začal, ale poslední zpráva polohy je příjezd a odjezd z polohy nepřišel, jsi pořád na chatě – odjezd se posouvá „za 10 min“, dokud poloha neohlásí odjezd (nejdéle 12 h po čase z kalendáře). Plán dál radí „před odjezdem přepni na …“, obrázek ukazuje, že jsi doma.
 

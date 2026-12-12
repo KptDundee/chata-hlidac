@@ -2219,6 +2219,8 @@ def main():
                          ("Spotřeba proti obvyklé", lambda: cons_compare(data, st, now, topic, cfg)),
                          ("River po dnech", lambda: river_days(data, now, cfg)),
                          ("Kapacita River", lambda: river_capacity_safe(data, st, now, cfg)),
+                         # 6.354: poloha před plány (dřív až za nimi – plán bral polohu z minulého běhu: odjezd 5:57 viděl až v 6:13)
+                         ("Poloha telefonu", lambda: geo_poll(data, st, now, topic, cfg)),
                          ("Mráz", lambda: frost_check(data, st, now, topic, cfg)),
                          ("Teploměry", lambda: thermo_check(data, st, now, topic, cfg)),
                          ("Data internetu", lambda: net_usage(data, st, now, cfg)),
@@ -2263,7 +2265,6 @@ def main():
                          ("Zásuvky vidět", lambda: plug_watch(data, st, now, topic, cfg)),
                          ("Večerní souhrn", lambda: daily_summary(data, v, st, now, topic, cfg, rise, set_)),
                          ("Co teď udělat", lambda: build_todo(data, st, now)),
-                         ("Poloha telefonu", lambda: geo_poll(data, st, now, topic, cfg)),
                          ("Před odjezdem", lambda: dep_confirm(data, st, now, topic, cfg)),
                          ("Upozornění pro web", lambda: data.__setitem__("alarms", [{"k": k_, "title": e_.get("title", k_), "t0": e_.get("t0"),
                                                                                      "ack": bool(e_.get("ack")), "snz": e_.get("snz")}
@@ -8500,6 +8501,10 @@ def window_plan(data, st, now, topic, cfg):
                 sc_[kf_] -= lw_ / max(1.0, RV[kf_]["cap"]) * 100
                 dur_ = max((99 - sc_[k]) / 100 * RV[k]["per100"] / max(100.0, RV[k]["chg_w"]) * 3600 for k in RV)
                 st_ = w0_end - dur_ - 1500                     # rezerva 25 min (chata mezitím bere z nabíjené River)
+            if st_ < ts - 300:
+                # 6.354 (Petr 12. 12. 6:04: „nabíjení obou trvá ~0:40 h a musí skončit do 06:13“ – nesmysl): do konce okna
+                # se nabíjení nestihne → žádná rada
+                raise ValueError(f"nestihne se – do {datetime.fromtimestamp(w0_end, TZ):%H:%M} zbývá {(w0_end - ts) / 60:.0f} min, nabíjení ~{dur_ / 60:.0f} min")
             st_ = int(max(ts, st_ // 600 * 600))
             pre_force = (kf_, st_)
             ch_ = (set(RV), st_, 99.0)                     # stejné stupně hranic jako hlavní plán (found) výš
