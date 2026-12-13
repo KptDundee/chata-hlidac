@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.368 – 13. 12. 2026
+- Data za období (karta 📶): nově „Po zařízeních“ – kolik které zařízení přeneslo za období a dnes (pruhy, jméno + MAC). Ze statistik nového routeru, měří se od jejich zapnutí 13. 12. večer.
+
 ## 6.367 – 13. 12. 2026
 - Data chaty: když čítač routeru po výpadku proudu jen trochu klesne (nový router neuložil poslední kus), nebere se to jako vynulování – 13. 12. ve 20:01 se tak 578 MB započítalo podruhé (oprava: odečteno).
 

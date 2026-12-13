@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.367", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.368", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4665,8 +4665,20 @@ function dqCard(d){
     ${ovBar(pct, lv)}
     <div class="sub" style="font-size:13px;margin-top:6px;line-height:1.45">vyčerpáno ${GB(Q.used)}${Q.avg ? ` · tempo ~${nf(Q.avg,0)} MB/den → ${Q.fc < 0 ? `<b style="color:var(--crit)">do ${dd(end)} nevystačí – chybělo by ~${GB(-Q.fc)}</b>` : `${dd(end)} zbude ~${GB(Q.fc)}`}` : ""}${Q.off ? `<br>z toho ${GB(Q.off)} před ${relDay(Q.anc_t)} ${hmT(Q.anc_t)} podle tvého zadání (router to nezapočítal)` : ""}</div>
     <div class="cs" style="margin-top:10px"><span style="color:var(--s1)">■</span> Raspberry · <span style="color:var(--s2)">■</span> Flip · <span style="color:var(--s3)">■</span> kamery a ostatní přes router · <span style="color:var(--muted)">┅</span> neměřeno</div>
-    <div id="dq_ch" style="margin-top:4px"></div>
+    <div id="dq_ch" style="margin-top:4px"></div>${dqDevHtml(d)}
     <div class="sub" style="font-size:12px">Upozornění po každých ${cfgV("data_upozornit_MB", `${nf(d.cfg?.data_upozornit_MB ?? 500)} MB`)} · limit ${cfgV("data_limit_MB", GB(Q.lim))} · období 13.–12.</div></div>`;
+}
+/* 6.368 (Petr: „rozepiš data po zařízeních – a dej to do aplikace natrvalo“): kolik přeneslo které zařízení (statistiky
+   nového routeru TL‑MR100, měří se od jejich zapnutí) – vodorovné pruhy za období, číslo i za dnešek */
+function dqDevHtml(d){
+  const D = d.dqdev; if(!D || !(D.rows||[]).length) return "";
+  const R = D.rows.filter(r=>r[2] > 0); if(!R.length) return "";
+  const mx = Math.max(...R.map(r=>r[2])), sd = D.since ? new Date(D.since*1000) : null;
+  const GB = mb => mb >= 1000 ? `${nf(mb/1000, 2)} GB` : `${nf(mb, mb < 10 ? 1 : 0)} MB`;
+  return `<h3 style="margin:14px 0 4px;font-size:15px">Po zařízeních</h3>
+    <div class="sub" style="font-size:12px;margin-bottom:6px">za období · v závorce dnes${sd ? ` · měří se od ${sd.getDate()}. ${sd.getMonth()+1}. ${hmT(D.since)}` : ""}</div>
+    ${R.slice(0, 12).map(r=>`<div style="margin:5px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(r[0] || "neznámé")} <span class="sub" style="font-size:11px">${escH(r[1])}</span></span><span style="white-space:nowrap"><b>${GB(r[2])}</b> <span class="sub">(${GB(r[3])})</span></span></div>
+      <div style="height:8px;border-radius:4px;background:var(--grid);margin-top:2px"><div style="height:8px;border-radius:4px;background:var(--s3);width:${Math.max(1, 100*r[2]/mx).toFixed(1)}%"></div></div></div>`).join("")}`;
 }
 function dqChart(d){
   const el = $("dq_ch"), Q = d.dq; if(!el || !Q) return;

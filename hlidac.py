@@ -4243,6 +4243,21 @@ def net_usage(data, st, now, cfg):
                 nm_[str(v_["mac"]).upper().replace(":", "-")] = v_["n"]
         for k_, v_ in (cfg.get("rt_jmena") or {}).items() if isinstance(cfg.get("rt_jmena"), dict) else []:
             nm_[str(k_).upper().replace(":", "-")] = v_
+        # 6.368 (Petr: „dej to do naší aplikace natrvalo“): přírůstky po zařízeních po dnech → days[k]["netd"][mac] (bajty)
+        du_ = st.setdefault("devu", {})
+        dd_ = data["days"].setdefault(now.strftime("%Y-%m-%d"), {}).setdefault("netd", {})
+        dn_ = data.setdefault("netd_n", {})
+        for x in dv_:
+            if x.get("u") is None:
+                continue
+            m_, u_ = x["mac"], int(x["u"])
+            l_ = du_.get(m_)
+            d_ = 0 if l_ is None else (u_ - l_ if u_ >= l_ else (u_ if u_ < l_ * 0.5 else 0))
+            du_[m_] = u_
+            data.setdefault("netd_since", int(ts))
+            if d_ > 0:
+                dd_[m_] = dd_.get(m_, 0) + d_
+            dn_[m_] = nm_.get(m_) or x.get("n") or dn_.get(m_) or ""
         print("Router – data po zařízeních: " + ", ".join(
             f"{nm_.get(x['mac']) or x.get('n') or '?'} [{x['mac']}] {x['u'] / 1e6:.1f} MB" if x.get("u") is not None
             else f"{nm_.get(x['mac']) or x.get('n') or '?'} [{x['mac']}] {x['pk']} paketů"
@@ -4378,6 +4393,17 @@ def data_quota(data, st, now, cfg, topic):
              + ((f" Při dosavadním tempu (~{avg:.0f} MB/den) by zbylo ~{rem - avg * left_d:.0f} MB." if rem - avg * left_d >= 0 else
                  f" Při dosavadním tempu (~{avg:.0f} MB/den) nevystačí – chybělo by ~{avg * left_d - rem:.0f} MB.") if avg else ""),
              prio=4 if rem < step_mb else 3, tags="signal_strength")
+    # 6.368: data po zařízeních za období a dnes (MB) – [jméno, MAC, období, dnes], od největšího
+    dev_ = {}
+    for k, v in days.items():
+        if a.strftime("%Y-%m-%d") <= k <= now.strftime("%Y-%m-%d"):
+            for m_, b_ in ((v or {}).get("netd") or {}).items():
+                dev_.setdefault(m_, [0, 0])[0] += b_
+                if k == now.strftime("%Y-%m-%d"):
+                    dev_[m_][1] += b_
+    data["dqdev"] = {"since": data.get("netd_since"), "rows": sorted(
+        [[(data.get("netd_n") or {}).get(m_, ""), m_, round(p_ / 1e6, 1), round(t_ / 1e6, 1)] for m_, (p_, t_) in dev_.items()],
+        key=lambda r: -r[2])[:20]}
     data["dq"] = {"t0": int(a.timestamp()), "t1": int(b.timestamp()), "lim": lim, "used": round(used, 1), "rem": round(rem, 1),
                   "avg": round(avg, 1) if avg else None, "fc": round(rem - avg * left_d, 0) if avg else None,
                   "off": q.get("off"), "anc_t": q.get("anc_t"), "rows": rows}
