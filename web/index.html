@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.363", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.364", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -5070,11 +5070,17 @@ function piDiagHtml(){
 /* 6.360 (Petr: „koupil jsem nový router – načti všechny údaje ze současného, ať je síť úplně stejná“): nastavení M7000
    (hesla Raspberry neposílá – jen počet znaků) */
 function piRcfgHtml(){
-  const R = PI_RCFG; if(!R) return "";
+  const R = PI_RCFG || (DATA && DATA.rt_cfg); if(!R) return "";
+  /* 6.364 (Petr 13. 12.: nový router – telefon se připojí, ostatní zařízení ne): původní Wi‑Fi přesně, mezery viditelně (␣) */
+  const W = (R.m || {}).wlan || {}, vis = t => escH(String(t)).replace(/ /g, '<b style="color:var(--crit)">␣</b>');
+  const old = W.ssid != null ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:14px;line-height:1.6">
+    <b>Původní Wi‑Fi (starý router)</b><br>Název: <span style="font-family:ui-monospace,monospace;font-size:15px">„${vis(W.ssid)}“</span> · ${String(W.ssid).length} znaků
+    <br>Viditelná: ${W.ssidBcast ? "ano" : "NE (skrytá)"} · heslo: ${escH(String((W.mixed||{}).key || "?"))}
+    <br>Zabezpečení: kód ${escH(String(W.securityMode))}/${escH(String((W.mixed||{}).mode))} · režim ${escH(String(W.wirelessMode))} · kanál ${W.channel ? escH(String(W.channel)) : "auto"}</div>` : "";
   const rows = [], walk = (o, p) => { if(o && typeof o === "object") for(const [k, v] of Object.entries(o)) walk(v, p ? p + " › " + k : k);
     else rows.push([p, o]); };
   const M = R.m || {};
-  return `<details class="pidet" open style="margin-top:10px"><summary><span style="flex:1;font-weight:600">Nastavení routeru · přečteno ${hmT(R.t)}</span><span class="pichev" aria-hidden="true">›</span></summary>
+  return old + `<details class="pidet" style="margin-top:10px"><summary><span style="flex:1;font-weight:600">Nastavení routeru · přečteno ${relDay(R.t)} ${hmT(R.t)}</span><span class="pichev" aria-hidden="true">›</span></summary>
     ${R.err ? `<div class="sub" style="color:var(--crit)">${escH(R.err)}</div>` : ""}
     ${R.big && R.big.length ? `<div class="sub">Vynecháno (moc velké): ${escH(R.big.join(", "))}</div>` : ""}
     ${Object.keys(M).sort().map(k=>{ rows.length = 0; walk(M[k], ""); return `<div style="margin-top:8px"><b>${escH(k)}</b>${rows.map(([a,b])=>`<div style="display:flex;justify-content:space-between;gap:10px;font-size:12.5px;border-bottom:1px solid var(--line);padding:2px 0"><span class="sub" style="word-break:break-all">${escH(a)}</span><span style="text-align:right;word-break:break-all">${escH(String(b))}</span></div>`).join("")}</div>`; }).join("") || `<div class="sub">Router nevrátil žádné nastavení.</div>`}

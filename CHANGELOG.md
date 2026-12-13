@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.364 – 13. 12. 2026
+- Stránka Raspberry → Ovládání: „Původní Wi‑Fi (starý router)“ – přesný název sítě (mezery jako ␣, počet znaků), viditelnost, délka hesla a zabezpečení z přečteného nastavení M7000 – pro porovnání s novým routerem.
+
 ## 6.363 – 13. 12. 2026
 - Nastavení routeru v záznamu hlídače: skryté i telefonní číslo SIM a veřejná IPv6 (log je veřejný). Raspberry 0.50 telefonní čísla nepošle vůbec.
 
