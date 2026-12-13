@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.370 – 14. 12. 2026
+- Data po zařízeních: hlídač bral seznam zařízení z místa, kde není – teď ze seznamu zařízení routeru (Raspberry ho posílá v balíku), takže se oddíl „Po zařízeních“ v kartě Data opravdu plní.
+
 ## 6.369 – 13. 12. 2026
 - River na noc: místo červeného „do rána nevydrží – připrav druhou River“ klidná rada „Před spaním přepni na ČERV/ŽLUT (xx % – do rána vystačí)“ – podle plánu, a když plán nic neradí, podle druhé River, která do rána vystačí. Červeně jen když nevystačí ani druhá. Platí na stránce River (souhrn i detail) i na hlavní stránce.
 

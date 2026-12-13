@@ -4184,6 +4184,35 @@ def net_usage(data, st, now, cfg):
     z toho aplikace Brána). Router: čítač wan.totalStatistics (bajty), Flip: TrafficStats od zapnutí telefonu.
     Přírůstky po dnech → days[k]["net"] = {rt, ph, app} (bajty); při restartu / vynulování čítače se bere nová hodnota.
     data["net"] = {dnes…, info: klíče, které router posílá}."""
+    # 6.366/6.370 (Petr: „rozepiš data po zařízeních“, „v aplikaci to nevidím“): seznam zařízení ze statistik routeru
+    # (data["rt_devs"] z balíků Raspberry – dřív se bral z inverter.rt, kde seznam není) → přírůstky po dnech, každý seznam 1×
+    RD_ = data.get("rt_devs") or {}
+    dv_ = [x for x in (RD_.get("l") or []) if isinstance(x, dict) and x.get("mac") and (x.get("u") is not None or x.get("pk"))]
+    if dv_ and RD_.get("t") and RD_["t"] != st.get("devu_t"):
+        st["devu_t"] = RD_["t"]
+        nm_ = {}
+        for v_ in ((data.get("wdav") or {}).get("d") or {}).values():
+            if isinstance(v_, dict) and v_.get("mac") and v_.get("n"):
+                nm_[str(v_["mac"]).upper().replace(":", "-")] = v_["n"]
+        du_ = st.setdefault("devu", {})
+        dd_ = data["days"].setdefault(now.strftime("%Y-%m-%d"), {}).setdefault("netd", {})
+        dn_ = data.setdefault("netd_n", {})
+        for x in dv_:
+            m_ = x["mac"]
+            dn_[m_] = nm_.get(m_) or x.get("n") or dn_.get(m_) or ""
+            if x.get("u") is None:
+                continue
+            u_ = int(x["u"])
+            l_ = du_.get(m_)
+            d_ = 0 if l_ is None else (u_ - l_ if u_ >= l_ else (u_ if u_ < l_ * 0.5 else 0))
+            du_[m_] = u_
+            data.setdefault("netd_since", int(RD_["t"]))
+            if d_ > 0:
+                dd_[m_] = dd_.get(m_, 0) + d_
+        print("Router – data po zařízeních: " + ", ".join(
+            f"{dn_.get(x['mac']) or '?'} [{x['mac']}] {x['u'] / 1e6:.1f} MB" if x.get("u") is not None
+            else f"{dn_.get(x['mac']) or '?'} [{x['mac']}] {x['pk']} paketů"
+            for x in sorted(dv_, key=lambda x: -(x.get("u") or 0) - (x.get("pk") or 0) / 1e9)))
     inv = data.get("inverter") or {}
     ts = now.timestamp()
     if not inv or ts - inv.get("t", 0) > 1800 or inv.get("t") == st.get("net_t"):
@@ -4234,34 +4263,6 @@ def net_usage(data, st, now, cfg):
     net = (inv.get("rt") or {}).get("net") or {}
     print(f"Data routeru: zdroj {'Raspberry' if inv.get('src_pi') else 'Flip'}, router hlásí {sorted(net) or 'nic'}"
           + (f", chyba {(inv.get('rt') or {}).get('err')}" if (inv.get('rt') or {}).get('err') else ""))
-    # 6.366 (Petr: „rozepiš data po zařízeních“): co hlásí nový router po zařízeních (MB od zapnutí statistik, pakety)
-    dv_ = [x for x in ((inv.get("rt") or {}).get("devs") or []) if isinstance(x, dict) and (x.get("u") or x.get("pk"))]
-    if dv_:
-        nm_ = {}
-        for v_ in ((data.get("wdav") or {}).get("d") or {}).values():
-            if isinstance(v_, dict) and v_.get("mac") and v_.get("n"):
-                nm_[str(v_["mac"]).upper().replace(":", "-")] = v_["n"]
-        for k_, v_ in (cfg.get("rt_jmena") or {}).items() if isinstance(cfg.get("rt_jmena"), dict) else []:
-            nm_[str(k_).upper().replace(":", "-")] = v_
-        # 6.368 (Petr: „dej to do naší aplikace natrvalo“): přírůstky po zařízeních po dnech → days[k]["netd"][mac] (bajty)
-        du_ = st.setdefault("devu", {})
-        dd_ = data["days"].setdefault(now.strftime("%Y-%m-%d"), {}).setdefault("netd", {})
-        dn_ = data.setdefault("netd_n", {})
-        for x in dv_:
-            if x.get("u") is None:
-                continue
-            m_, u_ = x["mac"], int(x["u"])
-            l_ = du_.get(m_)
-            d_ = 0 if l_ is None else (u_ - l_ if u_ >= l_ else (u_ if u_ < l_ * 0.5 else 0))
-            du_[m_] = u_
-            data.setdefault("netd_since", int(ts))
-            if d_ > 0:
-                dd_[m_] = dd_.get(m_, 0) + d_
-            dn_[m_] = nm_.get(m_) or x.get("n") or dn_.get(m_) or ""
-        print("Router – data po zařízeních: " + ", ".join(
-            f"{nm_.get(x['mac']) or x.get('n') or '?'} [{x['mac']}] {x['u'] / 1e6:.1f} MB" if x.get("u") is not None
-            else f"{nm_.get(x['mac']) or x.get('n') or '?'} [{x['mac']}] {x['pk']} paketů"
-            for x in sorted(dv_, key=lambda x: -(x.get("u") or 0) - (x.get("pk") or 0) / 1e9)))
     tot = next((net[k] for k in net if k.lower() == "totalstatistics"), None)
     if tot is None:
         tot = next((net[k] for k in net if "total" in k.lower() and isinstance(net[k], (int, float))), None)
