@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.361 – 13. 12. 2026
+- Stránka Raspberry: „Neozývá se“ jen když opravdu není žádná známka života – počítá se i balík dat (každých 10 min) a připojení k prostředníkovi, stejně jako u upozornění z hlídače. Dřív stačilo, že se opozdilo jedno pravidelné hlášení (13. 12. 12:30–12:52, Raspberry přitom bylo celou dobu připojené).
+
 ## 6.360 – 13. 12. 2026
 - Raspberry 0.48: tlačítko „Nastavení routeru“ na stránce Raspberry přečte celé nastavení M7000 (bez hesel) – pro přechod na nový router TL‑MR100. Ukáže se v aplikaci a jednou i v záznamu hlídače (název sítě a veřejná IP skryté).
 

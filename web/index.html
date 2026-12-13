@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.360", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.361", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -617,7 +617,7 @@ function rlStart(){
     ws.onclose = () => { if(RL_WS!==ws) return; LT_ST.open = false; RL_RETRY = Date.now() + 5000; clearInterval(RL_PING); ltDet(); };
     ws.onerror = () => {};
     ws.onmessage = ev => { LT_ST.ka = Date.now(); if(ev.data === "pong") return;
-      try{ const m = JSON.parse(ev.data); if(m.relay){ LT_ST.flip = !!m.flip; ltDet(); return; }
+      try{ const m = JSON.parse(ev.data); if(m.relay){ LT_ST.flip = !!m.flip; LT_ST.pi = !!m.pi; LT_ST.pit = Date.now(); ltDet(); return; }
         if(m.pig){ if(DATA) DATA.pig = m.pig; return; }   /* 6.224: Raspberry řídí výkon River */
         if(m.pib){ if(DATA) DATA.pi_ble = m.pib; return; }   /* 6.227: Raspberry – Bluetooth */
         if(m.pid){ if(m.pid.rcfg) PI_RCFG = m.pid.rcfg; if(m.pid.ctl){ PI_DIAG_CTL = {w: m.pid.ctl, t: Date.now()}; } else { PI_DIAG = m.pid; PI_DIAG.rx = Date.now(); } piDiagDraw(); return; }   /* 6.290: živý pohled do Raspberry */
@@ -4314,7 +4314,11 @@ function piNow(d){
   const pk = (d.pi_pkts||[]).filter(x=>x && x.thr!=null).slice(-1)[0];
   const sg = (d.wdq||[]).filter(x=>x.sig!=null && x.t >= now - 2*3600).slice(-1)[0];
   const lastBle = (d.pi_ev||[]).filter(e=>e[1]==="ble" && e[2]!=null).slice(-1)[0];
-  const last = Math.max(P.t||0, Df ? D.rx/1000 : 0);
+  /* 6.361 (Petr: „aplikace psala, že se Raspberry neozývá od 12:30 – nechci to, když je to špatně“): stejné pravidlo jako
+     hlídač – známka života je i balík dat (10 min) a připojení k prostředníkovi (teď živě, nebo podle hlídače do 10 min) */
+  const pkT = Math.max(0, ...(d.pi_pkts||[]).map(x=>(x && x.ts) || 0)), rs = d.rl_st || {};
+  const rlT = LT_ST.pi && LT_ST.pit && Date.now() - LT_ST.pit < 180000 ? now : rs.pi && now - (rs.t||0) < 600 ? rs.t : 0;
+  const last = Math.max(P.t||0, pkT, rlT, Df ? D.rx/1000 : 0);
   return {P, D, Df, now, last, age: now - last,
     up: Df ? D.up : P.up, ver: Df ? D.ver : P.ver,
     temp: Df && D.temp!=null ? D.temp : P.temp,
