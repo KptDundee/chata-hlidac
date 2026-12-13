@@ -4234,7 +4234,14 @@ def net_usage(data, st, now, cfg):
     tot = next((net[k] for k in net if k.lower() == "totalstatistics"), None)
     if tot is None:
         tot = next((net[k] for k in net if "total" in k.lower() and isinstance(net[k], (int, float))), None)
-    add("rt", tot)
+    # 6.365 (13. 12.: místo M7000 nový router TL‑MR100 – jiný čítač): při výměně routeru se čítač bere od nuly (celý přírůstek)
+    kind_ = (inv.get("rt") or {}).get("kind")
+    sw_ = bool(kind_) and c.get("rt_kind", "m7000") != kind_
+    if kind_:
+        if sw_:
+            print(f"Data routeru: vyměněný router ({c.get('rt_kind', 'm7000')} → {kind_}) – čítač od nuly")
+        c["rt_kind"] = kind_
+    add("rt", tot, sw_)
     nb = inv.get("nb") or {}
     reboot = nb.get("up") is not None and c.get("up") is not None and nb["up"] < c["up"]
     if nb.get("up") is not None:

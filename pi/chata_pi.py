@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.51: nový router TL‑MR100 – Raspberry ho samo rozpozná a čte z něj data (spotřebu), zařízení, stav 4G a umí ho restartovat
   - 0.50: nastavení routeru – skryté i telefonní číslo SIM
   - 0.49: nastavení routeru se vejde do zprávy pro prostředníka (velké části vynechá)
   - 0.48: přečtení celého nastavení routeru (bez hesel) tlačítkem v aplikaci – pro přechod na nový router
@@ -96,7 +97,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.50"
+VER = "0.51"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2792,7 +2793,96 @@ ALERTS = None
 
 
 # ---------- krok 7a/7b: balík dat pro hlídače (jako Flip) a router M7000 ----------
+ROUTER_KIND = {"k": ""}                                    # 0.51: který router běží – „m7000“ (kapesní) / „mr“ (TL‑MR100)
+MR_LIB = {"t": 0, "busy": 0}
+
+
+def mr_lib():
+    """0.51: knihovna tplinkrouterc6u (rozhraní routerů TP-Link MR) – když chybí, nainstaluje se na pozadí (nejvýš 1× za 6 h)"""
+    try:
+        from tplinkrouterc6u.client.mr import TPLinkMRClient, TPLinkMRClientGCM, TPLinkMR600Client
+        return (TPLinkMRClientGCM, TPLinkMRClient, TPLinkMR600Client)
+    except Exception:
+        pass
+    if not MR_LIB["busy"] and time.time() - MR_LIB["t"] > 6 * 3600:
+        MR_LIB.update(t=time.time(), busy=1)
+
+        def inst():
+            log("Router: instaluji knihovnu pro nový router (tplinkrouterc6u)")
+            out = _sh(["pip3", "install", "-q", "--break-system-packages", "tplinkrouterc6u"], 900)
+            log("Router: instalace knihovny – " + (out[-200:] or "hotovo"))
+            MR_LIB["busy"] = 0
+        threading.Thread(target=inst, daemon=True).start()
+    return None
+
+
+def router_read_mr(host, password, extra=None):
+    """0.51 (13. 12.: nový router TL‑MR100 místo M7000): data, počet a seznam zařízení, stav 4G a restart přes rozhraní
+    routerů TP-Link MR (knihovna tplinkrouterc6u). Baterii nový router nemá."""
+    C_ = mr_lib()
+    if not C_:
+        return {"err": "router MR: chybí knihovna (instaluje se)"}
+    if isinstance(extra, list):
+        return {"err": "nový router: čtení celého nastavení zatím neumím"}
+    r, cl = {}, None
+    try:
+        for K_ in C_:
+            c_ = K_("http://" + host, password, timeout=20)
+            if c_.supports():
+                cl = c_
+                break
+        if not cl:
+            return {"err": "router MR: rozhraní neodpovídá"}
+        cl.authorize()
+        if extra:                                          # restart
+            cl.reboot()
+            r["cmd"] = {"result": 0}
+            return r
+        lte = cl.get_lte_status()
+        net = {"totalStatistics": float(lte.total_statistics or 0), "rxSpeed": float(lte.cur_rx_speed or 0),
+               "txSpeed": float(lte.cur_tx_speed or 0)}
+        try:
+            st = cl.get_status()
+            net["dev"] = st.clients_total or len(st.devices)
+            r["devs"] = [{"n": str(d.hostname or "")[:40], "mac": str(d.macaddr).upper().replace(":", "-"), "ip": str(d.ipaddr)}
+                         for d in (st.devices or [])[:30]]
+            r["dt"] = int(time.time())
+        except Exception as e:
+            log("Router MR: seznam zařízení nejde –", type(e).__name__, str(e)[:100])
+        r["net"] = net
+        r["wd"] = (f"connectStatus={lte.connect_status}, networkType={lte.network_type}, simStatus={lte.sim_status}, "
+                   f"signal={lte.sig_level}, rsrp={lte.rsrp}, rsrq={lte.rsrq}, snr={lte.snr}")
+    except Exception as e:
+        r = {"err": f"router MR: {type(e).__name__} {str(e)[:100]}"}
+    finally:
+        try:
+            if cl:
+                cl.logout()
+        except Exception:
+            pass
+    return r
+
+
 def router_read(host, password, extra=None):
+    """0.51: rozpozná router sám – nejdřív ten, který běžel naposledy, při chybě zkusí druhý"""
+    order = ["mr", "m7000"] if ROUTER_KIND["k"] == "mr" else ["m7000", "mr"]
+    first = None
+    for k_ in order:
+        r = (router_read_mr if k_ == "mr" else router_read_m7000)(host, password, extra)
+        if not r.get("err"):
+            if ROUTER_KIND["k"] != k_:
+                log(f"Router: rozpoznán {'TL‑MR100 (bez baterie)' if k_ == 'mr' else 'M7000'}")
+                ev("router", True, "rozpoznán " + ("nový router TL‑MR100" if k_ == "mr" else "M7000"))
+            ROUTER_KIND["k"] = k_
+            r["kind"] = k_
+            return r
+        if ROUTER_KIND["k"] == k_ and "heslo" in r.get("err", ""):
+            return r
+        first = {"err": (first["err"] + " · " if first else "") + r.get("err", "")}
+    return first
+
+
+def router_read_m7000(host, password, extra=None):
     """Baterie a data routeru TP-Link M7000 – šifrované rozhraní (stejně jako RouterM7000 ve Flipu):
     nonce + RSA klíč → přihlášení (AES-128-CBC, podpis RSA PKCS#1 v1.5 po kouscích) → stav → odhlášení."""
     from cryptography.hazmat.primitives.asymmetric import rsa as _rsa, padding as _pad
