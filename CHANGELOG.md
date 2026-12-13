@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.366 – 13. 12. 2026
+- Raspberry 0.52 + hlídač: data po zařízeních z nového routeru – kolik MB které zařízení přeneslo (když má router zapnuté statistiky provozu), jinak aspoň počet paketů od připojení.
+
 ## 6.365 – 13. 12. 2026
 - Raspberry 0.51: nový router TL‑MR100 – Raspberry samo rozpozná, který router běží (M7000 / TL‑MR100), a z nového čte spotřebu dat, seznam a počet zařízení, stav 4G; umí ho i restartovat (tlačítko i automaticky). Potřebnou knihovnu (tplinkrouterc6u) si samo doinstaluje. Baterii nový router nemá.
 - Hlídač: při výměně routeru se čítač dat bere od nuly (nový router má vlastní čítač).

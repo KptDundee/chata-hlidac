@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.52: data po zařízeních z nového routeru (bajty ze statistik routeru, pakety od připojení)
   - 0.51: nový router TL‑MR100 – Raspberry ho samo rozpozná a čte z něj data (spotřebu), zařízení, stav 4G a umí ho restartovat
   - 0.50: nastavení routeru – skryté i telefonní číslo SIM
   - 0.49: nastavení routeru se vejde do zprávy pro prostředníka (velké části vynechá)
@@ -97,7 +98,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.51"
+VER = "0.52"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2844,7 +2845,10 @@ def router_read_mr(host, password, extra=None):
         try:
             st = cl.get_status()
             net["dev"] = st.clients_total or len(st.devices)
-            r["devs"] = [{"n": str(d.hostname or "")[:40], "mac": str(d.macaddr).upper().replace(":", "-"), "ip": str(d.ipaddr)}
+            # 0.52 (Petr: „rozepiš data po zařízeních“): u = bajty od zapnutí statistik v routeru, pk = pakety od připojení
+            r["devs"] = [dict({"n": str(d.hostname or "")[:40], "mac": str(d.macaddr).upper().replace(":", "-"), "ip": str(d.ipaddr)},
+                              **({"u": int(d.traffic_usage)} if d.traffic_usage is not None else {}),
+                              **({"pk": int((d.packets_sent or 0) + (d.packets_received or 0))} if d.packets_sent is not None else {}))
                          for d in (st.devices or [])[:30]]
             r["dt"] = int(time.time())
         except Exception as e:

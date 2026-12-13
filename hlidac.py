@@ -4231,6 +4231,19 @@ def net_usage(data, st, now, cfg):
     net = (inv.get("rt") or {}).get("net") or {}
     print(f"Data routeru: zdroj {'Raspberry' if inv.get('src_pi') else 'Flip'}, router hlásí {sorted(net) or 'nic'}"
           + (f", chyba {(inv.get('rt') or {}).get('err')}" if (inv.get('rt') or {}).get('err') else ""))
+    # 6.366 (Petr: „rozepiš data po zařízeních“): co hlásí nový router po zařízeních (MB od zapnutí statistik, pakety)
+    dv_ = [x for x in ((inv.get("rt") or {}).get("devs") or []) if isinstance(x, dict) and (x.get("u") or x.get("pk"))]
+    if dv_:
+        nm_ = {}
+        for v_ in ((data.get("wdav") or {}).get("d") or {}).values():
+            if isinstance(v_, dict) and v_.get("mac") and v_.get("n"):
+                nm_[str(v_["mac"]).upper().replace(":", "-")] = v_["n"]
+        for k_, v_ in (cfg.get("rt_jmena") or {}).items() if isinstance(cfg.get("rt_jmena"), dict) else []:
+            nm_[str(k_).upper().replace(":", "-")] = v_
+        print("Router – data po zařízeních: " + ", ".join(
+            f"{nm_.get(x['mac']) or x.get('n') or '?'} [{x['mac']}] {x['u'] / 1e6:.1f} MB" if x.get("u") is not None
+            else f"{nm_.get(x['mac']) or x.get('n') or '?'} [{x['mac']}] {x['pk']} paketů"
+            for x in sorted(dv_, key=lambda x: -(x.get("u") or 0) - (x.get("pk") or 0) / 1e9)))
     tot = next((net[k] for k in net if k.lower() == "totalstatistics"), None)
     if tot is None:
         tot = next((net[k] for k in net if "total" in k.lower() and isinstance(net[k], (int, float))), None)
