@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.362 – 13. 12. 2026
+- Tlačítka na stránce Raspberry: když zrovna není spojení s prostředníkem, aplikace ho hned naváže a povel pošle (dřív jen „zkus to za chvíli“); spojení, které se 10 s nenaváže, se zahodí a zkusí znovu (dřív mohlo navždy blokovat).
+- Raspberry 0.49: nastavení routeru se vždy vejde do zprávy pro prostředníka (limit 30 000 znaků) – velké části vynechá a vypíše jejich jména.
+
 ## 6.361 – 13. 12. 2026
 - Stránka Raspberry: „Neozývá se“ jen když opravdu není žádná známka života – počítá se i balík dat (každých 10 min) a připojení k prostředníkovi, stejně jako u upozornění z hlídače. Dřív stačilo, že se opozdilo jedno pravidelné hlášení (13. 12. 12:30–12:52, Raspberry přitom bylo celou dobu připojené).
 

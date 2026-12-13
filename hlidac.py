@@ -3087,7 +3087,8 @@ def pi_poll(data, topic):
                 return "(veřejná IP skryta)"
             return o
         print(f"Router – nastavení (přečteno {datetime.fromtimestamp(RC_.get('t', 0), TZ).strftime('%d. %m. %H:%M')}"
-              f"{', chyba: ' + RC_['err'] if RC_.get('err') else ''}; router nezná: {', '.join(RC_.get('bad') or [])}):")
+              f"{', chyba: ' + RC_['err'] if RC_.get('err') else ''}; router nezná: {', '.join(RC_.get('bad') or [])}"
+              f"{'; vynecháno (moc velké): ' + ', '.join(RC_['big']) if RC_.get('big') else ''}):")
         for k_, v_ in sorted((RC_.get("m") or {}).items()):
             print(f"  [{k_}] " + json.dumps(_pub(v_), ensure_ascii=False)[:3000])
     PV_ = data.get("pi_prev") or {}

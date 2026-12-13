@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.361", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.362", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -578,7 +578,7 @@ function ltMerge1(d, LTL){
 }
 /* 6.156 (Petr: „obejít ntfy“ – denní limit zpráv): prostředník na Cloudflare (Worker chata-relay) – trvalé spojení
    WebSocket; Flip posílá stav světel / zásuvek / živé hodnoty, web povely. Bez prostředníka (data.rl chybí) dál ntfy. */
-let RL_WS = null, RL_PING = null, RL_RETRY = 0;
+let RL_WS = null, RL_PING = null, RL_RETRY = 0, RL_T0 = 0;
 /* 6.304 (Petr: „signál k přepočtu má být uložení nových údajů – ne čekat na další běh“): po KAŽDÉM uložení do repozitáře
    (plán, nastavení, palivo, …) hned spustit hlídač a počkat na čerstvá data – jednotně pro všechna uložení, i budoucí.
    Když kód sám hlídače spustil až po uložení, druhé spuštění se nepošle. */
@@ -606,13 +606,15 @@ function ltHandle(L){
 }
 function rlStart(){
   if(!DATA || !DATA.rl || !DATA.rl.u || typeof WebSocket==="undefined") return;
-  if(RL_WS && (RL_WS.readyState === 0 || (RL_WS.readyState === 1 && Date.now() - (LT_ST.ka||0) < 120000))) return;
+  /* 6.362 (Petr: „nejsem spojený s prostředníkem – a je to stále“): spojení, které se 10 s nenaváže (mobilní síť), se zahodí
+     a zkusí znovu – dřív navždy blokovalo nové připojení */
+  if(RL_WS && ((RL_WS.readyState === 0 && Date.now() - RL_T0 < 10000) || (RL_WS.readyState === 1 && Date.now() - (LT_ST.ka||0) < 120000))) return;
   if(Date.now() < RL_RETRY) return;
   if(RL_WS){ try{ RL_WS.close(); }catch(_){} }
   LT_ST.open = false; LT_ST.relay = 1;
   try{
     const ws = new WebSocket(DATA.rl.u.replace(/^http/, "ws") + "/ws?role=web&k=" + encodeURIComponent(DATA.rl.k));
-    RL_WS = ws;
+    RL_WS = ws; RL_T0 = Date.now();
     ws.onopen = () => { if(RL_WS!==ws) return; LT_ST.open = true; LT_ST.ka = Date.now(); clearInterval(RL_PING); RL_PING = setInterval(()=>{ try{ ws.send("ping"); }catch(_){} }, 45000); ltDet(); };
     ws.onclose = () => { if(RL_WS!==ws) return; LT_ST.open = false; RL_RETRY = Date.now() + 5000; clearInterval(RL_PING); ltDet(); };
     ws.onerror = () => {};
@@ -4225,7 +4227,18 @@ function piDiagCtl(w){
     w === "rtest2" ? "Spustit test připojení? Raspberry se 50× odpojí a připojí k Wi‑Fi (asi 15–30 min), mezitím bude chvílemi offline. Router se může zaseknout – spouštěj, jen když jsi na chatě." :
     w === "router" ? "Restartovat router? Asi 2 minuty nepůjde internet v chatě." : w === "reboot" ? "Restartovat celé Raspberry? Asi 2 minuty nebude nic hlídat ani řídit." : "Restartovat program Raspberry? Asi 20 s nebude nic hlídat ani řídit.";
   if(!confirm(q)) return;
-  if(!(RL_WS && RL_WS.readyState === 1)){ alert("Nejsem spojený s prostředníkem – zkus to za chvíli."); return; }
+  /* 6.362: když spojení s prostředníkem zrovna není, hned ho navázat a počkat až 12 s – dřív jen hláška „zkus to za chvíli“ */
+  if(!(RL_WS && RL_WS.readyState === 1)){
+    try{ ltReconnect(); }catch(_){}
+    PI_DIAG_CTL = {w, t: Date.now(), wait: 1}; piDiagDraw();
+    const t0 = Date.now(), tm = setInterval(()=>{
+      if(RL_WS && RL_WS.readyState === 1){ clearInterval(tm); piDiagSend(w); }
+      else if(Date.now() - t0 > 12000){ clearInterval(tm); PI_DIAG_CTL = null; piDiagDraw();
+        alert("Spojení s prostředníkem se nepodařilo navázat ani za 12 s. Zkontroluj internet v telefonu, případně aplikaci úplně zavři a otevři znovu."); } }, 500);
+    return; }
+  piDiagSend(w);
+}
+function piDiagSend(w){
   try{ RL_WS.send(JSON.stringify({pictl: w, t: Math.round(Date.now()/1000)})); PI_DIAG_CTL = {w, t: Date.now(), sent: 1}; piDiagDraw(); }catch(_){ alert("Nepovedlo se odeslat."); }
 }
 /* záznam Raspberry → lidská řeč: [ikona, text, druh] ; druh: ok / info / warn / bad */
@@ -5019,7 +5032,7 @@ function piDiagHtml(){
     <div class="sub" style="font-size:12.5px;margin-top:6px">Úplné záznamy jsou níž v „Pro podrobné zkoumání“.</div></div>`;
   /* ovládání */
   const bt = (w, ic, t) => `<button type="button" onclick="piDiagCtl('${w}')" style="min-height:64px;border:1px solid var(--btnline);background:var(--btn);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:inherit;font-size:13.5px;font-weight:600;color:var(--text);padding:8px">${piIc(ic, 20)}${t}</button>`;
-  const ctl = PI_DIAG_CTL && now - PI_DIAG_CTL.t < 180000 ? `<div class="sub" style="margin-top:4px">${PI_DIAG_CTL.w === "rcfg" ? (PI_RCFG ? "Nastavení routeru přečteno – je níž" : "Čtu nastavení routeru") : PI_DIAG_CTL.w === "rtest1" ? "Zátěžový test běží (15 min)" : PI_DIAG_CTL.w === "rtest2" ? "Test připojení běží (Raspberry bude chvílemi offline)" : PI_DIAG_CTL.w === "router" ? "Router se restartuje" : PI_DIAG_CTL.w === "reboot" ? "Raspberry se restartuje" : "Program se restartuje"}${PI_DIAG_CTL.sent ? " (povel odeslán)" : " (Raspberry potvrdilo)"}…</div>` : "";
+  const ctl = PI_DIAG_CTL && now - PI_DIAG_CTL.t < 180000 ? `<div class="sub" style="margin-top:4px">${PI_DIAG_CTL.w === "rcfg" ? (PI_RCFG ? "Nastavení routeru přečteno – je níž" : "Čtu nastavení routeru") : PI_DIAG_CTL.w === "rtest1" ? "Zátěžový test běží (15 min)" : PI_DIAG_CTL.w === "rtest2" ? "Test připojení běží (Raspberry bude chvílemi offline)" : PI_DIAG_CTL.w === "router" ? "Router se restartuje" : PI_DIAG_CTL.w === "reboot" ? "Raspberry se restartuje" : "Program se restartuje"}${PI_DIAG_CTL.wait ? " (navazuji spojení s prostředníkem)" : PI_DIAG_CTL.sent ? " (povel odeslán)" : " (Raspberry potvrdilo)"}…</div>` : "";
   const ovl = `<div class="card"><h2 style="margin:0 0 10px">Ovládání</h2><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">${bt("restart", "rst", "Restart programu")}${bt("reboot", "boot", "Restart Raspberry")}${bt("router", "net", "Restart routeru")}${bt("rtest1", "net", "Zátěžový test routeru")}${bt("rtest2", "net", "Test připojení k routeru")}${bt("rcfg", "net", "Nastavení routeru")}</div>${ctl}${piRcfgHtml()}
     <div class="sub" style="font-size:12.5px;line-height:1.4;margin-top:8px">Restart programu trvá asi 20 s, restart Raspberry asi 2 min – mezitím nic nehlídá ani neřídí. Restart routeru: asi 2 min bez internetu (Raspberry ho restartuje i samo, když internet 10 min nejde). Funguje, jen když je Raspberry na internetu.<br>Testy routeru jen v místní síti (data nespotřebují), spouštěj je, jen když jsi na chatě – router se může zaseknout. Výsledek přijde do „Co se dělo“ a do záznamů.</div></div>`;
   /* podrobnosti (sbalené) */
@@ -5063,6 +5076,7 @@ function piRcfgHtml(){
   const M = R.m || {};
   return `<details class="pidet" open style="margin-top:10px"><summary><span style="flex:1;font-weight:600">Nastavení routeru · přečteno ${hmT(R.t)}</span><span class="pichev" aria-hidden="true">›</span></summary>
     ${R.err ? `<div class="sub" style="color:var(--crit)">${escH(R.err)}</div>` : ""}
+    ${R.big && R.big.length ? `<div class="sub">Vynecháno (moc velké): ${escH(R.big.join(", "))}</div>` : ""}
     ${Object.keys(M).sort().map(k=>{ rows.length = 0; walk(M[k], ""); return `<div style="margin-top:8px"><b>${escH(k)}</b>${rows.map(([a,b])=>`<div style="display:flex;justify-content:space-between;gap:10px;font-size:12.5px;border-bottom:1px solid var(--line);padding:2px 0"><span class="sub" style="word-break:break-all">${escH(a)}</span><span style="text-align:right;word-break:break-all">${escH(String(b))}</span></div>`).join("")}</div>`; }).join("") || `<div class="sub">Router nevrátil žádné nastavení.</div>`}
     <div class="sub" style="font-size:12px;margin-top:6px">Hesla Raspberry neposílá (jen počet znaků) – heslo Wi‑Fi opiš z routeru nebo ze štítku.</div></details>`;
 }

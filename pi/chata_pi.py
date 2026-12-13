@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.49: nastavení routeru se vejde do zprávy pro prostředníka (velké části vynechá)
   - 0.48: přečtení celého nastavení routeru (bez hesel) tlačítkem v aplikaci – pro přechod na nový router
   - 0.47: odezva routeru každou minutu (graf), zátěžový test routeru a test opakovaného připojení z aplikace (jen místní síť)
   - 0.46: Wi‑Fi po výpadku: neomezené pokusy o připojení, každých 5 min výslovně zapnout připojení k síti chaty (zápis odpovědi a jestli síť vidí), restart Raspberry když síť vidí 20 min a nepřipojí se (1× za 30 min)
@@ -94,7 +95,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.48"
+VER = "0.49"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -414,8 +415,15 @@ def router_cfg():
         if isinstance(v, dict) and (v.get("_err") or (v.get("result") not in (None, 0) and len(v) <= 2)):
             continue                                        # router tuhle část nezná
         out[m] = _sanit(v)
+    # 0.49: prostředník zahodí zprávu nad 30 000 znaků – největší části vynechat (jen jejich jména), ať se zbytek dostane
+    big = []
+    while out and len(json.dumps(out, ensure_ascii=False)) > 22000:
+        k_ = max(out, key=lambda k: len(json.dumps(out[k], ensure_ascii=False)))
+        big.append(k_)
+        out.pop(k_)
     RCFG.clear()
-    RCFG.update({"t": int(time.time()), "m": out, "err": r.get("err", ""), "bad": sorted(set(RCFG_MODS) - set(out))})
+    RCFG.update({"t": int(time.time()), "m": out, "err": r.get("err", ""), "bad": sorted(set(RCFG_MODS) - set(out) - set(big)),
+                 "big": big})
     log(f"Router – nastavení přečteno: {len(out)} částí ({', '.join(sorted(out))}){' – ' + r['err'] if r.get('err') else ''}")
     ev("rcfg", bool(out), f"{len(out)} částí nastavení routeru")
     return RCFG
