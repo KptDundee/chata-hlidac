@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.367 – 13. 12. 2026
+- Data chaty: když čítač routeru po výpadku proudu jen trochu klesne (nový router neuložil poslední kus), nebere se to jako vynulování – 13. 12. ve 20:01 se tak 578 MB započítalo podruhé (oprava: odečteno).
+
 ## 6.366 – 13. 12. 2026
 - Raspberry 0.52 + hlídač: data po zařízeních z nového routeru – kolik MB které zařízení přeneslo (když má router zapnuté statistiky provozu), jinak aspoň počet paketů od připojení.
 

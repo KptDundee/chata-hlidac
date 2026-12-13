@@ -4201,6 +4201,9 @@ def net_usage(data, st, now, cfg):
         lt_ = c.get(name + "_t")
         if last is None:
             d = 0                                   # první hodnota – jen zapamatovat
+        elif not reset and cur < last and cur >= last * 0.5:
+            d = 0                                   # 6.367: čítač po výpadku proudu klesl o neuložený kus (TL‑MR100 13. 12.
+                                                    # 20:01: 622 → 578 MB) – to není vynulování, nic nepřičítat
         elif reset or cur < last:
             d = cur                                 # restart / vynulování čítače
         else:
@@ -4247,6 +4250,17 @@ def net_usage(data, st, now, cfg):
     tot = next((net[k] for k in net if k.lower() == "totalstatistics"), None)
     if tot is None:
         tot = next((net[k] for k in net if "total" in k.lower() and isinstance(net[k], (int, float))), None)
+    # 6.367: jednorázová oprava – 13. 12. po výpadku proudu routeru (20:01) se jeho čítač vzal jako vynulovaný a 578 MB se
+    # započítalo podruhé
+    if not st.get("fix_rt1213"):
+        st["fix_rt1213"] = 1
+        dd_ = (data["days"].get("2026-12-13") or {}).get("net") or {}
+        if (dd_.get("rt") or 0) > 578047067:
+            dd_["rt"] -= 578047067
+            for p_ in data.get("points") or []:
+                if p_.get("nr") == 578047067:
+                    p_["nr"] = 0
+            print("Data routeru: oprava 13. 12. – odečteno 578 MB započítaných podruhé")
     # 6.365 (13. 12.: místo M7000 nový router TL‑MR100 – jiný čítač): při výměně routeru se čítač bere od nuly (celý přírůstek)
     kind_ = (inv.get("rt") or {}).get("kind")
     sw_ = bool(kind_) and c.get("rt_kind", "m7000") != kind_
