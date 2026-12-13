@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.358 – 13. 12. 2026
+- Seznam zařízení na Wi‑Fi: každé zařízení jen jednou – řádky se slučují podle MAC (zařízení mění IP adresu, dřív se pak ukázalo vícekrát); zařízení bez MAC (schovaná opakovačem) dál podle IP.
+
 ## 6.357 – 13. 12. 2026
 - Raspberry 0.46: po výpadku Wi‑Fi se samo znovu připojí – neomezený počet pokusů, každých 5 min výslovně zapne připojení k síti chaty a zapíše odpověď i to, jestli síť vidí (a jak silně); když síť vidí 20 min a nepřipojí se, restartuje se (nejvýš 1× za 30 min). 13. 12. se po restartu routeru 25 min nepřipojilo.
 

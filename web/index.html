@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.357", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.358", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3890,7 +3890,12 @@ function wdDb(d){
     if(/^10-5A-95/.test(r.mac)) ad.push("výrobce TP-Link");
     if(ad.length) r.note = [r.note, ...ad].filter(Boolean).join(" · "); }
   /* 6.285: stejné zařízení pod starším klíčem (Raspberry měnilo klíče 0.28 → 0.32) → jen jednou, ten čerstvější */
-  { const best = {}; for(const r of L){ const k = r.ip + "|" + (r.mac || ""); const b = best[k]; if(!b || (r.now > b.now) || (r.now === b.now && r.last > b.last)) best[k] = r; }
+  /* 6.358 (Petr: „seznam je strašně dlouhý, některá zařízení jsou tam vícekrát“): zařízení mění IP adresu – jedno zařízení =
+     jedna MAC, takže řádky se slučují podle MAC (platí ten čerstvější, „poprvé“ = nejstarší); bez MAC (schované opakovačem) podle IP */
+  { const best = {}, fst = {}; for(const r of L){ const k = r.mac ? "m:" + r.mac : "i:" + r.ip; const b = best[k];
+      if(r.first) fst[k] = fst[k] ? Math.min(fst[k], r.first) : r.first;
+      if(!b || (r.now > b.now) || (r.now === b.now && r.last > b.last)) best[k] = r; }
+    for(const k in best) if(fst[k]) best[k].first = fst[k];
     L.splice(0, L.length, ...Object.values(best)); }
   for(const r of L) r.nm = own[r.mac] || own[r.ip] || "";
   const tm = t => t ? `${relDay(t)} ${hmT(t)}` : "–";
