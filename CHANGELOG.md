@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.357 – 13. 12. 2026
+- Raspberry 0.46: po výpadku Wi‑Fi se samo znovu připojí – neomezený počet pokusů, každých 5 min výslovně zapne připojení k síti chaty a zapíše odpověď i to, jestli síť vidí (a jak silně); když síť vidí 20 min a nepřipojí se, restartuje se (nejvýš 1× za 30 min). 13. 12. se po restartu routeru 25 min nepřipojilo.
+
 ## 6.356 – 12. 12. 2026
 - Raspberry 0.45 – výpadky internetu (Petr: „Wi‑Fi vypadlo 3× za 3 dny, restart routeru a ok – proč?“):
   - při výpadku (2 min) si zapíše, jestli router odpovídá v místní síti a co hlásí o 4G (signál, připojení, síť); po obnovení pošle shrnutí do záznamů činnosti („Výpadky internetu“) – podle toho se pozná příčina;

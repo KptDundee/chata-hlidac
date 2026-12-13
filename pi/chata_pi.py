@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.46: Wi‑Fi po výpadku: neomezené pokusy o připojení, každých 5 min výslovně zapnout připojení k síti chaty (zápis odpovědi a jestli síť vidí), restart Raspberry když síť vidí 20 min a nepřipojí se (1× za 30 min)
   - 0.45: výpadek internetu – stav 4G z routeru do záznamů, restart routeru po 10 a 25 min (router v síti odpovídá), tlačítko v aplikaci; znovupřipojení Wi‑Fi opakovaně (ne jen jednou)
   - 0.44: stav světel do ntfy -lt hned po startu a pak při změně (0.43 posílalo jen po přepnutí světla)
   - 0.43: světla z hodinek (ntfy -cmd s „n“ = jméno světla) a stav světel do ntfy -lt pro dlaždici Světla
@@ -91,7 +92,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.45"
+VER = "0.46"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -282,17 +283,83 @@ def net_snapshot(tag):
     log("Síť: " + " · ".join(x.strip() for x in L[1:]))
 
 
+WIFI_PROF = {}                                              # 0.46: profil Wi‑Fi chaty v NetworkManageru (jméno, SSID)
+
+
+def wifi_prof():
+    """0.46: profil Wi‑Fi, přes který je Raspberry připojené (jinak poslední známý nebo první uložený Wi‑Fi profil)"""
+    for l in _sh(["nmcli", "-t", "-f", "NAME,TYPE,DEVICE", "connection", "show", "--active"]).splitlines():
+        a = l.rsplit(":", 2)
+        if len(a) == 3 and "wireless" in a[1] and a[2] == "wlan0" and a[0] != WIFI_PROF.get("name"):
+            WIFI_PROF.clear(); WIFI_PROF["name"] = a[0]
+    if not WIFI_PROF.get("name"):
+        w_ = [l.rsplit(":", 1)[0] for l in _sh(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"]).splitlines()
+              if l.endswith(":802-11-wireless")]
+        if w_:
+            WIFI_PROF["name"] = w_[0]
+    n_ = WIFI_PROF.get("name")
+    if n_ and not WIFI_PROF.get("ssid"):
+        WIFI_PROF["ssid"] = _sh(["nmcli", "-g", "802-11-wireless.ssid", "connection", "show", n_]).strip()
+    return n_
+
+
+def wifi_seen():
+    """0.46: vidí Raspberry síť chaty? → síla signálu v %, nebo None (jméno sítě se nezapisuje – záznamy jsou veřejné)"""
+    s_ = WIFI_PROF.get("ssid")
+    if not s_:
+        return None
+    best = None
+    for l in _sh(["nmcli", "-t", "-f", "SIGNAL,SSID", "device", "wifi", "list", "--rescan", "yes"], 30).splitlines():
+        sig, _, ss = l.partition(":")
+        if ss.replace("\\:", ":") == s_ and sig.strip().isdigit():
+            best = max(best or 0, int(sig))
+    return best
+
+
+def wlan_up():
+    return "wlan0:connected" in _sh(["nmcli", "-t", "-f", "DEVICE,STATE", "dev"])
+
+
+def net_reboot(why, min_gap):
+    """restart Raspberry kvůli síti (nejvýš 1× za min_gap s); černá skříňka se uloží hned"""
+    try:
+        last = float(open(NET_REBOOT).read().strip() or 0)
+    except (OSError, ValueError):
+        last = 0
+    if time.time() - last < min_gap:
+        log(f"Síť: {why}, ale restart byl před méně než {int(min_gap / 60)} min – nerestartuji")
+        return
+    log(f"Síť: {why} – restartuji Raspberry")
+    net_snapshot("před restartem")
+    try:
+        with open(NET_REBOOT, "w") as f:
+            f.write(str(time.time()))
+        with open(BBOX, "w") as f:                     # černá skříňka hned, ať je vidět i tenhle konec
+            f.write("\n".join(LOGBUF[-150:]) + "\n--- síť (výpadek internetu) ---\n" + "\n".join(NETDIAG[-60:])
+                    + f"\n--- restart kvůli síti · uloženo {datetime.now().strftime('%d. %m. %H:%M')}\n")
+    except OSError:
+        pass
+    _sh(["systemctl", "reboot"])
+
+
 def netheal():
     """0.37 (Petr 8. 12.: po restartu routeru se Raspberry 3 h nepřipojilo k internetu, pomohl až restart): každou minutu
     kontrola internetu. Bez internetu: po 2 min zápis stavu sítě, po 5 min znovu připojit Wi‑Fi, po 15 min vypnout a zapnout
     Wi‑Fi, po 30 min restart Raspberry (nejvýš 1× za 2 h – při výpadku u operátora se nerestartuje dokola)."""
     t0 = None
     done = set()
+    # 0.46 (13. 12.: po restartu routeru se Raspberry 25 min nepřipojilo – NetworkManager po několika nezdarech síť sám
+    # přestane zkoušet): neomezený počet pokusů o automatické připojení
+    n_ = wifi_prof()
+    if n_:
+        log("Síť: neomezené pokusy o připojení k Wi‑Fi: " + (_sh(["nmcli", "connection", "modify", n_,
+                                                                   "connection.autoconnect-retries", "0"]) or "ok")[:120])
     while True:
         time.sleep(60)
         global NET_STATE
         if net_ok():
             NET_STATE = True
+            wifi_prof()
             if t0:
                 log(f"Síť: internet zase jde (výpadek {int((time.time() - t0) / 60)} min)")
                 net_snapshot("internet zase jde")
@@ -302,7 +369,9 @@ def netheal():
                     ev("net", None, f"výpadek internetu {mins_} min od {datetime.fromtimestamp(t0).strftime('%H:%M')}"
                                     f" · router v síti {'odpovídal' if NETINFO.get('gw') else 'neodpovídal' if NETINFO.get('gw') is False else '?'}"
                                     f"{' · restart routeru ' + str(NETINFO['rr']) + '×' if NETINFO.get('rr') else ''}"
-                                    f" · 4G při výpadku: {NETINFO.get('wd') or '?'}", mins_ * 60)
+                                    f" · 4G při výpadku: {NETINFO.get('wd') or '?'}"
+                                    f"{' · síť chaty viděl (' + str(NETINFO['seen']) + ' %)' if NETINFO.get('seen') is not None else ' · síť chaty neviděl' if 'seen' in NETINFO else ''}"
+                                    f"{' · Wi‑Fi se připojila po ' + str(NETINFO['wl']) + ' min' if NETINFO.get('wl') else ''}", mins_ * 60)
                     wd2_ = router_diag()
                     if wd2_:
                         ev("net", None, "4G po výpadku: " + wd2_)
@@ -332,11 +401,31 @@ def netheal():
                 NETINFO["rr"] = NETINFO.get("rr", 0) + (1 if router_reboot(f"{mm_} min bez internetu") else 0)
         # 0.45 (12. 12.: router po výpadku restartován, Raspberry se ale samo nepřipojilo – kroky běžely jen jednou, než
         # router naběhl): znovu připojit Wi‑Fi po 5 min a pak každých 10 min, vypnout a zapnout Wi‑Fi po 15 min a pak každých 20 min
-        k_r = f"r{int((m - 5) // 10)}" if m >= 5 else None
+        # 0.46 (13. 12.: „device reconnect“ nepomohl): každých 5 min výslovně zapnout připojení k síti chaty a zapsat odpověď
+        k_r = f"r{int((m - 5) // 5)}" if m >= 5 else None
         if k_r and k_r not in done:
-            done.add(k_r); log(f"Síť: {int(m)} min bez internetu – znovu připojuji Wi‑Fi")
-            log("Síť: " + _sh(["nmcli", "device", "reconnect", "wlan0"], 60)[:200])
-            net_snapshot("po znovupřipojení")
+            done.add(k_r)
+            if wlan_up():
+                NETINFO.pop("seen_t", None)
+                NETINFO.setdefault("wl", int(m))
+                log(f"Síť: {int(m)} min bez internetu, Wi‑Fi připojená – chyba je za routerem")
+            else:
+                n_ = wifi_prof()
+                sig = wifi_seen()
+                NETINFO["seen"] = sig
+                if sig is not None:
+                    NETINFO.setdefault("seen_t", time.time())
+                else:
+                    NETINFO.pop("seen_t", None)
+                vid_ = f"síť chaty vidím (signál {sig} %)" if sig is not None else "síť chaty NEVIDÍM"
+                log(f"Síť: {int(m)} min bez internetu, Wi‑Fi odpojená, {vid_} – zapínám připojení")
+                out_ = _sh(["nmcli", "connection", "up", "id", n_], 60) if n_ else _sh(["nmcli", "device", "reconnect", "wlan0"], 60)
+                log("Síť: " + (out_ or "bez odpovědi")[:200])
+                NETDIAG.append(f"{datetime.now().strftime('%d. %m. %H:%M:%S')} {vid_} · připojení: {(out_ or 'bez odpovědi')[:160]}")
+                net_snapshot("po zapnutí připojení")
+                # 0.46: síť chaty vidím 20 min a připojit se nedaří → restart Raspberry (nejvýš 1× za 30 min)
+                if NETINFO.get("seen_t") and time.time() - NETINFO["seen_t"] >= 1200 and not wlan_up():
+                    net_reboot("síť chaty vidím 20 min, ale nepřipojím se", 1800)
         k_w = f"w{int((m - 15) // 20)}" if m >= 15 else None
         if k_w and k_w not in done:
             done.add(k_w); log(f"Síť: {int(m)} min bez internetu – vypínám a zapínám Wi‑Fi")
@@ -344,25 +433,7 @@ def netheal():
             net_snapshot("po vypnutí a zapnutí Wi‑Fi")
         if m >= 30 and "b" not in done:
             done.add("b")
-            try:
-                last = float(open(NET_REBOOT).read().strip() or 0)
-            except (OSError, ValueError):
-                last = 0
-            if time.time() - last < 7200:
-                log("Síť: 30 min bez internetu, ale restart byl před méně než 2 h – nerestartuji")
-                continue
-            log("Síť: 30 min bez internetu – restartuji Raspberry")
-            net_snapshot("před restartem")
-            try:
-                with open(NET_REBOOT, "w") as f:
-                    f.write(str(time.time()))
-                with open(BBOX, "w") as f:                     # černá skříňka hned, ať je vidět i tenhle konec
-                    f.write("\n".join(LOGBUF[-150:]) + "\n--- síť (výpadek internetu) ---\n" + "\n".join(NETDIAG[-60:])
-                            + f"\n--- restart kvůli síti · uloženo {datetime.now().strftime('%d. %m. %H:%M')}\n")
-            except OSError:
-                pass
-            _sh(["systemctl", "reboot"])
-
+            net_reboot("30 min bez internetu", 7200)
 
 def blackbox():
     """0.35 (Petr 6. 12.: Raspberry zamrzlo, journal po restartu prázdný – ukládá se jen do paměti): každých 5 min přepíše
