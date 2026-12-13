@@ -3080,9 +3080,13 @@ def pi_poll(data, topic):
     if RC_.pop("new", None):                           # 6.360: nastavení routeru (bez hesel; název sítě a veřejná IP skryté – log je veřejný)
         def _pub(o):
             if isinstance(o, dict):
-                return {k: ("(skryto)" if re.search(r"ssid|name$", str(k), re.I) and isinstance(v, str) else _pub(v)) for k, v in o.items()}
+                return {k: ("(skryto)" if re.search(r"ssid|name$|number|imei|imsi|iccid|phone|msisdn|serial", str(k), re.I) and isinstance(v, str) and str(k) != "number" else _pub(v)) for k, v in o.items()}
             if isinstance(o, list):
                 return [_pub(x) for x in o]
+            if isinstance(o, str) and re.fullmatch(r"\+?\d[\d ]{7,}", o.strip()):
+                return "(číslo skryto)"                  # 6.363: telefonní číslo SIM apod. – nikdy do veřejného logu
+            if isinstance(o, str) and ":" in o and re.fullmatch(r"[0-9a-fA-F:]+", o) and not re.match(r"(fe80|fc|fd|::1$)", o, re.I) and o.count(":") >= 2 and not re.fullmatch(r"([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", o):
+                return "(veřejná IPv6 skryta)"
             if isinstance(o, str) and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", o) and not re.match(r"(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))\.|0\.|255\.", o):
                 return "(veřejná IP skryta)"
             return o

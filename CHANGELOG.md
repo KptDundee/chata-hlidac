@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.363 – 13. 12. 2026
+- Nastavení routeru v záznamu hlídače: skryté i telefonní číslo SIM a veřejná IPv6 (log je veřejný). Raspberry 0.50 telefonní čísla nepošle vůbec.
+
 ## 6.362 – 13. 12. 2026
 - Tlačítka na stránce Raspberry: když zrovna není spojení s prostředníkem, aplikace ho hned naváže a povel pošle (dřív jen „zkus to za chvíli“); spojení, které se 10 s nenaváže, se zahodí a zkusí znovu (dřív mohlo navždy blokovat).
 - Raspberry 0.49: nastavení routeru se vždy vejde do zprávy pro prostředníka (limit 30 000 znaků) – velké části vynechá a vypíše jejich jména.

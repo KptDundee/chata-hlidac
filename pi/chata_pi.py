@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.50: nastavení routeru – skryté i telefonní číslo SIM
   - 0.49: nastavení routeru se vejde do zprávy pro prostředníka (velké části vynechá)
   - 0.48: přečtení celého nastavení routeru (bez hesel) tlačítkem v aplikaci – pro přechod na nový router
   - 0.47: odezva routeru každou minutu (graf), zátěžový test routeru a test opakovaného připojení z aplikace (jen místní síť)
@@ -95,7 +96,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.49"
+VER = "0.50"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -397,12 +398,12 @@ def _sanit(o, d=0):
         return "…"
     if isinstance(o, dict):
         return {k: (f"••• ({len(str(v))} znaků)" if v not in (None, "") and re.search(
-            r"pass|psk|pwd|pin$|^pin|puk|token|secret|imei|iccid|imsi|msisdn|phone|serial|wpakey|wepkey|^key$|key\d", str(k), re.I)
+            r"pass|psk|pwd|pin$|^pin|puk|token|secret|imei|iccid|imsi|msisdn|phone|serial|simnumber|wpakey|wepkey|^key$|key\d", str(k), re.I)
             and not isinstance(v, (dict, list)) else _sanit(v, d + 1)) for k, v in list(o.items())[:80]}
     if isinstance(o, list):
         return [_sanit(x, d + 1) for x in o[:40]]
     if isinstance(o, str):
-        return o[:200]
+        return "••• (číslo)" if re.fullmatch(r"\+?\d[\d ]{8,}", o.strip()) else o[:200]   # 0.50: tel. číslo SIM apod.
     return o
 
 
