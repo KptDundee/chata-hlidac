@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.359", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.360", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -597,6 +597,7 @@ async function recalcNow(){
       headers:{Authorization:"Bearer "+tok, Accept:"application/vnd.github+json"}, body:JSON.stringify({ref:"main",inputs:{test:false,wake:true}})}); }catch(_){ return; } }
   waitFresh(since, "Přepočítáno po uložení");
 }
+let PI_RCFG = null;   /* 6.360: přečtené nastavení routeru (Pi 0.48) */
 let PI_DIAG = null, PI_DIAG_REQ = 0, PI_DIAG_CTL = null, PI_DIAG_TM = null;   /* 6.290: živý pohled do Raspberry */
 function ltHandle(L){
   if(!L || !L.lt || (LTL && L.t < LTL.t)) return;
@@ -619,7 +620,7 @@ function rlStart(){
       try{ const m = JSON.parse(ev.data); if(m.relay){ LT_ST.flip = !!m.flip; ltDet(); return; }
         if(m.pig){ if(DATA) DATA.pig = m.pig; return; }   /* 6.224: Raspberry řídí výkon River */
         if(m.pib){ if(DATA) DATA.pi_ble = m.pib; return; }   /* 6.227: Raspberry – Bluetooth */
-        if(m.pid){ if(m.pid.ctl){ PI_DIAG_CTL = {w: m.pid.ctl, t: Date.now()}; } else { PI_DIAG = m.pid; PI_DIAG.rx = Date.now(); } piDiagDraw(); return; }   /* 6.290: živý pohled do Raspberry */
+        if(m.pid){ if(m.pid.rcfg) PI_RCFG = m.pid.rcfg; if(m.pid.ctl){ PI_DIAG_CTL = {w: m.pid.ctl, t: Date.now()}; } else { PI_DIAG = m.pid; PI_DIAG.rx = Date.now(); } piDiagDraw(); return; }   /* 6.290: živý pohled do Raspberry */
         LT_ST.n++; LT_ST.last = Date.now(); LT_ST.flip = true; ltHandle(m); }catch(_){} };
   }catch(_){ RL_WS = null; }
 }
@@ -4220,7 +4221,7 @@ function piDiagStart(){
   ask();
 }
 function piDiagCtl(w){
-  const q = w === "rtest1" ? "Spustit zátěžový test routeru? 15 min. Mobilní data nespotřebuje. Router se při něm může zaseknout – spouštěj, jen když jsi na chatě." :
+  const q = w === "rcfg" ? "Přečíst celé nastavení routeru? Trvá asi minutu, nic se nemění." : w === "rtest1" ? "Spustit zátěžový test routeru? 15 min. Mobilní data nespotřebuje. Router se při něm může zaseknout – spouštěj, jen když jsi na chatě." :
     w === "rtest2" ? "Spustit test připojení? Raspberry se 50× odpojí a připojí k Wi‑Fi (asi 15–30 min), mezitím bude chvílemi offline. Router se může zaseknout – spouštěj, jen když jsi na chatě." :
     w === "router" ? "Restartovat router? Asi 2 minuty nepůjde internet v chatě." : w === "reboot" ? "Restartovat celé Raspberry? Asi 2 minuty nebude nic hlídat ani řídit." : "Restartovat program Raspberry? Asi 20 s nebude nic hlídat ani řídit.";
   if(!confirm(q)) return;
@@ -5014,8 +5015,8 @@ function piDiagHtml(){
     <div class="sub" style="font-size:12.5px;margin-top:6px">Úplné záznamy jsou níž v „Pro podrobné zkoumání“.</div></div>`;
   /* ovládání */
   const bt = (w, ic, t) => `<button type="button" onclick="piDiagCtl('${w}')" style="min-height:64px;border:1px solid var(--btnline);background:var(--btn);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:inherit;font-size:13.5px;font-weight:600;color:var(--text);padding:8px">${piIc(ic, 20)}${t}</button>`;
-  const ctl = PI_DIAG_CTL && now - PI_DIAG_CTL.t < 180000 ? `<div class="sub" style="margin-top:4px">${PI_DIAG_CTL.w === "rtest1" ? "Zátěžový test běží (15 min)" : PI_DIAG_CTL.w === "rtest2" ? "Test připojení běží (Raspberry bude chvílemi offline)" : PI_DIAG_CTL.w === "router" ? "Router se restartuje" : PI_DIAG_CTL.w === "reboot" ? "Raspberry se restartuje" : "Program se restartuje"}${PI_DIAG_CTL.sent ? " (povel odeslán)" : " (Raspberry potvrdilo)"}…</div>` : "";
-  const ovl = `<div class="card"><h2 style="margin:0 0 10px">Ovládání</h2><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">${bt("restart", "rst", "Restart programu")}${bt("reboot", "boot", "Restart Raspberry")}${bt("router", "net", "Restart routeru")}${bt("rtest1", "net", "Zátěžový test routeru")}${bt("rtest2", "net", "Test připojení k routeru")}</div>${ctl}
+  const ctl = PI_DIAG_CTL && now - PI_DIAG_CTL.t < 180000 ? `<div class="sub" style="margin-top:4px">${PI_DIAG_CTL.w === "rcfg" ? (PI_RCFG ? "Nastavení routeru přečteno – je níž" : "Čtu nastavení routeru") : PI_DIAG_CTL.w === "rtest1" ? "Zátěžový test běží (15 min)" : PI_DIAG_CTL.w === "rtest2" ? "Test připojení běží (Raspberry bude chvílemi offline)" : PI_DIAG_CTL.w === "router" ? "Router se restartuje" : PI_DIAG_CTL.w === "reboot" ? "Raspberry se restartuje" : "Program se restartuje"}${PI_DIAG_CTL.sent ? " (povel odeslán)" : " (Raspberry potvrdilo)"}…</div>` : "";
+  const ovl = `<div class="card"><h2 style="margin:0 0 10px">Ovládání</h2><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">${bt("restart", "rst", "Restart programu")}${bt("reboot", "boot", "Restart Raspberry")}${bt("router", "net", "Restart routeru")}${bt("rtest1", "net", "Zátěžový test routeru")}${bt("rtest2", "net", "Test připojení k routeru")}${bt("rcfg", "net", "Nastavení routeru")}</div>${ctl}${piRcfgHtml()}
     <div class="sub" style="font-size:12.5px;line-height:1.4;margin-top:8px">Restart programu trvá asi 20 s, restart Raspberry asi 2 min – mezitím nic nehlídá ani neřídí. Restart routeru: asi 2 min bez internetu (Raspberry ho restartuje i samo, když internet 10 min nejde). Funguje, jen když je Raspberry na internetu.<br>Testy routeru jen v místní síti (data nespotřebují), spouštěj je, jen když jsi na chatě – router se může zaseknout. Výsledek přijde do „Co se dělo“ a do záznamů.</div></div>`;
   /* podrobnosti (sbalené) */
   const sec = (t, s, body, tog, id) => `<details class="pidet"${id ? ` id="${id}"` : ""}${tog ? ` ontoggle="if(this.open) ${tog}"` : ""}><summary><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:500">${t}</span><span class="sub" style="font-size:12.5px">${s}</span></span><span class="pichev" aria-hidden="true">›</span></summary><div style="padding:4px 0 10px">${body}</div></details>`;
@@ -5048,6 +5049,18 @@ function piDiagHtml(){
   }
   const dbox = `<div class="card" id="pi_dbox" style="padding:6px 14px"><div class="sub" style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:8px 0 2px">Pro podrobné zkoumání</div>${det || `<div class="sub" style="font-size:13px;padding:6px 0 10px">Živé hodnoty, záznamy a černá skříňka se ukážou, jakmile Raspberry odpoví na živý dotaz (stránka se ptá každou minutu).</div>`}</div>`;
   return hero + tiles + piStripHtml(d, S) + spark + ev + ovl + dbox;
+}
+/* 6.360 (Petr: „koupil jsem nový router – načti všechny údaje ze současného, ať je síť úplně stejná“): nastavení M7000
+   (hesla Raspberry neposílá – jen počet znaků) */
+function piRcfgHtml(){
+  const R = PI_RCFG; if(!R) return "";
+  const rows = [], walk = (o, p) => { if(o && typeof o === "object") for(const [k, v] of Object.entries(o)) walk(v, p ? p + " › " + k : k);
+    else rows.push([p, o]); };
+  const M = R.m || {};
+  return `<details class="pidet" open style="margin-top:10px"><summary><span style="flex:1;font-weight:600">Nastavení routeru · přečteno ${hmT(R.t)}</span><span class="pichev" aria-hidden="true">›</span></summary>
+    ${R.err ? `<div class="sub" style="color:var(--crit)">${escH(R.err)}</div>` : ""}
+    ${Object.keys(M).sort().map(k=>{ rows.length = 0; walk(M[k], ""); return `<div style="margin-top:8px"><b>${escH(k)}</b>${rows.map(([a,b])=>`<div style="display:flex;justify-content:space-between;gap:10px;font-size:12.5px;border-bottom:1px solid var(--line);padding:2px 0"><span class="sub" style="word-break:break-all">${escH(a)}</span><span style="text-align:right;word-break:break-all">${escH(String(b))}</span></div>`).join("")}</div>`; }).join("") || `<div class="sub">Router nevrátil žádné nastavení.</div>`}
+    <div class="sub" style="font-size:12px;margin-top:6px">Hesla Raspberry neposílá (jen počet znaků) – heslo Wi‑Fi opiš z routeru nebo ze štítku.</div></details>`;
 }
 function piDiagDraw(){
   const box = $("pid_box"); if(!box) return;

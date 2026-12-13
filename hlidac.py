@@ -2399,6 +2399,9 @@ def relay_probe(data):
                     if x_.get("prev") and (data.get("pi_prev") or {}).get("ts") != x_.get("ts"):
                         data["pi_prev"] = {"ts": x_.get("ts"), "x": str(x_["prev"])[-6000:], "new": 1}
                     x_.pop("prev", None)
+                    if isinstance(x_.get("rcfg"), dict) and (data.get("rt_cfg") or {}).get("t") != x_["rcfg"].get("t"):
+                        data["rt_cfg"] = dict(x_["rcfg"], new=1)      # 6.360 (Pi 0.48): nastavení routeru pro přechod na nový
+                    x_.pop("rcfg", None)
                 pi_pkt_cmp(data)
             elif isinstance(m, dict) and isinstance(m.get("pib"), dict):
                 data["pi_ble"] = m["pib"]                      # 6.227: Raspberry – Bluetooth (krok 4)
@@ -3073,6 +3076,20 @@ def pi_poll(data, topic):
     _PI_SEEN = True
     mb = lambda x: f"{(x or 0) / 1e6:.1f} MB"
     pie_poll(data, topic)
+    RC_ = data.get("rt_cfg") or {}
+    if RC_.pop("new", None):                           # 6.360: nastavení routeru (bez hesel; název sítě a veřejná IP skryté – log je veřejný)
+        def _pub(o):
+            if isinstance(o, dict):
+                return {k: ("(skryto)" if re.search(r"ssid|name$", str(k), re.I) and isinstance(v, str) else _pub(v)) for k, v in o.items()}
+            if isinstance(o, list):
+                return [_pub(x) for x in o]
+            if isinstance(o, str) and re.fullmatch(r"\d+\.\d+\.\d+\.\d+", o) and not re.match(r"(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))\.|0\.|255\.", o):
+                return "(veřejná IP skryta)"
+            return o
+        print(f"Router – nastavení (přečteno {datetime.fromtimestamp(RC_.get('t', 0), TZ).strftime('%d. %m. %H:%M')}"
+              f"{', chyba: ' + RC_['err'] if RC_.get('err') else ''}; router nezná: {', '.join(RC_.get('bad') or [])}):")
+        for k_, v_ in sorted((RC_.get("m") or {}).items()):
+            print(f"  [{k_}] " + json.dumps(_pub(v_), ensure_ascii=False)[:3000])
     PV_ = data.get("pi_prev") or {}
     if PV_.get("new"):                                 # 6.287: černá skříňka – co bylo před restartem Raspberry (jednou)
         print("Raspberry – černá skříňka (před posledním restartem):\n  " + "\n  ".join(PV_.get("x", "").splitlines()[-80:]))

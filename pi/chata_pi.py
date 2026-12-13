@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.48: přečtení celého nastavení routeru (bez hesel) tlačítkem v aplikaci – pro přechod na nový router
   - 0.47: odezva routeru každou minutu (graf), zátěžový test routeru a test opakovaného připojení z aplikace (jen místní síť)
   - 0.46: Wi‑Fi po výpadku: neomezené pokusy o připojení, každých 5 min výslovně zapnout připojení k síti chaty (zápis odpovědi a jestli síť vidí), restart Raspberry když síť vidí 20 min a nepřipojí se (1× za 30 min)
   - 0.45: výpadek internetu – stav 4G z routeru do záznamů, restart routeru po 10 a 25 min (router v síti odpovídá), tlačítko v aplikaci; znovupřipojení Wi‑Fi opakovaně (ne jen jednou)
@@ -93,7 +94,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.47"
+VER = "0.48"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -380,6 +381,44 @@ def wifi_rejoin_test(n=50):
            f" · trvalo průměr {round(sum(T) / len(T), 1) if T else '?'} s, nejdéle {max(T) if T else '?'} s")
     log("Test routeru (připojení): " + txt)
     ev("rtst", not fail, txt, int(time.time() - t_start))
+
+
+RCFG = {}                                                  # 0.48: přečtené nastavení routeru – jednou do balíku pro hlídač
+RCFG_MODS = ["status", "wlan", "wireless", "wlanSettings", "wifi", "lan", "dhcp", "dhcps", "dhcpServer", "apn", "apnManagement",
+             "apnSettings", "profileSettings", "mobileNetwork", "networkMode", "network", "dataSwitch", "flowstat", "dataUsage",
+             "macFilters", "macFilter", "wps", "time", "simLock", "pin", "powerSaving", "power", "advanced", "update", "upgrade",
+             "deviceInfo", "sysInfo", "system", "dns", "nat", "dmz", "upnp", "portTriggering", "virtualServer", "firewall", "sms"]
+
+
+def _sanit(o, d=0):
+    """hesla, PIN, IMEI a podobné se nikam nepošlou – jen kolik mají znaků"""
+    if d > 6:
+        return "…"
+    if isinstance(o, dict):
+        return {k: (f"••• ({len(str(v))} znaků)" if v not in (None, "") and re.search(
+            r"pass|psk|pwd|pin$|^pin|puk|token|secret|imei|iccid|imsi|msisdn|phone|serial|wpakey|wepkey|^key$|key\d", str(k), re.I)
+            and not isinstance(v, (dict, list)) else _sanit(v, d + 1)) for k, v in list(o.items())[:80]}
+    if isinstance(o, list):
+        return [_sanit(x, d + 1) for x in o[:40]]
+    if isinstance(o, str):
+        return o[:200]
+    return o
+
+
+def router_cfg():
+    """0.48 (Petr: „koupil jsem nový router – načti všechny údaje ze současného M7000, ať je nová síť úplně stejná“):
+    přečte všechny části nastavení, které router dá (bez hesel); výsledek do aplikace a jednou do balíku pro hlídač"""
+    r = router_read(router_host(), conf().get("ROUTER_PASSWORD", ""), extra=[{"module": m, "action": 0} for m in RCFG_MODS])
+    out = {}
+    for m, v in (r.get("cmds") or {}).items():
+        if isinstance(v, dict) and (v.get("_err") or (v.get("result") not in (None, 0) and len(v) <= 2)):
+            continue                                        # router tuhle část nezná
+        out[m] = _sanit(v)
+    RCFG.clear()
+    RCFG.update({"t": int(time.time()), "m": out, "err": r.get("err", ""), "bad": sorted(set(RCFG_MODS) - set(out))})
+    log(f"Router – nastavení přečteno: {len(out)} částí ({', '.join(sorted(out))}){' – ' + r['err'] if r.get('err') else ''}")
+    ev("rcfg", bool(out), f"{len(out)} částí nastavení routeru")
+    return RCFG
 
 
 def router_test(w):
@@ -1189,6 +1228,9 @@ class Relay:
                     elif isinstance(m, dict) and m.get("pictl") == "router" and time.time() - float(m.get("t") or 0) < 120:
                         threading.Thread(target=lambda: self.send({"pid": {"t": int(time.time()), "ctl": "router",
                                                                            "ok": 1 if router_reboot("z aplikace") else 0}}), daemon=True).start()
+                    elif isinstance(m, dict) and m.get("pictl") == "rcfg" and time.time() - float(m.get("t") or 0) < 120:
+                        threading.Thread(target=lambda: self.send({"pid": {"t": int(time.time()), "ctl": "rcfg", "ok": 1,
+                                                                           "rcfg": router_cfg()}}), daemon=True).start()
                     elif isinstance(m, dict) and m.get("pictl") in ("rtest1", "rtest2") and time.time() - float(m.get("t") or 0) < 120:
                         self.send({"pid": {"t": int(time.time()), "ctl": m["pictl"], "ok": 0 if RTEST["run"] else 1}})
                         threading.Thread(target=router_test, args=(m["pictl"],), daemon=True).start()
@@ -2812,6 +2854,15 @@ def router_read(host, password, extra=None):
         tok = a1.get("token", "")
         if res != 0 or not tok:
             return {"err": f"router: přihlášení odmítnuto (výsledek {res})"}
+        if isinstance(extra, list):                        # 0.48: přečíst víc částí nastavení najednou (migrace routeru)
+            step = "nastavení"
+            r["cmds"] = {}
+            for e_ in extra:
+                try:
+                    r["cmds"][e_["module"]] = call("/cgi-bin/web_cgi", dict(e_, token=tok), False)
+                except Exception as x_:
+                    r["cmds"][e_["module"]] = {"_err": f"{type(x_).__name__} {str(x_)[:80]}"}
+            return r
         if extra:                                          # 0.45: povel routeru (restart) – odpověď do r["cmd"]
             step = "povel"
             r["cmd"] = call("/cgi-bin/web_cgi", dict(extra, token=tok), False)
@@ -3017,6 +3068,9 @@ class Pkt:
                 with ThreadPoolExecutor(6) as ex:
                     tp = list(ex.map(self.plug, devs))
             o["tp"] = tp
+        if RCFG.get("m") and not RCFG.get("sent"):            # 0.48: nastavení routeru jednou pro hlídač
+            o["rcfg"] = {k: v for k, v in RCFG.items() if k != "sent"}
+            RCFG["sent"] = 1
         global PREV_LOG
         if PREV_LOG:                                           # 0.35: černá skříňka z minulého běhu – jednou
             o["prev"] = PREV_LOG[-6000:]
