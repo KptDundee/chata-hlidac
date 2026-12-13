@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.359 – 13. 12. 2026
+- Raspberry 0.47: odezva routeru každou minutu (graf „Odezva routeru“ na stránce Raspberry), tlačítka Zátěžový test routeru (15 min dotazů na router) a Test připojení k routeru (50× odpojit a připojit Wi‑Fi). Vše jen v místní síti – mobilní data nespotřebuje. Výsledek jako činnost „Test routeru“.
+
 ## 6.358 – 13. 12. 2026
 - Seznam zařízení na Wi‑Fi: každé zařízení jen jednou – řádky se slučují podle MAC (zařízení mění IP adresu, dřív se pak ukázalo vícekrát); zařízení bez MAC (schovaná opakovačem) dál podle IP.
 

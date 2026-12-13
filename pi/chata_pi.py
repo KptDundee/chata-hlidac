@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.47: odezva routeru každou minutu (graf), zátěžový test routeru a test opakovaného připojení z aplikace (jen místní síť)
   - 0.46: Wi‑Fi po výpadku: neomezené pokusy o připojení, každých 5 min výslovně zapnout připojení k síti chaty (zápis odpovědi a jestli síť vidí), restart Raspberry když síť vidí 20 min a nepřipojí se (1× za 30 min)
   - 0.45: výpadek internetu – stav 4G z routeru do záznamů, restart routeru po 10 a 25 min (router v síti odpovídá), tlačítko v aplikaci; znovupřipojení Wi‑Fi opakovaně (ne jen jednou)
   - 0.44: stav světel do ntfy -lt hned po startu a pak při změně (0.43 posílalo jen po přepnutí světla)
@@ -92,7 +93,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.46"
+VER = "0.47"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -283,6 +284,119 @@ def net_snapshot(tag):
     log("Síť: " + " · ".join(x.strip() for x in L[1:]))
 
 
+GWRTT = []                                                 # 0.47: odezva routeru každou minutu za 24 h – [t, průměr ms | None, ztráta %]
+RTEST = {"until": 0, "run": ""}                            # 0.47: běžící test routeru (netheal mezitím nic nepodniká)
+
+
+def gw_ip():
+    return (_sh(["ip", "route", "show", "default"]).split() + ["", "", ""])[2] or "192.168.0.1"
+
+
+def gw_rtt(n=3, extra=None, t=15):
+    """0.47: ping na router → (průměr ms | None, ztráta %); provoz jen v místní síti (nespotřebuje mobilní data)"""
+    o = _sh(["ping", "-q", "-n", "-W", "1"] + (extra or ["-c", str(n), "-i", "0.3"]) + [gw_ip()], t)
+    lo = re.search(r"([\d.]+)% packet loss", o)
+    av = re.search(r"= [\d.]+/([\d.]+)/([\d.]+)", o)
+    return (round(float(av.group(1)), 1) if av else None, round(float(lo.group(1))) if lo else 100,
+            round(float(av.group(2)), 1) if av else None)
+
+
+def router_load_test():
+    """0.47 (Petr: „zátěžový test routeru, ale neplýtvat daty“): 15 min co nejvíc dotazů na router a stahování jeho stránky
+    dokola – jen místní síť. Každou minutu zápis ztráty a odezvy; když router přestane odpovídat, test skončí."""
+    import urllib.request
+    gw = gw_ip()
+    R, stop = [], 0
+    log("Test routeru (zátěž): začínám, 15 min, jen místní síť")
+    for i in range(1, 16):
+        st = {"ok": 0, "err": 0, "ms": []}
+        end = time.time() + 50
+
+        def web():
+            while time.time() < end:
+                t0 = time.time()
+                try:
+                    urllib.request.urlopen(f"http://{gw}/", timeout=3).read()
+                    st["ok"] += 1; st["ms"].append((time.time() - t0) * 1000)
+                except Exception:
+                    st["err"] += 1; time.sleep(0.5)
+        th = [threading.Thread(target=web, daemon=True) for _ in range(4)]
+        for x in th:
+            x.start()
+        av, lo, mx = gw_rtt(extra=["-i", "0.01", "-w", "50"], t=60)
+        for x in th:
+            x.join(5)
+        wms = round(sum(st["ms"]) / len(st["ms"])) if st["ms"] else None
+        R.append((i, av, lo, mx, st["ok"], st["err"], wms))
+        log(f"Test routeru (zátěž) {i}. min: ping ztráta {lo} %, odezva {av} ms (max {mx}), stránka routeru {st['ok']}× ok / {st['err']}× chyba, {wms} ms")
+        NETDIAG.append(f"{datetime.now().strftime('%d. %m. %H:%M:%S')} zátěž {i}. min: ztráta {lo} %, {av}/{mx} ms, web {st['ok']}/{st['err']}")
+        if not gw_ok():
+            stop = i
+            break
+    los = max(r[2] for r in R); avs = [r[1] for r in R if r[1] is not None]
+    txt = (f"ROUTER PŘESTAL ODPOVÍDAT v {stop}. min zátěže" if stop else "zátěž 15 min zvládl") + \
+          f" · ztráta nejvýš {los} % · odezva průměr {round(sum(avs) / len(avs), 1) if avs else '?'} ms, nejvýš {max((r[3] or 0) for r in R)} ms" + \
+          f" · stránka routeru {sum(r[4] for r in R)}× ok / {sum(r[5] for r in R)}× chyba"
+    log("Test routeru (zátěž): " + txt)
+    ev("rtst", not stop and los < 20, txt, len(R) * 60)
+
+
+def wifi_rejoin_test(n=50):
+    """0.47: Raspberry se n× odpojí od Wi‑Fi a znovu připojí (pokaždé nové přihlášení a nová adresa od routeru – jako když po
+    zapnutí měniče naskočí všechny zásuvky). Po 3 nezdarech za sebou test skončí."""
+    prof = wifi_prof()
+    if not prof:
+        log("Test routeru (připojení): nevím, jak se jmenuje Wi‑Fi profil – test nejde")
+        ev("rtst", False, "test připojení nešel: neznámý profil Wi‑Fi")
+        return
+    log(f"Test routeru (připojení): začínám, {n}× odpojit a připojit")
+    T, fail, run_, t_start = [], 0, 0, time.time()
+    for i in range(1, n + 1):
+        _sh(["nmcli", "device", "disconnect", "wlan0"], 20)
+        time.sleep(3)
+        t0 = time.time()
+        out = _sh(["nmcli", "connection", "up", "id", prof], 50)
+        ok = False
+        while time.time() - t0 < 60:
+            if wlan_up() and gw_ok():
+                ok = True
+                break
+            time.sleep(1)
+        dt = round(time.time() - t0, 1)
+        if ok:
+            T.append(dt); run_ = 0
+        else:
+            fail += 1; run_ += 1
+            log(f"Test routeru (připojení) {i}. pokus: NEPŘIPOJILO SE za 60 s – {out[:120]}")
+            NETDIAG.append(f"{datetime.now().strftime('%d. %m. %H:%M:%S')} test připojení {i}: nepřipojilo se – {out[:120]}")
+        if i % 10 == 0 or not ok:
+            log(f"Test routeru (připojení): {i}/{n}, nezdarů {fail}, poslední {dt} s")
+        if run_ >= 3:
+            break
+    if not wlan_up():
+        _sh(["nmcli", "connection", "up", "id", prof], 60)
+    tried = len(T) + fail
+    txt = (f"připojení {tried}×: {'ROUTER PŘESTAL PŘIJÍMAT PŘIPOJENÍ (3 nezdary za sebou)' if run_ >= 3 else 'vše ok' if not fail else f'{fail}× nepřipojilo'}"
+           f" · trvalo průměr {round(sum(T) / len(T), 1) if T else '?'} s, nejdéle {max(T) if T else '?'} s")
+    log("Test routeru (připojení): " + txt)
+    ev("rtst", not fail, txt, int(time.time() - t_start))
+
+
+def router_test(w):
+    if RTEST["run"]:
+        log("Test routeru: už běží " + RTEST["run"])
+        return
+    RTEST["run"] = w
+    RTEST["until"] = time.time() + 3 * 3600
+    try:
+        router_load_test() if w == "rtest1" else wifi_rejoin_test()
+    except Exception as e:
+        log("Test routeru: chyba", type(e).__name__, str(e)[:100])
+    finally:
+        RTEST["run"] = ""
+        RTEST["until"] = time.time() + 120                     # 2 min na uklidnění, pak teprve netheal
+
+
 WIFI_PROF = {}                                              # 0.46: profil Wi‑Fi chaty v NetworkManageru (jméno, SSID)
 
 
@@ -357,6 +471,14 @@ def netheal():
     while True:
         time.sleep(60)
         global NET_STATE
+        # 0.47: odezva routeru každou minutu (graf na stránce Raspberry; když se router před zaseknutím zpomaluje, bude to vidět)
+        if not RTEST["run"]:
+            a_, l_, _m = gw_rtt()
+            GWRTT.append([int(time.time()), a_, l_])
+            del GWRTT[:-1440]
+        if time.time() < RTEST["until"]:                       # 0.47: běží test routeru – výpadky jsou schválně
+            t0, done = None, set()
+            continue
         if net_ok():
             NET_STATE = True
             wifi_prof()
@@ -994,7 +1116,8 @@ class Relay:
                                "rss": next((int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.startswith("VmRSS:")), None),
                                "load": float(open("/proc/loadavg").read().split()[0]), "temp": cpu_temp(), "thr": throttled(),
                                "net": NET_STATE, "out": NET_OUT[-15:], "dbm": wifi_dbm(),
-                               "h": HEALTH[::2][-144:], "prev": prev[-3500:], "prev_t": prev_t}})
+                               "h": HEALTH[::2][-144:], "prev": prev[-3500:], "prev_t": prev_t,
+                               "gr": GWRTT[-1440:], "rtest": RTEST["run"]}})
         except Exception as e:
             log("Pohled do Raspberry: chyba", type(e).__name__, str(e)[:80])
 
@@ -1066,6 +1189,9 @@ class Relay:
                     elif isinstance(m, dict) and m.get("pictl") == "router" and time.time() - float(m.get("t") or 0) < 120:
                         threading.Thread(target=lambda: self.send({"pid": {"t": int(time.time()), "ctl": "router",
                                                                            "ok": 1 if router_reboot("z aplikace") else 0}}), daemon=True).start()
+                    elif isinstance(m, dict) and m.get("pictl") in ("rtest1", "rtest2") and time.time() - float(m.get("t") or 0) < 120:
+                        self.send({"pid": {"t": int(time.time()), "ctl": m["pictl"], "ok": 0 if RTEST["run"] else 1}})
+                        threading.Thread(target=router_test, args=(m["pictl"],), daemon=True).start()
                     elif isinstance(m, dict) and m.get("pictl") in ("restart", "reboot") and time.time() - float(m.get("t") or 0) < 120:
                         threading.Thread(target=self.ctl, args=(m["pictl"],), daemon=True).start()
             except Exception as e:
