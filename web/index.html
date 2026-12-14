@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.373", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.374", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2209,7 +2209,9 @@ function rvNight(d, R){
     if(nm) return {sw: nm, at: W_.sw_at, soc: r_ ? rvSoc(r_).soc : null};
   }
   if(!M || M.ok) return null;
-  const need = Math.max(0, rs.soc - M.socM) + (rs.res ?? 5);
+  /* 6.374: druhá River musí pokrýt jen to, co aktuální nestihne (od chvíle, kdy dojde na rezervu, do rána) – dřív se
+     chtěla celá noc od teď (99 % ČERV → „druhá nestačí“, i když ŽLUT měla 100 %) */
+  const need = Math.max(0, (rs.res ?? 5) - M.socM) + 5;
   const alt = (R||[]).filter(r=>!(r.ef && r.ef.name === rs.name)).map(r=>({r, soc: rvSoc(r).soc})).filter(x=>x.soc != null && x.soc >= need)
     .sort((a,b)=>b.soc - a.soc)[0];
   return alt ? {sw: alt.r.short, soc: alt.soc} : {bad: true};

@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.374 – 14. 12. 2026
+- River na noc: druhá River musí pokrýt jen to, co aktuální do rána nestihne – dřív se po ní chtěla celá noc od teď, takže při ČERV 99 % a ŽLUT 100 % psalo červeně „druhá River nestačí“.
+
 ## 6.373 – 14. 12. 2026
 - Raspberry 0.53: zásuvka routeru (5) – na ní je teď i Raspberry a nový router nemá baterii → při novém routeru se zásuvka nikdy nevypíná (dřív by ji řízení nabíjení M7000 mohlo vypnout).
 
