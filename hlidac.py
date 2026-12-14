@@ -5918,6 +5918,18 @@ def gen_tank_est(data, st, now, cfg):
                 base = e
         e_last = ee if ee is not None else e_last
     data["gen_tank_cal"] = cal[-10:]
+    # 6.372 (Petr 14. 12.: „když máme údaj z generátoru, má přednost před výpočtem“ → varianta C: platí NOVĚJŠÍ údaj):
+    # nové hlášení generátoru (změna stavu) po posledním tankování / vyjetí → od něj (− spálené od té doby); ruční tankování
+    # zadané později přepíše starší údaj generátoru, dokud generátor nenahlásí nový
+    gt = data.get("gen_tank") or {}
+    last_ev = max((e["t"] for e in hist), default=0)
+    if gt.get("pct") is not None and gt.get("tc") and gt["tc"] >= last_ev:
+        d_ = max(0.0, e_now - float(gt.get("ec") if gt.get("ec") is not None else e_now)) / 1000
+        pct = max(0.0, min(100.0, float(gt["pct"]) - d_ * lpk / V * 100))
+        data["gen_tank_est"] = {"pct": round(pct), "src": "gen", "bt": gt["tc"], "base": gt["pct"], "used_l": round(d_ * lpk, 2), "kwh": round(d_, 2)}
+        print(f"Nádrž generátoru: {pct:.0f} % – podle generátoru (nahlásil {gt['pct']} % "
+              f"{datetime.fromtimestamp(gt['tc'], TZ).strftime('%d. %m. %H:%M')}, novější než poslední tankování; od té doby spáleno {d_ * lpk:.2f} l)")
+        return
     if base is not None:
         if lvl is not None and e_last is not None and e_now > e_last:
             d_ = (e_now - e_last) / 1000
@@ -10513,9 +10525,15 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 E_.append(int(tnow))
                 data["gen_empty"] = E_[-20:]
                 print(f"Generátor: nádrž hlásí {fv_:.0f} % → prázdná (odhad od 0 l)")
+            # 6.372 (Petr: varianta C – platí novější údaj): kdy generátor naposledy nahlásil JINÝ stav (tc, ec = počítadlo
+            # energie tehdy) – stejný (i zaseknutý) údaj není nové hlášení
+            gt0_ = data.get("gen_tank") or {}
+            chg_ = fl_ is None or round(fv_) != round(fl_) or not gt0_.get("tc")
             st["fuel_last"] = fv_
+            e_now_ = round((st.get("fuel_e") or {}).get("benzin", 0.0), 1)
             data["gen_tank"] = {"pct": round(fv_), "t": int(tnow),     # 6.115: poslední známý stav nádrže (web, zásoba)
-                                "e": round((st.get("fuel_e") or {}).get("benzin", 0.0), 1)}   # 6.174: počítadlo energie na benzín v tu chvíli
+                                "e": e_now_,                           # 6.174: počítadlo energie na benzín v tu chvíli
+                                "tc": int(tnow) if chg_ else gt0_["tc"], "ec": e_now_ if chg_ else gt0_.get("ec", e_now_)}
         lo_, stp_ = float(cfg.get("gen_benzin_dolit_pct") or 5), float(cfg.get("gen_benzin_stop_pct") or 2)
         if benz_ and motor_on and fv_ is not None and 0 <= fv_ <= lo_:
             if fv_ <= stp_ and not gs.get("fuel_stop"):
