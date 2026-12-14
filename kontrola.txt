@@ -181,3 +181,14 @@ Našel jsem 7 věcí – pro tebe: 2.
 5. 🔧 Oprava v hlídači: **„zítra před spaním (do 00:00)“** ve 12:37 a 15:07 znamenalo dnešní půlnoc. Návrh: „dnes před spaním“. Vliv: jen text rad.
 6. ℹ Jen info: **Regulátor** mlčel 2:23–11:33 i po návratu Raspberry (4:04), ranní plán počítal se starými 40 %. Raspberry mlčelo i 10:01–10:49 a 14:51–16:01 (domněnka: výměna routeru); router HTTP 500 15:42–17:09 vyřešila 0.51.
 7. ℹ Jen info: **Data** v 17:33 skok 308 → 579 MB při prvním čtení nového routeru (domněnka: provoz bez měření při výměně). 182/186 běhů OK, 4 zrušené = fronta, bez tracebacku. Nabíjení 16:13–17:13 1,59 kWh, obě River 100 %.
+
+=== 2026-12-14 19:39 ===
+Našel jsem 8 věcí – pro tebe: 2.
+1. 🔴 Udělej ty: **Po příjezdu (~22:00) přepoj chatu ze soláru na ČERV (99 %)** – jinak solár klesne do rána pod 12 V. ČERV vydrží do dopoledne, takže přepnutí na ŽLUT o půlnoci (plán) podle mě není nutné (domněnka). Zítra před odjezdem v 6:00 přepni na solár.
+2. 🔴 Udělej ty: **Malá River 64 %** – dnes zase nenabírala (vstup 0 W), za 24 h 92 → 64 %. Při příštím nabíjení (zítra od 12:00) zkontroluj, že je kabel od generátoru v jejím AC vstupu a EcoFlow ukazuje vstup. Vydrží ~2 dny.
+3. 🔧 Oprava v hlídači: **Přeskakující rady** – 9:03 ŽLUT, 9:40 solár, 10:23 ŽLUT, 10:43 solár; 14:27 solár (přepnul jsi), pak 15:03–15:23 3× „přepni na ŽLUT“ s posouvaným časem, 15:33 zase solár. Domněnka: plán bez setrvačnosti + posouvaný odjezd. Návrh: splněnou radu neměnit, dokud jiná není výrazně lepší. Vliv: všechny rady River/solár.
+4. 🔧 Oprava v hlídači: **Limit Wi‑Fi routeru 10** zůstal z M7000 – 3× „uvolni místo – router 13 z 10“, generátor se přesto připojil. Návrh: limit podle rozpoznaného routeru. Vliv: jen tato rada.
+5. 🔧 Oprava v hlídači: **Falešná klidová kotva** 9:13–9:43 „12,82 V = 100 %“ – regulátor byl v Boost, napětí rostlo z 12,61 V; # může být nadsazené (domněnka). Návrh: kotvu nebrat při nabíjení. Vliv: kotvy, test kapacity, #.
+6. ℹ Jen info: **Regulátor** mlčel 1:00–3:10, samo se obnovilo. Raspberry restart 14:06 a 14:29 (pak 0.53).
+7. ℹ Jen info: **Nabíjení** 13:24–14:35 benzín 1,37 kWh, ~1,7 kW, obě velké 100 %. Nádrž 76 %, kanystry 11,5 l.
+8. ℹ Jen info: 174 běhů – 171 OK, 3 zrušené = fronta, bez tracebacku. ntfy 429 5×.
