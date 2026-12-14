@@ -5861,6 +5861,9 @@ def gen_tank_est(data, st, now, cfg):
     se skutečností (data["gen_tank_cal"]). Bez jediného tankování do plna záloha: poslední stav z generátoru − spálené.
     data["gen_tank_est"] = {pct, src, bt, base, used_l, kwh}."""
     data.pop("gen_tank_est", None)
+    if not st.get("fix_gen1213"):                           # 6.371: 13. 12. 17:13 generátor hlásil 0–1 % (po falešném skoku
+        st["fix_gen1213"] = 1                               # nahoru v 16:52) – nádrž prázdná, Petr to potvrdil
+        data.setdefault("gen_empty", []).append(int(datetime(2026, 12, 13, 17, 13, tzinfo=TZ).timestamp()))
     lpk = ((data.get("fuel") or {}).get("benzin") or {}).get("lpk")
     if not lpk:
         return
@@ -5878,7 +5881,8 @@ def gen_tank_est(data, st, now, cfg):
             v = fl[0][2]
         return float(v) if v is not None else None
     FB_ = (data.get("fuel") or {}).get("benzin") or {}
-    hist = sorted([e for e in FB_.get("hist") or [] if e.get("t")] + [{"t": t, "empty": True} for t in FB_.get("ends") or []],
+    hist = sorted([e for e in FB_.get("hist") or [] if e.get("t")] + [{"t": t, "empty": True} for t in FB_.get("ends") or []]
+                  + [{"t": t, "empty": True, "auto": 1} for t in data.get("gen_empty") or []],   # 6.371: generátor hlásil ≤ 2 %
                   key=lambda e: e["t"])      # 6.198: „nádrž vyjela do prázdna“ = známý stav 0 l
     # 6.293 (Petr 9. 12.: „generátor ukazuje 0 %, ale v nádrži je ~25 %“ – po vyjetí nádrže 6. 12. 16:11 dolil do plna, ale
     # tankování nezadal, takže odhad počítal od prázdné nádrže): dolití, které pozná generátor (skok o 10 % a víc nahoru,
@@ -5921,7 +5925,7 @@ def gen_tank_est(data, st, now, cfg):
         pct = None if lvl is None else max(0.0, min(100.0, lvl / V * 100))
         data["gen_tank_est"] = {"pct": None if pct is None else round(pct), "src": "plna" if base.get("full") else "prazdna" if base.get("empty") else "nevim",
                                 "bt": base["t"], "base": 100 if base.get("full") else 0 if base.get("empty") else None, "used_l": round(used, 2), "kwh": round(kwh, 2)}
-        print(f"Nádrž generátoru: odhad {'?' if pct is None else f'{pct:.0f} %'} (od {'tankování do plna' + (' – poznal generátor' if base.get('auto') else '') if base.get('full') else 'vyjetí nádrže' if base.get('empty') else 'tankování bez litrů'} "
+        print(f"Nádrž generátoru: odhad {'?' if pct is None else f'{pct:.0f} %'} (od {'tankování do plna' + (' – poznal generátor' if base.get('auto') else '') if base.get('full') else ('nádrž prázdná podle generátoru' if base.get('auto') else 'vyjetí nádrže') if base.get('empty') else 'tankování bez litrů'} "
               f"{datetime.fromtimestamp(base['t'], TZ).strftime('%d. %m. %H:%M')}: {kwh:.2f} kWh na benzín × {lpk} l/kWh = {used:.2f} l)"
               + (f"; kalibrace: " + ", ".join(f"{datetime.fromtimestamp(c['t'], TZ).strftime('%d. %m.')} odhad {c['pred']} l / skutečně {c['real']} l" for c in cal[-3:]) if cal else ""))
         return
@@ -10501,6 +10505,14 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 data["gen_refills"] = R_[-40:]
                 log("ev", f"Dolit benzín do generátoru: z {fl_:.0f} % na {fv_:.0f} % ≈ {fmt(lit_, 2)} l")
                 print(f"Generátor: dolito z {fl_:.0f} % na {fv_:.0f} % ≈ {lit_} l")
+            # 6.371 (Petr 14. 12.: „generátor hlásil 0–1 %, nádrž je prázdná – proč je v animaci 16 %, když to víme?“):
+            # když stav nádrže z generátoru klesne na 2 % a míň, je nádrž prázdná – odhad se od té chvíle počítá od 0 l
+            # (jen přechod shora, ne trvale stejný stav – ten bývá po dolití zaseklý, viz 6.293)
+            if fl_ is not None and fl_ > 2 and fv_ <= 2:
+                E_ = data.setdefault("gen_empty", [])
+                E_.append(int(tnow))
+                data["gen_empty"] = E_[-20:]
+                print(f"Generátor: nádrž hlásí {fv_:.0f} % → prázdná (odhad od 0 l)")
             st["fuel_last"] = fv_
             data["gen_tank"] = {"pct": round(fv_), "t": int(tnow),     # 6.115: poslední známý stav nádrže (web, zásoba)
                                 "e": round((st.get("fuel_e") or {}).get("benzin", 0.0), 1)}   # 6.174: počítadlo energie na benzín v tu chvíli

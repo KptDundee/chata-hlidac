@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.371 – 14. 12. 2026
+- Nádrž generátoru: když generátor nahlásí pokles na 2 % a míň, bere se nádrž jako prázdná a odhad (animace, karta, zásoba) jede od 0 l. Dřív zůstal odhad 16 %, i když generátor 13. 12. hlásil 0–1 % (odhad navíc přičetl falešný skok „dolito“ v 16:52). Jen přechod shora – zaseknutá 0 po dolití (9. 12.) se nepočítá.
+
 ## 6.370 – 14. 12. 2026
 - Data po zařízeních: hlídač bral seznam zařízení z místa, kde není – teď ze seznamu zařízení routeru (Raspberry ho posílá v balíku), takže se oddíl „Po zařízeních“ v kartě Data opravdu plní.
 
