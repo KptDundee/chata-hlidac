@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.375 – 14. 12. 2026
+- Vnitřní animace (aplikace i hodinky): u Wi‑Fi příkon zásuvky (5) – „Wi‑Fi+Pi 6 W“ (router a Raspberry); procenta baterie jen u starého routeru s baterií.
+
 ## 6.374 – 14. 12. 2026
 - River na noc: druhá River musí pokrýt jen to, co aktuální do rána nestihne – dřív se po ní chtěla celá noc od teď, takže při ČERV 99 % a ŽLUT 100 % psalo červeně „druhá River nestačí“.
 

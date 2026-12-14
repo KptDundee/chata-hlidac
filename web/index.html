@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.374", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.375", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3009,7 +3009,9 @@ function insideData(d, h){
   const mw_ = [pl(fid), pl(rtid), pl(flid), ...(prid && prid !== flid ? [pl(prid)] : []), ...(h.cs === "s" ? [pl(aid)] : [])].reduce((a, p)=>a + (p && p.on !== 0 && p.w > 0 ? p.w : 0), 0)
     + other.reduce((a, p)=>a + (p.on !== 0 && p.w > 0 ? p.w : 0), 0) + tp.filter(p=>p.lt && p.on && p.w > 0).reduce((a, p)=>a + p.w, 0);
   const um = cw != null ? Math.max(0, cw - mw_) : null;
-  return {s, cs:h.cs, cw, um, fr:pl(fid), rtp:pl(rtid), flp:pl(flid), prp: prid ? pl(prid) : null, prid, fb:ph.b, fc:ph.c, rb:rt.b, rc:rt.c, temps, other, small, big: s.R.filter(x=>!x.small)};
+  /* 6.375 (Petr: „ve vnitřní animaci zobraz příkon zásuvky (5) – i na hodinkách“): na (5) je router a od 14. 12. i Raspberry */
+  const rtw = (p => p && !p.off && p.on !== 0 && p.w != null ? p.w : null)(pl(rtid));
+  return {s, cs:h.cs, cw, um, rtw, fr:pl(fid), rtp:pl(rtid), flp:pl(flid), prp: prid ? pl(prid) : null, prid, fb:ph.b, fc:ph.c, rb:rt.b, rc:rt.c, temps, other, small, big: s.R.filter(x=>!x.small)};
 }
 /* 6.182 (Petr: „nábytek a pokaždé jiná podlaha – nepřehledné; spíš schéma, co kam jde – světlo jako světlo, lednice jako
    lednice, důležité jsou toky a ovládání“): vlevo zdroje, uprostřed přívod chaty, vpravo schematické místnosti; pohyblivé
@@ -3126,7 +3128,7 @@ function insideSvg(I){
     ${I.prid ? (()=>{ const on_ = I.prp && I.prp.on !== 0 && (I.prp.w || 0) > 1; /* 💻 Práce: monitor s podstavcem */
       return `<rect x="${RX+26}" y="${RY-3}" width="17" height="12" rx="1.5" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${RX+28}" y="${RY-1}" width="13" height="8" rx="1" fill="${on_ ? "#64b5f6" : "#37474f"}"/><path d="M${RX+34.5} ${RY+9} V${RY+13} M${RX+30} ${RY+13.5} H${RX+39}" stroke="#cfd8e3" stroke-width="1.6" stroke-linecap="round"/>`; })()
       : `<rect x="${RX+28}" y="${RY-2}" width="10" height="16" rx="2" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${RX+29.5}" y="${RY}" width="7" height="9" rx="1" fill="${I.fb!=null && I.fb <= 20 ? "#ff7961" : "#9be7a0"}"/>`}`
-    + txt(RX-3, RY+30, `Wi‑Fi${I.rb!=null ? ` ${nf(I.rb)}%` : ""}${I.rc ? "⚡" : ""}`, 10.5, ink, "start", 700)
+    + txt(RX-3, RY+30, `Wi‑Fi+Pi${I.rtw!=null ? ` ${nf(I.rtw)} W` : ""}${I.rb!=null ? ` ${nf(I.rb)}%` : ""}${I.rc ? "⚡" : ""}`, 10.5, ink, "start", 700)
     + (I.prid ? txt(RX-3, RY+44, `Práce${I.prp ? (I.prp.off ? " –" : I.prp.on === 0 ? " vyp." : ` ${nf(I.prp.w || 0)} W`) : " –"}`, 10.5, ink, "start", 700)
       : txt(RX-3, RY+44, `Flip${I.fb!=null ? ` ${nf(I.fb)}%` : ""}${I.fc ? "⚡" : ""}`, 10.5, ink, "start", 700));
   /* 12 V z malé River */
@@ -3374,7 +3376,7 @@ function watchInside(d){
   /* Wi‑Fi + Práce / Flip */
   o += `<rect x="${RX}" y="${RY}" width="26" height="15" rx="3" fill="#cfd8e3"/><rect x="${RX + 4}" y="${RY + 4}" width="9" height="6" rx="1" fill="#1e88e5"/>
     <path d="M${RX + 6} ${RY - 4} q7 -7 14 0 M${RX + 2} ${RY - 8} q11 -10 22 0" fill="none" stroke="#64b5f6" stroke-width="2" stroke-linecap="round"/>`
-    + txt(RX - 4, RY + 34, `Wi‑Fi${I.rb != null ? ` ${nf(I.rb)}%` : ""}`, 14, ink, "start", 800)
+    + txt(RX - 4, RY + 34, `Wi‑Fi+Pi${I.rtw != null ? ` ${nf(I.rtw)} W` : ""}${I.rb != null ? ` ${nf(I.rb)}%` : ""}`, 14, ink, "start", 800)
     + (I.prid ? txt(RX - 4, RY + 52, `Práce ${I.prp ? (I.prp.off ? "–" : I.prp.on === 0 ? "vyp." : `${nf(I.prp.w || 0)} W`) : "–"}`, 14, ink, "start", 800)
       : I.fb != null ? txt(RX - 4, RY + 52, `Flip ${nf(I.fb)}%`, 14, ink, "start", 800) : "");
   /* 12 V z malé River */
