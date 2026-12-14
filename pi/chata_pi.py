@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.54: adresa prostředníka se pamatuje (po restartu hned připojení) a bez ní se zkouší každé 2 min, ne 1× za hodinu
   - 0.53: zásuvku routeru (5) nikdy nevypínat, když běží nový router bez baterie (je na ní i Raspberry)
   - 0.52: data po zařízeních z nového routeru (bajty ze statistik routeru, pakety od připojení)
   - 0.51: nový router TL‑MR100 – Raspberry ho samo rozpozná a čte z něj data (spotřebu), zařízení, stav 4G a umí ho restartovat
@@ -99,7 +100,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.53"
+VER = "0.54"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1301,6 +1302,9 @@ class Orders:
         if rl and rl != self.relay.cfg:
             self.relay.cfg = rl
             log("Prostředník: adresa od hlídače")
+        if rl and self.st.get("rl") != rl:                  # 0.54: zapamatovat – po restartu se hned připojí
+            with LOCK:
+                self.st["rl"] = rl
 
     def handle(self, topic, msg, t=None):
         if topic.endswith("-wake"):                       # 0.30: tlačítko ⚡ Načíst na webu → balík dat hned
@@ -3776,6 +3780,8 @@ def main():
                                          f"{'websocket-client' if not HAVE_WS else ''}) → spusť znovu instalaci"))
     tapo = Tapo(st)
     relay = Relay(tapo)
+    if "|" in str(st.get("rl") or ""):                  # 0.54: adresa prostředníka z minula – připojit hned, i bez ntfy
+        relay.cfg = st["rl"]
     global RELAY
     RELAY = relay
     orders = Orders(st, tapo, relay)
@@ -3832,7 +3838,9 @@ def main():
             dispatch(c, st)
             save(st)
         if HAVE_CRYPTO and c.get("TAPO_EMAIL"):
-            if ts - last_fc > 3600:                    # adresa prostředníka (mění se zřídka)
+            # 0.54 (14./15. 12.: po restartu bez internetu se Raspberry hodinu nepřipojilo k prostředníkovi – adresa se brala
+            # jen při startu a pak 1× za hodinu): bez adresy zkoušet každé 2 min, jinak 1× za hodinu
+            if ts - last_fc > (3600 if "|" in (relay.cfg or "") else 120):
                 last_fc = ts
                 threading.Thread(target=orders.fc, daemon=True).start()
             if ts - tapo.scan_t > 1800:                # zásuvky mění adresy – projít síť každou půlhodinu

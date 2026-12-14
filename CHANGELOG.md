@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.377 – 15. 12. 2026
+- Raspberry 0.54: po restartu se k prostředníkovi připojí hned – adresu si pamatuje; a když ji nemá (start bez internetu), zkouší ji získat každé 2 minuty místo 1× za hodinu. 13. 12. i 14. 12. ve 23:2x se po restartu (přepnutí zdroje) hodinu neozývalo.
+
 ## 6.376 – 14. 12. 2026
 - Vnitřní animace (aplikace i hodinky): Wi‑Fi+Pi a Práce zvlášť – každé má svou ikonu, kabel a watty pod sebou v pokoji; watty žlutě, když zásuvka bere (víc než 1 W), jinak šedě; proud po kabelu jen k tomu, co bere.
 
