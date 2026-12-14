@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.375", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.376", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3093,19 +3093,23 @@ function insideSvg(I){
   const BX = (CX0+CX1)/2, P = [];
   const fw = I.fr ? I.fr.w : null, fOn = fw!=null && fw > 5;
   const FX = 322, FY = 124;                                    // lednice v kuchyni
-  const RX = 168, RY = 214;                                    // router + Flip v pokoji
+  /* 6.376 (Petr: „Práci a Wi‑Fi od sebe, ať je vidět, co kolik bere – když bere, žlutě“): každé má svou ikonu, kabel a
+     štítek s watty pod sebou v pokoji */
+  const RX = 170, RY = 198;                                    // router (+ Raspberry) v pokoji
+  const PX = 172, PY = 240;                                    // Práce (nebo Flip) v pokoji pod ním
   const L_ = {pok:[182, 124], cho:[BX, 140], ter:[196, 40], loz:[288, 40]};
   /* 6.183 (Petr: „nevede trasa k lednici, světlům…“): rozvod je nakreslený vždy (tenká šedá čára = kabel), pohyblivá
      barevná čára jen tam, kudy teď teče proud */
-  const HX = 180, HY = 160;                                    // 🏠 neměřený odběr (nad Wi‑Fi v pokoji)
+  const HX = 180, HY = 154;                                    // 🏠 neměřený odběr (nad Wi‑Fi v pokoji)
   const umOn = I.um != null && I.um >= 5;
-  const WR = {main:`M${NX+9} ${NY} H${BX}`, um:`M${BX} ${NY} V${HY} H${HX+12}`, rt:`M${BX} ${NY} V${RY+8} H${RX+30}`, fr:`M${BX} ${NY} V${KB-28} H${FX-14}`,
+  const WR = {main:`M${NX+9} ${NY} H${BX}`, um:`M${BX} ${NY} V${HY} H${HX+12}`, rt:`M${BX} ${NY} V${RY+6} H${RX+24}`, pr:`M${BX} ${NY} V${PY+5} H${PX+19}`, fr:`M${BX} ${NY} V${KB-28} H${FX-14}`,
     pok:`M${BX} ${NY} V${L_.pok[1]+9} H${L_.pok[0]+6}`, cho:`M${BX} ${NY} V${L_.cho[1]-6}`,
     ter:`M${BX} ${NY} V${L_.ter[1]+9} H${L_.ter[0]+6}`, loz:`M${BX} ${NY} V${RT-4} H${CX1+3} V${L_.loz[1]+9} H${L_.loz[0]-6}`};
   const cab = p => `<path d="${p}" fill="none" stroke="${day ? "#9aa5b1" : "#55627a"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
   o += Object.values(WR).map(cab).join("");
   if(act){
     o += fl(WR.main, col, cw) + fl(WR.rt, col, (I.rtp && I.rtp.w) || 8);
+    { const pp = I.prid ? I.prp : I.flp; if(pp && pp.on !== 0 && (pp.w || 0) > 1) o += fl(WR.pr, col, pp.w); }
     if(fOn) o += fl(WR.fr, col, fw);
     if(umOn) o += fl(WR.um, col, I.um);
     for(const k of ["pok", "cho", "ter", "loz"]) if(lit[k]) o += fl(WR[k], col, 6);
@@ -3121,16 +3125,23 @@ function insideSvg(I){
   o += `<g><path d="M${HX-11} ${HY+1} L${HX} ${HY-10} L${HX+11} ${HY+1} M${HX-8} ${HY-1} V${HY+10} H${HX+8} V${HY-1}" fill="${umOn ? "#ffe9a8" : "none"}" stroke="${umOn ? "#ffcf5a" : sub}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
     ${txt(HX, HY+8, "?", 9.5, umOn ? "#5a4300" : sub, "middle", 900)}</g>`
     + txt(HX, HY+25, I.um != null ? `~${nf(I.um)} W` : "?", 10.5, umOn ? "#ffd84a" : sub, "middle", 800);
-  /* router + Flip */
+  /* router + Raspberry · Práce (Flip) – 6.376: každé zvlášť, štítek s watty žlutě, když bere */
   /* 6.198 (Petr: „ikonky telefonu a Wi‑Fi jsou na tmavém pozadí neviditelné“): světlé */
-  o += `<rect x="${RX}" y="${RY}" width="22" height="13" rx="3" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${RX+3}" y="${RY+3}" width="8" height="5" rx="1" fill="#1e88e5"/>
-    <path d="M${RX+5} ${RY-3} q6 -6 12 0 M${RX+2} ${RY-6} q9 -8 18 0" fill="none" stroke="#64b5f6" stroke-width="1.6" stroke-linecap="round"/>
-    ${I.prid ? (()=>{ const on_ = I.prp && I.prp.on !== 0 && (I.prp.w || 0) > 1; /* 💻 Práce: monitor s podstavcem */
-      return `<rect x="${RX+26}" y="${RY-3}" width="17" height="12" rx="1.5" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${RX+28}" y="${RY-1}" width="13" height="8" rx="1" fill="${on_ ? "#64b5f6" : "#37474f"}"/><path d="M${RX+34.5} ${RY+9} V${RY+13} M${RX+30} ${RY+13.5} H${RX+39}" stroke="#cfd8e3" stroke-width="1.6" stroke-linecap="round"/>`; })()
-      : `<rect x="${RX+28}" y="${RY-2}" width="10" height="16" rx="2" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${RX+29.5}" y="${RY}" width="7" height="9" rx="1" fill="${I.fb!=null && I.fb <= 20 ? "#ff7961" : "#9be7a0"}"/>`}`
-    + txt(RX-3, RY+30, `Wi‑Fi+Pi${I.rtw!=null ? ` ${nf(I.rtw)} W` : ""}${I.rb!=null ? ` ${nf(I.rb)}%` : ""}${I.rc ? "⚡" : ""}`, 10.5, ink, "start", 700)
-    + (I.prid ? txt(RX-3, RY+44, `Práce${I.prp ? (I.prp.off ? " –" : I.prp.on === 0 ? " vyp." : ` ${nf(I.prp.w || 0)} W`) : " –"}`, 10.5, ink, "start", 700)
-      : txt(RX-3, RY+44, `Flip${I.fb!=null ? ` ${nf(I.fb)}%` : ""}${I.fc ? "⚡" : ""}`, 10.5, ink, "start", 700));
+  const wPill = (x, y, w, off) => { const on_ = !off && w != null && w > 1;
+    return pill(x, y, off ? "vyp." : w != null ? `${nf(w)} W` : "–", on_ ? "#ffe9a8" : (day ? "#fff" : "#1c2433"), on_ ? "#5a4300" : sub, "start"); };
+  o += `<rect x="${RX}" y="${RY}" width="20" height="12" rx="3" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${RX+3}" y="${RY+3}" width="7" height="5" rx="1" fill="#1e88e5"/>
+    <path d="M${RX+4} ${RY-3} q6 -6 12 0 M${RX+1} ${RY-6} q9 -8 18 0" fill="none" stroke="#64b5f6" stroke-width="1.6" stroke-linecap="round"/>`
+    + wPill(RX+24, RY+10, I.rtw, I.rtp && I.rtp.on === 0)
+    + txt(RX-4, RY+25, `Wi‑Fi+Pi${I.rb!=null ? ` ${nf(I.rb)}%` : ""}${I.rc ? "⚡" : ""}`, 10, ink, "start", 700);
+  if(I.prid){ const pp = I.prp, on_ = pp && pp.on !== 0 && (pp.w || 0) > 1;   /* 💻 Práce: monitor s podstavcem */
+    o += `<rect x="${PX}" y="${PY-3}" width="17" height="12" rx="1.5" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${PX+2}" y="${PY-1}" width="13" height="8" rx="1" fill="${on_ ? "#64b5f6" : "#37474f"}"/><path d="M${PX+8.5} ${PY+9} V${PY+13} M${PX+4} ${PY+13.5} H${PX+13}" stroke="#cfd8e3" stroke-width="1.6"/>`
+      + wPill(RX+24, PY+10, pp && !pp.off ? (pp.w || 0) : null, pp && pp.on === 0)
+      + txt(RX-4, PY+25, "Práce", 10, ink, "start", 700);
+  } else {
+    o += `<rect x="${PX+2}" y="${PY-4}" width="10" height="16" rx="2" fill="#cfd8e3" stroke="#fff" stroke-width=".8"/><rect x="${PX+3.5}" y="${PY-2}" width="7" height="9" rx="1" fill="${I.fb!=null && I.fb <= 20 ? "#ff7961" : "#9be7a0"}"/>`
+      + wPill(RX+24, PY+10, I.flp && !I.flp.off ? (I.flp.w || 0) : null, I.flp && I.flp.on === 0)
+      + txt(RX-4, PY+25, `Flip${I.fb!=null ? ` ${nf(I.fb)}%` : ""}${I.fc ? "⚡" : ""}`, 10, ink, "start", 700);
+  }
   /* 12 V z malé River */
   if(I.small && I.small.v12){ const t = SRC.find(q=>q.r && q.r.id===I.small.id); if(t) o += fl(`M${SX+SW} ${t.y} H${SX+SW+10}`, "#ffd23f", I.small.dcw) + pill(SX+SW+12, t.y+4, `12 V ${nf(I.small.dcw)} W`, "#fff6c7", "#7a5c00", "start"); }
   /* ostatní zásuvky + venku */
@@ -3352,13 +3363,15 @@ function watchInside(d){
   /* ---- přívod a rozvod ---- */
   const act = SRC.find(q => q.act), col = act ? act.col : "#6b7280", NX = 164, NY = 196, BX = (XC0 + XC1) / 2;
   const cab = p => line(p, "#3d4a60", 3);
-  const FX = 362, FY = 172, RX = 198, RY = 262, HX = 212, HY = 214;
-  const W_ = {main: `M${NX + 12} ${NY} H${BX}`, fr: `M${BX} ${NY} V${FY + 4} H${FX - 16}`, rt: `M${BX} ${NY} V${RY + 6} H${RX + 26}`, um: `M${BX} ${NY} V${HY + 4} H${HX + 14}`,
+  /* 6.376: router a Práce zvlášť pod sebou v pokoji, každé svůj kabel a watty (žlutě, když bere) */
+  const FX = 362, FY = 172, RX = 230, RY = 248, PX = 232, PY = 288, HX = 212, HY = 198;
+  const W_ = {main: `M${NX + 12} ${NY} H${BX}`, fr: `M${BX} ${NY} V${FY + 4} H${FX - 16}`, rt: `M${BX} ${NY} V${RY + 6} H${RX + 22}`, pr: `M${BX} ${NY} V${PY + 5} H${PX + 18}`, um: `M${BX} ${NY} V${HY + 4} H${HX + 14}`,
     pok: `M${BX} ${NY} V${178} H${250}`, ter: `M${BX} ${NY} V${74} H${244}`, loz: `M${BX} ${NY} V${74} H${310}`};
   o += Object.values(W_).map(cab).join("");
   for(const q of SRC) o += line(`M${q.x + BW} ${q.y} H${q.act ? NX - 14 : q.x + BW + 8}${q.act ? ` V${NY} H${NX - 12}` : ""}`, q.act ? q.col : "#2c3646", q.act ? 5 : 2);
   const fw = I.fr ? I.fr.w : null, fOn = fw != null && fw > 5, umOn = I.um != null && I.um >= 5;
-  if(act){ o += line(W_.main, col, 5) + line(W_.rt, col, 3.5); if(fOn) o += line(W_.fr, col, 4.5); if(umOn) o += line(W_.um, col, 3.5);
+  const pp_ = I.prid ? I.prp : I.flp, prOn = !!(pp_ && pp_.on !== 0 && (pp_.w || 0) > 1);
+  if(act){ o += line(W_.main, col, 5) + line(W_.rt, col, 3.5); if(prOn) o += line(W_.pr, col, 3.5); if(fOn) o += line(W_.fr, col, 4.5); if(umOn) o += line(W_.um, col, 3.5);
     for(const k of ["pok", "ter", "loz"]) if(lit[k]) o += line(W_[k], col, 3); }
   o += `<circle cx="${NX}" cy="${NY}" r="12" fill="#151d2b" stroke="${col}" stroke-width="3"/>` + txt(NX, NY + 5, "⚡", 13, col, "middle")
     + txt(NX, NY + 34, act ? (I.cw != null ? `${nf(I.cw)} W` : "") : I.cs === "0" ? "bez proudu" : "?", 17, act ? ink : "#e53935", "middle", 900);
@@ -3373,12 +3386,16 @@ function watchInside(d){
   /* 🏠 neměřené */
   o += `<path d="M${HX - 13} ${HY + 1} L${HX} ${HY - 12} L${HX + 13} ${HY + 1} M${HX - 10} ${HY - 1} V${HY + 12} H${HX + 10} V${HY - 1}" fill="${umOn ? "#ffe9a8" : "none"}" stroke="${umOn ? "#ffcf5a" : sub}" stroke-width="2" stroke-linejoin="round"/>`
     + txt(HX, HY + 32, I.um != null ? `~${nf(I.um)} W` : "?", 15, umOn ? "#ffd84a" : sub, "middle", 900);
-  /* Wi‑Fi + Práce / Flip */
-  o += `<rect x="${RX}" y="${RY}" width="26" height="15" rx="3" fill="#cfd8e3"/><rect x="${RX + 4}" y="${RY + 4}" width="9" height="6" rx="1" fill="#1e88e5"/>
-    <path d="M${RX + 6} ${RY - 4} q7 -7 14 0 M${RX + 2} ${RY - 8} q11 -10 22 0" fill="none" stroke="#64b5f6" stroke-width="2" stroke-linecap="round"/>`
-    + txt(RX - 4, RY + 34, `Wi‑Fi+Pi${I.rtw != null ? ` ${nf(I.rtw)} W` : ""}${I.rb != null ? ` ${nf(I.rb)}%` : ""}`, 14, ink, "start", 800)
-    + (I.prid ? txt(RX - 4, RY + 52, `Práce ${I.prp ? (I.prp.off ? "–" : I.prp.on === 0 ? "vyp." : `${nf(I.prp.w || 0)} W`) : "–"}`, 14, ink, "start", 800)
-      : I.fb != null ? txt(RX - 4, RY + 52, `Flip ${nf(I.fb)}%`, 14, ink, "start", 800) : "");
+  /* Wi‑Fi+Pi a Práce (Flip) – 6.376: zvlášť, watty žlutě, když bere */
+  const wTxt = (x, y, w, off) => txt(x, y, off ? "vyp." : w != null ? `${nf(w)} W` : "–", 16, !off && w != null && w > 1 ? "#ffd84a" : sub, "end", 900);
+  o += `<rect x="${RX}" y="${RY}" width="22" height="13" rx="3" fill="#cfd8e3"/><rect x="${RX + 3}" y="${RY + 3}" width="8" height="6" rx="1" fill="#1e88e5"/>
+    <path d="M${RX + 5} ${RY - 4} q6 -6 12 0 M${RX + 1} ${RY - 8} q10 -9 20 0" fill="none" stroke="#64b5f6" stroke-width="2" stroke-linecap="round"/>`
+    + wTxt(RX - 5, RY + 13, I.rtw, I.rtp && I.rtp.on === 0)
+    + txt(XL + 6, RY + 31, `Wi‑Fi+Pi${I.rb != null ? ` ${nf(I.rb)}%` : ""}`, 12, ink, "start", 800);
+  if(I.prid) o += `<rect x="${PX}" y="${PY - 3}" width="18" height="13" rx="1.5" fill="#cfd8e3"/><rect x="${PX + 2}" y="${PY - 1}" width="14" height="9" rx="1" fill="${prOn ? "#64b5f6" : "#37474f"}"/><path d="M${PX + 9} ${PY + 10} V${PY + 14} M${PX + 4} ${PY + 14.5} H${PX + 14}" stroke="#cfd8e3" stroke-width="1.8"/>`
+    + wTxt(RX - 5, PY + 11, pp_ && !pp_.off ? (pp_.w || 0) : null, pp_ && pp_.on === 0) + txt(XL + 6, PY + 28, "Práce", 12, ink, "start", 800);
+  else if(I.fb != null) o += `<rect x="${PX + 3}" y="${PY - 4}" width="10" height="16" rx="2" fill="#cfd8e3"/>` + wTxt(RX - 5, PY + 11, pp_ && !pp_.off ? (pp_.w || 0) : null, pp_ && pp_.on === 0)
+    + txt(XL + 6, PY + 28, `Flip ${nf(I.fb)}%`, 12, ink, "start", 800);
   /* 12 V z malé River */
   if(I.small && I.small.v12){ const t = SRC.find(q => q.r && q.r.id === I.small.id); if(t) o += txt(t.x + BW + 6, t.y + 6, `12 V ${nf(I.small.dcw)} W`, 13, "#ffd23f", "start", 900); }
   return `<div style="width:400px;height:400px;background:#000"><svg viewBox="0 0 400 400" width="400" height="400">${o}</svg></div>`;

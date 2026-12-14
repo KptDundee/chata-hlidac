@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.376 – 14. 12. 2026
+- Vnitřní animace (aplikace i hodinky): Wi‑Fi+Pi a Práce zvlášť – každé má svou ikonu, kabel a watty pod sebou v pokoji; watty žlutě, když zásuvka bere (víc než 1 W), jinak šedě; proud po kabelu jen k tomu, co bere.
+
 ## 6.375 – 14. 12. 2026
 - Vnitřní animace (aplikace i hodinky): u Wi‑Fi příkon zásuvky (5) – „Wi‑Fi+Pi 6 W“ (router a Raspberry); procenta baterie jen u starého routeru s baterií.
 
