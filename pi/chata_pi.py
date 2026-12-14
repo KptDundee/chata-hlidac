@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.53: zásuvku routeru (5) nikdy nevypínat, když běží nový router bez baterie (je na ní i Raspberry)
   - 0.52: data po zařízeních z nového routeru (bajty ze statistik routeru, pakety od připojení)
   - 0.51: nový router TL‑MR100 – Raspberry ho samo rozpozná a čte z něj data (spotřebu), zařízení, stav 4G a umí ho restartovat
   - 0.50: nastavení routeru – skryté i telefonní číslo SIM
@@ -98,7 +99,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.52"
+VER = "0.53"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -3503,7 +3504,10 @@ class RouterCtl:
             b, note = self.good[0], f" (poslední přečtení před {int((now - self.good[1]) / 60)} min)"
         free = bool(rc.get("free"))
         is_on = cur.get("on") == 1
-        if b < 0:
+        if (rt or {}).get("kind") == "mr" or ROUTER_KIND.get("k") == "mr":
+            # 0.53 (14. 12.: nový router TL‑MR100 nemá baterii a na zásuvce (5) je i Raspberry): zásuvku nikdy nevypínat
+            want, why, b = True, "router bez baterie (a Raspberry) – zásuvka vždy zapnutá", -1
+        elif b < 0:
             want, why = True, "baterie routeru nejde přečíst déle než hodinu – pro jistotu nabíjí"
         elif b <= 40:
             want, why = True, "pod 40 %"

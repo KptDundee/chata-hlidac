@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.373 – 14. 12. 2026
+- Raspberry 0.53: zásuvka routeru (5) – na ní je teď i Raspberry a nový router nemá baterii → při novém routeru se zásuvka nikdy nevypíná (dřív by ji řízení nabíjení M7000 mohlo vypnout).
+
 ## 6.372 – 14. 12. 2026
 - Nádrž generátoru – platí novější údaj (Petr, varianta C): nové hlášení generátoru (změna stavu) po posledním tankování má přednost před výpočtem (od něj se jen odečte, co se od té doby spálilo); ručně zadané tankování přepíše starší údaj generátoru, dokud generátor nenahlásí nový. Zaseknutý stejný údaj se za nové hlášení nebere.
 
