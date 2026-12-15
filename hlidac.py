@@ -8931,7 +8931,7 @@ def window_plan(data, st, now, topic, cfg):
     cut_ = next(((a, b) for a, b in blk_ if U_ and a <= U_ < b and a > ts), None) if home(ts) else None
     is_sleep = cut_ and any(abs(cut_[0] - a) < 60 for a, b in SL)
     need_sw = bool(found and seg0 and seg0["src"] != "s" and sup_.get("sn") and sup_["sn"] != seg0["src"] and cut_)
-    when_ = (("před spaním (do " if is_sleep else "před odjezdem (do ") + hm(cut_[0]) + ")") if cut_ else ""
+    when_ = (("před spaním (do " if is_sleep else "před odjezdem (do ") + hm(cut_[0]).replace("00:00", "půlnoci") + ")") if cut_ else ""
     if U_ and seg0:
         print(f"Přepnutí River: {sup_.get('name')} dojde ~{rd(U_)} {hm(U_)}, "
               + (f"to {'spíš' if is_sleep else 'jsi pryč'} → přepnout {when_}, upozornění od {hm(cut_[0] - 1800)}" if cut_ else "to jsi doma a vzhůru → nic" if home(ts) else "teď jsi pryč / spíš → nic")
@@ -8958,7 +8958,7 @@ def window_plan(data, st, now, topic, cfg):
     nb_ = next(((a, b) for a, b in blk_ if a > ts), None) if home(ts) else None
     tgt_ = next((sg for sg in data["wplan"]["segs"] if sg["a"] <= nb_[0] < sg["b"]), None) if nb_ and found else None
     sl2_ = bool(nb_ and any(abs(nb_[0] - a) < 60 for a, b in SL))
-    when2 = (("před spaním (do " if sl2_ else "před odjezdem (do ") + hm(nb_[0]) + ")") if nb_ else ""
+    when2 = (("před spaním (do " if sl2_ else "před odjezdem (do ") + hm(nb_[0]).replace("00:00", "půlnoci") + ")") if nb_ else ""
     plan_sw = bool(tgt_ and cur_w and tgt_["src"] != cur_w and not need_sw)
     # 6.68 (24. 11. 5:48: „před odjezdem přepni na ČERV“, i když ŽLUT vydržela do 14:09 a návrat byl 13:00): z River na
     # jinou River jen tehdy, když ta, ze které chata jede, nevydrží do návratu / probuzení aspoň s hodinovou rezervou
@@ -8989,7 +8989,11 @@ def window_plan(data, st, now, topic, cfg):
             if bk_:
                 to_w = "solár" if Cw[i_w] == "s" else f"River {rv_short(RV[Cw[i_w]]['name'])}"
                 sl_w = any(abs(bk_[0] - a) < 60 for a, b in SL)
-                when_w = f"{rd(bk_[0])} {'před spaním' if sl_w else 'před odjezdem'} (do {hm(bk_[0])})"
+                # 6.378 (Petr 15. 12. 6:01: „proč mi plán teď radí, co mám udělat v 00 hod?“ – psalo „zítra před spaním (do 00:00)“,
+                # myšleno dnešní večer): den podle večera (čas po půlnoci do 6:00 patří k předchozímu večeru), půlnoc slovy
+                d_w = rel_day((datetime.fromtimestamp(bk_[0], TZ) - timedelta(hours=6)).date(), now) if sl_w else rd(bk_[0])
+                hm_w = "půlnoci" if hm(bk_[0]) == "00:00" else hm(bk_[0])
+                when_w = f"{d_w} {'večer před spaním' if sl_w and d_w in ('dnes', 'zítra') else 'před spaním' if sl_w else 'před odjezdem'} (do {hm_w})"
                 print(f"Přepnutí podle odhadu (za plánem): {when_w} na {to_w}")
                 todo_add(data, 6, f"{when_w} přepni na {to_w}", "warn", "sol" if "s" in (Cw[i_w], Cw[i_w - 1]) else "rv", at=bk_[0])
                 data["wplan"]["sw_to"] = Cw[i_w]

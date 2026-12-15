@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.378 – 15. 12. 2026
+- Rada k přepnutí před spaním: den podle večera – půlnoc (a čas do 6:00) patří k předchozímu večeru, takže ráno píše „dnes večer před spaním (do půlnoci)“ místo matoucího „zítra před spaním (do 00:00)“. „00:00“ všude v radách jako „půlnoci“.
+
 ## 6.377 – 15. 12. 2026
 - Raspberry 0.54: po restartu se k prostředníkovi připojí hned – adresu si pamatuje; a když ji nemá (start bez internetu), zkouší ji získat každé 2 minuty místo 1× za hodinu. 13. 12. i 14. 12. ve 23:2x se po restartu (přepnutí zdroje) hodinu neozývalo.
 
