@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.379 – 15. 12. 2026
+- Rada k přepnutí River: když River, ze které chata jede, dojde ve chvíli, kdy jsem pryč nebo spím, rada „kdykoli do HH:MM (začátek toho úseku) přepni na druhou River“ – i když plán do příštího okna jinou River nechce. 15. 12. ráno: ČERV dojde v 19:03, pryč 17–22 → „kdykoli do 17:00 přepni na ŽLUT“ (dřív jen „večer před spaním“).
+
 ## 6.378 – 15. 12. 2026
 - Rada k přepnutí před spaním: den podle večera – půlnoc (a čas do 6:00) patří k předchozímu večeru, takže ráno píše „dnes večer před spaním (do půlnoci)“ místo matoucího „zítra před spaním (do 00:00)“. „00:00“ všude v radách jako „půlnoci“.
 

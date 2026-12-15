@@ -8931,6 +8931,16 @@ def window_plan(data, st, now, topic, cfg):
     cut_ = next(((a, b) for a, b in blk_ if U_ and a <= U_ < b and a > ts), None) if home(ts) else None
     is_sleep = cut_ and any(abs(cut_[0] - a) < 60 for a, b in SL)
     need_sw = bool(found and seg0 and seg0["src"] != "s" and sup_.get("sn") and sup_["sn"] != seg0["src"] and cut_)
+    # 6.379 (15. 12. 6:05: ČERV dojde v 19:03, pryč 17–22 – a rada jen „dnes večer před spaním přepni na ŽLUT“): River,
+    # ze které chata jede, dojde, když jsem pryč / spím → přepnout PŘED tím úsekem, i když plán (do příštího okna) jinou
+    # River na začátku nechce – na tu druhou, která má víc
+    if not need_sw and cut_ and sup_.get("sn"):
+        alt_ = max((k for k in RV if k != sup_["sn"] and RV[k].get("soc") is not None), key=lambda k: RV[k]["soc"], default=None)
+        if alt_ and RV[alt_]["soc"] > 20:
+            seg0 = {"src": alt_, "name": RV[alt_]["name"], "a": cut_[0], "b": cut_[1]}
+            need_sw = True
+            print(f"Přepnutí River: {rv_short(sup_.get('name', ''))} dojde ~{hm(U_)} (pryč / spaní) → přepnout na "
+                  f"{rv_short(RV[alt_]['name'])} ({RV[alt_]['soc']} %)")
     when_ = (("před spaním (do " if is_sleep else "před odjezdem (do ") + hm(cut_[0]).replace("00:00", "půlnoci") + ")") if cut_ else ""
     if U_ and seg0:
         print(f"Přepnutí River: {sup_.get('name')} dojde ~{rd(U_)} {hm(U_)}, "
