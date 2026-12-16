@@ -1332,7 +1332,11 @@ def load_data(passphrase):
     e = json.load(open(DATA_FILE))
     salt, iv, ct = (base64.b64decode(e[k]) for k in ("salt", "iv", "ct"))
     try:
-        return json.loads(AESGCM(_key(passphrase, salt)).decrypt(iv, ct, None))
+        pt = AESGCM(_key(passphrase, salt)).decrypt(iv, ct, None)
+        if e.get("z"):
+            import zlib
+            pt = zlib.decompress(pt, -15)
+        return json.loads(pt)
     except Exception:  # heslo DATA_KEY se změnilo -> začít novou historii
         print("Historii nejde odšifrovat (změněné DATA_KEY?) – začínám novou.")
         return {"state": {}, "points": [], "days": {}}
@@ -1353,9 +1357,11 @@ def save_data(passphrase, data):
               ", ".join("%s=%d" % (k, n) for n, k in sz[:15])))
     except Exception as e:
         print("Velikost dat:", e)
-    ct = AESGCM(_key(passphrase, salt)).encrypt(iv, raw, None)
+    import zlib
+    zc = zlib.compressobj(6, zlib.DEFLATED, -15)   # 6.395: stejný „deflate-raw“, jaký umí prohlížeč (DecompressionStream)
+    ct = AESGCM(_key(passphrase, salt)).encrypt(iv, zc.compress(raw) + zc.flush(), None)
     b = lambda x: base64.b64encode(x).decode()
-    json.dump({"v": 1, "salt": b(salt), "iv": b(iv), "ct": b(ct)}, open(DATA_FILE, "w"))
+    json.dump({"v": 2, "z": 1, "salt": b(salt), "iv": b(iv), "ct": b(ct)}, open(DATA_FILE, "w"))
     # 6.333: kopie pro obrázek chaty do hodinek (hodinky_obrazek.py, další krok běhu) – jen v dočasné složce běhu,
     # nikam se nenahrává; ten krok ji hned po načtení smaže
     if os.environ.get("GITHUB_ACTIONS") and os.environ.get("RUNNER_TEMP"):

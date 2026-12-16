@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.396 – 16. 12. 2026
+- Rychlejší načítání appky: data se před zašifrováním komprimují (stahuje se ~0,3 MB místo ~3,5 MB) a appka po otevření hned zobrazí poslední stažená data z paměti telefonu, čerstvá se dotáhnou na pozadí. Starý formát hlídač i web dál čtou.
+
 ## 6.395 – 16. 12. 2026
 - Měření: hlídač při ukládání vypíše velikost dat celkem, po gzipu a 15 největších částí (jen názvy a bajty). Podle toho zvolíme zrychlení načítání appky.
 
