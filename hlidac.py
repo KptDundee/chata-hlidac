@@ -8416,7 +8416,16 @@ def plan_card(data, st, now, cfg, topic):
         if T_ and C_ and len(T_) == len(C_):
             est_ = W.get("est") or 0
             i0 = max(0, next((i for i, t in enumerate(T_) if t >= ts - 300), 0))
-            ev.append({"t": int(ts), "k": "now", "txt": f"Teď jede chata z {nmf(C_[i0])}"})
+            # skutečný zdroj (jako povel stroji: plán se porovnává se skutečností, ne s tím, co „už mělo být“)
+            sup0_ = data.get("river_sup") or {}
+            inv0_ = data.get("inverter") or {}
+            real_ = "s" if (ts - inv0_.get("t", 0) < 1800 and inv_src(inv0_, cfg) == "s") else (sup0_.get("sn") if ts - (data.get("rivers_t") or 0) < 3600 else None)
+            if real_ is not None and real_ != "s" and real_ not in nm:
+                real_ = None
+            ev.append({"t": int(ts), "k": "now", "txt": f"Teď jede chata z {nmf(real_ if real_ else C_[i0])}"})
+            if real_ and real_ != C_[i0]:                       # plán teď chce jiný zdroj, než ze kterého chata jede
+                blk0 = next((b for b in BLK_ if b[0] <= ts < b[1]), None)
+                chain.append({"a": int(ts), "d": None if blk0 else int(ts), "to": C_[i0], "fr": real_, "est": False, "sol": None})
             for i in range(i0 + 1, len(T_)):
                 if T_[i] > end_:
                     break
@@ -8447,7 +8456,7 @@ def plan_card(data, st, now, cfg, topic):
                     j = None
         fl_ = (data.get("wplan") or {}).get("fl")
         for x in chain:
-            ev.append({"t": x["d"] or x["a"], "k": "sw", "to": x["to"], "txt": f"{'Do ' + hm(x['d']) + ' přepni' if x['d'] else 'Plán přepíná'} na {nmf(x['to'])}"
+            ev.append({"t": x["d"] or x["a"], "k": "sw", "to": x["to"], "txt": f"{'Teď přepni' if x['d'] and x['d'] <= ts + 300 else 'Do ' + hm(x['d']) + ' přepni' if x['d'] else 'Plán přepíná'} na {nmf(x['to'])}"
                        + (f" (plán chce {hm(x['a'])}, ale {'spíš' if any(abs(x['d'] - a) < 60 for a, b in SLl) else 'budeš pryč'})" if x["d"] and x["d"] != x["a"] else "")
                        + (" – odhad za plánem" if x["est"] else "")
                        + (f" · solár {x['sol']['s0']} # → nejníž {x['sol']['mn']} # do {hm(x['sol']['t1'])} (hranice {fl_['aw'] if any(b[0] <= x['a'] < b[1] for b in AWl) else fl_['s']} #)"

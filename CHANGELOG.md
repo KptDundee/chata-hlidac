@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.420 – 16. 12. 2026
+
+- Karta Plán a řetěz kroků: „Teď jede chata z …“ a první krok se berou ze SKUTEČNÉHO zdroje (River, ze které chata opravdu jede), ne z toho, co plán chce teď. Dřív karta psala „teď jede z ČERV“, i když chata jela ze ŽLUT, a chyběla rada „přepni na ČERV teď“ (Petr 21:42).
+
 ## 6.419 – 16. 12. 2026
 
 - Dlaždice Plán odstraněna z přehledu River (Petr: plán tam nemá být). Je na záložce Teď a na superstránce.
