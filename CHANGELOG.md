@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.416 – 16. 12. 2026
+
+- **Karta Plán** (Petr: „plán na jednom místě – 24 h, týden, 14 dní“): nová dlaždice Plán na kartě Teď i na superstránce otevře kartu se třemi záložkami. **24 h** = bod po bodu stejný průběh, jaký kreslí animace (přepnutí zdroje, nabíjení z generátoru, odjezdy, spaní); **Týden** = dlouhé odjezdy, šetření soláru, dobití do plna (když začíná do 7 dní, s poznámkou, že nemusí stačit); **14 dní** = dobití solární baterie do plna kvůli zdraví. Staré texty plánu (Plán do příští možnosti pustit generátor, Dlouhé odjezdy) přesunuty z karty „Jsem pryč a spím“ do nové karty.
+- **Řetěz kroků** (nové pravidlo v PRAVIDLA.md): rada na přepnutí zdroje vychází jen z plánu na 24 h – každá změna zdroje je jedna rada s časem. Rada, která plánu odporuje (např. „ČERV do 06:00“, když plán chce v 6:00 solár), se nahradí. Dřív větev „River dojde, když spím / jsem pryč“ brala nejbližší River a do plánu se nedívala.
+
 ## 6.415 – 16. 12. 2026
 
 - Raspberry 0.55: vítání po příjezdu už nezhasne zdání přítomnosti, které právě běželo (19:42: záznam ukazuje zdání 90 s a vítání ve stejnou minutu; po 90 s zdání terasu zhasnilo). Zhasínání světel v Raspberry je jen na dvou místech (zdání, vítání) a obě teď respektují držení.

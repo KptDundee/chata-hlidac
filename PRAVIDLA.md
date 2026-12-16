@@ -125,6 +125,16 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 - Nabíjení z generátoru zůstává co nejpozději před odjezdem (6.344 platí, s hranicí 15 %).
 - Rady se počítají vždy ze skutečného stavu (jako povel stroji): když se nic nestalo, vznikla nová situace a rada se přepočítá. Nepočítá se s tím, že se něco „mělo stát“.
 
+### Řetěz kroků (Petr 16. 12. večer, 6.416)
+- Zdroj pravdy je jeden: **průběh plánu na 24 h** (`wtl`, z něj kreslí i animace). Rady nemůžou být dvě.
+- Rada na přepnutí zdroje je vždy **celý řetěz kroků na 24 h** – každá změna zdroje je jedna rada „do HH:MM přepni na …“
+  (termín = čas změny; spadá-li do spaní / odjezdu, začátek úseku; hned po návratu / probuzení „po návratu (HH:MM) přepni …“).
+- Rada na přepnutí s termínem, která se s řetězem neshoduje (jiný zdroj / čas), se **nahradí** (log „Rada nahrazena řetězem plánu“).
+  Rady „přepni teď“ (bez termínu) zůstávají. Upozornění 30 min před každým krokem platí beze změny.
+- Aplikace (karta Plán, dlaždice, superstránka) jen zobrazují `data.plan_card`; nic nepočítají.
+- Karta Plán: **24 h** (bod po bodu) · **Týden** (dlouhý odjezd, šetření soláru, dobití do plna, když začíná do 7 dní) ·
+  **14 dní** (dobití solární baterie do plna kvůli zdraví; když to v zimě nemusí stačit, je poznámka i v týdnu).
+
 ## Navržené řešení
 1. **Jeden model výdrže** (B1, B2): River z úbytku %, solár z Ah – plán, odhad, výhled dne i aplikace z něj.
 2. **Jeden rozhodovač** (C, D, E): projde pravidla v pevném pořadí a vydá seznam rozhodnutí. Každé rozhodnutí má strukturu

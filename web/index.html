@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.415", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.416", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1994,6 +1994,51 @@ function tilePlan(d, h){
     st: away ? `Pryč do ${relDay(nxt[1])} ${hmT(nxt[1])}` : `Odjezd ${relDay(nxt[0])} ${hmT(nxt[0])}–${hmT(nxt[1])}`,
     a: SU ? `☀️ před odjezdem zapoj nabíjení River ze soláru` : WP && !WP.ok ? wplanShort(WP) : SV ? `☀️ šetříme solár na ${wdD(SV.dep)} ${hmT(SV.dep)} – nezapojuj ho` : A7 ? `⚠ ${wdD(A7.a)} ${hmT(A7.a)}–${hmT(A7.b)}: žádná River nevydrží` : WP ? wplanShort(WP) : src ? `Pojede: ${src}` : ""};
 }
+
+/* 6.416 (Petr 16. 12.): karta PLÁN – jedno místo pro plán: 24 h bod po bodu (stejný průběh jako animace), týden, 14 dní.
+   Všechno z data.plan_card (hlídač); aplikace nic nepočítá. */
+const pcDay = t => relDay(t) === "dnes" ? "" : relDay(t) + " ";
+const pcDm = k => { const x = new Date(k+"T12:00"); return dkey(Date.now()/1000)===k ? "dnes" : dkey(Date.now()/1000+86400)===k ? "zítra" : ["ne","po","út","st","čt","pá","so"][x.getDay()]+" "+x.getDate()+". "+(x.getMonth()+1)+"."; };
+function planCardTile(d, h){
+  const P = d.plan_card, ok = P && h.now - P.t < 3600;
+  if(!ok) return piTile("clock", "Plán", "–", "none", "plán se ještě nespočítal");
+  const nx = (P.h24||[]).find(e => e.k === "sw" && e.t > h.now - 600);
+  const FP = d.fullplan, wk = (P.week||[]).filter(x => x.k === "away" && !x.ok).length;
+  return piTile("clock", "Plán", nx ? `${pcDay(nx.t)}${hmT(nx.t)}` : "Beze změn", wk ? "warn" : "",
+    nx ? escH(nx.txt.replace(/ \(plán chce[^)]*\)/, "").replace(/ – odhad za plánem/, "")) : "dalších 24 h chata jede stejně" + (wk ? ` · ⚠ týden: ${wk}× nevydrží` : ""));
+}
+function detPlanCard(body){
+  const d = DATA, P = d.plan_card, h = homeData(d), now = Date.now()/1000;
+  if(!P){ body.insertAdjacentHTML("beforeend", `<div class="card"><div class="sub">Plán se ještě nespočítal – počká se na další běh hlídače.</div></div>`); return; }
+  const TB = tabsHead("pc_tab", [["h24","24 h"],["tyd","Týden"],["d14","14 dní"]]), vis = k => TB.cur===k ? "" : ' style="display:none"';
+  const ic = {now:"🏠", sw:"🔁", gen:"⛽", aw:"🚗", sl:"😴"};
+  const row = e => { const t1 = e.t1 && e.k !== "now" ? `–${hmT(e.t1)}` : "", sol = e.k === "sw" && e.to === "s";
+    return `<div style="display:grid;grid-template-columns:78px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.35">
+      <div style="font-variant-numeric:tabular-nums;font-weight:700">${e.k==="now" ? "teď" : `${pcDay(e.t)}${hmT(e.t)}${t1}`}</div>
+      <div>${sol ? "☀️" : ic[e.k]||""} ${escH(e.txt)}</div></div>`; };
+  const stale = now - P.t > 1800 ? `<div class="sub" style="margin-bottom:6px">⚠ Plán je z ${relDay(P.t)} ${hmT(P.t)} – hlídač ho zatím nepřepočítal.</div>` : "";
+  const end = P.end && Object.keys(P.end).length ? `<div class="sub" style="margin-top:8px">Za 24 h podle plánu: ${Object.entries(P.end).map(([k,v])=>`${escH(rvN(k))} ${v} %`).join(" · ")}</div>` : "";
+  const det = (t, hh) => `<details style="margin-top:10px"><summary class="sub" style="cursor:pointer;padding:4px 0">${t}</summary><div style="margin-top:4px">${hh}</div></details>`;
+  const h24 = `<div id="pc_tab_h24"${vis("h24")}>${stale}<div class="sub" style="margin-bottom:4px">Dalších 24 hodin – stejný průběh, jaký kreslí animace. Rady na přepnutí z toho vycházejí.</div>
+    ${(P.h24||[]).length ? P.h24.map(row).join("") : `<div class="sub">Průběh plánu zatím není.</div>`}${end}
+    ${det("Jak plán počítá (okno generátoru)", wplanHtml(d).replace(/^<div class="card">/, "<div>") || `<div class="sub">Zatím nespočítáno.</div>`)}</div>`;
+  const FP = d.fullplan, wk = P.week || [];
+  const fullTxt = F => !F ? "" : !F.start ? `${F.days_since} dní bez plného nabití – den dobíjení se vybere podle předpovědi, začít se musí nejpozději ${pcDm(F.deadline)}`
+    : F.cur ? `Dobíjení do plna běží · den ${F.cur}${F.n ? ` z ${F.n}` : ""} – chata jede na River, solár jen nabíjí`
+    : `Dobití solární baterie do plna: od ${pcDm(F.start)}, ${F.n ? `asi ${F.n} ${F.n===1?"den":F.n<5?"dny":"dní"}` : "víc dní (předpověď na to nestačí)"} – chata ty dny jede na River`;
+  const fullNote = F => F && F.start && (F.late || !F.n) ? `<div class="sub" style="margin-top:3px">⚠ Podle předpovědi to nemusí stačit – baterie se v zimě nemusí dobít do plna ani za týden. Hlídač to přepočítává každý běh.</div>` : "";
+  const a7 = away7Html(d), sv = wk.find(x=>x.k==="save"), fw = wk.find(x=>x.k==="full");
+  const tyd = `<div id="pc_tab_tyd"${vis("tyd")}>
+    ${fw ? `<div class="card" style="margin:0 0 8px"><b>🔋 ${escH(fullTxt(FP))}</b>${fullNote(FP)}</div>` : ""}
+    ${a7 || ""}${!a7 && !fw ? `<div class="sub" style="padding:6px 0">Na dalších 7 dní nic nechystáme – žádný dlouhý odjezd ani dobíjení do plna.</div>` : ""}
+    ${sv && !a7 ? `<div class="sub">☀️ Šetříme solár na odjezd ${wdD(sv.a)} ${hmT(sv.a)} – nezapojuj ho.</div>` : ""}</div>`;
+  const d14 = `<div id="pc_tab_d14"${vis("d14")}>
+    ${FP ? `<div class="card" style="margin:0 0 8px"><b>🔋 ${escH(fullTxt(FP))}</b>${fullNote(FP)}
+      <div class="sub" style="margin-top:6px">Od posledního plného nabití (Float) uplynulo ${FP.days_since} dní. Dobíjení do plna se plánuje od ${d.cfg?.plne_nabiti_od_dni ?? 7} dní bez Float a musí začít nejpozději ${FP.lim}. den (${pcDm(FP.deadline)}). Ty dny chata jede na River, solár se jen nabíjí.</div></div>`
+      : `<div class="sub" style="padding:6px 0">Solární baterie byla plná před méně než ${d.cfg?.plne_nabiti_od_dni ?? 7} dny – dobíjení do plna se nechystá.</div>`}</div>`;
+  body.insertAdjacentHTML("beforeend", `<div class="card">${TB.html}${h24}${tyd}${d14}</div>`);
+  tabsWire("pc_tab", ["h24","tyd","d14"]);
+}
 /* 6.237 (Petr: „plán na 7 dní dopředu pro dlouhé odjezdy“): úseky pryč za 30 h – 7 dní, aspoň 4 h; vydrží plně nabitá River? */
 const wdD = t => { const x = new Date(t*1000); return `${WDN[x.getDay()]} ${x.getDate()}. ${x.getMonth()+1}.`; };
 const solA7 = S => { if(!S) return "";
@@ -2116,8 +2161,6 @@ function detPlan(body){
       ${det("Jak to funguje", `<div class="sub" style="line-height:1.5">
         <b>Co platí pro den</b> (první, co existuje): <b>✎ ruční</b> úprava tady → <b>🗓 kalendář</b> (TRENINK, TrSLEV, PRIVAT; událost ±1 h na cestu, volno do 2 h = pořád pryč) → <b>↺ jako minulý týden</b> → doma. Ruční úprava má tedy přednost před kalendářem. Ukládá se jen den, který změníš – ostatní jedou dál podle kalendáře.<br>
         <b>Úsek</b> od – do; „do“ dřív než „od“ = přes půlnoc. Uložit můžeš kdykoli, hlídač to načte do pár minut.</div>`)}
-      ${(()=>{ const h7 = away7Html(d); return !h7 ? "" : a7bad(d, Date.now()/1000) ? `<div style="margin-top:10px"><b>Dlouhé odjezdy (7 dní)</b><div style="margin-top:4px">${h7}</div></div>` : det("Dlouhé odjezdy (7 dní) ✓", h7); })()}
-      ${det("Plán do příští možnosti pustit generátor", wplanHtml(d).replace(/^<div class="card">/, "<div>") || `<div class="sub">Zatím nespočítáno.</div>`)}
       ${calc ? det("Jak hlídač počítá nejbližší úseky", calc) : ""}
       </div>
       <div id="pl_tab_spim"${vis("spim")}>
@@ -4607,9 +4650,8 @@ function riverOverview(d, h, MM){
       soc != null ? ovHLin(soc, lvS) : ""); });
   T.push(piTile("fuel", "Generátor", GP ? `${nf(GP.gw ?? GP.tot_in)} W` : "Neběží", GP ? "ok" : "", GP ? `nabíjí${GP.fin ? ` · vypnout ~${hmT(GP.fin)}` : ""}` : "ťukni pro detail generátoru"));
   if(C.known) T.push(piTile("sun", "Ze soláru", C.on ? "Nabíjí" : "Vypnuto", C.on ? "ok" : "", C.on ? (C.tgt ? `nabíjí ${escH(C.tgt.short)}` : "zásuvka zapnutá") : "zásuvka nabíjení ze soláru"));
-  { const W = d.wplan && h.now - d.wplan.t < 3600 ? d.wplan : null;
-    if(W) T.push(piTile("clock", "Plán", W.ok ? "Vydrží" : W.need ? "Nabít" : "Nevydrží", W.ok ? "ok" : W.need ? "warn" : "crit", ovTx(wplanShort(W)))); }
-  const M_ = {"Generátor": [null, null, "det:gen"], "Ze soláru": ["rv_seg", "data", "rv_tl,rv_out"], "Plán": [null, null, "det:plan"]};
+  T.push(planCardTile(d, h));
+  const M_ = {"Generátor": [null, null, "det:gen"], "Ze soláru": ["rv_seg", "data", "rv_tl,rv_out"], "Plán": [null, null, "det:pcard"]};
   for(const x of R) M_[x.short] = ["rv_seg", "data", `rv_soc_${x.ef ? String(x.ef.sn||"").slice(-6) : x.sn},rv_out`];
   const CH = chgList(d, h);           /* 6.324: při nabíjení nahoře karta nabíjení */
   return (CH.L.length || CH.GP ? chgCard(d, h, CH) : "") + hero + ovGrid(ovGoAll(T, M_));
@@ -4983,7 +5025,8 @@ function superHtml(d, h){
   /* 6.328 (Petr: „na obrázku slunce, v dlaždici zataženo“): obrázek je obloha TEĎ, dlaždice předpověď na ZÍTRA – v textu to říct */
   const t_ = tileTomorrow(d, h);
   const zt = ovGoT(piTile("sun", "Zítra", ovTx(t_.v).replace(/kWh$/, " kWh"), OV_LV[t_.cls] === "crit" ? "warn" : OV_LV[t_.cls] || "", t_.cls === "na" ? ovTx(t_.st) : `zítra: ${ovTx(t_.st).replace(/^./, c=>c.toLowerCase())}`), g("wx"));
-  const three = [pick("Chata online"), pick("Data"), zt].filter(Boolean);
+  const pt_ = ovGoT(planCardTile(d, h), [null, null, "det:pcard"]).replace("<div ", `<div data-lab="Plán" `);
+  const three = [pick("Chata online"), pick("Data"), zt, pt_].filter(Boolean);
   /* 6.330 (Petr: „často používám start generátoru – dlaždici tak, abych ho spustil na co nejméně kliknutí“): Start jedním ťuknutím */
   /* 6.330 Start generátoru jedním ťuknutím; 6.331 (Petr: „široký nízký pruh, ať zbyde místo na 6 dlaždic“): jeden řádek */
   const gen = (()=>{ const P = d.gen_plan, run = P && !P.end && now - P.t < 900, E = d.gen_tank_est, pct = E && E.pct != null ? E.pct : null;
@@ -5000,7 +5043,7 @@ function superHtml(d, h){
         + fb("benzin", "⛽ Benzín") + fb("lpg", "🔥 Plyn");
     const gnote = GP ? (GP.err ? `<b style="color:var(--crit)">${escH(GP.err)}</b>` : GP.ok ? `<b style="color:var(--good)">✓ Spuštěno na ${GP.f === "lpg" ? "plyn" : "benzín"}</b> – nastartuj generátor a zapoj River · ${agoS(GP.t/1000) === "teď" ? "právě teď" : "před " + agoS(GP.t/1000)}` : `Odesílám start na ${GP.f === "lpg" ? "plyn" : "benzín"}…`) : "";
     return `<div class="card supgen" data-go='${escH(JSON.stringify([null, null, "det:gen"]))}' role="button" tabindex="0" style="cursor:pointer;padding:8px 10px;display:flex;align-items:center;gap:6px">${left}${btns}</div><div class="sub" data-gnote style="font-size:12px;margin:-4px 2px 6px">${gnote}</div>`; })();
-  return strip + sceneCard(d, h) + gen + `<div id="super_grid" style="display:grid;grid-template-columns:repeat(${three.length}, 1fr);gap:6px;margin-bottom:6px">${three.join("")}</div>`
+  return strip + sceneCard(d, h) + gen + `<div id="super_grid" style="display:grid;grid-template-columns:repeat(${three.length > 3 ? 2 : three.length}, 1fr);gap:6px;margin-bottom:6px">${three.join("")}</div>`
     + `<button type="button" id="super_done">Hotovo – pořadí uloženo</button>`
     + `<button type="button" id="super_more" style="margin:auto auto 6px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px"><span style="font-size:20px;line-height:1">⌃</span>táhni nahoru – pod tím je celá stránka</button>`;
 }
@@ -7226,6 +7269,7 @@ const DET = {
   log:   {t:"📋 Deník", s:"Automatika, upozornění a chyby", ids:["s_log"]},
   bsim:  {t:"🔋 Jaká baterie", s:"Přehrání skutečné historie (počasí, spotřeba) pro různé baterie", build:detBsim},
   plan:  {t:"🗓 Jsem pryč a spím", s:"", build:detPlan},
+  pcard: {t:"📋 Plán", s:"Co a kdy – 24 hodin, týden, 14 dní", build:detPlanCard},
   cal:   {t:"📆 Kalendáře", s:"Co hlídač načetl z kalendářů – týden, 6:00–22:00", build:detCal},
   all:   {t:"🗂 Všechny údaje", s:"Kompletní původní přehled", ids:["heroSec","tilesSec","wxcard","s_plugs","s_pan","s_health","s_charts","s_log","s_tbl"]},
 };

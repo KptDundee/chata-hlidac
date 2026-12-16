@@ -2304,6 +2304,7 @@ def main():
                          ("Venku po dnech", lambda: tout_days(data, st, now, cfg)),
                          ("Zásuvky vidět", lambda: plug_watch(data, st, now, topic, cfg)),
                          ("Večerní souhrn", lambda: daily_summary(data, v, st, now, topic, cfg, rise, set_)),
+                         ("Plán – karta a řetěz kroků", lambda: plan_card(data, st, now, cfg, topic)),
                          ("Co teď udělat", lambda: build_todo(data, st, now, cfg, topic)),
                          ("Před odjezdem", lambda: dep_confirm(data, st, now, topic, cfg)),
                          ("Upozornění pro web", lambda: data.__setitem__("alarms", [{"k": k_, "title": e_.get("title", k_), "t0": e_.get("t0"),
@@ -8384,6 +8385,125 @@ def dep_confirm(data, st, now, topic, cfg):
                ("Podle plánu to bez toho do návratu (" + ret + ") nevyjde." if not W.get("ok") else f"Návrat {ret}.")
     ntfy(topic, title, body, 3, "car")
     print(f"Před odjezdem {hm(a)}: {title}")
+
+
+def plan_card(data, st, now, cfg, topic):
+    """6.416 (Petr 16. 12.: „rady vyplývají z pravidel, nemůžou být dvě; plán na 24 h bod po bodu, jak ho ukazuje animace“):
+    JEDEN zdroj kroků – průběh plánu `wtl` (z něj kreslí animace). Z něj:
+      1) řetěz přepnutí zdroje na 24 h: každá změna zdroje = jedna rada „do HH:MM přepni na …“ (termín = čas změny, a když
+         spadá do spaní / odjezdu, začátek úseku). Rady na přepnutí s termínem, které se s řetězem neshodují (jiný zdroj /
+         jiný čas), se nahradí – nesmí vzniknout rada, kterou plán nechce;
+      2) data["plan_card"] = {t, h24, week, d14} pro kartu Plán v aplikaci (24 h bod po bodu, týden, 14 dní).
+    Rady „přepni teď“ (bez termínu) se nemění."""
+    ts = now.timestamp()
+    W = data.get("wtl") or {}
+    T_, C_ = W.get("t") or [], W.get("src") or []
+    nm = W.get("nm") or {}
+    card = {"t": int(ts), "h24": [], "week": [], "d14": []}
+    nmf = lambda k: "solár" if k == "s" else "River " + rv_short(nm.get(k, k))
+    hm = lambda t: datetime.fromtimestamp(t, TZ).strftime("%H:%M")
+    try:
+        AWl = [(a.timestamp(), b.timestamp()) for a, b, f in away_list(cfg, PLAN, now - timedelta(hours=1), days=3) if b.timestamp() > ts]
+        SLl = [(a, b) for a, b in sleep_ivs(cfg, now) if b > ts]
+        BLK_ = []
+        for a, b in sorted(AWl + SLl):
+            if BLK_ and a <= BLK_[-1][1] + 600:
+                BLK_[-1] = (BLK_[-1][0], max(BLK_[-1][1], b))
+            else:
+                BLK_.append((a, b))
+        end_ = ts + 24 * 3600
+        ev, chain = [], []
+        if T_ and C_ and len(T_) == len(C_):
+            est_ = W.get("est") or 0
+            i0 = max(0, next((i for i, t in enumerate(T_) if t >= ts - 300), 0))
+            ev.append({"t": int(ts), "k": "now", "txt": f"Teď jede chata z {nmf(C_[i0])}"})
+            for i in range(i0 + 1, len(T_)):
+                if T_[i] > end_:
+                    break
+                if C_[i] != C_[i - 1]:
+                    a = T_[i]
+                    blk = next((b for b in BLK_ if b[0] <= a < b[1]), None)
+                    d = blk[0] if blk and blk[0] > ts else a
+                    if blk and blk[0] <= ts:
+                        d = None                              # právě teď spím / jsem pryč – přepnout nejde
+                    chain.append({"a": int(a), "d": int(d) if d else None, "to": C_[i], "fr": C_[i - 1], "est": i >= est_})
+            G_ = W.get("g") or []
+            j = None
+            for i in range(i0, min(len(T_), len(G_))):
+                if T_[i] > end_:
+                    break
+                on = bool(G_[i])
+                if on and j is None:
+                    j = i
+                if (not on or i == len(T_) - 1) and j is not None:
+                    rvs_ = sorted({k for x in G_[j:i] if x for k in str(x).split(",")})
+                    ev.append({"t": int(T_[j]), "t1": int(T_[i]), "k": "gen",
+                               "txt": "Nabíjení z generátoru: " + ", ".join("River " + rv_short(nm.get(k, k)) for k in rvs_)})
+                    j = None
+        for x in chain:
+            ev.append({"t": x["d"] or x["a"], "k": "sw", "to": x["to"], "txt": f"{'Do ' + hm(x['d']) + ' přepni' if x['d'] else 'Plán přepíná'} na {nmf(x['to'])}"
+                       + (f" (plán chce {hm(x['a'])}, ale {'spíš' if any(abs(x['d'] - a) < 60 for a, b in SLl) else 'budeš pryč'})" if x["d"] and x["d"] != x["a"] else "")
+                       + (" – odhad za plánem" if x["est"] else "")})
+        for a, b in AWl:
+            if a < end_:
+                ev.append({"t": int(max(a, ts)), "t1": int(b), "k": "aw", "txt": f"Pryč do {hm(b)}" if a <= ts else f"Odjezd – pryč do {hm(b)}"})
+        for a, b in SLl:
+            if a < end_:
+                ev.append({"t": int(max(a, ts)), "t1": int(b), "k": "sl", "txt": f"Spím do {hm(b)}" if a <= ts else f"Spaní do {hm(b)}"})
+        ev.sort(key=lambda e: (e["t"], {"now": 0, "sw": 1}.get(e["k"], 2)))
+        card["h24"] = ev
+        rvl = W.get("rv") or {}
+        if T_ and rvl:
+            ie = max(i for i, t in enumerate(T_) if t <= end_)
+            card["end"] = {nm.get(k, k): round(v[ie]) for k, v in rvl.items() if len(v) > ie}
+        # řetěz → rady (jedno místo; ostatní generátory rad na přepnutí s termínem se s ním musí shodovat)
+        L = data.get("todo_x") or []
+        keep, dropped = [], []
+        for x in L:
+            if x.get("act") == "switch" and x.get("at") and x.get("to") is not None and x["at"] > ts + 120:
+                if any(c["d"] and c["to"] == x["to"] and c["d"] - 6 * 3600 <= x["at"] <= c["d"] + 1800 for c in chain):   # dřívější termín (River na 15 %) smí
+                    keep.append(x)
+                    continue
+                if T_ and x["at"] <= min(end_, T_[-1]):          # jen v dosahu průběhu plánu; dál se nic neposuzuje
+                    dropped.append(x)
+                    continue
+            keep.append(x)
+        for x in dropped:
+            print(f"Rada nahrazena řetězem plánu: „{x['txt']}“ (neodpovídá plánu zdrojů na 24 h)")
+        data["todo_x"] = keep
+        for c in chain:
+            if not c["d"] or c["d"] > end_:
+                continue
+            if any(x.get("act") == "switch" and x.get("to") == c["to"] and x.get("at") and c["d"] - 6 * 3600 <= x["at"] <= c["d"] + 1800 for x in keep):
+                continue
+            to_ = nmf(c["to"])
+            now_u = c["d"] <= ts + 300
+            why = "odhad za plánem" if c["est"] else "podle plánu"
+            aft_ = next((b for b in BLK_ if 0 <= c["d"] - b[1] <= 600), None)           # změna hned po návratu / probuzení
+            lead_ = f"po {'probuzení' if aft_ and any(abs(aft_[1] - b2) < 60 for a2, b2 in SLl) else 'návratu'} ({hmd(c['d'], now)}) přepni" if aft_ else f"do {hmd(c['d'], now)} přepni"
+            todo_add(data, 6, (f"přepni na {to_} teď" if now_u else f"{lead_} na {to_}") + f" – {why}", "warn",
+                     "sol" if "s" in (c["to"], c["fr"]) else "rv", at=int(max(c["d"], ts)), to=c["to"], cat=3)
+        data.setdefault("wplan", {})["chain"] = [{"a": c["a"], "d": c["d"], "to": c["to"]} for c in chain]
+        print("Řetěz kroků (24 h): " + (" → ".join(f"{hm(c['d'] or c['a'])} {nmf(c['to'])}" for c in chain) or "bez změny zdroje"))
+    except Exception as e_:
+        print("Plán – řetěz kroků:", type(e_).__name__, e_)
+    # týden: dlouhé odjezdy, šetření soláru; 14 dní: nabití do plna
+    try:
+        A7 = data.get("away7") or {}
+        for e in A7.get("blk") or []:
+            card["week"].append({"k": "away", "a": e["a"], "b": e["b"], "ok": e["ok"], "sol": e.get("sol"),
+                                 "rv": [{"n": rv_short(v["name"]), "ok": v["ok"], "h": v["h"]} for v in (e.get("rv") or {}).values()]})
+        sv = data.get("sol_save")
+        if sv:
+            card["week"].append({"k": "save", "a": sv.get("dep"), "b": sv.get("ret"), "from": sv.get("from")})
+        fp = data.get("fullplan")
+        if fp:
+            card["d14"] = fp
+            if fp.get("start") and (Date_from(fp["start"]) - now.date()).days <= 7:
+                card["week"].append({"k": "full", "start": fp["start"], "n": fp.get("n"), "late": bool(fp.get("late")), "cur": fp.get("cur")})
+    except Exception as e_:
+        print("Plán – týden / 14 dní:", type(e_).__name__, e_)
+    data["plan_card"] = card
 
 
 def build_todo(data, st, now, cfg, topic):
