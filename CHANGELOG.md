@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.417 – 16. 12. 2026
+
+- Karta Plán: u kroku „přepni na solár“ je vidět, kolik # solár podle plánu bude mít při přepnutí, nejníž a na konci úseku, a hranice (doma 50 #, pryč 25 #) – ať je rada podložená číslem (Petr: „ráno bude mít tolik jako teď, v noci se nenabíjí“).
+
 ## 6.416 – 16. 12. 2026
 
 - **Karta Plán** (Petr: „plán na jednom místě – 24 h, týden, 14 dní“): nová dlaždice Plán na kartě Teď i na superstránce otevře kartu se třemi záložkami. **24 h** = bod po bodu stejný průběh, jaký kreslí animace (přepnutí zdroje, nabíjení z generátoru, odjezdy, spaní); **Týden** = dlouhé odjezdy, šetření soláru, dobití do plna (když začíná do 7 dní, s poznámkou, že nemusí stačit); **14 dní** = dobití solární baterie do plna kvůli zdraví. Staré texty plánu (Plán do příští možnosti pustit generátor, Dlouhé odjezdy) přesunuty z karty „Jsem pryč a spím“ do nové karty.

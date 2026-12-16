@@ -8426,7 +8426,12 @@ def plan_card(data, st, now, cfg, topic):
                     d = blk[0] if blk and blk[0] > ts else a
                     if blk and blk[0] <= ts:
                         d = None                              # právě teď spím / jsem pryč – přepnout nejde
-                    chain.append({"a": int(a), "d": int(d) if d else None, "to": C_[i], "fr": C_[i - 1], "est": i >= est_})
+                    sol_ = None
+                    SO_ = W.get("sol") or []
+                    if C_[i] == "s" and len(SO_) == len(T_):          # solár: kolik # má při přepnutí, nejníž a na konci úseku
+                        je = next((k for k in range(i + 1, len(T_)) if C_[k] != "s"), len(T_) - 1)
+                        sol_ = {"s0": round(SO_[i]), "mn": round(min(SO_[i:je + 1])), "s1": round(SO_[je]), "t1": int(T_[je])}
+                    chain.append({"a": int(a), "d": int(d) if d else None, "to": C_[i], "fr": C_[i - 1], "est": i >= est_, "sol": sol_})
             G_ = W.get("g") or []
             j = None
             for i in range(i0, min(len(T_), len(G_))):
@@ -8440,10 +8445,13 @@ def plan_card(data, st, now, cfg, topic):
                     ev.append({"t": int(T_[j]), "t1": int(T_[i]), "k": "gen",
                                "txt": "Nabíjení z generátoru: " + ", ".join("River " + rv_short(nm.get(k, k)) for k in rvs_)})
                     j = None
+        fl_ = (data.get("wplan") or {}).get("fl")
         for x in chain:
             ev.append({"t": x["d"] or x["a"], "k": "sw", "to": x["to"], "txt": f"{'Do ' + hm(x['d']) + ' přepni' if x['d'] else 'Plán přepíná'} na {nmf(x['to'])}"
                        + (f" (plán chce {hm(x['a'])}, ale {'spíš' if any(abs(x['d'] - a) < 60 for a, b in SLl) else 'budeš pryč'})" if x["d"] and x["d"] != x["a"] else "")
-                       + (" – odhad za plánem" if x["est"] else "")})
+                       + (" – odhad za plánem" if x["est"] else "")
+                       + (f" · solár {x['sol']['s0']} # → nejníž {x['sol']['mn']} # do {hm(x['sol']['t1'])} (hranice {fl_['aw'] if any(b[0] <= x['a'] < b[1] for b in AWl) else fl_['s']} #)"
+                          if x.get("sol") and fl_ else "")})
         for a, b in AWl:
             if a < end_:
                 ev.append({"t": int(max(a, ts)), "t1": int(b), "k": "aw", "txt": f"Pryč do {hm(b)}" if a <= ts else f"Odjezd – pryč do {hm(b)}"})
@@ -9642,6 +9650,10 @@ def window_plan(data, st, now, topic, cfg):
                 print(f"Přepnutí (doma): plán chce změnu zdroje na {to_u} do {hm(dl_)} → rada + upozornění od {hm(dl_ - 1800)}")
     except Exception as e:
         print("Přepnutí (doma):", type(e).__name__, e)
+    try:                                                      # 6.417: hranice soláru (#) pro kartu Plán – doma přes den / pryč
+        data["wplan"]["fl"] = {"s": round(M['alarm_soc'] + floor_s / max(1.0, M['cap']) * 100), "aw": round(M['alarm_soc'] + floor_aw / max(1.0, M['cap']) * 100)}
+    except Exception:
+        pass
     print(f"Plán okna: okno {'ano' if in_win else 'ne'} do {hm(w0_end)}, další {rd(w1)} {hm(w1)}, zítra přebytek ~{sur_:.0f} Ah → bez slunce nejníž "
           f"na ~{M['alarm_soc'] + floor_x / max(1.0, M['cap']) * 100:.0f} #, přes den {M['alarm_soc'] + floor_s / max(1.0, M['cap']) * 100:.0f} #, "
           f"pryč {M['alarm_soc'] + floor_aw / max(1.0, M['cap']) * 100:.0f} #, "
