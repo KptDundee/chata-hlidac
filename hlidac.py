@@ -9431,9 +9431,8 @@ def window_plan(data, st, now, topic, cfg):
                 if t15_ is not None and t15_ < dl_ and ch_["src"] != "s":
                     dl_ = t15_                                  # na jinou River se přepíná už při rezervě, ne až u vybití
                 t_src = ch_["src"]
-            elif t15_ is not None:
-                alt_u = max((k for k in RV if k != sup_["sn"] and RV[k].get("soc") is not None), key=lambda k: RV[k]["soc"], default=None)
-                dl_, t_src = t15_, (alt_u if alt_u and RV[alt_u]["soc"] > 20 else "s")
+            # 6.404: bez změny zdroje v plánu se žádné přepnutí nevymýšlí (dřív se v tom případě radil solár i při 45 # – proti pravidlům);
+            # když River dojde, řeší to plán (nabíjení) a varování
             if dl_ and dl_ <= ts + 12 * 3600:
                 to_u = "solár" if t_src == "s" else f"River {rv_short(RV[t_src]['name'])}"
                 now_u = dl_ <= ts + 300

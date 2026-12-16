@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.404 – 16. 12. 2026
+- Oprava: rada „přepni na solár“ při 45 # vznikla z mé záložní větve (když plán žádnou změnu zdroje nechtěl, radil se solár). Větev zrušena – rada o přepnutí vychází jen ze změny zdroje v plánu (pravidla pro solár platí beze změny).
+
 ## 6.403 – 16. 12. 2026
 - Rada „River nemá spojení“ jen když nemá spojení žádná velká River (nelze poznat, ze které chata jede). Odpojená River, která chatu nenapájí, je normální – drží se její poslední známý stav.
 
