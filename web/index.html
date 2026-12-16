@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.380", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.381", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2200,21 +2200,20 @@ function riverMorning(d){
 /* 6.369 (Petr: „červené ‚nevydrží – připrav druhou River‘ – chci normální klidnou radu: před spaním přepni na druhou,
    vždyť je nabitá“): na noc – rada z plánu (s časem), jinak druhá River, která do rána vystačí; jen když žádná, je to problém.
    → {sw: jméno, at, soc} = klidná rada · {bad: true} = opravdu nic nevystačí · null = vydrží / nevíme */
+/* 6.381 (sjednocení rad, PRAVIDLA.md): rady počítá jen hlídač (data.todo: list = co teď – před příštím odjezdem / spaním,
+   later = později; každá rada má act = switch / charge / refuel / …, to = "s" / konec SN River, at = do kdy). Aplikace,
+   animace i hodinky je jen ukazují – nic nepočítají ani nevyčítají z textu. */
+function todoGet(d){ const T = d.todo, now = Date.now()/1000; if(!T || now - T.t > 1800) return {now: [], later: []};
+  return {now: T.list || [], later: T.later || [], nb: T.nb}; }
+function todoTxt(t){ return cap1(ovTx(String(t||"")).replace(/\(\s*(do\s[^)]*)\)/g, "$1").replace(/\s*\([^)]*\)/g, "").replace(/\s{2,}/g, " ").trim()); }
+function todoRiver(R, to){ return to && to !== "s" ? (R||[]).find(r=>r.ef && String(r.ef.sn||"").toUpperCase().endsWith(String(to).toUpperCase())) : null; }
+/* na noc / před odjezdem: přepnutí River z rad hlídače → {sw: jméno, at, soc, now}; {bad} jen jako fakt (nevydrží a rada
+   žádná – tu pak dává hlídač sám jako naléhavou); null = vydrží */
 function rvNight(d, R){
-  const now = Date.now()/1000, rs = d.river_sup && now - (d.rivers_t||0) < 3600 ? d.river_sup : null;
-  const M = rs && rs.soc != null ? riverMorning(d) : null, W_ = d.wplan && now - d.wplan.t < 3600 ? d.wplan : null;
-  if(W_ && W_.sw_to && W_.sw_at && W_.sw_at > now - 600){
-    const swc = String(W_.sw_to), r_ = (R||[]).find(r=>r.ef && String(r.ef.sn||"").toUpperCase().endsWith(swc.toUpperCase()));
-    const nm = ((W_.segs||[]).find(x=>String(x.src) === swc && x.name) || {}).name || (r_ || {}).short;
-    if(nm) return {sw: nm, at: W_.sw_at, soc: r_ ? rvSoc(r_).soc : null};
-  }
-  if(!M || M.ok) return null;
-  /* 6.374: druhá River musí pokrýt jen to, co aktuální nestihne (od chvíle, kdy dojde na rezervu, do rána) – dřív se
-     chtěla celá noc od teď (99 % ČERV → „druhá nestačí“, i když ŽLUT měla 100 %) */
-  const need = Math.max(0, (rs.res ?? 5) - M.socM) + 5;
-  const alt = (R||[]).filter(r=>!(r.ef && r.ef.name === rs.name)).map(r=>({r, soc: rvSoc(r).soc})).filter(x=>x.soc != null && x.soc >= need)
-    .sort((a,b)=>b.soc - a.soc)[0];
-  return alt ? {sw: alt.r.short, soc: alt.soc} : {bad: true};
+  const Q = todoGet(d), x = [...Q.now, ...Q.later].find(y=>y.act === "switch" && y.to && y.to !== "s");
+  if(x){ const r_ = todoRiver(R, x.to); return {sw: r_ ? r_.short : String(x.to), at: x.at || null, soc: r_ ? rvSoc(r_).soc : null, now: Q.now.includes(x), txt: x.txt}; }
+  const rs = d.river_sup && Date.now()/1000 - (d.rivers_t||0) < 3600 ? d.river_sup : null, M = rs && rs.soc != null ? riverMorning(d) : null;
+  return M && !M.ok ? {bad: true} : null;
 }
 function tileRiver(d, h){
   const t = {k:"river", icon:"🔌", label:"River"};
@@ -2226,7 +2225,7 @@ function tileRiver(d, h){
     const cls = rs.soc <= lim ? "bad" : M && !M.ok ? "warn" : "ok";
     return {...t, label:`${rs.name||"River"} – napájí chatu`, wide:true, cls, v:`${nf(rs.soc)}<small>%</small> <span class="ar" style="color:var(--text2)">${dur}</span>`,
       st: M ? (M.ok ? `${cap1(doRana(M.mor))} vydrží – ${rano(M.mor)} ~${nf(Math.max(0,M.socM))} %` : `Vybije se ${relDay(rs.until)} ~${hmT(rs.until)} – ${doRana(M.mor)} nevydrží`) : `Vybije se ${relDay(rs.until)} ~${hmT(rs.until)}`,
-      a: rs.soc <= lim ? "Přepoj chatu na druhou River a tuhle nabij" : M && !M.ok ? ((NV_ => NV_ && NV_.sw ? `Před spaním přepni na ${pn(NV_.sw)}${NV_.soc != null ? ` (${nf(NV_.soc)} % – vystačí)` : ""}` : "Do rána nevystačí ani druhá River – nabij ji nebo omez odběr")(rvNight(d, rivModel(d, h).R))) : `Chata bere průměrně ${nf(rs.w)} W (za poslední 3 h) · rezerva ${rs.res ?? 5} %`};
+      a: rs.soc <= lim ? "Přepoj chatu na druhou River a tuhle nabij" : M && !M.ok ? ((NV_ => NV_ && NV_.sw ? `${NV_.now ? "" : "Později: "}${todoTxt(NV_.txt)}` : "Do rána nevydrží")(rvNight(d, rivModel(d, h).R))) : `Chata bere průměrně ${nf(rs.w)} W (za poslední 3 h) · rezerva ${rs.res ?? 5} %`};
   }
   const low = rv.find(r=>r.soc!=null && r.soc <= (h.cfg.river_vymenit_pod ?? 15));
   const zima = d.wxo && d.wxo.ol && d.wxo.ol.mode === "zima";
@@ -2458,7 +2457,31 @@ function batChk(d, h){
 function sceneTask(d, h, R){
   const T = d.todo; if(!T || h.now - T.t > 1800) return null;
   const out = {};
+  /* 6.381 (sjednocení rad): rada z hlídače má co (act) a na co (to) – bublina z toho, ne z textu; „Co teď“ (list), a když
+     teď nic, první „Později“ (later) s časem */
+  const Q = todoGet(d), nm_ = r => String(r.name||"").split(/[\s.]+/).find(w => !/^river$/i.test(w)) || r.name;
+  for(const x of [...Q.now.filter(y=>y.lvl === "warn" || y.lvl === "crit"), ...(Q.now.some(y=>y.lvl === "warn" || y.lvl === "crit") ? [] : Q.later.slice(0, 1))]){
+    if(!x.act || x.act === "heat" || x.act === "dry") continue;
+    const rv = todoRiver(R, x.to), soon = x.at && x.at > h.now + 300;
+    let it = null;
+    if(x.act === "info"){                                  /* pojistka „… dojde HH:MM“ (6.348) – varování, ne rada */
+      if(x.lvl !== "crit" || !/dojde/i.test(x.txt)) continue;
+      const lo = norm0(x.txt), r_ = R.find(r=>{ const k = norm0(nm_(r)).slice(0, 4); return k.length >= 3 && lo.includes(k); }), t2 = (String(x.txt).match(/\b(\d{1,2}:\d{2})\b/) || [])[1];
+      out.now = {kind: r_ ? "rv" : "sol", rid: r_ ? r_.id : null, lvl: "crit", short: `⚠ ${r_ ? nm_(r_) : "solár"} dojde${t2 ? " " + t2 : ""}`, det: r_ ? "river:" + r_.id : "bat"};
+      return out;
+    }
+    if(x.act === "switch" && x.to === "s") it = {kind:"sol", rid:null, short:"⇄ zapoj solár", det:"bat"};
+    else if(x.act === "switch" && rv) it = {kind:"rv", rid:rv.id, short:`⇄ zapoj ${nm_(rv)}`, det:"river:" + rv.id};
+    else if(x.act === "charge") it = rv ? {kind:"rv", rid:rv.id, short:`🔋 nabij ${nm_(rv)}`, det:"river:" + rv.id} : {kind:"gen", rid:null, short:"⛽ pusť generátor", det:"gen"};
+    else if(x.act === "refuel") it = {kind:"gen", rid:null, short:"⛽ dolij benzín", det:"gen"};
+    else if(x.act === "limit") it = {kind:"sol", rid:null, short:"⚠ omez spotřebu", det:"bat"};
+    if(!it) continue;
+    it.lvl = x.lvl;
+    if(soon){ it.short = "⏰ do " + hmT(x.at) + " " + it.short.replace(/^\S+ /, ""); out.soon = it; } else out.now = it;
+    return out;
+  }
   for(const x of (T.list || [])){
+    if(x.act) continue;                                   /* 6.381: strukturované rady vyřešené výš; text jen u starých */
     if(x.lvl !== "warn" && x.lvl !== "crit") continue;
     /* 6.169: závorka je jen doplněk („zpátky na River při 50 #“) – úkol a čas se berou z hlavní části */
     const tx = String(x.txt || "").replace(/\([^)]*\)/g, " "), lo = norm0(tx);
@@ -4537,10 +4560,10 @@ function riverOverview(d, h, MM){
   const {R, G, C} = MM, rs = d.river_sup && h.now - (d.rivers_t||0) < 3600 ? d.river_sup : null, M = rs && rs.soc!=null ? riverMorning(d) : null, GP = genLive(d);
   let hero;
   const NV = rs && rs.soc!=null ? rvNight(d, R) : null;
-  if(rs && rs.soc!=null && NV && NV.sw) hero = ovHero("warn", `Před spaním přepni na ${escH(pn(NV.sw))}`,
-    `${NV.at ? `do ${hmT(NV.at)} · ` : ""}${NV.soc != null ? `${escH(pn(NV.sw))} má ${nf(NV.soc)} % – do rána vystačí` : "podle plánu"}<br>teď napájí ${escH(pn(rs.name))} · ${nf(rs.soc)} % · ~${nf(rs.w)} W · vydrží do ~${hmT(rs.until)}`);
+  if(rs && rs.soc!=null && NV && NV.sw) hero = ovHero(NV.now ? "warn" : "ok", `${NV.now ? "" : "Později: "}${escH(todoTxt(NV.txt))}`,
+    `${NV.soc != null ? `${escH(pn(NV.sw))} má ${nf(NV.soc)} %` : ""}<br>teď napájí ${escH(pn(rs.name))} · ${nf(rs.soc)} % · ~${nf(rs.w)} W · vydrží do ~${hmT(rs.until)}`);
   else if(rs && rs.soc!=null) hero = ovHero(NV && NV.bad ? "crit" : "ok", `${escH(pn(rs.name))} vydrží do ~${hmT(rs.until)} <span style="font-size:15px;font-weight:600">${relDay(rs.until)}</span>`,
-    `Chatu napájí ${escH(pn(rs.name))} · ${nf(rs.soc)} % · ~${nf(rs.w)} W${M ? `<br>${M.ok ? `${cap1(doRana(M.mor))} vydrží – ${rano(M.mor)} zbude ~${nf(Math.max(0,M.socM))} %` : `${cap1(doRana(M.mor))} nevydrží a druhá River nestačí – nabij ji nebo omez odběr`}` : ""}`);
+    `Chatu napájí ${escH(pn(rs.name))} · ${nf(rs.soc)} % · ~${nf(rs.w)} W${M ? `<br>${M.ok ? `${cap1(doRana(M.mor))} vydrží – ${rano(M.mor)} zbude ~${nf(Math.max(0,M.socM))} %` : `${cap1(doRana(M.mor))} nevydrží`}` : ""}`);
   else if(rs) hero = ovHero("ok", `Chatu napájí ${escH(pn(rs.name))}`, `~${nf(rs.w)} W · % a výdrž až EcoFlow pošle nabití`);
   else hero = ovHero("none", h.rvOn ? "Chata jede z River" : "River chatu nenapájí", h.rvOn ? "" : "Chata jede ze solární baterie.", "", "home");
   const T = R.map(x=>{ const Q = rvSoc(x), soc = Q.soc;
@@ -4810,7 +4833,9 @@ function superHtml(d, h){
   const BED = HH.bed && HH.bed > now && HH.bed - now <= 3*3600 && !AWAY ? HH.bed : null;
   const HEATNOW = !AWAY && (HS === "below" || (HS === "cool" && HH.warn && now >= HH.warn - 3600));
   /* 1 – co teď udělat (todo hlídače) */
-  const TD = d.todo && now - d.todo.t <= 1800 ? (d.todo.list||[]).filter(x=>x.lvl === "crit" || x.lvl === "warn") : [];
+  const TQ = todoGet(d), TD = TQ.now.filter(x=>x.lvl === "crit" || x.lvl === "warn");
+  /* 6.381 (Petr 16. 12.): „Co teď“ = před příštím odjezdem / spaním; pozdější rada jako „Později: …“ */
+  const LATER = TQ.later[0] ? `Později: ${cap1(ovTx(TQ.later[0].txt).replace(/\(\s*(do\s[^)]*)\)/g, "$1").replace(/\s*\([^)]*\)/g, "").trim())}` : "";
   TD.sort((a,b)=>(a.lvl === "crit" ? 0 : 1) - (b.lvl === "crit" ? 0 : 1));
   /* 6.343 (Petr: „na superstránce je rada ‚Zítra před odjezdem‘ a nic dál“): závorka se uprostřed rady neusekne i se zbytkem –
      „(do 05:30)“ zůstane jako „do 05:30“, ostatní závorky (doplňky) pryč */
@@ -4869,16 +4894,11 @@ function superHtml(d, h){
     const use = cc ? cc.now_wh/1000 : L.ac;
     if(BED){
       /* večer (3 h před spaním): na kterou River jít spát a jestli vydrží do rána */
-      const rs = d.river_sup && now - (d.rivers_t||0) < 3600 ? d.river_sup : null, M = rs && rs.soc != null ? riverMorning(d) : null, W_ = d.wplan && now - d.wplan.t < 3600 ? d.wplan : null;
-      /* 6.326: sw_to je kód River (konec výrobního čísla), ne jméno – jméno z úseků plánu, jinak podle River v modelu */
-      const swc = W_ && W_.sw_to && W_.sw_at && W_.sw_at <= BED + 600 ? String(W_.sw_to) : null;
-      const NV_ = M && !M.ok ? rvNight(d, rivModel(d, h).R) : null;
-      const sw = swc ? ((W_.segs||[]).find(x=>String(x.src) === swc && x.name) || {}).name
-        || ((rivModel(d, h).R.find(r=>r.ef && String(r.ef.sn||"").toUpperCase().endsWith(swc.toUpperCase())) || {}).short) || "druhou River"
-        : NV_ && NV_.sw ? NV_.sw : null;   /* 6.369: i bez plánu – druhá River, která do rána vystačí */
-      if(sw) pb.push(["warn", `Před spaním přepni chatu → ${pn(sw)}`, "river"]); else if(M && !M.ok) pb.push(["crit", "Na noc River nevydrží do rána", "river"]);
+      const rs = d.river_sup && now - (d.rivers_t||0) < 3600 ? d.river_sup : null, M = rs && rs.soc != null ? riverMorning(d) : null;
+      /* 6.381: rada jen z hlídače (rvNight čte data.todo) – žádný vlastní výpočet; v semaforu je už z „Co teď“ */
+      const NV_ = rvNight(d, rivModel(d, h).R), sw = NV_ && NV_.sw && (!NV_.at || NV_.at <= BED + 600) ? NV_.sw : null;
       T.push(piTile("clock", "Na noc", sw ? `→ ${escH(pn(sw))}` : M ? (M.ok ? "Vydrží" : "Nevydrží") : rs ? escH(pn(rs.name)) : "ze soláru", sw ? "warn" : M ? (M.ok ? "ok" : "crit") : "",
-        sw ? `před spaním (${hmT(BED)}) přepni chatu na tuhle River` : M ? (M.ok ? `${escH(pn(rs.name))} – ráno zbude ~${nf(Math.max(0, M.socM))} %` : "připrav druhou River nebo omez odběr") : `spaní ${hmT(BED)}`));
+        sw ? `před spaním (${hmT(BED)}) přepni chatu na tuhle River` : M ? (M.ok ? `${escH(pn(rs.name))} – ráno zbude ~${nf(Math.max(0, M.socM))} %` : "do rána nevydrží") : `spaní ${hmT(BED)}`));
     } else
     T.push(piTile("data", "Dnes", `☀ ${nf(h.prod||0, h.prod < 1 ? 2 : 1)} kWh`, hi ? "warn" : "",
       use != null ? `spotřeba ${nf(use,2)} kWh${cc && cc.typ_wh ? ` · obvykle ${nf(cc.typ_wh/1000,2)}` : ""}` : "vyrobeno dnes")); }
@@ -4924,7 +4944,7 @@ function superHtml(d, h){
   const strip = `<div class="card"${top ? ` data-go='${escH(JSON.stringify([null, null, "det:" + top[2]]))}' role="button" tabindex="0"` : ""} style="display:flex;align-items:center;gap:10px;padding:10px 12px;${top ? "cursor:pointer;" : ""}${tc === "crit" ? "border:2px solid var(--crit);" : ""}">
       <div style="width:30px;height:30px;border-radius:50%;background:${col};display:flex;align-items:center;justify-content:center;flex:none">${tc === "ok" ? piIc("ok", 18, 3, "#fff") : piIc("warn", 18, 2.6, "#fff")}</div>
       <div style="min-width:0;flex:1"><div style="font-size:16px;font-weight:700;line-height:1.25">${top ? escH(top[1]) : "Vše v pořádku"}</div>
-        <div class="sub" style="font-size:12px">${pb.length > 1 ? `a ještě ${pb.length - 1}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}</div></div></div>`;
+        <div class="sub" style="font-size:12px">${LATER ? `<b style="color:var(--text)">${escH(LATER)}</b><br>` : ""}${pb.length > 1 ? `a ještě ${pb.length - 1}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}</div></div></div>`;
   const pick = l => TT.find(x=>superLab(x) === l);
   /* 6.328 (Petr: „na obrázku slunce, v dlaždici zataženo“): obrázek je obloha TEĎ, dlaždice předpověď na ZÍTRA – v textu to říct */
   const t_ = tileTomorrow(d, h);
@@ -6918,11 +6938,11 @@ function detRiver(body){
   const rs = d.river_sup && h.now - (d.rivers_t||0) < 3600 ? d.river_sup : null, M = rs && rs.soc!=null ? riverMorning(d) : null;
   let head;
   if(rs && rs.soc!=null){
-    const NV = M && !M.ok ? rvNight(d, R) : null, col = NV && NV.bad ? "--crit" : NV && NV.sw ? "--warn" : "--good";
-    head = (NV && NV.sw ? `<div style="font-size:18px;font-weight:700;margin-bottom:4px">Před spaním přepni na ${escH(pn(NV.sw))}${NV.soc != null ? ` <span class="sub" style="font-size:13px;font-weight:400">(${nf(NV.soc)} % – do rána vystačí)</span>` : ""}</div>` : "")
+    const NV = rvNight(d, R), col = NV && NV.bad ? "--crit" : NV && NV.sw && NV.now ? "--warn" : "--good";
+    head = (NV && NV.sw ? `<div style="font-size:18px;font-weight:700;margin-bottom:4px">${NV.now ? "" : "Později: "}${escH(todoTxt(NV.txt))}${NV.soc != null ? ` <span class="sub" style="font-size:13px;font-weight:400">(${escH(pn(NV.sw))} ${nf(NV.soc)} %)</span>` : ""}</div>` : "")
       + `<div style="font-size:14px;color:var(--text2)">Chatu napájí <b style="color:var(--text)">${escH(pn(rs.name))}</b> · ${nf(rs.soc)} % · ~${nf(rs.w)} W</div>
       <div style="font-size:26px;font-weight:700;margin:4px 0;color:var(${col})">vydrží do ~${hmT(rs.until)} <span style="font-size:15px;font-weight:600">${relDay(rs.until)}</span></div>
-      <div class="sub">${M ? (M.ok ? `${cap1(doRana(M.mor))} vydrží – ${rano(M.mor)} zbude ~${nf(Math.max(0,M.socM))} %` : NV && NV.sw ? `${cap1(doRana(M.mor))} nevydrží – proto přepnout` : `${cap1(doRana(M.mor))} nevydrží a druhá River nestačí – nabij ji nebo omez odběr`) : ""} · ${`výdrž podle obvyklého odběru chaty (~${nf(rs.typ_w ?? rs.w)} W) a ${rs.cap_est ? "kapacity River ze štítku (zatím nezměřená)" : `změřené kapacity River (~${nf(rs.capm)} Wh do chaty)`}`}, do rezervy ${nf(rs.res ?? 5)} %</div>`;
+      <div class="sub">${M ? (M.ok ? `${cap1(doRana(M.mor))} vydrží – ${rano(M.mor)} zbude ~${nf(Math.max(0,M.socM))} %` : NV && NV.sw ? `${cap1(doRana(M.mor))} nevydrží – proto přepnout` : `${cap1(doRana(M.mor))} nevydrží`) : ""} · ${`výdrž podle obvyklého odběru chaty (~${nf(rs.typ_w ?? rs.w)} W) a ${rs.cap_est ? "kapacity River ze štítku (zatím nezměřená)" : `změřené kapacity River (~${nf(rs.capm)} Wh do chaty)`}`}, do rezervy ${nf(rs.res ?? 5)} %</div>`;
   } else if(rs){
     head = `<div style="font-size:14px">Chatu napájí <b>${escH(pn(rs.name))}</b> · ~${nf(rs.w)} W</div><div class="sub">% a výdrž až EcoFlow pošle nabití této River.</div>`;
   } else head = `<div style="font-size:14px">${h.rvOn ? "Chata jede z River" : "Chata jede ze solární baterie – River chatu nenapájí."}</div>`;

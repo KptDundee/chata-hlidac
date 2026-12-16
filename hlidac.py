@@ -2264,7 +2264,7 @@ def main():
                          ("Venku po dnech", lambda: tout_days(data, st, now, cfg)),
                          ("Zásuvky vidět", lambda: plug_watch(data, st, now, topic, cfg)),
                          ("Večerní souhrn", lambda: daily_summary(data, v, st, now, topic, cfg, rise, set_)),
-                         ("Co teď udělat", lambda: build_todo(data, st, now)),
+                         ("Co teď udělat", lambda: build_todo(data, st, now, cfg)),
                          ("Před odjezdem", lambda: dep_confirm(data, st, now, topic, cfg)),
                          ("Upozornění pro web", lambda: data.__setitem__("alarms", [{"k": k_, "title": e_.get("title", k_), "t0": e_.get("t0"),
                                                                                      "ack": bool(e_.get("ack")), "snz": e_.get("snz")}
@@ -8009,6 +8009,7 @@ def river_models(data, cfg, now):
         cap, est = rv_use_wh(c, nom), not (c.get("capm") or (c.get("cap") and (c.get("n") or 0) >= 2))
         ses = [x for x in (c.get("chg") or {}).get("ses") or [] if x.get("t1", 0) > x.get("t0", 0)]
         ws = sorted(x["wh"] / ((x["t1"] - x["t0"]) / 3600) for x in ses if x.get("wh"))
+        TODO_RV[rv_short(r.get("name") or k6).lower()] = k6       # 6.381: rada „přepni na ŽLUT“ → komu patří
         out[k6] = {"name": r.get("name") or k6, "soc": float(soc), "cap": cap, "est": est,
                    "per100": (c.get("chg") or {}).get("per100") or nom / 0.9,
                    "chg_w": ws[len(ws) // 2] if ws else 600}
@@ -8110,14 +8111,60 @@ def rv_short(n):
     return (x.split() or [x])[0].rstrip(".") if x else ""
 
 
-def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None):
+TODO_RV = {}                                          # 6.381: jména River → konec SN (pro „to“ u rad; plní window_plan)
+
+
+def todo_act(txt):
+    """6.381 (sjednocení rad, PRAVIDLA.md): CO rada chce – jediné místo, kde se to z textu pozná (aplikace, animace
+    i hodinky už nic z textu nevyčítají). → (act, to): act = switch / charge / refuel / heat / dry / limit / info,
+    to = "s" (solár) / konec SN River / None."""
+    import re as _re
+    lo = str(txt or "").lower()
+    to = None
+    m_ = _re.search(r"(?:přepni|přepoj|zapoj|nabij|na)\s+(?:chatu\s+)?(?:na\s+)?(?:river\s+)?([a-zčřžšěýáíéůú]{3,})", lo)
+    for nm_, k_ in TODO_RV.items():
+        if m_ and m_.group(1)[:4] == nm_[:4]:
+            to = k_
+    if "solár" in lo and _re.search(r"přepni na solár|zapoj solár|na solár", lo):
+        return "switch", "s"
+    if _re.search(r"benzín|dolij|natankuj", lo):
+        return "refuel", None
+    if _re.search(r"\bnabij|nabíjej|pusť generátor|nastartuj", lo):
+        return "charge", to or ("all" if "obě" in lo else None)
+    if _re.search(r"přepni|přepoj|zapoj|zpátky na", lo):
+        return "switch", to
+    if _re.search(r"zatop", lo):
+        return "heat", None
+    if _re.search(r"hrnec", lo):
+        return "dry", None
+    if _re.search(r"omez", lo):
+        return "limit", None
+    return "info", None
+
+
+def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None):
     """tile (5.273): která dlaždice radu ukáže – „sol“ = Solární baterie (přepnout zdroj chaty), „rv“ = EcoFlow (nabít River).
     at (6.231, Petr: „rada ZAPOJ ŽLUTÁ teď, ale plán říká až před spaním – protichůdné“): kdy se má rada udělat (epoch);
-    web podle toho ukáže „teď“ nebo „⏰ v kolik“ – nemusí čas hledat v textu."""
+    web podle toho ukáže „teď“ nebo „⏰ v kolik“ – nemusí čas hledat v textu.
+    act / to (6.381): co a na co – když je volající nezná, pozná se jednou tady (todo_act)."""
     x = {"p": prio, "txt": txt, "lvl": lvl, "tile": tile}
     if at:
         x["at"] = int(at)
+    a_, t_ = todo_act(txt)
+    x["act"], x["to"] = act or a_, to if to is not None else t_
     data.setdefault("todo_x", []).append(x)
+
+
+def next_block(cfg, now):
+    """6.381 (Petr 16. 12.: „Co teď“ = jen co udělat před příštím odjezdem nebo spaním): začátek příštího úseku, kdy jsem
+    pryč nebo spím (epoch); když teď jsem pryč / spím, je to teď."""
+    ts = now.timestamp()
+    iv = [(a.timestamp(), b.timestamp()) for a, b, f in away_list(cfg, PLAN, now - timedelta(hours=1), days=3)]
+    iv += list(sleep_ivs(cfg, now))
+    if any(a <= ts < b for a, b in iv):
+        return int(ts)
+    nx = [a for a, b in iv if a > ts]
+    return int(min(nx)) if nx else int(ts + 86400)
 
 
 def dep_confirm(data, st, now, topic, cfg):
@@ -8166,7 +8213,7 @@ def dep_confirm(data, st, now, topic, cfg):
     print(f"Před odjezdem {hm(a)}: {title}")
 
 
-def build_todo(data, st, now):
+def build_todo(data, st, now, cfg):
     """5.215 (Petr: upozornění a dlaždice musí sedět): jedno místo, kde je „co teď udělat“ – z aktivních upozornění
     a rad. Dlaždice ukazuje to nejdůležitější, stejně jako přišlo upozornění."""
     import re as _re
@@ -8189,8 +8236,23 @@ def build_todo(data, st, now):
             seen_.add(k_)
             L2_.append(x)
     L = L2_
-    data["todo"] = {"t": int(now.timestamp()), "list": L[:6]}      # 5.273: víc položek – každá dlaždice si vezme svou
-    print("Co teď udělat: " + (" | ".join(x["txt"] for x in L[:3]) or "nic"))
+    for x in L:                                           # 6.381: i rady z upozornění mají co / na co
+        if "act" not in x:
+            x["act"], x["to"] = todo_act(x["txt"])
+    # 6.381 (Petr 16. 12.): „Co teď udělat“ = jen co udělat před příštím odjezdem nebo spaním; pozdější rady zvlášť
+    # („Později: do 17:00 …“) – pro superstránku, animaci, hodinky, dlaždice i upozornění stejně
+    try:
+        nb = next_block(cfg, now)
+    except Exception as e_:
+        print("Co teď udělat – příští odjezd / spaní:", e_)
+        nb = int(now.timestamp()) + 86400
+    now_, later_ = [], []
+    for x in L:
+        (later_ if x.get("at") and x["at"] > nb + 120 else now_).append(x)
+    data["todo"] = {"t": int(now.timestamp()), "list": now_[:6], "later": later_[:4], "nb": nb}
+    print("Co teď udělat: " + (" | ".join(x["txt"] for x in now_[:3]) or "nic")
+          + (" · Později: " + " | ".join(x["txt"] for x in later_[:3]) if later_ else "")
+          + f" (příští odjezd / spaní {datetime.fromtimestamp(nb, TZ):%d. %m. %H:%M})")
 
 
 WDAYS = ("po", "út", "st", "čt", "pá", "so", "ne")

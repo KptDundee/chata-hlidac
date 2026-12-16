@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.381 – 16. 12. 2026
+- Sjednocení rad, krok 1 (PRAVIDLA.md): rady počítá jen hlídač. Každá rada má strukturu – co (přepnout / nabít / dolít / …), na co (solár / která River), do kdy – a hlídač ji rozdělí na „Co teď“ (před příštím odjezdem nebo spaním) a „Později“.
+- Aplikace, animace, hodinky, dlaždice i stránka River radu jen přebírají: bublina v animaci z „co / na co“ (ne z textu), superstránka ukazuje i „Později: …“, stránka River a karta „Na noc“ bez vlastního výpočtu „druhá River vystačí“ a bez vlastních rad („připrav druhou River…“).
+
 ## 6.380 – 16. 12. 2026
 - Flip pryč z textů, kde už to dělá Raspberry: světla („Raspberry zatím neodpovědělo, čekám…“, „Raspberry není připojené k prostředníkovi“), teploměry (kdo je slyší), Victron a kabely, zásuvka za měničem, stav systému, prostředník, data internetu (řádky „z toho Flip / Brána“ jen když Flip něco přenesl), srovnání balíku s Flipem jen když Flip ještě běží.
 
