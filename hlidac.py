@@ -8967,6 +8967,7 @@ def window_plan(data, st, now, topic, cfg):
             # začátek se posouvá co nejpozději (po 10 min), s nímž pořád vyjde (nikde nedojde River ani solár, když spím / jsem pryč)
             run_est_(0, False)
             ec0_, rk0_ = est_chg_, risk_est_(n0_)
+            fin0_ = {k: RVS_[k][-1] for k in RV if RVS_[k]}      # kam se River nabijí při nejdřívějším začátku
             undo_est_()
             gate_best_ = 0
             if ec0_ and rk0_ is None:
@@ -8976,7 +8977,9 @@ def window_plan(data, st, now, topic, cfg):
                     if mid_ <= lo_:
                         break
                     run_est_(mid_, False)
-                    okm_ = est_chg_ is not None and risk_est_(n0_) is None
+                    # nabíjení se musí stihnout: na konci stejně nabité jako při nejdřívějším začátku a mezitím nikdy pod rezervu River
+                    okm_ = est_chg_ is not None and risk_est_(n0_) is None and \
+                        all(RVS_[k] and RVS_[k][-1] >= fin0_.get(k, 0) - 2 and min(RVS_[k][n0_:] or [100]) >= res for k in RV)
                     undo_est_()
                     if okm_:
                         lo_ = mid_
