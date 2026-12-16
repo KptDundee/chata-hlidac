@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.384 – 16. 12. 2026
+- Rada „nabij River z generátoru – začni v HH:MM“ se ukáže i předem (jako „Později“), když odhad za plánem počítá s nabíjením. Dřív se objevila až v okně generátoru, takže hlídač radil „přepni na ŽLUTOU“ a o nabití mlčel.
+
 ## 6.383 – 16. 12. 2026
 - Sjednocení rad, krok 4: upozornění na přepnutí zdroje vznikají jen z výsledné rady („Co teď / Později“) – jedno pravidlo: 30 min před termínem, naléhavé hned. Dosavadní samostatná upozornění (večer na River, před spaním, před odjezdem, zpátky na River při 50 #, …) už nic neposílají sama, takže nemůžou radit něco jiného než aplikace.
 - Termín rady se pozná na jednom místě i z textu („do 17:00“, „nejpozději v 14:00“, „do půlnoci“).

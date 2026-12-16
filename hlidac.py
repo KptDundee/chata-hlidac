@@ -8817,6 +8817,7 @@ def window_plan(data, st, now, topic, cfg):
                 if k6_ in RV and r_.get("online") and not r_.get("gen") and \
                         ((r_.get("ac_in_w") if r_.get("ac_in_w") is not None else r_.get("in_w")) or 0) > 20:
                     chg_.add(k6_)
+            charging_now_ = bool(chg_)
             c0_ = 0                                   # 6.242: rada „nabij“ – průběh nabíjí od nejpozdějšího začátku, ne hned
             if need and not found and in_win:
                 # 6.244 (Petr: „vždy nabíjíme obě“): s radou nabít se nabíjejí všechny velké River, které nejsou plné
@@ -8870,6 +8871,7 @@ def window_plan(data, st, now, topic, cfg):
             set_ = float(cfg.get("baterie_setrna_pct") or 50)
             c_ = C_[-1] if C_ else (cur if cur == "s" or cur in RV else "s")
             lsw_, chd_ = T_[-1] if T_ else ts, set()
+            est_chg_ = None
             t_ = (T_[-1] + 600) if T_ else ts
             while t_ < ts + 24 * 3600:
                 pr = M["prod_ah"](t_, 600)
@@ -8880,6 +8882,8 @@ def window_plan(data, st, now, topic, cfg):
                             and any(s_[k] < 50 for k in RV):
                         chg_ = {k for k in RV if s_[k] < 95}
                         chd_.add(datetime.fromtimestamp(t_, TZ).strftime("%d"))
+                        if est_chg_ is None:
+                            est_chg_ = (int(t_), sorted(chg_))      # 6.384: první nabíjení v odhadu → rada „nabij“ s časem
                     solp = M["alarm_soc"] + L_ / M["cap"] * 100
                     day_ = pr >= 0.5 * la
                     rvb = max(RV, key=lambda k: s_[k]) if RV else None
@@ -8934,6 +8938,15 @@ def window_plan(data, st, now, topic, cfg):
                 charge(t_, chg_, lambda t: stv(t) == "h" and gen_ok(t))
                 put(t_, c_, pr, la, ia, lw)
                 t_ += 600
+            # 6.384 (Petr 16. 12.: „radí přepnout na ŽLUTOU, ale neradí nabít“): odhad za plánem nabíjí z generátoru
+            # (River pod 50 %), takže ta rada musí být vidět taky – jako „Později“ s časem začátku; v okně ji dává plán (wp_chg)
+            if est_chg_ and not (need and not found and in_win) and not charging_now_:
+                t0e_, ks_ = est_chg_
+                nm_e = " a ".join(rv_short(RV[k]['name']) for k in ks_ if k in RV)
+                if nm_e and t0e_ > ts:
+                    todo_add(data, 6, f"nabij {nm_e} z generátoru – začni v {hm(t0e_)}", "warn", "rv",
+                             at=t0e_, act="charge", to="all" if len(ks_) > 1 else ks_[0], cat=2)
+                    print(f"Odhad: nabíjení z generátoru {nm_e} od {rd(t0e_)} {hm(t0e_)}")
             # 6.339 (Petr: „jak to, že tam není pojistka, aby se tohle nestalo?“): pojistka nad celým průběhem – když chata
             # podle průběhu dojede River na 0 % (nebo solár pod alarm) ve chvíli, kdy spím / jsem pryč a přepnout nejde,
             # je to chyba plánu → rada „zkontroluj“ (s časem) a výpis do logu, ať je vidět hned, ne až ráno
