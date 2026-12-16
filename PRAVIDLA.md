@@ -138,7 +138,8 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 | Upozornění na nabíjení z generátoru (wp_chg, wp_chg1, wp_pre) z výsledné rady – 6.388 | ✅ |
 | Upozornění na nabíjení z away_plan (chg), rvchg, rvchg20 | ⏳ |
 | Upozornění k radám jen z výsledného seznamu rad (přepni teď, nabídka soláru, zatop, zapoj nabíjení ze soláru) – 6.392 | ✅ |
-| Ještě přímé ntfy mimo seznam: „šetříme solár … nezapojuj“ (`away7`), „přepni na River“ když plán nevyšel (`eve_plan`), dlaždice Teplo a HEATNOW v superstránce (časy natvrdo ve webu) | ⏳ |
+| Úplný průchod všemi `ntfy()` / `alarm()` v hlídači (6.393): rada ⇒ upozornění jen z výsledného seznamu; bezpečnostní hlášení generátoru okamžitě, ale rada je i v seznamu | ✅ |
+| Web: texty stavu z dat hlídače (`batAcute`, dlaždice „eve“ při neaktuálním plánu, nápověda dlaždice předpovědi) zatím skládá aplikace – časy ale nerozhoduje | ⏳ (jen text) |
 | Solární # dopředu: výhled dne a plán sdílejí odběr (6.389, ✅); noční předpověď (napětí) a battery_sim (přehrání historie) jsou jiný účel, neslučují se | ✅ |
 | Teplo / hrnec / teplota na noc – rady z hlídače (6.390), aplikace jen ukáže | ✅ |
 | Napětí baterie – text rady v aplikaci (`batAcute`) | ⏳ |
