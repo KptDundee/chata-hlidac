@@ -9387,7 +9387,7 @@ def window_plan(data, st, now, topic, cfg):
     # vybitím. Rady „teď“ (now_to), před odjezdem / spaním (plan_sw, need_sw) mají přednost – tohle jen doplňuje zbytek.
     try:
         segs_u = data["wplan"]["segs"] or []
-        have_sw = any(x.get("act") == "switch" and x.get("at") for x in data.get("todo_x", []))
+        have_sw = any(x.get("act") == "switch" and x.get("at") and x["at"] <= ts + 12 * 3600 for x in data.get("todo_x", []))
         if home(ts) and not asleep(cfg, now) and sup_.get("sn") and not data["wplan"].get("now_to") and not have_sw:
             cur_src = "s" if cur_w == "s" else sup_["sn"]
             ch_ = next((sg for sg in segs_u if sg["a"] > ts and sg["src"] != cur_src), None)
