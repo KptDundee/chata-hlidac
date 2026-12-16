@@ -1267,7 +1267,7 @@ def in_quiet(t=None):
     return (a <= m < b) if a <= b else (m >= a or m < b)
 
 
-ADVICE_ALARMS = {"wp_sw", "wp_sw2", "eve", "night", "dep", "sol_back", "sol_back2", "sol_soft"}
+ADVICE_ALARMS = {"wp_sw", "wp_sw2", "eve", "night", "dep", "sol_back", "sol_back2", "sol_soft", "wp_chg", "wp_chg1", "wp_pre"}
 # 6.383 (Petr 16. 12.: jedno pravidlo pro upozornění – 30 min před termínem, naléhavé hned; rada i upozornění z jednoho
 # rozhodnutí): upozornění na přepnutí zdroje už neposílají jednotlivé části hlídače, ale build_todo z výsledné rady
 
@@ -8257,7 +8257,7 @@ def build_todo(data, st, now, cfg, topic):
         if k in short:
             p_, t_, l_ = short[k]
             L.append({"p": p_, "txt": t_, "lvl": l_, "tile": "rv" if k == "wp_none" or k.startswith("rv") else "sol"})
-        elif k in ("wp_chg", "wp_chg1") or k.startswith("rv_"):
+        elif k.startswith("rv_"):
             t_ = _re.sub(r"^[^\wÁ-ž]+", "", str(e.get("title") or "")).strip()
             L.append({"p": 8 if k == "wp_chg1" else 7 if k.startswith("rv_") else 6, "txt": t_[:1].lower() + t_[1:], "lvl": "crit" if k != "wp_chg" else "warn",
                       "tile": "rv"})                    # 5.273: nabíjení River a stav River → dlaždice EcoFlow
@@ -8310,15 +8310,16 @@ def build_todo(data, st, now, cfg, topic):
     # 6.383 (Petr 16. 12.): upozornění z výsledné rady – jedno pravidlo: 30 min před termínem, naléhavé (bez termínu) hned
     tsn, want_ = now.timestamp(), {}
     for x in now_ + later_:
-        if x["act"] != "switch" or not x.get("to") or x["lvl"] not in ("warn", "crit"):
+        if x["act"] not in ("switch", "charge") or not x.get("to") or x["lvl"] not in ("warn", "crit"):
             continue
         due_ = tsn >= x["at"] - 1800 if x.get("at") else x["lvl"] == "crit"
         if due_:
-            want_.setdefault(f"todo_{x['to']}", x)
+            want_.setdefault(f"todo_{'c' if x['act'] == 'charge' else ''}{x['to']}", x)
     for k_, x in want_.items():
         t_ = f"{x['txt'][:1].upper()}{x['txt'][1:]}"
-        alarm(st, topic, k_, True, f"🔄 {t_}", f"{t_}. (Rada hlídače – stejná jako v aplikaci „Co teď udělat“.)",
-              5 if x["lvl"] == "crit" else 4, "arrows_counterclockwise", ok_title=False, cat=1 if x["lvl"] == "crit" else 2)
+        ch_ = x["act"] == "charge"
+        alarm(st, topic, k_, True, f"{'🔋' if ch_ else '🔄'} {t_}", f"{t_}. (Rada hlídače – stejná jako v aplikaci „Co teď udělat“.)",
+              5 if x["lvl"] == "crit" else 4, "battery" if ch_ else "arrows_counterclockwise", ok_title=False, cat=1 if x["lvl"] == "crit" else 2)
         print(f"Upozornění z rady: {t_}")
     for k_ in [k_ for k_ in (st.get("al") or {}) if k_.startswith("todo_") and k_ not in want_]:
         alarm(st, topic, k_, False, ok_title=False)
@@ -9071,6 +9072,9 @@ def window_plan(data, st, now, topic, cfg):
         if st.get("wp_info") != k_ and ts < late - 2 * 3600 and not in_quiet():
             ntfy(topic, f"🔋 Dnes bude potřeba nabít {rv_short(need['name'])} (minimum ~{need['target']} %) – nejpozději začni v {hm(late_u)}{fzt_}", msg, 2, "battery")
             st["wp_info"] = k_
+        # 6.388: rada i upozornění z jednoho místa (build_todo): „nabij“ s termínem; po termínu naléhavě
+        todo_add(data, 8 if ts >= late_u else 6, f"nabij {rv_short(need['name'])} (minimum ~{need['target']} %) – začni nejpozději v {hm(late_u)}{fzt_}",
+                 "crit" if ts >= late_u else "warn", "rv", at=late_u, act="charge", to=need["k"], cat=1 if ts >= late_u else 2)
         alarm(st, topic, "wp_chg", late - 2 * 3600 <= ts < late_u,
               f"🔋 Nabij {rv_short(need['name'])} (minimum ~{need['target']} %) – začni nejpozději v {hm(late_u)}{fzt_}", msg, 3, "battery", ok_title=False, cat=2)
         alarm(st, topic, "wp_chg1", ts >= late_u, f"⛽ Nabij {rv_short(need['name'])} teď – poslední chvíle{fzt_}", msg, 5, "rotating_light,battery",
@@ -9079,7 +9083,7 @@ def window_plan(data, st, now, topic, cfg):
     if pre_ and not charging and home(ts):
         fz2_, _w = fuel_choice(data, st, cfg, pre_["start"])
         txt_ = f"nabij obě River do plna – začni v {hm(pre_['start'])} (pak ~{pre_['gap_h']} h bez generátoru)"
-        todo_add(data, 6, txt_, "warn", "rv", at=pre_["start"])
+        todo_add(data, 6, txt_, "warn", "rv", at=pre_["start"], act="charge", to="all", cat=2)
         data["wplan"]["pre"] = pre_
         alarm(st, topic, "wp_pre", ts >= pre_["start"] - 1800,
               f"🔋 Nabij obě River do plna – začni v {hm(pre_['start'])}{' · ⛽ benzín' if fz2_ == 'benzin' else ' · 🔥 plyn'}",
