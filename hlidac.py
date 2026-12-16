@@ -8237,6 +8237,23 @@ def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None
     data.setdefault("todo_x", []).append(x)
 
 
+def adv_topic(x):
+    """6.394 (Petr 16. 12.): rady o stejné věci se navzájem nahrazují – téma rady (zdroj chaty, nabíjení, topení, hrnec, palivo…)."""
+    return {"switch": "zdroj", "charge": "nabíjení", "refuel": "palivo", "heat": "topení", "dry": "hrnec", "temp": "teplota", "limit": "odběr"}.get(x.get("act"), "jiné")
+
+
+def adv_supersede(st, x, now_ts):
+    """Nová rada k téže věci jako dřív poslaná, ale jiná → věta „dřívější rada … už neplatí“ (a zapamatovat novou). Jinak ''."""
+    top_, key_ = adv_topic(x), f"{x.get('act')}:{x.get('to')}:{x['txt'][:40]}"
+    last = st.setdefault("adv_last", {})
+    old, note = last.get(top_), ""
+    if top_ != "jiné":
+        if old and old.get("k") != key_ and now_ts - old.get("t", 0) < 12 * 3600:
+            note = f"\n⟲ Dřívější rada „{old['txt']}“ už neplatí."
+        last[top_] = {"k": key_, "txt": x["txt"][:90], "t": int(now_ts)}
+    return note
+
+
 def todo_replace(data, txt_start, *a, **k):
     """6.393: rada, která má i upozornění, nahradí slabší stejnou radu z jiné části (ať nese upozornění a je „warn“)."""
     data["todo_x"] = [y for y in (data.get("todo_x") or []) if not str(y.get("txt", "")).startswith(txt_start)]
@@ -8379,7 +8396,7 @@ def build_todo(data, st, now, cfg, topic):
     nt_ids = {id(x) for x, _ in NT_}
     for x, nt in NT_:                                     # 6.392 (Petr 16. 12.: „přišla notifikace přepnout na solár, v aplikaci rada není“)
         if any(x is y for y in now_ + later_) and x["lvl"] in ("warn", "crit"):
-            ntfy(topic, nt["title"], nt["msg"], nt.get("prio", 3), nt.get("tags", ""), **nt.get("kw", {}))
+            ntfy(topic, nt["title"], nt["msg"] + adv_supersede(st, x, now.timestamp()), nt.get("prio", 3), nt.get("tags", ""), **nt.get("kw", {}))
             if nt.get("done"):
                 nt["done"]()
             print(f"Upozornění z rady: {nt['title']}")
@@ -8396,7 +8413,7 @@ def build_todo(data, st, now, cfg, topic):
     for k_, x in want_.items():
         t_ = f"{x['txt'][:1].upper()}{x['txt'][1:]}"
         ch_ = x["act"] == "charge"
-        alarm(st, topic, k_, True, f"{'🔋' if ch_ else '🔄'} {t_}", f"{t_}. (Rada hlídače – stejná jako v aplikaci „Co teď udělat“.)",
+        alarm(st, topic, k_, True, f"{'🔋' if ch_ else '🔄'} {t_}", f"{t_}. (Rada hlídače – stejná jako v aplikaci „Co teď udělat“.)" + adv_supersede(st, x, tsn),
               5 if x["lvl"] == "crit" else 4, "battery" if ch_ else "arrows_counterclockwise", ok_title=False, cat=1 if x["lvl"] == "crit" else 2)
         print(f"Upozornění z rady: {t_}")
     for k_ in [k_ for k_ in (st.get("al") or {}) if k_.startswith("todo_") and k_ not in want_]:

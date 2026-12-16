@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.393", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.394", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2476,7 +2476,7 @@ function sceneTask(d, h, R){
     else if(x.act === "refuel") it = {kind:"gen", rid:null, short:"⛽ dolij benzín", det:"gen"};
     else if(x.act === "limit") it = {kind:"sol", rid:null, short:"⚠ omez spotřebu", det:"bat"};
     if(!it) continue;
-    it.lvl = x.lvl;
+    it.lvl = x.lvl; it.at = x.at || null;
     if(soon){ it.short = "⏰ do " + hmT(x.at) + " " + it.short.replace(/^\S+ /, ""); out.soon = it; } else out.now = it;
     return out;
   }
@@ -2564,22 +2564,32 @@ async function potDone(el){
   catch(e){ if(el){ el.disabled = false; el.textContent = e.message; } }
 }
 const potBtn = d => dryAdv(d) ? `<button type="button" onclick="event.stopPropagation();potDone(this)" style="font:inherit;font-weight:700;margin-top:6px;padding:10px 14px;border-radius:12px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">💧 Hrnec je na kamnech</button>` : "";
+/* 6.394 (Petr 16. 12.: „jedna bublina, druhá po ní za ~10 min; v řádku nad animací obě; nejdřív akutnější – elektřina, jinak podle času“):
+   všechny rady k obrázku (elektřina ze sceneTask + topení / hrnec / teplota z hlídače) se seřadí a bublina je střídá po SC_ROT s; „1/2“ říká, kolik jich je */
+const SC_ROT = 600;
 function heatTask(d, s){
   s.geo = d.geo_hb || null; s.geoArr = ((d.geo_log||[]).filter(x=>x[1]==="prijezd").pop() || [])[0] || null;   /* 6.192 */
   s.geoLast = (d.geo_log||[]).slice(-1)[0] || null;
-  if(!s.home || (s.task && s.task.now)) return s;
-  /* 6.390 (sjednocení rad): kdy a co radit u topení / hrnce / teploty na noc rozhoduje hlídač (data.todo: act heat / dry / temp,
-     „sh“ = od kdy radu ukázat v obrázku); aplikace jen ukáže a po zmáčknutí „Zatopeno“ / „Hrnec“ radu hned skryje */
-  const now = s.now, lit = heatLitAt(d), pot = potAt(d);
-  let tk = null;
+  if(!s.home) return s;
+  const now = s.now, lit = heatLitAt(d), pot = potAt(d), items = [];
+  const E = s.task || {};
+  if(E.now) items.push({...E.now, _w: 0});
+  if(E.soon) items.push({...E.soon, _w: 1, _s: 1});
   for(const x of todoGet(d).now){
     if(x.sh && now < x.sh) continue;
+    let tk = null;
     if(x.act === "heat" && !lit) tk = x.lvl === "crit" ? {kind:"heat", lvl:"crit", short:"🔥 zatop teď", det:"heat"} : {kind:"heat", lvl:"warn", short:`🔥 zatop do ${hmT(x.at)}`, det:"heat"};
     else if(x.act === "dry" && !pot) tk = {kind:"dry", lvl:"warn", short:"💧 hrnec na kamna", det:"heat"};
     else if(x.act === "temp" && !s.day) tk = {kind:"temp", lvl:"warn", short:`🛏️ ${x.txt}`, det:"temps"};
-    if(tk) break;
+    if(tk) items.push({...tk, at: x.at || null, _w: 2});
   }
-  if(tk) s.task = {...(s.task||{}), now: tk};
+  if(!items.length) return s;
+  const elec = k => ["sol", "rv", "gen"].includes(k) ? 0 : 1;
+  items.sort((a, b) => (a.lvl === "crit" ? 0 : 1) - (b.lvl === "crit" ? 0 : 1) || elec(a.kind) - elec(b.kind) || a._w - b._w || (a.at || 0) - (b.at || 0));
+  const n = items.length, i = Math.floor(now / SC_ROT) % n, pk = {...items[i]};
+  if(n > 1) pk.short += ` ${i + 1}/${n}`;
+  s.task = pk._s ? {soon: pk} : {now: pk};
+  s.taskN = n;
   return s;
 }
 function sceneState(d, h){
@@ -3341,7 +3351,9 @@ function watchScene(d){
       return `<text${at.replace(/font-size="([\d.]+)"/, (m2, v) => `font-size="${(parseFloat(v) * k).toFixed(1)}"`)}>${tx}</text>`; })
     .replace(/viewBox="0 0 360 284"/, `viewBox="0 0 360 284" preserveAspectRatio="none"`)
     .replace('style="width:100%;height:auto;display:block;border-radius:12px"', 'style="width:400px;height:322px;display:block"');
-  return `<div style="position:relative;width:400px;height:400px;background:#000;overflow:hidden"><div style="position:absolute;left:0;top:4px">${svg}</div></div>`;
+  /* 6.394 (Petr: „na hodinkách ve spodním pásu počet rad, které ukazuje animace“): bublina střídá rady po 10 min, dole je vidět, kolik jich je */
+  const cnt = s.taskN > 1 ? `<div style="position:absolute;left:0;right:0;top:336px;text-align:center;font:700 26px sans-serif;color:#ffb74d">⚠ ${s.taskN} ${s.taskN < 5 ? "rady" : "rad"}</div>` : "";
+  return `<div style="position:relative;width:400px;height:400px;background:#000;overflow:hidden"><div style="position:absolute;left:0;top:4px">${svg}</div>${cnt}</div>`;
 }
 /* 6.350 / 6.351 (Petr: „překresli to pro kulatý displej – stěny nebudou rovné, ale zachovej schéma, kde co je, a využij celou
    plochu“): schéma V chatě pro hodinky 400×400 – stejné údaje jako insideSvg (insideData), ale rozložené do kruhu:
@@ -4948,7 +4960,8 @@ function superHtml(d, h){
   const strip = `<div class="card"${top ? ` data-go='${escH(JSON.stringify([null, null, "det:" + top[2]]))}' role="button" tabindex="0"` : ""} style="display:flex;align-items:center;gap:10px;padding:10px 12px;${top ? "cursor:pointer;" : ""}${tc === "crit" ? "border:2px solid var(--crit);" : ""}">
       <div style="width:30px;height:30px;border-radius:50%;background:${col};display:flex;align-items:center;justify-content:center;flex:none">${tc === "ok" ? piIc("ok", 18, 3, "#fff") : piIc("warn", 18, 2.6, "#fff")}</div>
       <div style="min-width:0;flex:1"><div style="font-size:16px;font-weight:700;line-height:1.25">${top ? escH(top[1]) : "Vše v pořádku"}</div>
-        ${LATER ? `<div style="font-size:15px;font-weight:700;line-height:1.3;margin-top:3px">⏰ ${escH(LATER)}${TQ.later.length > 1 ? ` <span class="sub" style="font-weight:400;font-size:12px">(+${TQ.later.length - 1} další)</span>` : ""}</div>` : ""}<div class="sub" style="font-size:12px">${pb.length > 1 ? `a ještě ${pb.length - 1}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}</div></div></div>`;
+        ${pb.length > 1 ? `<div style="font-size:16px;font-weight:700;line-height:1.25;margin-top:2px">${escH(pb[1][1])}</div>` : ""}
+        ${LATER ? `<div style="font-size:15px;font-weight:700;line-height:1.3;margin-top:3px">⏰ ${escH(LATER)}${TQ.later.length > 1 ? ` <span class="sub" style="font-weight:400;font-size:12px">(+${TQ.later.length - 1} další)</span>` : ""}</div>` : ""}<div class="sub" style="font-size:12px">${pb.length > 2 ? `a ještě ${pb.length - 2}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}</div></div></div>`;
   const pick = l => TT.find(x=>superLab(x) === l);
   /* 6.328 (Petr: „na obrázku slunce, v dlaždici zataženo“): obrázek je obloha TEĎ, dlaždice předpověď na ZÍTRA – v textu to říct */
   const t_ = tileTomorrow(d, h);

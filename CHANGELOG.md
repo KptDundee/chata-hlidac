@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.394 – 16. 12. 2026
+- **Rady o stejné věci se nahrazují** (Petr 16. 12.): nová rada ke stejnému tématu (zdroj chaty, nabíjení, topení, hrnec, palivo…) pošle novou notifikaci, která říká „dřívější rada … už neplatí“ (st.adv_last). Rady o různých věcech se neruší.
+- **Animace: jedna bublina, rady se střídají po 10 min** – nejdřív naléhavé, pak elektřina, pak podle času; bublina říká „1/2“. Řádek nad animací ukazuje obě první rady. Obrázek pro hodinky má dole „⚠ 2 rady“.
+
 ## 6.393 – 16. 12. 2026
 - **Úplný průchod upozorněními (Petr 16. 12.: „projdi všechno“).** Pravidlo: upozornění, které něco radí, se pošle jen k radě, která je v seznamu „Co teď / Později“. Převedeno: hrnec (suchý vzduch, i předpověď jako „Později“), „můžeš přepnout na solár“, „přepni na River“ když plán nevyšel, „dnes bude potřeba nabít“ (tichá zpráva předem), „zítra se dá nabíjet ze soláru“ (zapoj River na zásuvku), „žádná River nevydrží“ (týdenní plán), „šetříme solár … nezapojuj“, lahev PB dochází, zítřejší dobití do plna. Bezpečnostní hlášení generátoru (benzín, nabíjení neběží, River bez spojení, 200 W, za 5 min vypnout) zůstávají okamžitá, ale rada je teď i v seznamu.
 - Zbylá místa ve webu, která sama rozhodovala kdy radit topení: dlaždice Teplo, přehled, superstránka (HEATNOW) a 24h plán v obrázku – čas i text teď dává hlídač (`heat.adv`, `heat.bed_adv`, `dry.adv`, rady v `todo`). Jedna hranice „ukázat hodinu před“ místo dvou (1 h a 30 min).
