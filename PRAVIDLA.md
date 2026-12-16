@@ -137,7 +137,7 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 | Upozornění na přepnutí zdroje jen z výsledné rady, 30 min před termínem (`ADVICE_ALARMS`) | ✅ 6.383 |
 | Upozornění na nabíjení z generátoru (wp_chg, wp_chg1, wp_pre) z výsledné rady – 6.388 | ✅ |
 | Upozornění na nabíjení z away_plan (chg), rvchg, rvchg20 | ⏳ |
-| Solární # dopředu – sloučit 4 simulace (výhled dne, noční předpověď, battery_sim, plán) | ⏳ |
+| Solární # dopředu: výhled dne a plán sdílejí odběr (6.389, ✅); noční předpověď (napětí) a battery_sim (přehrání historie) jsou jiný účel, neslučují se | ✅ |
 | Teplo / hrnec – kdy radu ukázat rozhoduje ještě aplikace (`heatTask`, `dryAdv`) | ⏳ |
 | Napětí baterie – text rady v aplikaci (`batAcute`) | ⏳ |
 
