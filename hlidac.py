@@ -8435,6 +8435,24 @@ def build_todo(data, st, now, cfg, topic):
     for x in L:
         (later_ if x.get("at") and x["at"] > nb + 120 else now_).append(x)
     data["todo"] = {"t": int(now.timestamp()), "list": now_[:6], "later": later_[:4], "nb": nb}
+    # 6.405 (Petr 16. 12.: „už se nesmí opakovat, že rada vznikne mimo pravidla / plán“): kontrola výsledného seznamu – jen se zapíše
+    # do logu a do data["todo_chk"] (nic se nemění): každé přepnutí zdroje musí být v plánu zdrojů a dvě přepnutí na různé zdroje
+    # nesmí být blízko sebe. Když se něco najde, je to chyba v pravidlech k opravě (ne k obejití)
+    try:
+        chk_ = []
+        src_ = {sg["src"] for sg in (data.get("wplan") or {}).get("segs", [])}
+        sw_ = [x for x in now_ + later_ if x.get("act") == "switch" and x.get("to") is not None]
+        for x in sw_:
+            if src_ and x["to"] not in src_:
+                chk_.append(f"rada „{x['txt']}“ vede na zdroj, který plán nepoužívá")
+        for i_, x in enumerate(sw_):
+            for y in sw_[i_ + 1:]:
+                if x["to"] != y["to"] and abs((x.get("at") or 0) - (y.get("at") or 0)) < 7200:
+                    chk_.append(f"dvě přepnutí na různé zdroje do 2 h: „{x['txt']}“ × „{y['txt']}“")
+        data["todo_chk"] = chk_
+        print("Kontrola rad: " + ("OK" if not chk_ else "ROZPOR – " + " | ".join(chk_)))
+    except Exception as e_:
+        print("Kontrola rad:", type(e_).__name__, e_)
     # 6.383 (Petr 16. 12.): upozornění z výsledné rady – jedno pravidlo: 30 min před termínem, naléhavé (bez termínu) hned
     tsn, want_ = now.timestamp(), {}
     nt_ids = {id(x) for x, _ in NT_}

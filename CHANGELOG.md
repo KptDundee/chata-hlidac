@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.405 – 16. 12. 2026
+- Kontrola výsledných rad (jen zápis do logu a `todo_chk`, nic nemění): přepnutí zdroje musí být v plánu zdrojů, dvě přepnutí na různé zdroje nesmí být do 2 h. Rozpor = chyba v pravidlech k opravě.
+
 ## 6.404 – 16. 12. 2026
 - Oprava: rada „přepni na solár“ při 45 # vznikla z mé záložní větve (když plán žádnou změnu zdroje nechtěl, radil se solár). Větev zrušena – rada o přepnutí vychází jen ze změny zdroje v plánu (pravidla pro solár platí beze změny).
 
