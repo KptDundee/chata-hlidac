@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.402 – 16. 12. 2026
+- Oprava 6.399: hledání plánu s rezervou 15 % uvnitř plánovače otevřelo cestu na solár proti pravidlům (rada „přepni na solár“ při 45 #). Plánovač zase počítá jako před 6.399 (minimum 5 %, pravidla pro solár beze změny); 15 % se používá jen k časování rady na přepnutí mezi River.
+
 ## 6.401 – 16. 12. 2026
 - Velká River bez spojení s EcoFlow déle než 20 min (po výměně River spojení vždy vypadne) → rada „zkontroluj“ (kritická, když nemá spojení žádná) a jedno upozornění za výpadek; po obnovení spojení rada sama zmizí.
 

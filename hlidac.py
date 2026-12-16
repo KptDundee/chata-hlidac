@@ -8793,15 +8793,14 @@ def window_plan(data, st, now, topic, cfg):
         w_, r_, p_, l_, s_ = min((c_ for c_ in cands if c_[0] <= cmin[0] + 100), key=lambda c_: c_[1])
         return ((round(w_), ) + r_[:-1], p_, l_, s_)
 
-    # 6.399 (Petr 16. 12.: „přepnout na druhou River, ať se kapacity dorovnají, nabíjet ideálně při 15–10 %“): plán se nejdřív
-    # snaží držet obě River nad river_rezerva_noc_pct (15 %) – rada na přepnutí pak přijde při 15 %, ne až těsně před vybitím;
-    # když to nejde, plán platí jako dřív (nad river_rezerva_pct, 5 %) – „hrozící vybití“ je už varování
+    # 6.399 (Petr 16. 12.: „přepnout na druhou River, ať se kapacity dorovnají, nabíjet ideálně při 15–10 %“): PREF_ = plánovací
+    # rezerva (river_rezerva_noc_pct, 15 %) – podle ní se časuje rada na přepnutí (nic víc; „hrozící vybití“ je už varování)
     PREF_ = max(float(res), float(cfg.get("river_rezerva_noc_pct") or 15))
 
     def search(*a_, **k_):
-        if "res_" in k_ or PREF_ <= res:
-            return _search(*a_, **k_)
-        return _search(*a_, res_=PREF_, **k_) or _search(*a_, **k_)
+        # 6.402: plánovač počítá dál s minimem 5 % (zkoušení rezervy 15 % uvnitř hledání otevřelo cestu na solár proti pravidlům
+        # a řadu „nevyjde“ přeřadilo); 15 % se používá jen k časování rady na přepnutí (PREF_ níž)
+        return _search(*a_, **k_)
 
     soc0 = {k: v["soc"] for k, v in RV.items()}
     for k_u, t_u in (data.get("rv_unsure") or {}).items():          # 6.349: nejisté % offline River (mezitím nabíjení)
@@ -9048,7 +9047,7 @@ def window_plan(data, st, now, topic, cfg):
                         elif c_ != "s" and s_.get(c_, 0) > 15:
                             want = c_
                         else:
-                            want = rvb if rvb and (s_[rvb] > max(res + 3, PREF_) or sv_on) else "s"
+                            want = rvb if rvb and (s_[rvb] > res + 3 or sv_on) else "s"
                         # 6.317: nejbližší spaní / odjezd – AWS není seřazené (nejdřív odjezdy, pak spaní), next() bral třeba zítřejší
                         # odjezd místo dnešního spaní, a přepnutí před spaním se proto nikdy nezvažovalo
                         # 6.339 (Petr 11. 12.: „zase nechalo vycucat ŽLUTOU na 0“ – spaní 0:00–9:00 a odjezd 3:00 se nesloučily,
@@ -9420,16 +9419,19 @@ def window_plan(data, st, now, topic, cfg):
             cur_src = "s" if cur_w == "s" else sup_["sn"]
             ch_ = next((sg for sg in segs_u if sg["a"] > ts and sg["src"] != cur_src), None)
             dl_ = None
+            # čas, kdy napájecí River klesne na plánovací rezervu (15 %): výdrž `until` je do minima, úbytek se rozloží lineárně
+            t15_ = None
+            if U_ and ts < U_ and cur_src != "s" and sup_.get("soc") is not None:
+                t15_ = ts + max(0.0, min(1.0, (float(sup_["soc"]) - PREF_) / max(1.0, float(sup_["soc"]) - res))) * (U_ - ts)
             if ch_:
                 blk_c = next((b for b in blk_ if b[0] < ch_["a"] <= b[1]), None)
                 dl_ = min(ch_["a"], blk_c[0]) if blk_c else ch_["a"]
+                if t15_ is not None and t15_ < dl_ and ch_["src"] != "s":
+                    dl_ = t15_                                  # na jinou River se přepíná už při rezervě, ne až u vybití
                 t_src = ch_["src"]
-            elif U_ and ts < U_ and cur_src != "s":
+            elif t15_ is not None:
                 alt_u = max((k for k in RV if k != sup_["sn"] and RV[k].get("soc") is not None), key=lambda k: RV[k]["soc"], default=None)
-                # čas, kdy River klesne na plánovací rezervu (15 %): výdrž `until` je do minima, takže se úbytek rozloží lineárně
-                sc_ = sup_.get("soc")
-                fr_ = max(0.0, min(1.0, (float(sc_) - PREF_) / max(1.0, float(sc_) - res))) if sc_ is not None else 1.0
-                dl_, t_src = ts + fr_ * (U_ - ts), (alt_u if alt_u and RV[alt_u]["soc"] > 20 else "s")
+                dl_, t_src = t15_, (alt_u if alt_u and RV[alt_u]["soc"] > 20 else "s")
             if dl_ and dl_ <= ts + 12 * 3600:
                 to_u = "solár" if t_src == "s" else f"River {rv_short(RV[t_src]['name'])}"
                 now_u = dl_ <= ts + 300
