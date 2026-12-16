@@ -1267,10 +1267,19 @@ def in_quiet(t=None):
     return (a <= m < b) if a <= b else (m >= a or m < b)
 
 
+ADVICE_ALARMS = {"wp_sw", "wp_sw2", "eve", "night", "dep", "sol_back", "sol_back2", "sol_soft"}
+# 6.383 (Petr 16. 12.: jedno pravidlo pro upozornění – 30 min před termínem, naléhavé hned; rada i upozornění z jednoho
+# rozhodnutí): upozornění na přepnutí zdroje už neposílají jednotlivé části hlídače, ale build_todo z výsledné rady
+
+
 def alarm(st, topic, key, active, title="", msg="", prio=5, tags="rotating_light,warning", ok_title=None, ok_msg="", cat=1):
     """Kategorie 1 a 2: upozornění s tlačítky, opakuje se, dokud trvá, není potvrzené ani odložené.
     5.131: kategorie 2 (doporučení) v nočním klidu nic neposílá – ani poprvé, ani opakování; když to po skončení klidu
     pořád platí, přijde normálně."""
+    if key in ADVICE_ALARMS:                            # 6.383: posílá jen build_todo (rada → upozornění)
+        if active:
+            st.setdefault("adv_src", {})[key] = msg[:400]
+        active, ok_title = False, False
     al = st.setdefault("al", {})
     e = al.get(key)
     ts = int(time.time())
@@ -2264,7 +2273,7 @@ def main():
                          ("Venku po dnech", lambda: tout_days(data, st, now, cfg)),
                          ("Zásuvky vidět", lambda: plug_watch(data, st, now, topic, cfg)),
                          ("Večerní souhrn", lambda: daily_summary(data, v, st, now, topic, cfg, rise, set_)),
-                         ("Co teď udělat", lambda: build_todo(data, st, now, cfg)),
+                         ("Co teď udělat", lambda: build_todo(data, st, now, cfg, topic)),
                          ("Před odjezdem", lambda: dep_confirm(data, st, now, topic, cfg)),
                          ("Upozornění pro web", lambda: data.__setitem__("alarms", [{"k": k_, "title": e_.get("title", k_), "t0": e_.get("t0"),
                                                                                      "ack": bool(e_.get("ack")), "snz": e_.get("snz")}
@@ -8161,6 +8170,16 @@ def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None
         x["at"] = int(at)
     a_, t_ = todo_act(txt)
     x["act"], x["to"] = act or a_, to if to is not None else t_
+    if not at and x["act"] in ("switch", "charge"):     # 6.383: termín z textu („do 17:00“, „nejpozději v 14:00“, „do půlnoci“)
+        import re as _re
+        m_ = _re.search(r"(?:do|nejpozději v|začni v|v)\s+(\d{1,2}):(\d{2})", txt)
+        hm_ = (int(m_.group(1)), int(m_.group(2))) if m_ else (24, 0) if "do půlnoci" in txt else None
+        if hm_:
+            n_ = datetime.now(TZ)
+            t_ = n_.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(hours=hm_[0], minutes=hm_[1])
+            if "zítra" in txt or t_.timestamp() < n_.timestamp() - 3600:
+                t_ += timedelta(days=1)
+            x["at"] = int(t_.timestamp())
     import sys as _sys
     fn_ = _sys._getframe(1).f_code.co_name
     if cat is None:                                     # 6.382: kategorie z tabulky RULE_CAT podle toho, kdo radí
@@ -8227,7 +8246,7 @@ def dep_confirm(data, st, now, topic, cfg):
     print(f"Před odjezdem {hm(a)}: {title}")
 
 
-def build_todo(data, st, now, cfg):
+def build_todo(data, st, now, cfg, topic):
     """5.215 (Petr: upozornění a dlaždice musí sedět): jedno místo, kde je „co teď udělat“ – z aktivních upozornění
     a rad. Dlaždice ukazuje to nejdůležitější, stejně jako přišlo upozornění."""
     import re as _re
@@ -8288,6 +8307,22 @@ def build_todo(data, st, now, cfg):
     for x in L:
         (later_ if x.get("at") and x["at"] > nb + 120 else now_).append(x)
     data["todo"] = {"t": int(now.timestamp()), "list": now_[:6], "later": later_[:4], "nb": nb}
+    # 6.383 (Petr 16. 12.): upozornění z výsledné rady – jedno pravidlo: 30 min před termínem, naléhavé (bez termínu) hned
+    tsn, want_ = now.timestamp(), {}
+    for x in now_ + later_:
+        if x["act"] != "switch" or not x.get("to") or x["lvl"] not in ("warn", "crit"):
+            continue
+        due_ = tsn >= x["at"] - 1800 if x.get("at") else x["lvl"] == "crit"
+        if due_:
+            want_.setdefault(f"todo_{x['to']}", x)
+    for k_, x in want_.items():
+        t_ = f"{x['txt'][:1].upper()}{x['txt'][1:]}"
+        alarm(st, topic, k_, True, f"🔄 {t_}", f"{t_}. (Rada hlídače – stejná jako v aplikaci „Co teď udělat“.)",
+              5 if x["lvl"] == "crit" else 4, "arrows_counterclockwise", ok_title=False, cat=1 if x["lvl"] == "crit" else 2)
+        print(f"Upozornění z rady: {t_}")
+    for k_ in [k_ for k_ in (st.get("al") or {}) if k_.startswith("todo_") and k_ not in want_]:
+        alarm(st, topic, k_, False, ok_title=False)
+    st.pop("adv_src", None)
     print("Co teď udělat: " + (" | ".join(x["txt"] for x in now_[:3]) or "nic")
           + (" · Později: " + " | ".join(x["txt"] for x in later_[:3]) if later_ else "")
           + f" (příští odjezd / spaní {datetime.fromtimestamp(nb, TZ):%d. %m. %H:%M})")

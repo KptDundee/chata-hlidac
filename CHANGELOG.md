@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.383 – 16. 12. 2026
+- Sjednocení rad, krok 4: upozornění na přepnutí zdroje vznikají jen z výsledné rady („Co teď / Později“) – jedno pravidlo: 30 min před termínem, naléhavé hned. Dosavadní samostatná upozornění (večer na River, před spaním, před odjezdem, zpátky na River při 50 #, …) už nic neposílají sama, takže nemůžou radit něco jiného než aplikace.
+- Termín rady se pozná na jednom místě i z textu („do 17:00“, „nejpozději v 14:00“, „do půlnoci“).
+
 ## 6.382 – 16. 12. 2026
 - Sjednocení rad, krok 3a: každá rada má kategorii pravidla (1 bezpečnost, 2 zdraví solární baterie, 3 úspora, 4 pohodlí – tabulka RULE_CAT na jednom místě). Když si rady k přepnutí zdroje odporují, platí ta s vyšší prioritou; úsporné rady proti tomu, co teď chce plán, se nedávají. Potlačené rady jsou v záznamu hlídače („Rada potlačena: …“).
 - Výdrž River: ověřeno, že plán, odhad i „vydrží do“ už počítají stejným modelem (odběr chaty doma / pryč / v noci, kapacita ze skutečného úbytku %).
