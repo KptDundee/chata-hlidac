@@ -8659,7 +8659,8 @@ def window_plan(data, st, now, topic, cfg):
 
     pre_force = None       # 6.344: (River, do kdy) – před nabíjením obou do plna na dlouhou pauzu jede chata z plnější River
 
-    def search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True, chg=None):
+    def _search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True, chg=None, res_=None):
+        rs_ = res if res_ is None else res_
         # 6.242 (Petr: „animovaný plán vůbec nesimuluje realitu“ – rada „nabij obě, začni nejpozději ve 20:00“, ale ŽLUT
         # 13 % došla ve 12:57): chg = (River, od kdy, na kolik %) – nabíjení se počítá v čase (doma, 6–22, chg_w), do té
         # doby chata River vybíjí. Dřív se River „nabila“ hned na začátku plánu a nejpozdější začátek byl jen konec okna − doba.
@@ -8750,7 +8751,7 @@ def window_plan(data, st, now, topic, cfg):
                         L2 = max(-1e9, min(L2 + pr, top) - ia)
                         s2[c] -= lw / max(1.0, RV[c]["cap"]) * 100
                         wh += lw
-                        if s2[c] < res:
+                        if s2[c] < rs_:
                             ok = False
                             break
                 if ok:
@@ -8763,6 +8764,16 @@ def window_plan(data, st, now, topic, cfg):
             return None
         w_, r_, p_, l_, s_ = min((c_ for c_ in cands if c_[0] <= cmin[0] + 100), key=lambda c_: c_[1])
         return ((round(w_), ) + r_[:-1], p_, l_, s_)
+
+    # 6.399 (Petr 16. 12.: „přepnout na druhou River, ať se kapacity dorovnají, nabíjet ideálně při 15–10 %“): plán se nejdřív
+    # snaží držet obě River nad river_rezerva_noc_pct (15 %) – rada na přepnutí pak přijde při 15 %, ne až těsně před vybitím;
+    # když to nejde, plán platí jako dřív (nad river_rezerva_pct, 5 %) – „hrozící vybití“ je už varování
+    PREF_ = max(float(res), float(cfg.get("river_rezerva_noc_pct") or 15))
+
+    def search(*a_, **k_):
+        if "res_" in k_ or PREF_ <= res:
+            return _search(*a_, **k_)
+        return _search(*a_, res_=PREF_, **k_) or _search(*a_, **k_)
 
     soc0 = {k: v["soc"] for k, v in RV.items()}
     for k_u, t_u in (data.get("rv_unsure") or {}).items():          # 6.349: nejisté % offline River (mezitím nabíjení)
@@ -9009,7 +9020,7 @@ def window_plan(data, st, now, topic, cfg):
                         elif c_ != "s" and s_.get(c_, 0) > 15:
                             want = c_
                         else:
-                            want = rvb if rvb and (s_[rvb] > res + 3 or sv_on) else "s"
+                            want = rvb if rvb and (s_[rvb] > max(res + 3, PREF_) or sv_on) else "s"
                         # 6.317: nejbližší spaní / odjezd – AWS není seřazené (nejdřív odjezdy, pak spaní), next() bral třeba zítřejší
                         # odjezd místo dnešního spaní, a přepnutí před spaním se proto nikdy nezvažovalo
                         # 6.339 (Petr 11. 12.: „zase nechalo vycucat ŽLUTOU na 0“ – spaní 0:00–9:00 a odjezd 3:00 se nesloučily,
@@ -9369,25 +9380,34 @@ def window_plan(data, st, now, topic, cfg):
         todo_add(data, 6, f"přepni na {to_n} – {why_n}", "warn", "sol" if "s" in (seg_n["src"], cur_w) else "rv", to=seg_n["src"], cat=3, nt=nt_)
         data["wplan"]["now_to"] = seg_n["src"]
         print(f"Rada teď (z plánu): přepni na {to_n} – {why_n}")
-    # 6.398 (Petr 16. 12.: „River vydrží do 14:05 a v appce rada jen nabít v 16:11 – nic jiného“): River, ze které chata jede,
-    # dojde, když jsem doma a vzhůru (nikdy nespím / nejsem pryč) – dřív pravidlo 5.280 řeklo „nic“ a spoléhalo na běžná
-    # upozornění. Jenže bez rady chata při vybití zhasne. Teď rada „přepni na … do HH:MM“ (upozornění 30 min předem)
-    # na zdroj, který plán v té chvíli chce (jinak na River s nejvíc %, jinak solár)
+    # 6.398/6.399 (Petr 16. 12.: „doma → nic zruš všude, chci aby se to hlídalo vždy; rady průběžně, ne na poslední chvíli“):
+    # další přepnutí zdroje podle plánu (i když plán vyjde až s nabíjením – je to pak plán „do nabíjení“) → rada „do HH:MM
+    # přepni na …“ a upozornění 30 min předem; když je změna zdroje, až když spím / jsem pryč, platí čas před tím úsekem.
+    # Nic jako „jsi doma → nic“: když plán žádnou změnu nechce, ale ze které chata jede, dojde, radí se přepnout před
+    # vybitím. Rady „teď“ (now_to), před odjezdem / spaním (plan_sw, need_sw) mají přednost – tohle jen doplňuje zbytek.
     try:
-        if U_ and not cut_ and not need_sw and not data["wplan"].get("sw_to") and not data["wplan"].get("now_to") \
-                and home(ts) and not asleep(cfg, now) and ts < U_ <= ts + 8 * 3600 and sup_.get("sn"):
-            sg_u = next((sg for sg in data["wplan"]["segs"] if sg["a"] <= U_ < sg["b"]), None) if found else None
-            t_src = sg_u["src"] if sg_u and sg_u["src"] != sup_["sn"] else None
-            if not t_src:
+        segs_u = data["wplan"]["segs"] or []
+        have_sw = any(x.get("act") == "switch" and x.get("at") for x in data.get("todo_x", []))
+        if home(ts) and not asleep(cfg, now) and sup_.get("sn") and not data["wplan"].get("now_to") and not have_sw:
+            cur_src = "s" if cur_w == "s" else sup_["sn"]
+            ch_ = next((sg for sg in segs_u if sg["a"] > ts and sg["src"] != cur_src), None)
+            dl_ = None
+            if ch_:
+                blk_c = next((b for b in blk_ if b[0] < ch_["a"] <= b[1]), None)
+                dl_ = min(ch_["a"], blk_c[0]) if blk_c else ch_["a"]
+                t_src = ch_["src"]
+            elif U_ and ts < U_ and cur_src != "s":
                 alt_u = max((k for k in RV if k != sup_["sn"] and RV[k].get("soc") is not None), key=lambda k: RV[k]["soc"], default=None)
-                t_src = alt_u if alt_u and RV[alt_u]["soc"] > 20 else "s"
-            to_u = "solár" if t_src == "s" else f"River {rv_short(RV[t_src]['name'])}"
-            todo_add(data, 8, f"do {hm(U_)} přepni na {to_u} – {rv_short(sup_.get('name', ''))} do té doby dojde", "warn",
-                     "sol" if t_src == "s" else "rv", at=int(U_), to=t_src, cat=1)
-            data["wplan"]["sw_to"] = t_src
-            print(f"Přepnutí River (doma): {rv_short(sup_.get('name', ''))} dojde ~{hm(U_)} → rada přepnout na {to_u} do {hm(U_)}")
+                dl_, t_src = U_, (alt_u if alt_u and RV[alt_u]["soc"] > 20 else "s")
+            if dl_ and ts < dl_ <= ts + 12 * 3600:
+                to_u = "solár" if t_src == "s" else f"River {rv_short(RV[t_src]['name'])}"
+                todo_add(data, 8, f"do {hm(dl_)} přepni na {to_u} – {rv_short(sup_.get('name', '')) if cur_src != 's' else 'solár'} do té doby "
+                                  f"{'klesne na rezervu' if ch_ else 'dojde'}", "warn", "sol" if "s" in (t_src, cur_src) else "rv",
+                         at=int(dl_), to=t_src, cat=1)
+                data["wplan"]["sw_to"] = data["wplan"].get("sw_to") or t_src
+                print(f"Přepnutí (doma): plán chce změnu zdroje na {to_u} do {hm(dl_)} → rada + upozornění od {hm(dl_ - 1800)}")
     except Exception as e:
-        print("Přepnutí River (doma):", type(e).__name__, e)
+        print("Přepnutí (doma):", type(e).__name__, e)
     print(f"Plán okna: okno {'ano' if in_win else 'ne'} do {hm(w0_end)}, další {rd(w1)} {hm(w1)}, zítra přebytek ~{sur_:.0f} Ah → bez slunce nejníž "
           f"na ~{M['alarm_soc'] + floor_x / max(1.0, M['cap']) * 100:.0f} #, přes den {M['alarm_soc'] + floor_s / max(1.0, M['cap']) * 100:.0f} #, "
           f"pryč {M['alarm_soc'] + floor_aw / max(1.0, M['cap']) * 100:.0f} #, "
