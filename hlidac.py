@@ -1972,6 +1972,15 @@ def rel_day(t, now=None):
     return REL_DAY.get(n) or d.strftime("%-d. %-m.")
 
 
+def cur_source(data, cfg, ts):
+    """6.421 (Petr 16. 12.: „vycházej z reality“): JEDINÉ místo, kde se bere, z čeho chata TEĎ opravdu jede – „s“ (měnič ze soláru),
+    klíč River, která ji napájí, nebo None (nevíme). Plán, rady i karta Plán berou skutečnost odsud, nikdy z toho, co plán chce."""
+    inv_ = data.get("inverter") or {}
+    if inv_ and ts - inv_.get("t", 0) < 1800 and inv_src(inv_, cfg) == "s":
+        return "s"
+    return (data.get("river_sup") or {}).get("sn") or None
+
+
 def hmd(t, now=None):
     """6.410 (Petr: „nejpozději v 17:03“ – bylo to zítra, v 17:58 četl jako dnes): čas v textu rady; jiný den než dnes se vždy
     napíše („zítra 17:03“). Všechny rady s časem, který může být za půlnocí, berou čas odsud."""
@@ -8364,9 +8373,8 @@ def dep_confirm(data, st, now, topic, cfg):
         src = "na solár" if seg["src"] == "s" else f"na River {rv_short(seg['name'])}"
         # 6.68 (24. 11. 4:52: „nech chatu na River ČERV“, ale chata jela z ŽLUT): porovnat i KTEROU River – zdroj teď
         # stejně jako plán (měnič ze soláru → solár, jinak River, která chatu napájí)
-        inv_ = data.get("inverter") or {}
         sup_ = data.get("river_sup") or {}
-        cur = "s" if (inv_ and ts - inv_.get("t", 0) < 1800 and inv_src(inv_, cfg) == "s") else (sup_.get("sn") or None)
+        cur = cur_source(data, cfg, ts)
         U_ = sup_.get("until")
         if cur and cur != "s" and seg["src"] != "s" and cur != seg["src"] and U_ and U_ >= b.timestamp() + 3600:
             # jede z jiné River, než chce plán, ale ta vydrží do návratu s rezervou → nepřepínat (jako „Přepnutí podle plánu“)
@@ -8417,9 +8425,7 @@ def plan_card(data, st, now, cfg, topic):
             est_ = W.get("est") or 0
             i0 = max(0, next((i for i, t in enumerate(T_) if t >= ts - 300), 0))
             # skutečný zdroj (jako povel stroji: plán se porovnává se skutečností, ne s tím, co „už mělo být“)
-            sup0_ = data.get("river_sup") or {}
-            inv0_ = data.get("inverter") or {}
-            real_ = "s" if (ts - inv0_.get("t", 0) < 1800 and inv_src(inv0_, cfg) == "s") else (sup0_.get("sn") if ts - (data.get("rivers_t") or 0) < 3600 else None)
+            real_ = cur_source(data, cfg, ts)
             if real_ is not None and real_ != "s" and real_ not in nm:
                 real_ = None
             ev.append({"t": int(ts), "k": "now", "txt": f"Teď jede chata z {nmf(real_ if real_ else C_[i0])}"})
@@ -9530,8 +9536,7 @@ def window_plan(data, st, now, topic, cfg):
     # 6.37 (Petr: „nikde nevidím radu před odjezdem přepni na solár, naopak říká nepřepínej“): obecně – když plán na začátku
     # dalšího úseku, kdy jsem pryč / spím, chce jiný zdroj, než ze kterého chata teď jede, rada „před odjezdem / spaním
     # (do HH:MM) přepni na …“ a 30 min předem upozornění. Dřív jen když napájecí River do té doby dojde (wp_sw výš).
-    inv_w = data.get("inverter") or {}
-    cur_w = "s" if (ts - inv_w.get("t", 0) < 1800 and inv_src(inv_w, cfg) == "s") else sup_.get("sn")
+    cur_w = cur_source(data, cfg, ts)
     nb_ = next(((a, b) for a, b in blk_ if a > ts), None) if home(ts) else None
     tgt_ = next((sg for sg in data["wplan"]["segs"] if sg["a"] <= nb_[0] < sg["b"]), None) if nb_ and found else None
     sl2_ = bool(nb_ and any(abs(nb_[0] - a) < 60 for a, b in SL))
