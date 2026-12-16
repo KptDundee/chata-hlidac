@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.401 – 16. 12. 2026
+- Velká River bez spojení s EcoFlow déle než 20 min (po výměně River spojení vždy vypadne) → rada „zkontroluj“ (kritická, když nemá spojení žádná) a jedno upozornění za výpadek; po obnovení spojení rada sama zmizí.
+
 ## 6.400 – 16. 12. 2026
 - Rada „přepni na druhou River“ se časuje na okamžik, kdy napájecí River klesne na plánovací rezervu (15 %), ne až na vybití; je-li už na rezervě, radí „přepni teď“.
 

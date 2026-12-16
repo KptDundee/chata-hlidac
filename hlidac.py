@@ -5295,6 +5295,34 @@ def read_ecoflow(data, st, now, topic, cfg):
         print(f"EcoFlow {r['name']}: {fmt(r.get('soc'))} %, vstup {fmt(r.get('in_w'))} W, výstup {fmt(r.get('out_w'))} W"
               + ("" if r["online"] else " (offline)"))
         check_river(r, st, topic, cfg, data, rivers)
+    # 6.401 (Petr 16. 12.: „při výměně River vždy vypadne spojení – ať appka hlídá a řekne to“): velká River bez spojení s EcoFlow
+    # → hlídač nezná její % ani ze které chata jede, nemůže radit přepnutí. Po 20 min (výměna / restart River) rada „zkontroluj“,
+    # upozornění jednou za výpadek; po obnovení spojení rada sama zmizí
+    try:
+        ro_ = st.setdefault("rv_off", {})
+        for r in rivers:
+            k6_ = str(r.get("sn", ""))[-6:]
+            if (r.get("wh") or 768) < 500:
+                continue
+            if r.get("online"):
+                ro_.pop(k6_, None)
+                continue
+            o_ = ro_.setdefault(k6_, {"t": int(now.timestamp()), "sent": 0})
+            if now.timestamp() - o_["t"] < 1200 or k6_ in (data.get("rv_unsure") or {}):
+                continue
+            others_ = [x for x in rivers if x is not r and (x.get("wh") or 768) >= 500]
+            all_off_ = bool(others_) and not any(x.get("online") for x in others_)
+            from_ = datetime.fromtimestamp(o_["t"], TZ).strftime("%H:%M")
+            lp_ = (data.get("rv_last") or {}).get(k6_) or {}
+            txt_ = (f"{rv_short(r.get('name', ''))} nemá spojení s EcoFlow od {from_}"
+                    + (f" (poslední známé {lp_['soc']:.0f} %)" if lp_.get("soc") is not None else "")
+                    + " – zkontroluj, že svítí a je na Wi‑Fi; do té doby hlídač nezná její % a nemůže podle ní radit"
+                    + (" ani ze které River chata jede" if all_off_ else ""))
+            todo_add(data, 7, txt_, "crit" if all_off_ else "warn", "rv",
+                     nt={"title": f"📡 {rv_short(r.get('name', ''))} bez spojení", "msg": txt_ + ".", "prio": 3, "tags": "satellite",
+                         "done": lambda o__=o_: o__.__setitem__("sent", 1)} if not o_.get("sent") and not in_quiet() else None)
+    except Exception as e_:
+        print("River bez spojení:", type(e_).__name__, e_)
     return rivers
 
 
