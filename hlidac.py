@@ -8441,9 +8441,10 @@ def build_todo(data, st, now, cfg, topic):
     try:
         chk_ = []
         src_ = {sg["src"] for sg in (data.get("wplan") or {}).get("segs", [])}
+        end_ = max([sg["b"] for sg in (data.get("wplan") or {}).get("segs", [])] or [0])     # rady za koncem plánu (odhad) se s plánem nesrovnávají
         sw_ = [x for x in now_ + later_ if x.get("act") == "switch" and x.get("to") is not None]
         for x in sw_:
-            if src_ and x["to"] not in src_:
+            if src_ and x["to"] not in src_ and (x.get("at") or 0) <= end_:
                 chk_.append(f"rada „{x['txt']}“ vede na zdroj, který plán nepoužívá")
         for i_, x in enumerate(sw_):
             for y in sw_[i_ + 1:]:

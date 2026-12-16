@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.406 – 16. 12. 2026
+- Kontrola rad: rady za koncem plánu (odhad) se s plánem nesrovnávají (planý poplach u „zítra před odjezdem“).
+
 ## 6.405 – 16. 12. 2026
 - Kontrola výsledných rad (jen zápis do logu a `todo_chk`, nic nemění): přepnutí zdroje musí být v plánu zdrojů, dvě přepnutí na různé zdroje nesmí být do 2 h. Rozpor = chyba v pravidlech k opravě.
 
