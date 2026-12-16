@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.407 – 16. 12. 2026
+- Plán B (Petr: „když hrozí pokles River pod 15 %, ať je i plán B“): když nejnižší bod průběhu plánu vyjde pod plánovací rezervou (15 %), přibude rada „plán B – River … může klesnout na N % v HH:MM: nabít dřív – od … · přepnout na … do … · nouzově solár od … (bude mít N #)“. Všechno se bere z téhož průběhu, žádná další rezerva se nepřidává.
+
 ## 6.406 – 16. 12. 2026
 - Kontrola rad: rady za koncem plánu (odhad) se s plánem nesrovnávají (planý poplach u „zítra před odjezdem“).
 

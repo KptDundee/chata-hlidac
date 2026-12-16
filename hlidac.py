@@ -9134,9 +9134,18 @@ def window_plan(data, st, now, topic, cfg):
 
             # 6.385 (Petr 16. 12.: „proč zrovna 9:08? vydrží déle“): nejdřív odhad s nabíjením hned, jak to jde; když vychází,
             # začátek se posouvá co nejpozději (po 10 min), s nímž pořád vyjde (nikde nedojde River ani solár, když spím / jsem pryč)
+            def lowR_():
+                m_ = None
+                for k_ in RV:
+                    for i_ in range(min(len(T_), len(RVS_[k_]))):
+                        if RVS_[k_][i_] is not None and (m_ is None or RVS_[k_][i_] < m_[0]):
+                            m_ = (RVS_[k_][i_], k_, T_[i_])
+                return m_
+
             run_est_(0, False)
             ec0_, rk0_ = est_chg_, risk_est_(n0_)
             fin0_ = {k: RVS_[k][-1] for k in RV if RVS_[k]}      # kam se River nabijí při nejdřívějším začátku
+            low0_ = lowR_()                                      # 6.407: nejnižší bod průběhu, když se nabíjí hned (plán B)
             undo_est_()
             gate_best_ = 0
             if ec0_ and rk0_ is None:
@@ -9183,6 +9192,32 @@ def window_plan(data, st, now, topic, cfg):
                 print(f"⚠ POJISTKA průběhu: {nm_r} dojde {rd(risk_[0])} {hm(risk_[0])}, kdy {'spíš' if risk_[2] == 's' else 'jsi pryč'} – plán to neřeší")
                 todo_add(data, 7, f"⚠ ani tak to nevydrží: dojde {nm_r} {rd(risk_[0])} {hm(risk_[0])} ({'spíš' if risk_[2] == 's' else 'budeš pryč'})",
                          "crit", "sol" if risk_[1] == "s" else "rv")
+            # 6.407 (Petr 16. 12.: „když hrozí, že River klesne pod 15 %, ať je i plán B“): nejnižší bod celého průběhu pod
+            # plánovací rezervou (15 %) → jedna rada s třemi kroky, všechno z téhož průběhu: nabít dřív, kdy přepnout na druhou
+            # River, nouzově solár (a s jakým stavem soláru). Bod 15 % je rezerva – další rezerva se nepřidává
+            try:
+                lw_ = lowR_()
+                if lw_ and lw_[0] < PREF_ - 0.5 and lw_[2] >= ts - 60:
+                    parts_ = []
+                    st_e = ec0_[0] if ec0_ else (int(ts) if home(ts) and gen_ok(ts) else None)
+                    if st_e is not None and low0_:
+                        parts_.append(f"nabít dřív – od {hm(max(st_e, int(ts)))} (nejnižší pak {low0_[0]:.0f} %)")
+                    ck_ = next((C_[i_] for i_ in range(len(T_)) if C_[i_] in RV and T_[i_] >= ts - 60), None)
+                    if ck_ and len(RV) > 1:
+                        hit_ = next((i_ for i_ in range(len(T_)) if T_[i_] >= ts - 60 and RVS_[ck_][i_] <= PREF_), None)
+                        ok_k = [k_ for k_ in RV if k_ != ck_]
+                        if hit_ is not None and ok_k:
+                            k2_ = max(ok_k, key=lambda k_: RVS_[k_][hit_])
+                            parts_.append(f"přepnout na {rv_short(RV[k2_]['name'])} do {hm(max(T_[hit_], int(ts)))} (ta bude mít {RVS_[k2_][hit_]:.0f} %)")
+                    i_low = next((i_ for i_ in range(len(T_)) if T_[i_] == lw_[2]), None)
+                    if i_low is not None:
+                        parts_.append(f"nouzově solár od {hm(lw_[2])} (bude mít {SOL_[i_low]:.0f} #)")
+                    if parts_:
+                        todo_add(data, 6, f"plán B – {rv_short(RV[lw_[1]]['name'])} může klesnout na {lw_[0]:.0f} % v {hm(lw_[2])}: " + " · ".join(parts_),
+                                 "warn", "rv", cat=2)
+                        print(f"Plán B: {rv_short(RV[lw_[1]]['name'])} nejníž {lw_[0]:.0f} % v {hm(lw_[2])} → " + " · ".join(parts_))
+            except Exception as e_pb:
+                print("Plán B:", type(e_pb).__name__, e_pb)
             data["wtl"] = {"t": T_, "src": C_, "sol": SOL_, "st": ST_, "pv": PV_, "rv": RVS_, "g": G_, "est": est_,
                            "nok": not ok_, "nm": {k_: RV[k_]["name"] for k_ in RV}, "w1": int(w1)}
             # 6.245 (Petr: „malá River napájí světla 12 V a v animaci není vidět; v plánu nějaký průměr“): obvyklý odběr malé
