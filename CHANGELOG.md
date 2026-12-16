@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.389 – 16. 12. 2026
+- Výhled dne (solární baterie do návratu / do rána) v úsecích, kdy jsem pryč, počítá s obvyklým odběrem pryč – stejně jako plán (energy_model). Dřív počítal i pryč s odběrem doma, takže mohl hlásit „nevydrží“ proti plánu.
+
 ## 6.388 – 16. 12. 2026
 - Upozornění na nabíjení z generátoru (wp_chg, wp_chg1, wp_pre) už neposílají jednotlivé části hlídače: rada „nabij“ vzniká v plánu jako každá jiná (s termínem) a upozornění z ní vyrobí build_todo – 30 min před termínem, po termínu naléhavě. Stejné pravidlo jako u přepínání zdrojů.
 

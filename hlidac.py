@@ -7207,9 +7207,22 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     fa_pct = round(cfg.get("solar_pryc_pct") or 25)
     fa_ah = (fa_pct - alarm_soc) / 100 * cap
     taw = int(ts) if hq["pct"] <= fa_pct else None
+    # 6.389 (Petr 16. 12.: jeden model místo čtyř): v úsecích, kdy jsem pryč, odběr jako v plánu (energy_model: obvyklý
+    # odběr, když jsem pryč) – dřív výhled dne počítal i pryč s denním odběrem doma, a tak mohl hlásit „nevydrží“ proti plánu
+    try:
+        Mx_ = energy_model(data, cfg, now)
+    except Exception as e_:
+        Mx_ = None
+        print("Výhled dne – odběr pryč:", e_)
+    n_aw_ = 0
     for t, wi in zip(steps, w):
         prod_a_h = rem_kwh * 1000 * wi / wsum / 13.0 * 0.9                 # Ah do baterie v tomhle kroku
-        lvl = min(lvl + prod_a_h, ah + room) - (load_a if t < set_ts else load_n) * 600 / 3600
+        if Mx_ and Mx_["away"](t):
+            la_t = Mx_["load_a"](t)
+            n_aw_ += 1
+        else:
+            la_t = load_a if t < set_ts else load_n
+        lvl = min(lvl + prod_a_h, ah + room) - la_t * 600 / 3600
         if t50 is None and lvl <= fl_ah:
             t50 = int(t)
         if taw is None and lvl <= fa_ah:
@@ -7219,6 +7232,8 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
             if t < end.timestamp():
                 t_empty = t
             break
+    if n_aw_:
+        print(f"Výhled dne: {n_aw_ * 10 // 60} h {n_aw_ * 10 % 60} min z výhledu počítá s odběrem, když jsem pryč (jako plán)")
     res = {"ok": t_empty is None, "t_empty": int(t_empty) if t_empty else None, "t": int(ts), "end": int(end.timestamp()),
            "load_w": round(load_a * 12.4), "rem_kwh": round(rem_kwh, 2), "pct": hq["pct"], "ratio": round(ratio, 2),
            "ah": round(ah, 1), "alarm": round(alarm_soc), "cap": round(cap),
@@ -7784,7 +7799,7 @@ def energy_model(data, cfg, now):
     # idle_a = co bere solární baterie, když chata jede z River. 6.239 (Petr: „měnič je při chatě na River vždy vypnutý“):
     # jen desulfátor (jako noční předpověď od 5.124), dřív i měnič naprázdno (6 W ≈ 150 Wh denně navíc)
     return {"cap": cap, "alarm_soc": alarm_soc, "idle_a": (cfg.get("desulfator_W") or 0) / 12.4, "prod_ah": prod_ah, "load_a": load_a, "load_w": load_w,
-            "away_w": aw_, "day_w": day_w, "night_w": nw_,
+            "away_w": aw_, "away": away_, "day_w": day_w, "night_w": nw_,
             "ah_now": ((hq.get("pct") - alarm_soc) / 100 * cap) if hq.get("pct") is not None else None,
             "room": ((100 - hq["pct"]) / 100 * cap) if hq.get("pct") is not None else None}
 
