@@ -9213,9 +9213,9 @@ def window_plan(data, st, now, topic, cfg):
                     if i_low is not None:
                         parts_.append(f"nouzově solár od {hm(lw_[2])} (bude mít {SOL_[i_low]:.0f} #)")
                     if parts_:
-                        todo_add(data, 6, f"plán B – {rv_short(RV[lw_[1]]['name'])} může klesnout na {lw_[0]:.0f} % v {hm(lw_[2])}: " + " · ".join(parts_),
-                                 "warn", "rv", cat=2)
-                        print(f"Plán B: {rv_short(RV[lw_[1]]['name'])} nejníž {lw_[0]:.0f} % v {hm(lw_[2])} → " + " · ".join(parts_))
+                        # 6.408: rada plánu B je ZATÍM jen v logu – první verze radila nesmysly (přepnout na horší River, „nabít dřív“ bez
+                        # zlepšení); do appky půjde, až bude každý krok spočítaný vlastním průběhem
+                        print(f"Plán B (jen log): {rv_short(RV[lw_[1]]['name'])} nejníž {lw_[0]:.0f} % v {hm(lw_[2])} → " + " · ".join(parts_))
             except Exception as e_pb:
                 print("Plán B:", type(e_pb).__name__, e_pb)
             data["wtl"] = {"t": T_, "src": C_, "sol": SOL_, "st": ST_, "pv": PV_, "rv": RVS_, "g": G_, "est": est_,

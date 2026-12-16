@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.408 – 16. 12. 2026
+- Plán B z 6.407 se do appky zatím nezobrazuje (jen log): první verze radila přepnout na horší River a „nabít dřív“ bez zlepšení. Vrátí se až s každým krokem spočítaným vlastním průběhem.
+
 ## 6.407 – 16. 12. 2026
 - Plán B (Petr: „když hrozí pokles River pod 15 %, ať je i plán B“): když nejnižší bod průběhu plánu vyjde pod plánovací rezervou (15 %), přibude rada „plán B – River … může klesnout na N % v HH:MM: nabít dřív – od … · přepnout na … do … · nouzově solár od … (bude mít N #)“. Všechno se bere z téhož průběhu, žádná další rezerva se nepřidává.
 
