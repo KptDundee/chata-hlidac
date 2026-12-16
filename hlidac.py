@@ -6879,15 +6879,17 @@ def heat_plan(data, st, now, topic, cfg):
     if h["state"] == "below":
         todo_add(data, 7, f"zatop teď – v pokoji {fmt(c['T_now'], 1)} °C (hranice {fmt(lim, 0)} °C)", "crit", "heat", act="heat", cat=4)
     elif h["state"] == "cool" and h.get("warn"):
-        todo_add(data, 5, f"zatop do {hm_(h['warn'])}", "warn", "heat", at=h["warn"], act="heat", cat=4, sh=h["warn"] - 3600)
+        nt_h = None
+        if ts >= h["warn"] and not hs.get("sent"):          # 6.392: upozornění pošle build_todo, až když rada v seznamu zůstane
+            mins = max(0, round((h["hit"] - ts) / 60))
+            nt_h = {"title": f"🔥 Zatop – v {datetime.fromtimestamp(h['hit'], TZ).strftime('%H:%M')} bude v pokoji {fmt(lim, 0)} °C",
+                    "msg": f"Teď {fmt(c['T_now'], 1)} °C, klesá. {fmt(lim, 0)} °C asi za {fmt_h(mins / 60) if mins >= 60 else f'{mins} min'}.", "prio": 2, "tags": "fire",
+                    "kw": {"actions": [{"action": "view", "label": "🔥 Zatopeno", "url": DASHBOARD + "#zatopeno", "clear": True}]},
+                    "done": lambda: hs.__setitem__("sent", int(ts))}
+        todo_add(data, 5, f"zatop do {hm_(h['warn'])}", "warn", "heat", at=h["warn"], act="heat", cat=4, sh=h["warn"] - 3600, nt=nt_h)
     if c.get("need_bed") is not None and c.get("bed") and ts < c["bed"] and c["bed"] - ts < 4 * 3600 and h["state"] not in ("away",):
         todo_add(data, 4, f"ve {hm_(c['bed'])} mít {fmt(c['need_bed'], 0)} °C", "warn", "heat", at=c["bed"], act="temp", cat=4)
-    if h["state"] == "cool" and ts >= h["warn"] and not hs.get("sent"):
-        mins = max(0, round((h["hit"] - ts) / 60))
-        ntfy(topic, f"🔥 Zatop – v {datetime.fromtimestamp(h['hit'], TZ).strftime('%H:%M')} bude v pokoji {fmt(lim, 0)} °C",
-             f"Teď {fmt(c['T_now'], 1)} °C, klesá. {fmt(lim, 0)} °C asi za {fmt_h(mins / 60) if mins >= 60 else f'{mins} min'}.", 2, "fire",
-             actions=[{"action": "view", "label": "🔥 Zatopeno", "url": DASHBOARD + "#zatopeno", "clear": True}])   # 6.219
-        hs["sent"] = int(ts)
+
 
 
 def cold_factor(data, cfg):
@@ -7333,15 +7335,16 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     if full_offer and not plan_ok_:
         # 6.129 (Petr: „při 97 # jen zelená nabídka – musí to být výrazné, šetří to peníze“): plná baterie přes den doma =
         # rada „přepni“ (ne nabídka) a výrazné upozornění – výroba by se zahazovala a vybíjí se River (palivo)
-        todo_add(data, 4, (f"přepni na solár – plán s tím počítá (zpátky na River při {back_pct} #)" if plan_s_ else
-                           f"přepni na solár – panely vyrábějí ~{fmt(pv_)} W, jde to rovnou do chaty a šetří River (zpátky na River při {back_pct} #)"), "warn")
+        nt2_ = None
         if (sf.get("d") != now.strftime("%Y-%m-%d") or sf.get("v") != 2) and not in_quiet():
-            ntfy(topic, f"☀️ Přepni chatu na solár – solární baterie {hq['pct']} #",
-                 (f"Plán s tím počítá – šetří se River (palivo). Když do hodiny nepřepneš, plán přepočítám bez soláru "
-                  f"(a když River nebudou stačit, poradím je nabít).\n" if plan_s_ else
-                  f"Panely teď dávají ~{fmt(pv_)} W – co vyrobí, jde rovnou do chaty (bez ztrát v baterii), a nevybíjí se River (= benzín, peníze).\n") +
-                 f"Při {back_pct} # napíšu, ať přepneš zpátky na River.", 4, "sunny,moneybag")
-            sf.update(d=now.strftime("%Y-%m-%d"), t=int(ts), v=2)
+            nt2_ = {"title": f"☀️ Přepni chatu na solár – solární baterie {hq['pct']} #",
+                    "msg": (f"Plán s tím počítá – šetří se River (palivo). Když do hodiny nepřepneš, plán přepočítám bez soláru "
+                            f"(a když River nebudou stačit, poradím je nabít).\n" if plan_s_ else
+                            f"Panely teď dávají ~{fmt(pv_)} W – co vyrobí, jde rovnou do chaty (bez ztrát v baterii), a nevybíjí se River (= benzín, peníze).\n") +
+                           f"Při {back_pct} # napíšu, ať přepneš zpátky na River.", "prio": 4, "tags": "sunny,moneybag",
+                    "done": lambda: sf.update(d=now.strftime("%Y-%m-%d"), t=int(ts), v=2)}
+        todo_add(data, 4, (f"přepni na solár – plán s tím počítá (zpátky na River při {back_pct} #)" if plan_s_ else
+                           f"přepni na solár – panely vyrábějí ~{fmt(pv_)} W, jde to rovnou do chaty a šetří River (zpátky na River při {back_pct} #)"), "warn", nt=nt2_)
     if on_river and home_ and fullchg_:
         todo_add(data, 2, "dnes dobití solární baterie do plna – nech chatu na River", "ok")
     if on_solar and home_ and fullchg_ and day_ok_ and not plan_ok_:   # 6.77: den dobíjení do plna – na soláru se baterie do Float nedostane
@@ -7350,10 +7353,12 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     fcw_ = st.setdefault("fc_warn", {})
     if on_solar and home_ and fullchg_ and rise and set_ and rise <= now < set_:
         if fcw_.get("d") != now.strftime("%Y-%m-%d") and not in_quiet():
-            ntfy(topic, "⚠️ Dnes se solární baterie dobíjí do plna – přepni chatu zpátky na River",
-                 f"Chata jede ze soláru, ale dnes je den dobíjení do plna (zdraví baterie, {hq['pct']} #). Na soláru se baterie do plna "
-                 "nedostane – přepni chatu na River.", 4, "warning,battery")
-            fcw_["d"] = now.strftime("%Y-%m-%d")
+            _t4 = "dnes dobití solární baterie do plna (zdraví baterie) – přepni chatu na River"
+            data["todo_x"] = [y for y in (data.get("todo_x") or []) if y.get("txt") != _t4]
+            todo_add(data, 5, _t4, "warn", "sol", nt={"title": "⚠️ Dnes se solární baterie dobíjí do plna – přepni chatu zpátky na River",
+                     "msg": f"Chata jede ze soláru, ale dnes je den dobíjení do plna (zdraví baterie, {hq['pct']} #). Na soláru se baterie do plna "
+                            "nedostane – přepni chatu na River.", "prio": 4, "tags": "warning,battery",
+                     "done": lambda: fcw_.__setitem__("d", now.strftime("%Y-%m-%d"))})
     elif on_river:
         fcw_.pop("d", None)                                    # po přepnutí zpět na River se pojistka znovu nabije
     data["sol_full"] = {"offer": 1 if full_offer else 0, "back": back_pct, "back2": back2_pct, "chg": 1 if fullchg_ else 0, "t": int(ts)}
@@ -7398,13 +7403,14 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
         todo_add(data, 3, "přepni na solár – plán s tím počítá", "warn")      # 6.75: plán s tím počítá → rada, ne nabídka
     if not plan_ok_ and on_river and home_ and covers and (W2_["cur"] == "s" if W2_ else hq["pct"] >= start_pct) and hq["pct"] >= alarm_soc and rise and set_ and rise <= now < set_ - timedelta(hours=1) \
             and st.get("sol_use_d") != now.strftime("%Y-%m-%d") and sf.get("d") != now.strftime("%Y-%m-%d") and not fullchg_ and not save_ and st.get("do_conn") != (str(int(AW[0].timestamp())) if AW else now.strftime("%Y-%m-%d")):
-        ntfy(topic, "☀️ Přepni chatu na solár – vyrábí víc, než chata bere",
-             f"Panely teď dávají ~{fmt(pv_)} W, chata bere ~{fmt(cab_w)} W (z baterie by šlo ~{fmt(need_w)} W). Spotřeba pojede rovnou z panelů "
+        _t3 = "přepni na solár – vyrábí víc, než chata bere"
+        data["todo_x"] = [y for y in (data.get("todo_x") or []) if y.get("txt") != _t3]
+        todo_add(data, 4, _t3, "warn", nt={"title": "☀️ Přepni chatu na solár – vyrábí víc, než chata bere", "prio": 3, "tags": "sunny",
+                 "done": lambda: st.__setitem__("sol_use_d", now.strftime("%Y-%m-%d")), "msg": (             f"Panely teď dávají ~{fmt(pv_)} W, chata bere ~{fmt(cab_w)} W (z baterie by šlo ~{fmt(need_w)} W). Spotřeba pojede rovnou z panelů "
              f"– šetří River (plyn) a baterie se při tom nevybíjí. Solární baterie {hq['pct']} #.\n"
              + (f"Do {hh}:{mm:02d} to ale nevydrží (dojde ~{datetime.fromtimestamp(res['t_empty'], TZ).strftime('%H:%M')}) – "     # 5.238 (Petr)
                 "až výroba klesne, napíšu, kdy zpátky na River." if not res.get("ok") and res.get("t_empty") else
-                "Až výroba klesne, napíšu, kdy zpátky na River."), 3, "sunny")
-        st["sol_use_d"] = now.strftime("%Y-%m-%d")
+                "Až výroba klesne, napíšu, kdy zpátky na River."))})
     st.get("al", {}).pop("sol_soft", None)                      # 6.20: nahrazeno sol_back / sol_back2 (stejná hranice 50 #)
     day = now.strftime("%Y-%m-%d")
     # čas kontroly podle rozvrhu (dnešní den v týdnu) – 5.117: stejná funkce jako večerní plán
@@ -8187,7 +8193,7 @@ RULE_CAT = [   # 6.382 (Petr 16. 12., PRAVIDLA.md): kategorie pravidla – 1 bez
 ]
 
 
-def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None, cat=None, sh=None):
+def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None, cat=None, sh=None, nt=None):
     """tile (5.273): která dlaždice radu ukáže – „sol“ = Solární baterie (přepnout zdroj chaty), „rv“ = EcoFlow (nabít River).
     at (6.231, Petr: „rada ZAPOJ ŽLUTÁ teď, ale plán říká až před spaním – protichůdné“): kdy se má rada udělat (epoch);
     web podle toho ukáže „teď“ nebo „⏰ v kolik“ – nemusí čas hledat v textu.
@@ -8195,6 +8201,8 @@ def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None
     x = {"p": prio, "txt": txt, "lvl": lvl, "tile": tile}
     if at:
         x["at"] = int(at)
+    if nt:                                              # 6.392: upozornění k radě – pošle ho až build_todo, a jen když rada v seznamu zůstane
+        x["_nt"] = nt
     if sh:                                              # 6.390: od kdy radu ukázat v obrázku (bublina); seznamy ji ukazují vždy
         x["sh"] = int(sh)
     a_, t_ = todo_act(txt)
@@ -8336,6 +8344,7 @@ def build_todo(data, st, now, cfg, topic):
             if why_:
                 L.remove(x)
                 print(f"Rada potlačena: „{x['txt']}“ ({x.get('by')}, pravidlo {x['cat']}) – {why_}")
+    NT_ = [(x, x.pop("_nt")) for x in L if x.get("_nt")]      # 6.392: upozornění navázaná na rady (odesílají se níž, až se ví, co v seznamu zůstalo)
     # 6.381 (Petr 16. 12.): „Co teď udělat“ = jen co udělat před příštím odjezdem nebo spaním; pozdější rady zvlášť
     # („Později: do 17:00 …“) – pro superstránku, animaci, hodinky, dlaždice i upozornění stejně
     try:
@@ -8349,7 +8358,18 @@ def build_todo(data, st, now, cfg, topic):
     data["todo"] = {"t": int(now.timestamp()), "list": now_[:6], "later": later_[:4], "nb": nb}
     # 6.383 (Petr 16. 12.): upozornění z výsledné rady – jedno pravidlo: 30 min před termínem, naléhavé (bez termínu) hned
     tsn, want_ = now.timestamp(), {}
+    nt_ids = {id(x) for x, _ in NT_}
+    for x, nt in NT_:                                     # 6.392 (Petr 16. 12.: „přišla notifikace přepnout na solár, v aplikaci rada není“)
+        if any(x is y for y in now_ + later_) and x["lvl"] in ("warn", "crit"):
+            ntfy(topic, nt["title"], nt["msg"], nt.get("prio", 3), nt.get("tags", ""), **nt.get("kw", {}))
+            if nt.get("done"):
+                nt["done"]()
+            print(f"Upozornění z rady: {nt['title']}")
+        else:
+            print(f"Upozornění potlačeno (rada není v seznamu): {nt['title']}")
     for x in now_ + later_:
+        if id(x) in nt_ids:
+            continue
         if x["act"] not in ("switch", "charge") or not x.get("to") or x["lvl"] not in ("warn", "crit"):
             continue
         due_ = tsn >= x["at"] - 1800 if x.get("at") else x["lvl"] == "crit"
@@ -9293,13 +9313,12 @@ def window_plan(data, st, now, topic, cfg):
                  "dnes dobití solární baterie do plna" if fc_end and seg_n["src"] != "s" and cur_w == "s" else
                  "plán s tím počítá – šetří River (palivo)" if seg_n["src"] == "s" else
                  "plán s tím počítá" + (" – obě River vybité k nabíjení podobně" if cur_w != "s" else ""))
-        todo_add(data, 6, f"přepni na {to_n} – {why_n}", "warn", "sol" if "s" in (seg_n["src"], cur_w) else "rv", to=seg_n["src"], cat=3)
-        data["wplan"]["now_to"] = seg_n["src"]
         nk_ = now.strftime("%Y-%m-%d") + ":" + str(seg_n["src"])
-        if st.get("wp_now_n") != nk_ and not in_quiet():
-            ntfy(topic, f"{'☀️' if seg_n['src'] == 's' else '🔌'} Přepni chatu na {to_n}", f"Podle plánu: {why_n}.", 3,
-                 "sunny" if seg_n["src"] == "s" else "electric_plug")
-            st["wp_now_n"] = nk_
+        nt_ = {"title": f"{'☀️' if seg_n['src'] == 's' else '🔌'} Přepni chatu na {to_n}", "msg": f"Podle plánu: {why_n}.", "prio": 3,
+               "tags": "sunny" if seg_n["src"] == "s" else "electric_plug", "done": lambda k_=nk_: st.__setitem__("wp_now_n", k_)} \
+            if st.get("wp_now_n") != nk_ and not in_quiet() else None
+        todo_add(data, 6, f"přepni na {to_n} – {why_n}", "warn", "sol" if "s" in (seg_n["src"], cur_w) else "rv", to=seg_n["src"], cat=3, nt=nt_)
+        data["wplan"]["now_to"] = seg_n["src"]
         print(f"Rada teď (z plánu): přepni na {to_n} – {why_n}")
     print(f"Plán okna: okno {'ano' if in_win else 'ne'} do {hm(w0_end)}, další {rd(w1)} {hm(w1)}, zítra přebytek ~{sur_:.0f} Ah → bez slunce nejníž "
           f"na ~{M['alarm_soc'] + floor_x / max(1.0, M['cap']) * 100:.0f} #, přes den {M['alarm_soc'] + floor_s / max(1.0, M['cap']) * 100:.0f} #, "
@@ -9420,13 +9439,13 @@ def away_surplus(data, st, now, topic, cfg):
     if kwh < 0.1:
         return
     data["away_sur"] = {"t": int(ts), "dep": int(a), "ret": int(b), "kwh": round(kwh, 2)}
-    todo_add(data, 4, f"před odjezdem zapoj nabíjení River ze soláru (~{fmt(kwh, 1)} kWh)", "warn", "rv")
     hr = now.hour + now.minute / 60
-    if st.get("sur_dep") != int(a) and (hr >= 18 or a - ts <= 12 * 3600) and not in_quiet():
-        ntfy(topic, "☀️ Před odjezdem zapoj nabíjení River ze soláru",
-             f"Podle předpovědi bude během nepřítomnosti ({rel_day(a, now)} {hm(a)} – {rel_day(b, now)} {hm(b)}) solární baterie "
-             f"plná a propadne ~{fmt(kwh, 1)} kWh výroby. S nabíjením ze soláru ji dostane River.", 3, "sunny")
-        st["sur_dep"] = int(a)
+    nt_s = {"title": "☀️ Před odjezdem zapoj nabíjení River ze soláru",
+            "msg": f"Podle předpovědi bude během nepřítomnosti ({rel_day(a, now)} {hm(a)} – {rel_day(b, now)} {hm(b)}) solární baterie "
+                   f"plná a propadne ~{fmt(kwh, 1)} kWh výroby. S nabíjením ze soláru ji dostane River.", "prio": 3, "tags": "sunny",
+            "done": lambda: st.__setitem__("sur_dep", int(a))} \
+        if st.get("sur_dep") != int(a) and (hr >= 18 or a - ts <= 12 * 3600) and not in_quiet() else None
+    todo_add(data, 4, f"před odjezdem zapoj nabíjení River ze soláru (~{fmt(kwh, 1)} kWh)", "warn", "rv", nt=nt_s)       # 6.392
 
 
 def away_plan(data, st, now, topic, cfg):

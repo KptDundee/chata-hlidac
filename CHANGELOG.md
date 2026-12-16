@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.392 – 16. 12. 2026
+- **Upozornění k radám už neposílají jednotlivé části hlídače samy** (Petr 16. 12.: „přišla notifikace přepnout na solár, v aplikaci rada není“). Rada nese své upozornění (`nt`), a `build_todo` ho pošle až po rozhodnutí, co v seznamu „Co teď / Později“ zůstane – a jen když tam rada je (varování / naléhavé). Přepnuto: „přepni teď podle plánu“ (zdroj / River), nabídka soláru při plné baterii, „vyrábí víc, než chata bere“, den dobíjení do plna, „zatop“, „před odjezdem zapoj nabíjení River ze soláru“.
+
 ## 6.391 – 16. 12. 2026
 - „Co teď udělat“: stejné nabití z generátoru, které radily dvě části plánu (před dlouhou pauzou a podle potřeby okna), se ukáže jednou.
 
