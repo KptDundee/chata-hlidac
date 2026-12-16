@@ -9369,6 +9369,25 @@ def window_plan(data, st, now, topic, cfg):
         todo_add(data, 6, f"přepni na {to_n} – {why_n}", "warn", "sol" if "s" in (seg_n["src"], cur_w) else "rv", to=seg_n["src"], cat=3, nt=nt_)
         data["wplan"]["now_to"] = seg_n["src"]
         print(f"Rada teď (z plánu): přepni na {to_n} – {why_n}")
+    # 6.398 (Petr 16. 12.: „River vydrží do 14:05 a v appce rada jen nabít v 16:11 – nic jiného“): River, ze které chata jede,
+    # dojde, když jsem doma a vzhůru (nikdy nespím / nejsem pryč) – dřív pravidlo 5.280 řeklo „nic“ a spoléhalo na běžná
+    # upozornění. Jenže bez rady chata při vybití zhasne. Teď rada „přepni na … do HH:MM“ (upozornění 30 min předem)
+    # na zdroj, který plán v té chvíli chce (jinak na River s nejvíc %, jinak solár)
+    try:
+        if U_ and not cut_ and not need_sw and not data["wplan"].get("sw_to") and not data["wplan"].get("now_to") \
+                and home(ts) and not asleep(cfg, now) and ts < U_ <= ts + 8 * 3600 and sup_.get("sn"):
+            sg_u = next((sg for sg in data["wplan"]["segs"] if sg["a"] <= U_ < sg["b"]), None) if found else None
+            t_src = sg_u["src"] if sg_u and sg_u["src"] != sup_["sn"] else None
+            if not t_src:
+                alt_u = max((k for k in RV if k != sup_["sn"] and RV[k].get("soc") is not None), key=lambda k: RV[k]["soc"], default=None)
+                t_src = alt_u if alt_u and RV[alt_u]["soc"] > 20 else "s"
+            to_u = "solár" if t_src == "s" else f"River {rv_short(RV[t_src]['name'])}"
+            todo_add(data, 8, f"do {hm(U_)} přepni na {to_u} – {rv_short(sup_.get('name', ''))} do té doby dojde", "warn",
+                     "sol" if t_src == "s" else "rv", at=int(U_), to=t_src, cat=1)
+            data["wplan"]["sw_to"] = t_src
+            print(f"Přepnutí River (doma): {rv_short(sup_.get('name', ''))} dojde ~{hm(U_)} → rada přepnout na {to_u} do {hm(U_)}")
+    except Exception as e:
+        print("Přepnutí River (doma):", type(e).__name__, e)
     print(f"Plán okna: okno {'ano' if in_win else 'ne'} do {hm(w0_end)}, další {rd(w1)} {hm(w1)}, zítra přebytek ~{sur_:.0f} Ah → bez slunce nejníž "
           f"na ~{M['alarm_soc'] + floor_x / max(1.0, M['cap']) * 100:.0f} #, přes den {M['alarm_soc'] + floor_s / max(1.0, M['cap']) * 100:.0f} #, "
           f"pryč {M['alarm_soc'] + floor_aw / max(1.0, M['cap']) * 100:.0f} #, "

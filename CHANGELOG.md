@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.398 – 16. 12. 2026
+- Rada „do HH:MM přepni na …“, i když River dojde, když jsem doma a vzhůru (Petr: „River vydrží do 14:05 a v appce jen nabít v 16:11 – nic jiného“). Dřív pravidlo 5.280 v tomhle případě neradilo nic. Upozornění přijde 30 min před vybitím.
+
 ## 6.397 – 16. 12. 2026
 - Světla z appky spolehlivěji (Petr: „někdy se povel neprovede“): s prostředníkem povel nikdy nejde záložní cestou přes ntfy (tam by se ztratil), spojení se před odesláním ověří a v případě ticha obnoví (počká až 6 s) a když do 5 s nepřijde nový stav, povel se pošle znovu (opakování po 5, 12 a 20 s, povel je „zapni / vypni“, takže nevadí).
 
