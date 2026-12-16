@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.413 – 16. 12. 2026
+- Světla z hodinek přes prostředníka (Cloudflare) s potvrzením (Petr: „na první pokus, spolehlivě“): nový vstup `POST /cmd` – povel jde stejnou cestou jako z webu a odpověď přijde, až Raspberry skutečně přepne světlo (nebo hned chyba „Raspberry není připojené“). Klíč pro hodinky se odvozuje z klíče prostředníka (smí jen /cmd) a hlídač ho posílá hodinkám ve zprávě. Hodinky 1.17: povel nejdřív přes prostředníka, když nejde, záloha přes ntfy jako dřív.
+
 ## 6.412 – 16. 12. 2026
 - Superstránka: „(+N další)“ u rady Později jde rozkliknout – ukáže všechny další rady (dřív nešlo nic otevřít). Zavře se dalším ťuknutím.
 

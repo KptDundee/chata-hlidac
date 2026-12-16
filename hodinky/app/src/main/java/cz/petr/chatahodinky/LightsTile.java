@@ -100,7 +100,12 @@ public class LightsTile extends TileService {
         final String name = (String) L[0];
         final Context ac = c.getApplicationContext();
         new Thread(() -> {
-            send(ac, name, on);
+            // 1.17: přes prostředníka (Cloudflare) s potvrzením od Raspberry – odpověď přijde, až světlo skutečně přepne
+            if (sendRelay(ac, name, on)) {
+                try { TileService.getUpdater(ac).requestUpdate(LightsTile.class); } catch (Exception ignored) { }
+                return;
+            }
+            send(ac, name, on);                                            // záloha: ntfy (jako dřív)
             for (int k = 0; k < 10; k++) {                                 // ~30 s čekat na potvrzení od Raspberry
                 try { Thread.sleep(3000); } catch (InterruptedException ignored) { }
                 if (fetch(ac, true) && !pending(ac, i)) break;
@@ -118,6 +123,45 @@ public class LightsTile extends TileService {
         boolean confirmed = L != null && d != null && d.optLong("t", 0) * 1000 >= t - 1000 && ((int) L[1] == 1) == p.getBoolean("lt_pend_on_" + i, false);
         if (confirmed) p.edit().remove("lt_pend_t_" + i).apply();
         return !confirmed;
+    }
+
+    /** 1.17: povel přes prostředníka (adresa a klíč pro hodinky jsou ve zprávě od hlídače). true = Raspberry povel potvrdilo
+     *  (nový stav světel se hned uloží). false = nejde (není adresa, nedostupný prostředník, Raspberry nepotvrdilo) → záloha přes ntfy. */
+    static boolean sendRelay(Context c, String name, boolean on) {
+        JSONObject d = Data.cached(c);
+        JSONObject rl = d == null ? null : d.optJSONObject("rl");
+        if (rl == null) return false;
+        String u = rl.optString("u"), k = rl.optString("k");
+        if (u.isEmpty() || k.isEmpty()) return false;
+        HttpURLConnection con = null;
+        try {
+            con = (HttpURLConnection) new URL(u + "/cmd?k=" + k).openConnection();
+            con.setConnectTimeout(5000);
+            con.setReadTimeout(12000);
+            con.setRequestMethod("POST");
+            con.setDoOutput(true);
+            con.setRequestProperty("Content-Type", "application/json");
+            JSONObject o = new JSONObject();
+            o.put("n", name);
+            o.put("on", on);
+            try (OutputStream os = con.getOutputStream()) { os.write(o.toString().getBytes(StandardCharsets.UTF_8)); }
+            if (con.getResponseCode() != 200) return false;
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), StandardCharsets.UTF_8))) {
+                String ln;
+                while ((ln = r.readLine()) != null) sb.append(ln);
+            }
+            JSONObject r = new JSONObject(sb.toString());
+            if (!r.optBoolean("ok")) return false;
+            JSONObject lt = new JSONObject(r.optString("lt", "{}"));
+            if (lt.optJSONArray("lt") == null) return false;
+            Data.prefs(c).edit().putString("lt_json", lt.toString()).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (con != null) con.disconnect();
+        }
     }
 
     static void send(Context c, String name, boolean on) {

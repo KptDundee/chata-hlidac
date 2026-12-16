@@ -3664,6 +3664,8 @@ def watch_publish(data, v, st, now, topic, cfg):
             "lat": cfg["sirka"], "lon": cfg["delka"],
             "pk": (data.get("cool") or {}).get("T_now"),        # 6.15: teplota v pokoji (jen čerstvá, do 30 min) – komplikace teploty ji ukáže menší
             "ven": (data.get("cool") or {}).get("out_meas"),    # 6.16: venku u chaty z teploměru OUTDOOR (jen čerstvé, do 30 min)
+            "rl": ({"u": (data.get("rl") or {})["u"], "k": hmac.new(str((data.get("rl") or {})["k"]).encode(), b"watch", hashlib.sha256).hexdigest()[:40]}
+                   if (data.get("rl") or {}).get("u") and (data.get("rl") or {}).get("k") else None),    # 6.413: povely světel z hodinek přes prostředníka (klíč jen pro /cmd)
             "rv": ({"s": rs.get("soc"), "h": rs.get("h"), "w": rs["w"], "u": rs.get("until"), "n": rs["name"],
                     "now": rs.get("now"), "t0": rs.get("t0"), "wh": rs.get("wh"), "ok": rv_ok} if rs else None)}           # poloha chaty – hodinky z ní počítají východ / západ slunce
     print(f"Hodinky: venku (OUTDOOR) {body['ven']}, pokoj {body['pk']}; stav „{body['st']}“, blok: {body['fc']!r}")   # 6.17: kontrola, co jde do komplikace teploty

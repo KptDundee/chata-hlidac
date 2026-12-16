@@ -37,10 +37,34 @@ export class Room extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  // 6.413 (Petr: „hodinky ať fungují spolehlivě na první pokus“): povel světla z hodinek (HTTP POST /cmd) – jde stejnou cestou
+  // jako z webu (Raspberry má přednost) a odpověď přijde, až Raspberry pošle nový stav světel (= potvrzení), nebo hned chyba
+  async cmd(body) {
+    const pis = this.ctx.getWebSockets("pi");
+    const to = pis.length ? pis : this.ctx.getWebSockets("flip");
+    if (!to.length) return { ok: false, err: "Raspberry na chatě není připojené" };
+    const w = this.waiters || (this.waiters = []);
+    const got = new Promise(res => { const o = { res, n: body.n, on: body.on }; w.push(o); o.t = setTimeout(() => res(null), 9000); });
+    let sent = 0;
+    for (const f of to) try { f.send(JSON.stringify(body)); sent++; } catch (_) {}
+    if (!sent) return { ok: false, err: "povel se nepodařilo odeslat Raspberry" };
+    const lt = await got;
+    return lt ? { ok: true, lt } : { ok: false, err: "Raspberry povel nepotvrdilo do 9 s" };
+  }
+
   async webSocketMessage(ws, msg) {
     if (typeof msg !== "string" || msg.length > 30000) return;
     if (msg === "ping") { try { ws.send("pong"); } catch (_) {} return; }
     const role = this.ctx.getTags(ws)[0];
+    if (role !== "web" && msg.includes('"lt"') && this.waiters && this.waiters.length) {   // potvrzení povelu z hodinek:
+      let m = null; try { m = JSON.parse(msg); } catch (_) {}                              // nový stav, v němž má to světlo žádaný stav
+      const L = m && Array.isArray(m.lt) ? m.lt : [];
+      this.waiters = this.waiters.filter(o => {
+        if (!L.some(x => x && x.n === o.n && x.on === o.on)) return true;
+        clearTimeout(o.t); try { o.res(msg); } catch (_) {}
+        return false;
+      });
+    }
     if (role === "pi" && msg.startsWith('{"pkt"')) {      // 6.235: balík dat z Raspberry (krok 7a) – posledních 20
       const L = (await this.ctx.storage.get("pkt")) || [];
       L.push(msg); while (L.length > 20) L.shift();
@@ -110,6 +134,19 @@ export class Room extends DurableObject {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === "/cmd" && req.method === "POST") {
+      // klíč pro hodinky = odvozený z KEY (smí jen povely světel, ne spojení s Raspberry ani čtení dat)
+      const enc = new TextEncoder();
+      const k = await crypto.subtle.importKey("raw", enc.encode(env.KEY || ""), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const want = [...new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode("watch")))].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 40);
+      if (!env.KEY || url.searchParams.get("k") !== want) return new Response("forbidden", { status: 403 });
+      let b = null;
+      try { b = await req.json(); } catch (_) { return new Response('{"ok":false,"err":"špatný povel"}', { status: 400 }); }
+      if (!b || typeof b.n !== "string" || b.n.length > 40 || typeof b.on !== "boolean")
+        return new Response('{"ok":false,"err":"špatný povel"}', { status: 400 });
+      const r = await env.ROOM.get(env.ROOM.idFromName("chata")).cmd({ n: b.n, on: b.on, t: Math.round(Date.now() / 1000), why: "hodinky" });
+      return new Response(JSON.stringify(r), { headers: { "Content-Type": "application/json" } });
+    }
     if (url.pathname !== "/ws") return new Response("chata relay ok");
     if (!env.KEY || url.searchParams.get("k") !== env.KEY) return new Response("forbidden", { status: 403 });
     if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426 });
