@@ -9398,11 +9398,16 @@ def window_plan(data, st, now, topic, cfg):
                 t_src = ch_["src"]
             elif U_ and ts < U_ and cur_src != "s":
                 alt_u = max((k for k in RV if k != sup_["sn"] and RV[k].get("soc") is not None), key=lambda k: RV[k]["soc"], default=None)
-                dl_, t_src = U_, (alt_u if alt_u and RV[alt_u]["soc"] > 20 else "s")
-            if dl_ and ts < dl_ <= ts + 12 * 3600:
+                # čas, kdy River klesne na plánovací rezervu (15 %): výdrž `until` je do minima, takže se úbytek rozloží lineárně
+                sc_ = sup_.get("soc")
+                fr_ = max(0.0, min(1.0, (float(sc_) - PREF_) / max(1.0, float(sc_) - res))) if sc_ is not None else 1.0
+                dl_, t_src = ts + fr_ * (U_ - ts), (alt_u if alt_u and RV[alt_u]["soc"] > 20 else "s")
+            if dl_ and dl_ <= ts + 12 * 3600:
                 to_u = "solár" if t_src == "s" else f"River {rv_short(RV[t_src]['name'])}"
-                todo_add(data, 8, f"do {hm(dl_)} přepni na {to_u} – {rv_short(sup_.get('name', '')) if cur_src != 's' else 'solár'} do té doby "
-                                  f"{'klesne na rezervu' if ch_ else 'dojde'}", "warn", "sol" if "s" in (t_src, cur_src) else "rv",
+                now_u = dl_ <= ts + 300
+                dl_ = max(dl_, ts)
+                todo_add(data, 8, (f"přepni na {to_u} teď" if now_u else f"do {hm(dl_)} přepni na {to_u}") + f" – {rv_short(sup_.get('name', '')) if cur_src != 's' else 'solár'} "
+                                  f"{'je na rezervě' if now_u else 'podle plánu' if ch_ else 'do té doby klesne na rezervu'}", "warn", "sol" if "s" in (t_src, cur_src) else "rv",
                          at=int(dl_), to=t_src, cat=1)
                 data["wplan"]["sw_to"] = data["wplan"].get("sw_to") or t_src
                 print(f"Přepnutí (doma): plán chce změnu zdroje na {to_u} do {hm(dl_)} → rada + upozornění od {hm(dl_ - 1800)}")

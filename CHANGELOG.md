@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.400 – 16. 12. 2026
+- Rada „přepni na druhou River“ se časuje na okamžik, kdy napájecí River klesne na plánovací rezervu (15 %), ne až na vybití; je-li už na rezervě, radí „přepni teď“.
+
 ## 6.399 – 16. 12. 2026
 - Plán zdrojů (jedno místo, `window_plan`): nejdřív se snaží držet obě River nad 15 % (`river_rezerva_noc_pct`); když to nejde, platí jako dřív minimum 5 %. Rada na přepnutí na druhou River tak přijde při ~15 %, ne až před vybitím. Nabíjení zůstává co nejpozději před odjezdem.
 - Rada „do HH:MM přepni na …“ vychází z příští změny zdroje v plánu (i když plán vyjde až s nabíjením), pro čas doma i při odjezdu / spaní; upozornění 30 min předem. Žádné „doma → nic“. Nahrazuje jednorázovou verzi z 6.398.
