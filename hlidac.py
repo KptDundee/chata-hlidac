@@ -1972,6 +1972,15 @@ def rel_day(t, now=None):
     return REL_DAY.get(n) or d.strftime("%-d. %-m.")
 
 
+def hmd(t, now=None):
+    """6.410 (Petr: „nejpozději v 17:03“ – bylo to zítra, v 17:58 četl jako dnes): čas v textu rady; jiný den než dnes se vždy
+    napíše („zítra 17:03“). Všechny rady s časem, který může být za půlnocí, berou čas odsud."""
+    n = now or datetime.now(TZ)
+    d = datetime.fromtimestamp(t, TZ)
+    h_ = d.strftime("%H:%M")
+    return h_ if d.date() == n.date() else f"{rel_day(t, n)} {h_}"
+
+
 def do_rana(t, now=None):
     """„do zítřejšího rána“ / „do dnešního rána“."""
     d = datetime.fromtimestamp(t, TZ).date()
@@ -9174,7 +9183,7 @@ def window_plan(data, st, now, topic, cfg):
                 t0e_, ks_ = est_chg_
                 nm_e = " a ".join(rv_short(RV[k]['name']) for k in ks_ if k in RV)
                 if nm_e and t0e_ > ts:
-                    todo_add(data, 6, f"nabij {nm_e} z generátoru – {'nejpozději' if est_late_ else 'začni'} v {hm(t0e_)}", "warn", "rv",
+                    todo_add(data, 6, f"nabij {nm_e} z generátoru – {'nejpozději' if est_late_ else 'začni'} v {hmd(t0e_, now)}", "warn", "rv",
                              at=t0e_, act="charge", to="all" if len(ks_) > 1 else ks_[0], cat=2)
                     print(f"Odhad: nabíjení z generátoru {nm_e} od {rd(t0e_)} {hm(t0e_)}")
             # 6.339 (Petr: „jak to, že tam není pojistka, aby se tohle nestalo?“): pojistka nad celým průběhem – když chata
@@ -9278,10 +9287,10 @@ def window_plan(data, st, now, topic, cfg):
                 "msg": msg, "prio": 2, "tags": "battery", "done": lambda: st.__setitem__("wp_info", k_)} \
             if st.get("wp_info") != k_ and ts < late - 2 * 3600 and not in_quiet() else None
         # 6.388: rada i upozornění z jednoho místa (build_todo): „nabij“ s termínem; po termínu naléhavě (6.393: i tichá zpráva předem)
-        todo_add(data, 8 if ts >= late_u else 6, f"nabij {rv_short(need['name'])} (minimum ~{need['target']} %) – začni nejpozději v {hm(late_u)}{fzt_}",
+        todo_add(data, 8 if ts >= late_u else 6, f"nabij {rv_short(need['name'])} (minimum ~{need['target']} %) – začni nejpozději v {hmd(late_u, now)}{fzt_}",
                  "crit" if ts >= late_u else "warn", "rv", at=late_u, act="charge", to=need["k"], cat=1 if ts >= late_u else 2, nt=nt_i)
         alarm(st, topic, "wp_chg", late - 2 * 3600 <= ts < late_u,
-              f"🔋 Nabij {rv_short(need['name'])} (minimum ~{need['target']} %) – začni nejpozději v {hm(late_u)}{fzt_}", msg, 3, "battery", ok_title=False, cat=2)
+              f"🔋 Nabij {rv_short(need['name'])} (minimum ~{need['target']} %) – začni nejpozději v {hmd(late_u, now)}{fzt_}", msg, 3, "battery", ok_title=False, cat=2)
         alarm(st, topic, "wp_chg1", ts >= late_u, f"⛽ Nabij {rv_short(need['name'])} teď – poslední chvíle{fzt_}", msg, 5, "rotating_light,battery",
               ok_title=False, cat=1)
         alarm(st, topic, "wp_none", False, ok_title=False)
@@ -9315,7 +9324,7 @@ def window_plan(data, st, now, topic, cfg):
     if in_win and need and not found and not charging:
         todo_add(data, 7, (f"nabij {rv_short(need['name'])} do plna" if need["target"] >= 100 else
                            f"nabij {rv_short(need['name'])} aspoň na {need['target']} % (když to jde, do plna)") + f" – začni nejpozději v "
-                 f"{hm(late_u)}", "warn", "rv")
+                 f"{hmd(late_u, now)}", "warn", "rv")
     elif wn_ and wn_.get("k") in RV:
         s_ = RV[wn_["k"]]["soc"]
         if charging and s_ < 100:
@@ -9493,7 +9502,7 @@ def window_plan(data, st, now, topic, cfg):
                 to_u = "solár" if t_src == "s" else f"River {rv_short(RV[t_src]['name'])}"
                 now_u = dl_ <= ts + 300
                 dl_ = max(dl_, ts)
-                todo_add(data, 8, (f"přepni na {to_u} teď" if now_u else f"do {hm(dl_)} přepni na {to_u}") + f" – {rv_short(sup_.get('name', '')) if cur_src != 's' else 'solár'} "
+                todo_add(data, 8, (f"přepni na {to_u} teď" if now_u else f"do {hmd(dl_, now)} přepni na {to_u}") + f" – {rv_short(sup_.get('name', '')) if cur_src != 's' else 'solár'} "
                                   f"{'je na rezervě' if now_u else 'podle plánu' if ch_ else 'do té doby klesne na rezervu'}", "warn", "sol" if "s" in (t_src, cur_src) else "rv",
                          at=int(dl_), to=t_src, cat=1)
                 data["wplan"]["sw_to"] = data["wplan"].get("sw_to") or t_src
