@@ -138,7 +138,7 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 | Upozornění na nabíjení z generátoru (wp_chg, wp_chg1, wp_pre) z výsledné rady – 6.388 | ✅ |
 | Upozornění na nabíjení z away_plan (chg), rvchg, rvchg20 | ⏳ |
 | Solární # dopředu: výhled dne a plán sdílejí odběr (6.389, ✅); noční předpověď (napětí) a battery_sim (přehrání historie) jsou jiný účel, neslučují se | ✅ |
-| Teplo / hrnec – kdy radu ukázat rozhoduje ještě aplikace (`heatTask`, `dryAdv`) | ⏳ |
+| Teplo / hrnec / teplota na noc – rady z hlídače (6.390), aplikace jen ukáže | ✅ |
 | Napětí baterie – text rady v aplikaci (`batAcute`) | ⏳ |
 
 **Kde se mění pravidla:** kategorie a priority → `RULE_CAT`; co a na co → `todo_act`; „Co teď / Později“ a upozornění →
