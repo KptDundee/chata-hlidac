@@ -8142,7 +8142,16 @@ def todo_act(txt):
     return "info", None
 
 
-def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None):
+RULE_CAT = [   # 6.382 (Petr 16. 12., PRAVIDLA.md): kategorie pravidla – 1 bezpečnost, 2 zdraví solární baterie, 3 úspora, 4 pohodlí
+    # (funkce, kus textu rady, kategorie) – první shoda platí; při rozporu vyhraje nižší číslo
+    ("window_plan", "", 1),             # plán: přepnutí kvůli úspoře volá s cat=3 výslovně
+    ("day_outlook", "šetříme solár na dlouhý odjezd", 1), ("day_outlook", "dobití", 2), ("day_outlook", "zpátky na", 2),
+    ("day_outlook", "šetrně", 2), ("day_outlook", "", 3),
+    ("eve_plan", "", 2), ("away_surplus", "", 3), ("wifi_room", "", 4), ("water_remind", "", 4),
+]
+
+
+def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None, cat=None):
     """tile (5.273): která dlaždice radu ukáže – „sol“ = Solární baterie (přepnout zdroj chaty), „rv“ = EcoFlow (nabít River).
     at (6.231, Petr: „rada ZAPOJ ŽLUTÁ teď, ale plán říká až před spaním – protichůdné“): kdy se má rada udělat (epoch);
     web podle toho ukáže „teď“ nebo „⏰ v kolik“ – nemusí čas hledat v textu.
@@ -8152,6 +8161,11 @@ def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None
         x["at"] = int(at)
     a_, t_ = todo_act(txt)
     x["act"], x["to"] = act or a_, to if to is not None else t_
+    import sys as _sys
+    fn_ = _sys._getframe(1).f_code.co_name
+    if cat is None:                                     # 6.382: kategorie z tabulky RULE_CAT podle toho, kdo radí
+        cat = next((c for f_, k_, c in RULE_CAT if f_ == fn_ and (not k_ or k_ in txt)), 3)
+    x["cat"], x["by"] = cat, fn_
     data.setdefault("todo_x", []).append(x)
 
 
@@ -8239,6 +8253,30 @@ def build_todo(data, st, now, cfg):
     for x in L:                                           # 6.381: i rady z upozornění mají co / na co
         if "act" not in x:
             x["act"], x["to"] = todo_act(x["txt"])
+        x.setdefault("cat", 1 if x["lvl"] == "crit" else 3)    # rady z upozornění: naléhavé = bezpečnost
+    # 6.382 (Petr 16. 12., PRAVIDLA.md – jedno místo rozhoduje): rozpor mezi radami k přepnutí zdroje → platí pravidlo
+    # s vyšší prioritou (1 bezpečnost > 2 zdraví baterie > 3 úspora > 4 pohodlí); úsporu (3, 4) navíc řídí plán – rada
+    # „přepni teď na X“, když plán teď jede z jiného zdroje, se nedává
+    try:
+        nb0 = next_block(cfg, now)
+    except Exception:
+        nb0 = int(now.timestamp()) + 86400
+    W_ = data.get("wplan") or {}
+    ts0 = now.timestamp()
+    cur_plan = next((g_["src"] for g_ in (W_.get("segs") or []) if g_["a"] <= ts0 < g_["b"]), None) \
+        if W_.get("ok") and ts0 - (W_.get("t") or 0) < 1800 else None
+    sw_now = [x for x in L if x["act"] == "switch" and x.get("to") and not (x.get("at") and x["at"] > nb0 + 120)]
+    if sw_now:
+        best = min(sw_now, key=lambda x: (x["cat"], -x["p"]))
+        for x in sw_now:
+            why_ = None
+            if x is not best and x["to"] != best["to"]:
+                why_ = f"rozpor – platí „{best['txt']}“ (pravidlo {best['cat']})"
+            elif x["cat"] >= 3 and cur_plan and x["to"] != cur_plan and not x.get("at"):
+                why_ = f"plán teď jede z {'soláru' if cur_plan == 's' else cur_plan}"
+            if why_:
+                L.remove(x)
+                print(f"Rada potlačena: „{x['txt']}“ ({x.get('by')}, pravidlo {x['cat']}) – {why_}")
     # 6.381 (Petr 16. 12.): „Co teď udělat“ = jen co udělat před příštím odjezdem nebo spaním; pozdější rady zvlášť
     # („Později: do 17:00 …“) – pro superstránku, animaci, hodinky, dlaždice i upozornění stejně
     try:
@@ -9012,7 +9050,8 @@ def window_plan(data, st, now, topic, cfg):
         # 6.274 (Petr: „je mi jedno, jestli přepnu teď nebo za 3 h“): plán chce jinou River už teď (vyrovnání na nabíjení) –
         # rada říká „kdykoli do“, obrázek i animace ukazují stejný čas (sw_at)
         todo_add(data, 8, f"kdykoli {when_.replace('před spaním (do ', 'do ').replace('před odjezdem (do ', 'do ').rstrip(')')} "
-                          f"přepni na River {rv_short(seg0['name'])} – {rv_short(sup_.get('name', ''))} dojde ~{hm(U_)}", "warn", "rv", at=cut_[0])
+                          f"přepni na River {rv_short(seg0['name'])} – {rv_short(sup_.get('name', ''))} dojde ~{hm(U_)}", "warn", "rv", at=cut_[0],
+                 to=seg0["src"], cat=1)
         data["wplan"]["sw_at"] = int(cut_[0])
         # 6.273 (Petr: „obrázek říká přepoj na ČERV, dlaždice až půjdeš spát – pořád tyhle chyby“): o přepnutí s časem
         # rozhoduje jen tahle rada – Výhled dne pak neradí totéž „teď“
@@ -9045,7 +9084,8 @@ def window_plan(data, st, now, topic, cfg):
     to_ = ("solár" if tgt_["src"] == "s" else f"River {rv_short(tgt_['name'])}") if tgt_ else ""
     if plan_sw:
         print(f"Přepnutí podle plánu: {when2} na {to_} (teď {'solár' if cur_w == 's' else sup_.get('name')}), upozornění od {hm(nb_[0] - 1800)}")
-        todo_add(data, 6, f"{when2} přepni na {to_}", "warn", "sol" if tgt_["src"] == "s" or cur_w == "s" else "rv", at=nb_[0])
+        todo_add(data, 6, f"{when2} přepni na {to_}", "warn", "sol" if tgt_["src"] == "s" or cur_w == "s" else "rv", at=nb_[0],
+                 to=tgt_["src"], cat=3)
         data["wplan"]["sw_to"] = tgt_["src"]               # 6.273: viz výš
     # 6.341 (Petr: „proč se rada objeví až po návratu? plán ví, kdy se mám vrátit, a má na to reagovat“): hlavní plán počítá
     # jen do příštího okna (návratu); co je za ním, ví odhad průběhu (wtl, 24 h). Když odhad přepne zdroj těsně před úsekem,
@@ -9067,7 +9107,8 @@ def window_plan(data, st, now, topic, cfg):
                 hm_w = "půlnoci" if hm(bk_[0]) == "00:00" else hm(bk_[0])
                 when_w = f"{d_w} {'večer před spaním' if sl_w and d_w in ('dnes', 'zítra') else 'před spaním' if sl_w else 'před odjezdem'} (do {hm_w})"
                 print(f"Přepnutí podle odhadu (za plánem): {when_w} na {to_w}")
-                todo_add(data, 6, f"{when_w} přepni na {to_w}", "warn", "sol" if "s" in (Cw[i_w], Cw[i_w - 1]) else "rv", at=bk_[0])
+                todo_add(data, 6, f"{when_w} přepni na {to_w}", "warn", "sol" if "s" in (Cw[i_w], Cw[i_w - 1]) else "rv", at=bk_[0],
+                         to=Cw[i_w], cat=3)
                 data["wplan"]["sw_to"] = Cw[i_w]
                 data["wplan"]["sw_at"] = int(bk_[0])
             break
@@ -9110,7 +9151,7 @@ def window_plan(data, st, now, topic, cfg):
                  "dnes dobití solární baterie do plna" if fc_end and seg_n["src"] != "s" and cur_w == "s" else
                  "plán s tím počítá – šetří River (palivo)" if seg_n["src"] == "s" else
                  "plán s tím počítá" + (" – obě River vybité k nabíjení podobně" if cur_w != "s" else ""))
-        todo_add(data, 6, f"přepni na {to_n} – {why_n}", "warn", "sol" if "s" in (seg_n["src"], cur_w) else "rv")
+        todo_add(data, 6, f"přepni na {to_n} – {why_n}", "warn", "sol" if "s" in (seg_n["src"], cur_w) else "rv", to=seg_n["src"], cat=3)
         data["wplan"]["now_to"] = seg_n["src"]
         nk_ = now.strftime("%Y-%m-%d") + ":" + str(seg_n["src"])
         if st.get("wp_now_n") != nk_ and not in_quiet():

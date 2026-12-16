@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.382 – 16. 12. 2026
+- Sjednocení rad, krok 3a: každá rada má kategorii pravidla (1 bezpečnost, 2 zdraví solární baterie, 3 úspora, 4 pohodlí – tabulka RULE_CAT na jednom místě). Když si rady k přepnutí zdroje odporují, platí ta s vyšší prioritou; úsporné rady proti tomu, co teď chce plán, se nedávají. Potlačené rady jsou v záznamu hlídače („Rada potlačena: …“).
+- Výdrž River: ověřeno, že plán, odhad i „vydrží do“ už počítají stejným modelem (odběr chaty doma / pryč / v noci, kapacita ze skutečného úbytku %).
+
 ## 6.381 – 16. 12. 2026
 - Sjednocení rad, krok 1 (PRAVIDLA.md): rady počítá jen hlídač. Každá rada má strukturu – co (přepnout / nabít / dolít / …), na co (solár / která River), do kdy – a hlídač ji rozdělí na „Co teď“ (před příštím odjezdem nebo spaním) a „Později“.
 - Aplikace, animace, hodinky, dlaždice i stránka River radu jen přebírají: bublina v animaci z „co / na co“ (ne z textu), superstránka ukazuje i „Později: …“, stránka River a karta „Na noc“ bez vlastního výpočtu „druhá River vystačí“ a bez vlastních rad („připrav druhou River…“).
