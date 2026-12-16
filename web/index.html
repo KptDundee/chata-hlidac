@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.418", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.419", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4659,8 +4659,7 @@ function riverOverview(d, h, MM){
       soc != null ? ovHLin(soc, lvS) : ""); });
   T.push(piTile("fuel", "Generátor", GP ? `${nf(GP.gw ?? GP.tot_in)} W` : "Neběží", GP ? "ok" : "", GP ? `nabíjí${GP.fin ? ` · vypnout ~${hmT(GP.fin)}` : ""}` : "ťukni pro detail generátoru"));
   if(C.known) T.push(piTile("sun", "Ze soláru", C.on ? "Nabíjí" : "Vypnuto", C.on ? "ok" : "", C.on ? (C.tgt ? `nabíjí ${escH(C.tgt.short)}` : "zásuvka zapnutá") : "zásuvka nabíjení ze soláru"));
-  T.push(planCardTile(d, h));
-  const M_ = {"Generátor": [null, null, "det:gen"], "Ze soláru": ["rv_seg", "data", "rv_tl,rv_out"], "Plán": [null, null, "det:pcard"]};
+  const M_ = {"Generátor": [null, null, "det:gen"], "Ze soláru": ["rv_seg", "data", "rv_tl,rv_out"]};
   for(const x of R) M_[x.short] = ["rv_seg", "data", `rv_soc_${x.ef ? String(x.ef.sn||"").slice(-6) : x.sn},rv_out`];
   const CH = chgList(d, h);           /* 6.324: při nabíjení nahoře karta nabíjení */
   return (CH.L.length || CH.GP ? chgCard(d, h, CH) : "") + hero + ovGrid(ovGoAll(T, M_));

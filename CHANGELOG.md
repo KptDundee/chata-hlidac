@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.419 – 16. 12. 2026
+
+- Dlaždice Plán odstraněna z přehledu River (Petr: plán tam nemá být). Je na záložce Teď a na superstránce.
+
 ## 6.418 – 16. 12. 2026
 
 - Dlaždice Plán je teď i na hlavní stránce, záložka Teď (část Výhled). Dřív byla jen v přehledu River a na superstránce.
