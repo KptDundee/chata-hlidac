@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.385 – 16. 12. 2026
+- Rada „nabij River z generátoru“ za plánem ukazuje **nejpozdější** začátek, se kterým pořád všechno vyjde (odhad se zkouší s odloženým začátkem po 10 min), ne první možný okamžik po spaní.
+
 ## 6.384 – 16. 12. 2026
 - Rada „nabij River z generátoru – začni v HH:MM“ se ukáže i předem (jako „Později“), když odhad za plánem počítá s nabíjením. Dřív se objevila až v okně generátoru, takže hlídač radil „přepni na ŽLUTOU“ a o nabití mlčel.
 
