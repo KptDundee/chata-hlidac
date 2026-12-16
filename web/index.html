@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.417", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.418", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1999,6 +1999,15 @@ function tilePlan(d, h){
    Všechno z data.plan_card (hlídač); aplikace nic nepočítá. */
 const pcDay = t => relDay(t) === "dnes" ? "" : relDay(t) + " ";
 const pcDm = k => { const x = new Date(k+"T12:00"); return dkey(Date.now()/1000)===k ? "dnes" : dkey(Date.now()/1000+86400)===k ? "zítra" : ["ne","po","út","st","čt","pá","so"][x.getDay()]+" "+x.getDate()+". "+(x.getMonth()+1)+"."; };
+/* dlaždice Plán pro hlavní stránku (záložka Teď, Výhled) – stejná data jako planCardTile */
+function tilePlanCard(d, h){
+  const P = d.plan_card, ok = P && h.now - P.t < 3600, t = {k:"pcard", icon:"📋", label:"Plán"};
+  if(!ok) return {...t, cls:"na", v:"–", st:"plán se ještě nespočítal"};
+  const nx = (P.h24||[]).find(e => e.k === "sw" && e.t > h.now - 600), wk = (P.week||[]).filter(x => x.k === "away" && !x.ok).length;
+  return {...t, cls: wk ? "warn" : "ok", v: nx ? `${hmT(nx.t)}<small>${nx.t - h.now > 36*3600 ? "" : relDay(nx.t)}</small>` : "Beze změn",
+    st: nx ? escH(nx.txt.replace(/ \(plán chce[^)]*\)/, "").replace(/ · solár.*$/, "").replace(/ – odhad za plánem/, "")) : "dalších 24 h chata jede stejně",
+    a: wk ? `⚠ týden: ${wk}× žádná River nevydrží` : "24 h · týden · 14 dní"};
+}
 function planCardTile(d, h){
   const P = d.plan_card, ok = P && h.now - P.t < 3600;
   if(!ok) return piTile("clock", "Plán", "–", "none", "plán se ještě nespočítal");
@@ -7187,7 +7196,7 @@ function renderHome(d){
     chata: [tileTemps(d, h), tileFridge(d, h), tileFlip(d, h), tileUtil(d, h), tileLights(d, h)].filter(Boolean),   // 6.23: Plyn a voda patří k chatě
     // 5.284 (Petr): plán pryč / spaní souvisí s výrobou → i ve Výrobě
     prod: [tileProdSolar(d, h), tileProdGen(d, h), C_(tilePlan)], use: [tileUseTotal(d, h), tileUseSolar(d, h), tileUseRiver(d, h), tileCost(d, h)],
-    out: [C_(tileNight), C_(tileTomorrow), C_(tilePlan)], past: [tilePastNight(d,h), tileYesterday(d,h)],
+    out: [C_(tileNight), C_(tileTomorrow), C_(tilePlan), tilePlanCard(d, h)], past: [tilePastNight(d,h), tileYesterday(d,h)],
     long: [tileCheck(d,h), tileWire(d,h), tileHealth(d,h), tileBsim(d,h), tilePanels(d,h), tileSystem(d,h)], src: SRC };
   $("h_dev").innerHTML = T.chata.map(tileHtml).join("");   /* 6.315 (Petr: „dlaždicový přehled jen na super stránce, ostatní jako dřív – některé údaje se nedaly dohledat“): zpět původní dlaždice */
   $("h_day").innerHTML = T.prod.map(tileHtml).join("");

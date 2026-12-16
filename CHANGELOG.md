@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.418 – 16. 12. 2026
+
+- Dlaždice Plán je teď i na hlavní stránce, záložka Teď (část Výhled). Dřív byla jen v přehledu River a na superstránce.
+
 ## 6.417 – 16. 12. 2026
 
 - Karta Plán: u kroku „přepni na solár“ je vidět, kolik # solár podle plánu bude mít při přepnutí, nejníž a na konci úseku, a hranice (doma 50 #, pryč 25 #) – ať je rada podložená číslem (Petr: „ráno bude mít tolik jako teď, v noci se nenabíjí“).
