@@ -192,3 +192,14 @@ Našel jsem 8 věcí – pro tebe: 2.
 6. ℹ Jen info: **Regulátor** mlčel 1:00–3:10, samo se obnovilo. Raspberry restart 14:06 a 14:29 (pak 0.53).
 7. ℹ Jen info: **Nabíjení** 13:24–14:35 benzín 1,37 kWh, ~1,7 kW, obě velké 100 %. Nádrž 76 %, kanystry 11,5 l.
 8. ℹ Jen info: 174 běhů – 171 OK, 3 zrušené = fronta, bez tracebacku. ntfy 429 5×.
+
+=== 2026-12-16 19:38 ===
+Našel jsem 8 věcí – pro tebe: 2.
+1. 🔴 Udělej ty: **Dnes do půlnoci přepoj chatu ze ŽLUT (72 %) na ČERV (99 %)** – ŽLUT dojde ~7:13, to už jsi pryč (6:00–14:00). ČERV bude ve 14:00 jen na ~11 %, proto po návratu brzy nabij.
+2. 🔴 Udělej ty: **Zítra před nabíjením (14:00, nejpozději 16:50) dolij ~3 l benzínu** – v nádrži je 22 % (~0,9 l), na obě River je potřeba ~1 l. Dolévej do vypnutého, vychladlého generátoru. Zapoj i **malou River** (78 %, dnes brala 0 W) a v EcoFlow ověř vstup.
+3. 🔧 Oprava v hlídači: **Chybí rada „dolij“** – plán chce zítra nabít obě, ale neporovná to s nádrží. Návrh: přidat dolití k radě „nabij“. Vliv: jen rady k nabíjení.
+4. 🔧 Oprava v hlídači: **Rada na přepnutí zmizela** v 18:53–19:23, i když plán přepínal v 5:23 (spíš). Domněnka: termín uvnitř spaní se zahodí. Návrh: posunout ho před spaní. Vliv: všechny rady River/solár.
+5. 🔧 Oprava v hlídači: **Budíček navíc** – v 8:43 a 8:53 (spaní do 9:00) přišlo „nabij nejpozději v 9:13“, v 9:03 už platilo 13:33. Návrh: ve spaní posílat jen to, co nepočká, a sladit odhad s plánem. Vliv: ranní rady k nabíjení.
+6. 🔧 Oprava v hlídači: **Pokoj až 39,8 °C** (2:30–4:00) bez upozornění. Může to být teploměrem u kamen (domněnka), ale i přetopením. Návrh: 1× upozornit nad ~35 °C, i v noci. Vliv: může přijít planý poplach.
+7. 🔧 Oprava v hlídači: **Falešný 🚨 „nabíjejí jen na 200 W“** v 15:53 – velké byly plné, malá nebrala. Návrh: neberoucí River nepočítat. Vliv: nezapojená malá se musí hlásit zvlášť.
+8. ℹ Jen info: **Regulátor** mlčel 12:09–14:13 (9 zpráv), začalo to při přepnutí River. Nabíjení 1,68 kWh za 1:17 h, obě plné. 192 běhů: 190 OK, 2 zrušené, bez tracebacku. Včerejší kontrola v souboru chybí.
