@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.409 – 16. 12. 2026
+- Kalendář: událost s délkou 0 min se chová, jako by tam nebyla (nevytváří úsek „pryč“, nevidí se v přehledu kalendářů). Jedno místo – načtení kalendářů.
+
 ## 6.408 – 16. 12. 2026
 - Plán B z 6.407 se do appky zatím nezobrazuje (jen log): první verze radila přepnout na horší River a „nabít dřív“ bez zlepšení. Vrátí se až s každým krokem spočítaným vlastním průběhem.
 

@@ -7569,6 +7569,8 @@ def load_calendars(now, st=None):
             print(f"Kalendář {urls.index(u) + 1}: nejde načíst ({type(e).__name__}) – použita poslední verze "
                   f"(stáří {int((now.timestamp() - c_['t']) // 60)} min)")
         for a_, b_ in evs_:
+            if b_ <= a_:
+                continue          # 6.409 (Petr): událost s délkou 0 min se chová, jako by v kalendáři nebyla (platí i pro uložené verze kalendáře)
             a, b = datetime.fromtimestamp(a_, TZ), datetime.fromtimestamp(b_, TZ)
             ivs.append((a - timedelta(hours=1), b + timedelta(hours=1)))
             CAL_EV.append((a, b, idx[u]))
