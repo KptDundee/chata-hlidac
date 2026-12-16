@@ -2669,6 +2669,10 @@ def pie_poll(data, topic):
     n = pie_apply(data, msgs)
     if n:
         print(f"Raspberry – světla: {n} nových záznamů")
+    lg_ = [g for g in data.get("psim_log") or [] if g[0] >= time.time() - 3 * 3600]    # 6.414: co přesně Raspberry se světly udělalo
+    if lg_:
+        print("Raspberry – světla (3 h): " + ", ".join(f"{datetime.fromtimestamp(g[0], TZ).strftime('%H:%M')} {g[1]} "
+              f"{'✓' if g[2] is True else '✗' if g[2] is False else '?'} {g[3]} s" for g in lg_[-8:]))
 
 
 def pi_gen_ctl(data, st, cfg):
