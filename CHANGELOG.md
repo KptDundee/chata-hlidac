@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.412 – 16. 12. 2026
+- Superstránka: „(+N další)“ u rady Později jde rozkliknout – ukáže všechny další rady (dřív nešlo nic otevřít). Zavře se dalším ťuknutím.
+
 ## 6.411 – 16. 12. 2026
 - Čas v radách se správnou předložkou: „nejpozději zítra v 17:03“ (6.410 psalo „v zítra 17:03“).
 
