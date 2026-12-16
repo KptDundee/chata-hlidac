@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.396", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.397", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -644,16 +644,27 @@ function ltStart(){
       ltHandle(JSON.parse(m.message)); }catch(_){} };   /* 6.141: < – rychlý stav po povelu a plný stav můžou mít stejnou sekundu */
   }catch(_){ LT_ES = null; }
 }
-const ltReconnect = () => { if(DATA && DATA.rl && DATA.rl.u){ RL_RETRY = 0; if(RL_WS && RL_WS.readyState !== 1){ try{ RL_WS.close(); }catch(_){} RL_WS = null; } rlStart(); return; }
+const ltReconnect = () => { if(DATA && DATA.rl && DATA.rl.u){ RL_RETRY = 0; if(RL_WS && (RL_WS.readyState !== 1 || Date.now() - (LT_ST.ka||0) > 70000)){ try{ RL_WS.close(); }catch(_){} RL_WS = null; } rlStart(); return; }
   if(LT_ES){ try{ LT_ES.close(); }catch(_){} } LT_ES = null; ltStart(); };
 document.addEventListener("visibilitychange", () => { if(document.hidden || !DATA) return;
-  if(DATA.rl && DATA.rl.u){ if(!RL_WS || RL_WS.readyState !== 1) ltReconnect(); } else if(DATA.nt && (!LT_ES || LT_ES.readyState !== 1)) ltReconnect(); });
+  if(DATA.rl && DATA.rl.u){ if(!RL_WS || RL_WS.readyState !== 1 || Date.now() - (LT_ST.ka||0) > 70000) ltReconnect(); } else if(DATA.nt && (!LT_ES || LT_ES.readyState !== 1)) ltReconnect(); });
 async function ltSet(name, on){
   if(!DATA || (!DATA.nt && !(DATA.rl && DATA.rl.u))) return;
   LT_PEND[name] = {on, t: Date.now()};
-  if(DATA.rl && DATA.rl.u && RL_WS && RL_WS.readyState === 1){   // 6.156: povel přes prostředníka
-    ltDet();
-    try{ RL_WS.send(JSON.stringify({n:name, on, t: Math.round(Date.now()/1000)})); }catch(e){ LT_PEND[name].err = "nepovedlo se odeslat"; ltDet(); }
+  if(DATA.rl && DATA.rl.u){   // 6.156: povel přes prostředníka
+    /* 6.397 (Petr: „hlavně světla – někdy se povel neprovede“): s prostředníkem povel nikdy nejde přes ntfy (Raspberry tam
+       světla neposlouchá → povel by se ztratil). Spojení se před odesláním ověří (nebylo-li dlouho slyšet, obnoví se a
+       počká se až 6 s), a když do 5 s nepřijde nový stav, povel se pošle znovu (povel je „zapni / vypni“, opakování nevadí). */
+    const me = LT_PEND[name], T0 = Date.now(); ltDet();
+    const alive = () => RL_WS && RL_WS.readyState === 1 && Date.now() - (LT_ST.ka||0) < 70000;
+    const snd = async () => {
+      if(!alive()){ ltReconnect(); for(let i = 0; i < 24 && !(RL_WS && RL_WS.readyState === 1); i++) await new Promise(r=>setTimeout(r,250)); }
+      if(LT_PEND[name] !== me) return;
+      try{ if(!(RL_WS && RL_WS.readyState === 1)) throw 0; RL_WS.send(JSON.stringify({n:name, on, t: Math.round(Date.now()/1000)})); }
+      catch(e){ if(Date.now() - T0 > 20000){ me.err = "nepovedlo se odeslat – spojení s prostředníkem nejde"; ltDet(); } }
+    };
+    snd();
+    for(const ms of [5000, 12000, 20000]) setTimeout(()=>{ if(LT_PEND[name] === me && !me.err) snd(); }, ms);
     /* 6.170: po 30 s jen „čekám“, chyba až po 90 s (Flip mohl zrovna čekat na nedostupné zařízení) */
     setTimeout(()=>{ if(LT_PEND[name] && !LT_PEND[name].err && Date.now() - LT_PEND[name].t >= 29000){ LT_PEND[name].slow = 1; ltDet(); ltPopUpd(); } }, 30000);
     setTimeout(()=>{ if(LT_PEND[name] && Date.now() - LT_PEND[name].t >= 89000){ LT_PEND[name].err = LT_ST.pi === false ? "Raspberry teď není připojené k prostředníkovi – zkus to za chvíli" : "Nový stav světla nepřišel – zkus to znovu, případně se podívej na stránku Raspberry (Co se dělo)"; ltDet(); } }, 90000);

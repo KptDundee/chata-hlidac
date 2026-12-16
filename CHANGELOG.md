@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.397 – 16. 12. 2026
+- Světla z appky spolehlivěji (Petr: „někdy se povel neprovede“): s prostředníkem povel nikdy nejde záložní cestou přes ntfy (tam by se ztratil), spojení se před odesláním ověří a v případě ticha obnoví (počká až 6 s) a když do 5 s nepřijde nový stav, povel se pošle znovu (opakování po 5, 12 a 20 s, povel je „zapni / vypni“, takže nevadí).
+
 ## 6.396 – 16. 12. 2026
 - Rychlejší načítání appky: data se před zašifrováním komprimují (stahuje se ~0,3 MB místo ~3,5 MB) a appka po otevření hned zobrazí poslední stažená data z paměti telefonu, čerstvá se dotáhnou na pozadí. Starý formát hlídač i web dál čtou.
 
