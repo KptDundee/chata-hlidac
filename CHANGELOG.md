@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.411 – 16. 12. 2026
+- Čas v radách se správnou předložkou: „nejpozději zítra v 17:03“ (6.410 psalo „v zítra 17:03“).
+
 ## 6.410 – 16. 12. 2026
 - Rady s časem na jiný den (nabíjení „nejpozději v 17:03“, přepnutí „do …“) píšou den: „zítra 17:03“. Dřív se čas psal bez dne a v 17:58 vypadala rada na zítřek jako zpožděná (Petr). Jedna pomocná funkce `hmd` pro texty rad.
 
