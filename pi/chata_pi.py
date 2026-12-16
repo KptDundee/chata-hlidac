@@ -31,6 +31,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.55 (Petr: „přijíždím, ale terasa nesvítí“ – 16. 12. 19:42 běželo zdání (90 s) a vítání ho po 90 s zhasnulo):
+          zdání nezhasne světlo, které drží vítání
   - 0.54: adresa prostředníka se pamatuje (po restartu hned připojení) a bez ní se zkouší každé 2 min, ne 1× za hodinu
   - 0.53: zásuvku routeru (5) nikdy nevypínat, když běží nový router bez baterie (je na ní i Raspberry)
   - 0.52: data po zařízeních z nového routeru (bajty ze statistik routeru, pakety od připojení)
@@ -100,7 +102,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.54"
+VER = "0.55"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -3654,11 +3656,12 @@ class Lights:
         if not any(a <= now < b for a, b in v.get("dark") or []):
             log("Příjezd za světla – světlo netřeba")
             return
-        ok = self.tapo.set(v["light"], True, "vítání – příjezd (poloha)")
-        self.relay.send_lights()
         po = int(v.get("po") or 20) * 60
         plan_b = max([b for b in v.get("arr") or [] if now - 2 * 3600 < b < now + 2 * 3600], default=0)
         off_t = min(now + 3600, max(now + po, plan_b + po))
+        self.vit_off = (off_t, v["light"])                  # 0.55: držet hned (zdání, které právě běží, ho nesmí zhasnout)
+        ok = self.tapo.set(v["light"], True, "vítání – příjezd (poloha)")
+        self.relay.send_lights()
         self.event("vit", v["light"], ok == 1 if ok is not None else None, off_t - now)
         self.vit_off = (off_t, v["light"])
         log("Vítání: zhasne v " + datetime.fromtimestamp(off_t).strftime("%H:%M"))
@@ -3671,6 +3674,10 @@ class Lights:
         self.relay.send_lights()
         self.event("sim", name, ok == 1 if ok is not None else None, dur)
         time.sleep(dur)
+        vo = self.vit_off
+        if vo and vo[1] == name and time.time() < vo[0]:     # 0.55: světlo drží vítání (příjezd za běhu zdání) → nezhasínat
+            log("Zdání přítomnosti: " + name + " nechávám svítit – drží ho vítání")
+            return
         self.tapo.set(name, False, "zdání přítomnosti – zhasnout")
         self.relay.send_lights()
 

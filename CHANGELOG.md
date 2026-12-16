@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.415 – 16. 12. 2026
+
+- Raspberry 0.55: vítání po příjezdu už nezhasne zdání přítomnosti, které právě běželo (19:42: záznam ukazuje zdání 90 s a vítání ve stejnou minutu; po 90 s zdání terasu zhasnilo). Zhasínání světel v Raspberry je jen na dvou místech (zdání, vítání) a obě teď respektují držení.
+
 ## 6.414 – 16. 12. 2026
 
 - Záznam běhu hlídače vypisuje, co Raspberry se světly za poslední 3 h udělalo a zda to vyšlo (✓/✗) – kvůli hledání, proč po příjezdu nesvítila terasa. Jen diagnostika, chování se nemění.
