@@ -1345,7 +1345,15 @@ def save_data(passphrase, data):
     flush_log(data)
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     salt, iv = os.urandom(16), os.urandom(12)
-    ct = AESGCM(_key(passphrase, salt)).encrypt(iv, json.dumps(data, separators=(",", ":")).encode(), None)
+    raw = json.dumps(data, separators=(",", ":")).encode()
+    try:   # 6.395: měření velikosti dat (jen názvy klíčů a bajty – žádné hodnoty) pro zrychlení načítání appky
+        import gzip
+        sz = sorted(((len(json.dumps(v, separators=(",", ":"))), k) for k, v in data.items()), reverse=True)
+        print("Velikost dat: celkem %d B, gzip %d B; největší: %s" % (len(raw), len(gzip.compress(raw, 6)),
+              ", ".join("%s=%d" % (k, n) for n, k in sz[:15])))
+    except Exception as e:
+        print("Velikost dat:", e)
+    ct = AESGCM(_key(passphrase, salt)).encrypt(iv, raw, None)
     b = lambda x: base64.b64encode(x).decode()
     json.dump({"v": 1, "salt": b(salt), "iv": b(iv), "ct": b(ct)}, open(DATA_FILE, "w"))
     # 6.333: kopie pro obrázek chaty do hodinek (hodinky_obrazek.py, další krok běhu) – jen v dočasné složce běhu,

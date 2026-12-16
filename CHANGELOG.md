@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.395 – 16. 12. 2026
+- Měření: hlídač při ukládání vypíše velikost dat celkem, po gzipu a 15 největších částí (jen názvy a bajty). Podle toho zvolíme zrychlení načítání appky.
+
 ## 6.394 – 16. 12. 2026
 - **Rady o stejné věci se nahrazují** (Petr 16. 12.): nová rada ke stejnému tématu (zdroj chaty, nabíjení, topení, hrnec, palivo…) pošle novou notifikaci, která říká „dřívější rada … už neplatí“ (st.adv_last). Rady o různých věcech se neruší.
 - **Animace: jedna bublina, rady se střídají po 10 min** – nejdřív naléhavé, pak elektřina, pak podle času; bublina říká „1/2“. Řádek nad animací ukazuje obě první rady. Obrázek pro hodinky má dole „⚠ 2 rady“.
