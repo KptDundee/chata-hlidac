@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.391 – 16. 12. 2026
+- „Co teď udělat“: stejné nabití z generátoru, které radily dvě části plánu (před dlouhou pauzou a podle potřeby okna), se ukáže jednou.
+
 ## 6.390 – 16. 12. 2026
 - Rady o topení („zatop teď“ / „zatop do HH:MM“), o hrnci s vodou (suchý vzduch) a „ve 00:00 mít 24 °C“ teď dává jen hlídač (data.todo, act heat / dry / temp, „sh“ = od kdy radu ukázat v obrázku). Aplikace už sama nerozhoduje, kdy radu ukázat (dřív „zatop do“ 1 h předem a hrnec 30 min předem natvrdo ve webu); tlačítka „Zatopeno“ a „Hrnec“ radu skryjí hned. Upozornění (ntfy) beze změny.
 - Seznam rad („Co teď udělat“) se sbírá od začátku běhu hlídače, ne až od plánu okna.

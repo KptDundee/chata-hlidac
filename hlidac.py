@@ -8298,6 +8298,17 @@ def build_todo(data, st, now, cfg, topic):
             seen_.add(k_)
             L2_.append(x)
     L = L2_
+    # 6.391: stejné nabití dvakrát („nabij obě do plna“ z plánu před pauzou + „nabij obě“ z potřeby okna) → jednou (důležitější / dřívější)
+    seen_c, L3_ = {}, []
+    for x in L:
+        a_, t_ = todo_act(x["txt"]) if "act" not in x else (x["act"], x.get("to"))
+        if a_ == "charge" and t_:
+            if t_ in seen_c:
+                print(f"Rada sloučena: „{x['txt']}“ = „{seen_c[t_]['txt']}“ (stejné nabití)")
+                continue
+            seen_c[t_] = x
+        L3_.append(x)
+    L = L3_
     for x in L:                                           # 6.381: i rady z upozornění mají co / na co
         if "act" not in x:
             x["act"], x["to"] = todo_act(x["txt"])
