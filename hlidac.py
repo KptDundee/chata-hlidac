@@ -2214,6 +2214,7 @@ def main():
         print("Režim / SOC:", e)
         log("err", f"Odhad nabití: {type(e).__name__} {str(e)[:90]}")
     try:
+        data.pop("todo_x", None)                           # 6.390: rady se sbírají od začátku běhu (topení, hrnec, plán…)
         for name, fn in (("Počasí a výhled", lambda: weather_and_outlook(data, st, cfg, now, topic, mode)),
                          ("Jaká baterie", lambda: battery_sim(data, st, now, cfg)),
                          ("Ostatní odběr", lambda: other_load_check(data, st, cfg, now, topic)),
@@ -6873,6 +6874,14 @@ def heat_plan(data, st, now, topic, cfg):
     print(f"Topení: stav {h['state']}, pokoj {c.get('T_now')} °C, trend {c.get('trend')} °C/h, {fmt(lim, 0)} °C by bylo v {hm_(h.get('hit'))} "
           f"(kdyby se od teď netopilo), zatopit do {hm_(h.get('warn'))}, spaní {hm_(h['bed'])}"
           + (f", odjezd {hm_(h['leave'])}–{hm_(h['back'])} → nezatápět" if h.get("leave") else ""))
+    # 6.390 (Petr 16. 12., sjednocení rad): rady o topení a teplotě na noc dává jen hlídač (aplikace je jen ukáže); „sh“ = od kdy
+    # ji ukázat v obrázku (hodinu před „zatop do“, 4 h před spaním)
+    if h["state"] == "below":
+        todo_add(data, 7, f"zatop teď – v pokoji {fmt(c['T_now'], 1)} °C (hranice {fmt(lim, 0)} °C)", "crit", "heat", act="heat", cat=4)
+    elif h["state"] == "cool" and h.get("warn"):
+        todo_add(data, 5, f"zatop do {hm_(h['warn'])}", "warn", "heat", at=h["warn"], act="heat", cat=4, sh=h["warn"] - 3600)
+    if c.get("need_bed") is not None and c.get("bed") and ts < c["bed"] and c["bed"] - ts < 4 * 3600 and h["state"] not in ("away",):
+        todo_add(data, 4, f"ve {hm_(c['bed'])} mít {fmt(c['need_bed'], 0)} °C", "warn", "heat", at=c["bed"], act="temp", cat=4)
     if h["state"] == "cool" and ts >= h["warn"] and not hs.get("sent"):
         mins = max(0, round((h["hit"] - ts) / 60))
         ntfy(topic, f"🔥 Zatop – v {datetime.fromtimestamp(h['hit'], TZ).strftime('%H:%M')} bude v pokoji {fmt(lim, 0)} °C",
@@ -7037,6 +7046,7 @@ def dry_check(data, st, now, topic, cfg):
           + f"; topí se {'ano' if heating else 'ne'}" + ("; hrnec na kamnech" if pot_ok else ""))
     if not heating or pot_ok or not (dry_now or (hit and hit - ts <= 1800)):
         return
+    todo_add(data, 4, "dej na kamna hrnec s vodou (suchý vzduch)", "warn", "heat", act="dry", cat=4)     # 6.390
     if ts - int(st.get("dry_note") or 0) < 6 * 3600:
         return
     st["dry_note"] = ts
@@ -8159,6 +8169,8 @@ def todo_act(txt):
         return "switch", to
     if _re.search(r"zatop", lo):
         return "heat", None
+    if _re.search(r"\bmít \d+(?:[.,]\d+)? ?°c", lo):
+        return "temp", None
     if _re.search(r"hrnec", lo):
         return "dry", None
     if _re.search(r"omez", lo):
@@ -8175,7 +8187,7 @@ RULE_CAT = [   # 6.382 (Petr 16. 12., PRAVIDLA.md): kategorie pravidla – 1 bez
 ]
 
 
-def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None, cat=None):
+def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None, cat=None, sh=None):
     """tile (5.273): která dlaždice radu ukáže – „sol“ = Solární baterie (přepnout zdroj chaty), „rv“ = EcoFlow (nabít River).
     at (6.231, Petr: „rada ZAPOJ ŽLUTÁ teď, ale plán říká až před spaním – protichůdné“): kdy se má rada udělat (epoch);
     web podle toho ukáže „teď“ nebo „⏰ v kolik“ – nemusí čas hledat v textu.
@@ -8183,6 +8195,8 @@ def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None
     x = {"p": prio, "txt": txt, "lvl": lvl, "tile": tile}
     if at:
         x["at"] = int(at)
+    if sh:                                              # 6.390: od kdy radu ukázat v obrázku (bublina); seznamy ji ukazují vždy
+        x["sh"] = int(sh)
     a_, t_ = todo_act(txt)
     x["act"], x["to"] = act or a_, to if to is not None else t_
     if not at and x["act"] in ("switch", "charge"):     # 6.383: termín z textu („do 17:00“, „nejpozději v 14:00“, „do půlnoci“)
@@ -8410,7 +8424,7 @@ def window_plan(data, st, now, topic, cfg):
     (data.get("wplan") or {}).pop("sw_to", None)        # 6.273: rada s časem jen z tohoto běhu
     import math
     ts = now.timestamp()
-    data["todo_x"] = []                                  # 5.215: rady pro dlaždici (sbírá se během běhu)
+    data.setdefault("todo_x", [])                        # 5.215: rady pro dlaždici (sbírá se během běhu; 6.390: od začátku běhu)
     M = energy_model(data, cfg, now)
     RV = river_models(data, cfg, now)
     data.pop("wplan", None)

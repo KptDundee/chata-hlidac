@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.389", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.390", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2461,7 +2461,7 @@ function sceneTask(d, h, R){
      teď nic, první „Později“ (later) s časem */
   const Q = todoGet(d), nm_ = r => String(r.name||"").split(/[\s.]+/).find(w => !/^river$/i.test(w)) || r.name;
   for(const x of [...Q.now.filter(y=>y.lvl === "warn" || y.lvl === "crit"), ...(Q.now.some(y=>y.lvl === "warn" || y.lvl === "crit") ? [] : Q.later.slice(0, 1))]){
-    if(!x.act || x.act === "heat" || x.act === "dry") continue;
+    if(!x.act || x.act === "heat" || x.act === "dry" || x.act === "temp") continue;
     const rv = todoRiver(R, x.to), soon = x.at && x.at > h.now + 300;
     let it = null;
     if(x.act === "info"){                                  /* pojistka „… dojde HH:MM“ (6.348) – varování, ne rada */
@@ -2549,9 +2549,7 @@ const litBtn = (d) => { const st = heatSt(d); return st === "cool" || st === "be
    smysl): hlídač počítá data.dry (teď pod hranicí / předpověď z trendu vlhkosti); „💧 Hrnec je na kamnech“ = 6 h klid */
 let POT_LOCAL = 0;
 function potAt(d){ const z = Math.max(parseInt((d.cfg||{}).hrnec) || 0, (d.dry||{}).pot || 0, POT_LOCAL); return z && Date.now()/1000 - z < 6*3600 ? z : 0; }
-function dryAdv(d, t){ const D = d.dry; if(!D || potAt(d)) return false;
-  const heat = D.heat || ["heat","lit"].includes(heatSt(d)); if(!heat) return false;
-  return (D.now||[]).length > 0 || (D.hit && (t ?? Date.now()/1000) >= D.hit - 1800); }
+function dryAdv(d){ return !potAt(d) && todoGet(d).now.some(x=>x.act === "dry"); }   /* 6.390: rada „hrnec“ z hlídače (data.todo); tlačítko ji skryje hned */
 async function potDone(el){
   const tok = store.get("ghtok");
   if(!tok){ $("tokbox").classList.remove("hide"); $("tok").focus(); return; }
@@ -2567,13 +2565,17 @@ function heatTask(d, s){
   s.geo = d.geo_hb || null; s.geoArr = ((d.geo_log||[]).filter(x=>x[1]==="prijezd").pop() || [])[0] || null;   /* 6.192 */
   s.geoLast = (d.geo_log||[]).slice(-1)[0] || null;
   if(!s.home || (s.task && s.task.now)) return s;
-  const H = d.heat || {}, c = d.cool || {}, now = s.now;
+  /* 6.390 (sjednocení rad): kdy a co radit u topení / hrnce / teploty na noc rozhoduje hlídač (data.todo: act heat / dry / temp,
+     „sh“ = od kdy radu ukázat v obrázku); aplikace jen ukáže a po zmáčknutí „Zatopeno“ / „Hrnec“ radu hned skryje */
+  const now = s.now, lit = heatLitAt(d), pot = potAt(d);
   let tk = null;
-  const hst = heatSt(d);
-  if(hst === "below") tk = {kind:"heat", lvl:"crit", short:"🔥 zatop teď", det:"heat"};
-  else if(hst === "cool" && H.warn && now >= H.warn - 3600) tk = {kind:"heat", lvl:"warn", short:`🔥 zatop do ${hmT(H.warn)}`, det:"heat"};
-  else if(dryAdv(d)) tk = {kind:"dry", lvl:"warn", short:"💧 hrnec na kamna", det:"heat"};   /* 6.230 */
-  else if(c.need_bed != null && c.bed && now < c.bed && c.bed - now < 4*3600 && !s.day) tk = {kind:"temp", lvl:"warn", short:`🛏️ ve ${hmT(c.bed)} mít ${nf(c.need_bed,0)} °C`, det:"temps"};
+  for(const x of todoGet(d).now){
+    if(x.sh && now < x.sh) continue;
+    if(x.act === "heat" && !lit) tk = x.lvl === "crit" ? {kind:"heat", lvl:"crit", short:"🔥 zatop teď", det:"heat"} : {kind:"heat", lvl:"warn", short:`🔥 zatop do ${hmT(x.at)}`, det:"heat"};
+    else if(x.act === "dry" && !pot) tk = {kind:"dry", lvl:"warn", short:"💧 hrnec na kamna", det:"heat"};
+    else if(x.act === "temp" && !s.day) tk = {kind:"temp", lvl:"warn", short:`🛏️ ${x.txt}`, det:"temps"};
+    if(tk) break;
+  }
   if(tk) s.task = {...(s.task||{}), now: tk};
   return s;
 }
