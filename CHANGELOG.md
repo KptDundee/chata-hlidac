@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.387 – 16. 12. 2026
+- Superstránka: nejbližší pokyn „Později: …“ je vždy vidět jako samostatný tučný řádek s ⏰ (dřív drobný text pod nadpisem), s počtem dalších.
+
 ## 6.386 – 16. 12. 2026
 - Nejpozdější začátek nabíjení v odhadu se musí stihnout: River se musí nabít na stejnou hodnotu jako při dřívějším začátku a mezitím nesmí klesnout pod rezervu (6.385 vybralo 16:57, kdy se už nabít nestihne).
 

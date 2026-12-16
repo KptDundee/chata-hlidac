@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.386", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.387", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4944,7 +4944,7 @@ function superHtml(d, h){
   const strip = `<div class="card"${top ? ` data-go='${escH(JSON.stringify([null, null, "det:" + top[2]]))}' role="button" tabindex="0"` : ""} style="display:flex;align-items:center;gap:10px;padding:10px 12px;${top ? "cursor:pointer;" : ""}${tc === "crit" ? "border:2px solid var(--crit);" : ""}">
       <div style="width:30px;height:30px;border-radius:50%;background:${col};display:flex;align-items:center;justify-content:center;flex:none">${tc === "ok" ? piIc("ok", 18, 3, "#fff") : piIc("warn", 18, 2.6, "#fff")}</div>
       <div style="min-width:0;flex:1"><div style="font-size:16px;font-weight:700;line-height:1.25">${top ? escH(top[1]) : "Vše v pořádku"}</div>
-        <div class="sub" style="font-size:12px">${LATER ? `<b style="color:var(--text)">${escH(LATER)}</b><br>` : ""}${pb.length > 1 ? `a ještě ${pb.length - 1}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}</div></div></div>`;
+        ${LATER ? `<div style="font-size:15px;font-weight:700;line-height:1.3;margin-top:3px">⏰ ${escH(LATER)}${TQ.later.length > 1 ? ` <span class="sub" style="font-weight:400;font-size:12px">(+${TQ.later.length - 1} další)</span>` : ""}</div>` : ""}<div class="sub" style="font-size:12px">${pb.length > 1 ? `a ještě ${pb.length - 1}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}</div></div></div>`;
   const pick = l => TT.find(x=>superLab(x) === l);
   /* 6.328 (Petr: „na obrázku slunce, v dlaždici zataženo“): obrázek je obloha TEĎ, dlaždice předpověď na ZÍTRA – v textu to říct */
   const t_ = tileTomorrow(d, h);
