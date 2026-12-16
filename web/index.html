@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.392", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.393", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2549,7 +2549,10 @@ const litBtn = (d) => { const st = heatSt(d); return st === "cool" || st === "be
    smysl): hlídač počítá data.dry (teď pod hranicí / předpověď z trendu vlhkosti); „💧 Hrnec je na kamnech“ = 6 h klid */
 let POT_LOCAL = 0;
 function potAt(d){ const z = Math.max(parseInt((d.cfg||{}).hrnec) || 0, (d.dry||{}).pot || 0, POT_LOCAL); return z && Date.now()/1000 - z < 6*3600 ? z : 0; }
-function dryAdv(d){ return !potAt(d) && todoGet(d).now.some(x=>x.act === "dry"); }   /* 6.390: rada „hrnec“ z hlídače (data.todo); tlačítko ji skryje hned */
+function dryAdv(d){ const n = Date.now()/1000; return !potAt(d) && todoGet(d).now.some(x=>x.act === "dry" && (!x.at || n >= x.at)); }
+/* 6.393: „zatop“ z rad hlídače – ukázat, jen když je rada v „Co teď“ a nastal čas, od kdy ji ukázat (sh); „Zatopeno“ ji skryje hned */
+function heatTodo(d){ const it = todoGet(d).now.find(x=>x.act === "heat"); if(!it || heatLitAt(d)) return null;
+  return it.sh && Date.now()/1000 < it.sh ? null : it; }   /* 6.390: rada „hrnec“ z hlídače (data.todo); tlačítko ji skryje hned */
 async function potDone(el){
   const tok = store.get("ghtok");
   if(!tok){ $("tokbox").classList.remove("hide"); $("tok").focus(); return; }
@@ -3253,13 +3256,12 @@ function planFrames(d){
   const H = d.heat || {}, c = d.cool || {};
   /* 6.197 (Petr: „v dnešním plánu nevidím zatopit“): i když se teď topí (stav „heat“) – křivka říká, kdy by bylo pod hranicí,
      kdyby se od teď netopilo; rada jen když to padne před spaní */
-  if((H.state === "cool" || H.state === "heat") && !H.leave && !heatLitAt(d) && H.warn && H.hit && (!H.bed || H.hit <= H.bed))
-    put(Math.max(F[0].t, H.warn - 1800), {kind:"heat", txt:`🔥 zatop do ${hmT(H.warn)}`});
-  if(c.need_bed != null && c.bed) put(c.bed - 5400, {kind:"temp", txt:`🛏️ ve ${hmT(c.bed)} mít ${nf(c.need_bed,0)} °C`});
+  if(H.adv && !heatLitAt(d)) put(Math.max(F[0].t, H.adv.sh), {kind:"heat", txt:`🔥 ${H.adv.txt}`});     /* 6.393: čas i text z hlídače (heat.adv) */
+  if(H.bed_adv) put(H.bed_adv.sh, {kind:"temp", txt:`🛏️ ${H.bed_adv.txt}`});
   /* 6.230: suchý vzduch (jen když se topí): teď → hned, předpověď → půl hodiny před poklesem pod hranici */
-  { const D = d.dry; if(D && !potAt(d) && (D.heat || ["heat","lit"].includes(heatSt(d)))){
-      if((D.now||[]).length) put(F[0].t, {kind:"dry", txt:"💧 hrnec na kamna"});
-      else if(D.hit) put(Math.max(F[0].t, D.hit - 1800), {kind:"dry", txt:`💧 hrnec na kamna (${escH(D.room||"")} bude pod ${nf(D.min,0)} %)`}); } }
+  { const D = d.dry; if(D && D.adv && !potAt(d)){      /* 6.393: kdy ukázat rozhoduje hlídač (dry.adv.sh) */
+      if((D.now||[]).length) put(Math.max(F[0].t, D.adv.sh), {kind:"dry", txt:"💧 hrnec na kamna"});
+      else if(D.hit) put(Math.max(F[0].t, D.adv.sh), {kind:"dry", txt:`💧 hrnec na kamna (${escH(D.room||"")} bude pod ${nf(D.min,0)} %)`}); } }
   /* 6.209 (Petr: „v plánu na obrázku pořád není zatop“ – byl pryč, rada platila jen pro „teď“): při každém příjezdu
      odpoledne / večer, kdy podle křivky chladnutí (bez topení) bude v pokoji pod hranicí, „🔥 po příjezdu zatop“ */
   const pAt_ = (cv, t) => { if(!cv || !cv.length || t < cv[0][0]) return null;
@@ -4691,7 +4693,7 @@ function chataOverview(d, h){
   const pb = [], T = [];
   /* teploty */
   { const deaf = th.filter(x=>!live(x)).length, H = d.heat || {}, hs = heatSt(d);
-    const heat = hs === "below" ? ["crit", "Zatop teď"] : hs === "cool" && H.warn && now >= H.warn - 3600 ? ["warn", `Zatop do ${hmT(H.warn)}`] : null;
+    const hi_ = heatTodo(d), heat = hi_ ? (hi_.lvl === "crit" ? ["crit", "Zatop teď"] : ["warn", `Zatop do ${hmT(hi_.at)}`]) : null;
     if(heat) pb.push(heat);
     const bt = th.find(x=>x.n === btN); if(live(bt) && bt.t <= 0) pb.push(["warn", `Mráz u baterie (${nf(bt.t,1)} °C)`]);
     if(deaf) pb.push(["warn", `${deaf} ${deaf === 1 ? "teploměr neslyší" : "teploměry neslyší"}`]);
@@ -4833,7 +4835,7 @@ function superHtml(d, h){
   /* 6.325 (Petr vybral): super stránka podle situace – pryč, zatápění, generátor, světla, malá River, večer výdrž na noc */
   const AWAY = (d.away||[]).find(a=>a[0] <= now && now < a[1]), HS = heatSt(d), HH = d.heat || {};
   const BED = HH.bed && HH.bed > now && HH.bed - now <= 3*3600 && !AWAY ? HH.bed : null;
-  const HEATNOW = !AWAY && (HS === "below" || (HS === "cool" && HH.warn && now >= HH.warn - 3600));
+  const HEATNOW = !AWAY && !!heatTodo(d);
   /* 1 – co teď udělat (todo hlídače) */
   const TQ = todoGet(d), TD = TQ.now.filter(x=>x.lvl === "crit" || x.lvl === "warn");
   /* 6.381 (Petr 16. 12.): „Co teď“ = před příštím odjezdem / spaním; pozdější rada jako „Později: …“ */
@@ -4855,7 +4857,7 @@ function superHtml(d, h){
   /* Teplo */
   { const cfg = d.cfg || {}, th = (d.inverter && d.inverter.th) || [], H = d.heat || {}, hs = heatSt(d);
     const room = th.find(x=>x.n === (d.cool||{}).room) || th.find(x=>![cfg.chladnuti_venku_teplomer || "OUTDOOR", cfg.teplomer_lednice, cfg.teplomer_baterie].includes(x.n));
-    const lv = hs === "below" ? "crit" : hs === "cool" && H.warn && now >= H.warn - 3600 ? "warn" : room ? "ok" : "none";
+    const hi_ = heatTodo(d), lv = hi_ ? hi_.lvl : room ? "ok" : "none";
     if(AWAY){
       /* pryč: místo Tepla hlídání – kamery, zdání přítomnosti, teplota v chatě (mráz), kdy přijedeš */
       const B = d.pi_ble || {}, C = B.cams || [], rec = C.filter(c=>c.priv === false).length, P = d.psim_st, ps = P && now - P.t < 1800 && P.active;

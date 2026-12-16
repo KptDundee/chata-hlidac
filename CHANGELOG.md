@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.393 – 16. 12. 2026
+- **Úplný průchod upozorněními (Petr 16. 12.: „projdi všechno“).** Pravidlo: upozornění, které něco radí, se pošle jen k radě, která je v seznamu „Co teď / Později“. Převedeno: hrnec (suchý vzduch, i předpověď jako „Později“), „můžeš přepnout na solár“, „přepni na River“ když plán nevyšel, „dnes bude potřeba nabít“ (tichá zpráva předem), „zítra se dá nabíjet ze soláru“ (zapoj River na zásuvku), „žádná River nevydrží“ (týdenní plán), „šetříme solár … nezapojuj“, lahev PB dochází, zítřejší dobití do plna. Bezpečnostní hlášení generátoru (benzín, nabíjení neběží, River bez spojení, 200 W, za 5 min vypnout) zůstávají okamžitá, ale rada je teď i v seznamu.
+- Zbylá místa ve webu, která sama rozhodovala kdy radit topení: dlaždice Teplo, přehled, superstránka (HEATNOW) a 24h plán v obrázku – čas i text teď dává hlídač (`heat.adv`, `heat.bed_adv`, `dry.adv`, rady v `todo`). Jedna hranice „ukázat hodinu před“ místo dvou (1 h a 30 min).
+
 ## 6.392 – 16. 12. 2026
 - **Upozornění k radám už neposílají jednotlivé části hlídače samy** (Petr 16. 12.: „přišla notifikace přepnout na solár, v aplikaci rada není“). Rada nese své upozornění (`nt`), a `build_todo` ho pošle až po rozhodnutí, co v seznamu „Co teď / Později“ zůstane – a jen když tam rada je (varování / naléhavé). Přepnuto: „přepni teď podle plánu“ (zdroj / River), nabídka soláru při plné baterii, „vyrábí víc, než chata bere“, den dobíjení do plna, „zatop“, „před odjezdem zapoj nabíjení River ze soláru“.
 
