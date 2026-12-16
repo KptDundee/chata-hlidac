@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.380 – 16. 12. 2026
+- Flip pryč z textů, kde už to dělá Raspberry: světla („Raspberry zatím neodpovědělo, čekám…“, „Raspberry není připojené k prostředníkovi“), teploměry (kdo je slyší), Victron a kabely, zásuvka za měničem, stav systému, prostředník, data internetu (řádky „z toho Flip / Brána“ jen když Flip něco přenesl), srovnání balíku s Flipem jen když Flip ještě běží.
+
 ## 6.379 – 15. 12. 2026
 - Rada k přepnutí River: když River, ze které chata jede, dojde ve chvíli, kdy jsem pryč nebo spím, rada „kdykoli do HH:MM (začátek toho úseku) přepni na druhou River“ – i když plán do příštího okna jinou River nechce. 15. 12. ráno: ČERV dojde v 19:03, pryč 17–22 → „kdykoli do 17:00 přepni na ŽLUT“ (dřív jen „večer před spaním“).
 

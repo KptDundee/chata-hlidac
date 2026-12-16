@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.379", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.380", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -655,13 +655,13 @@ async function ltSet(name, on){
     try{ RL_WS.send(JSON.stringify({n:name, on, t: Math.round(Date.now()/1000)})); }catch(e){ LT_PEND[name].err = "nepovedlo se odeslat"; ltDet(); }
     /* 6.170: po 30 s jen „čekám“, chyba až po 90 s (Flip mohl zrovna čekat na nedostupné zařízení) */
     setTimeout(()=>{ if(LT_PEND[name] && !LT_PEND[name].err && Date.now() - LT_PEND[name].t >= 29000){ LT_PEND[name].slow = 1; ltDet(); ltPopUpd(); } }, 30000);
-    setTimeout(()=>{ if(LT_PEND[name] && Date.now() - LT_PEND[name].t >= 89000){ LT_PEND[name].err = LT_ST.flip === false ? "Flip teď není připojený k prostředníkovi – podívej se, jestli Brána běží" : "Nový stav světla nepřišel – podívej se do Deníku Brány (řádky „Světla …“)"; ltDet(); } }, 90000);
+    setTimeout(()=>{ if(LT_PEND[name] && Date.now() - LT_PEND[name].t >= 89000){ LT_PEND[name].err = LT_ST.pi === false ? "Raspberry teď není připojené k prostředníkovi – zkus to za chvíli" : "Nový stav světla nepřišel – zkus to znovu, případně se podívej na stránku Raspberry (Co se dělo)"; ltDet(); } }, 90000);
     return; }
   if(!LT_ES || LT_ES.readyState !== 1 || Date.now() - (LT_ST.ka||0) > 100000) ltReconnect();   // 6.125: před povelem obnovit spojení
   ltDet();
   try{ await fetch(`https://ntfy.sh/${encodeURIComponent(DATA.nt)}-ltc`, {method:"POST", body: JSON.stringify({n:name, on, t: Math.round(Date.now()/1000)})}); }
   catch(e){ LT_PEND[name].err = "nepovedlo se odeslat"; ltDet(); }
-  setTimeout(()=>{ if(LT_PEND[name] && Date.now() - LT_PEND[name].t >= 29000){ LT_PEND[name].err = !LT_ST.open ? "Web není napojený na živé zprávy (ntfy) – zkus stránku obnovit" : LT_ST.n ? "Nový stav světla nepřišel – podívej se do Deníku Brány (řádky „Světla …“)" : "Od Flipu zatím nepřišel žádný stav světel – Brána 1.9.21 v Deníku napíše proč (řádky „Světla …“)"; ltDet(); } }, 30000);
+  setTimeout(()=>{ if(LT_PEND[name] && Date.now() - LT_PEND[name].t >= 29000){ LT_PEND[name].err = !LT_ST.open ? "Web není napojený na živé zprávy (ntfy) – zkus stránku obnovit" : LT_ST.n ? "Nový stav světla nepřišel – zkus to znovu, případně se podívej na stránku Raspberry (Co se dělo)" : "Od Raspberry zatím nepřišel žádný stav světel – zkus to za chvíli"; ltDet(); } }, 30000);
 }
 /* 6.139 (Petr: „rozsvěcet světla přímo z obrázku“): klepnutí na žárovku (V chatě) nebo na okno / dveře / pásek terasy
    (obrázek chaty) → bublina „💡 Pokoj – Rozsvítit“; povel se pošle až klepnutím na tlačítko v bublině. */
@@ -682,9 +682,9 @@ function ltPopUpd(){
   const el = $("ltpop"); if(!el) return; if(!LT_POP){ el.style.display = "none"; return; }
   const x = ltPopFind(LT_POP.k), nm = LT_NM[LT_POP.k] || LT_POP.k, pd = x ? LT_PEND[x.raw||x.n] : null, sn = LT_POP.sent;
   let body;
-  if(!x) body = `<div class="sub">Světlo „${escH(nm)}“ Flip nehlásí.</div>`;
+  if(!x) body = `<div class="sub">Světlo „${escH(nm)}“ Raspberry nehlásí.</div>`;
   else if(!DATA.nt && !(DATA.rl && DATA.rl.u)) body = `<div class="sub">Ovládání světel tu zatím nejde (chybí živé spojení).</div>`;
-  else if(pd && !pd.err) body = `<div>⏳ ${pd.on ? "rozsvěcím" : "zhasínám"}…</div>${pd.slow ? `<div class="sub" style="font-size:12px">Flip zatím neodpověděl, čekám…</div>` : ""}`;
+  else if(pd && !pd.err) body = `<div>⏳ ${pd.on ? "rozsvěcím" : "zhasínám"}…</div>${pd.slow ? `<div class="sub" style="font-size:12px">Raspberry zatím neodpovědělo, čekám…</div>` : ""}`;
   else if(pd && pd.err) body = `<div style="color:var(--crit)">${escH(pd.err)}</div>`;
   else if(sn && x.on === sn.on) body = `<div style="color:var(--good)">✓ ${x.on ? "svítí" : "zhasnuto"}</div>`;
   else body = `<div class="sub" style="margin-bottom:6px">${x.on ? "svítí" : x.on===0 || x.on===false ? "nesvítí" : "stav nevím"}</div><button type="button" data-ltgo="${x.on ? 0 : 1}" style="padding:6px 16px;font-weight:700">${x.on ? "Zhasnout" : "Rozsvítit"}</button>`;
@@ -818,7 +818,7 @@ function render(){
         + (dis && (status===1||status===2) ? ` · regulátor hlásí ${status===1?"Float":"Boost"}, ale slunce na tenhle odběr nestačí` : "");
     } else {
       $("t_bal").textContent = "–"; $("t_bal").style.color = ""; $("t_bal_s").textContent = "";
-      $("t_bal_n").textContent = "chybí čerstvá data ze zásuvky za měničem (brána na Flipu)";
+      $("t_bal_n").textContent = "chybí čerstvá data ze zásuvky za měničem (z Raspberry)";
     }
   }
   $("bv").innerHTML = `${nf(bv,2)}<small>V</small>`;
@@ -1428,7 +1428,7 @@ function w_ld(ld, last){ return ld || last; }
 function renderWire(d){
   const w = wiring(d); WIRE = w; wireAutoReset(w);
   const c = $("wirecard");
-  if(!w){ c.classList.add("hide"); $("wr_s").textContent = "Čeká se na napětí z Victronu (Flip 1.2) – porovná se s regulátorem."; return; }
+  if(!w){ c.classList.add("hide"); $("wr_s").textContent = "Čeká se na napětí z Victronu (Raspberry) – porovná se s regulátorem."; return; }
   const L = w.last, at25 = w.R!=null ? w.R*25 : null;
   $("wr_s").textContent = w.mo==null ? `teď regulátor ${nf(L.vr,2)} V · měnič ${nf(L.vi,2)} V – zatím málo měření pod zátěží`
     : `${w.lvl===2?"⚠️ velká ztráta":w.lvl===1?"⚠️ zvýšená ztráta":"✓ v pořádku"} · ~${nf(at25,2)} V při 25 A · ${nf(w.mo)} mΩ` + (w.few?" (zatím málo měření)":"");
@@ -1474,8 +1474,8 @@ function renderWireModal(){
       ${pos==null?`<p class="sub">Zatím málo měření pod zátěží – za slunečného dne s odběrem přibudou.</p>`:`
       <div class="gauge"><i style="left:${pos}%"></i></div><div class="gscale"><span>0</span><span>10 mΩ</span><span>20 mΩ</span><span>30+ mΩ</span></div>
       <p style="margin:10px 0 0;font-size:14px">Odpor kabelů a spojů celkem ~<b>${nf(w.mo)} mΩ</b> → při 25 A se ztratí <b>${nf(w.R*25,2)} V</b> a ~${nf(w.R*625)} W tepla. U dobré instalace do ~8–10 mΩ (0,2–0,25 V).${w.few?" <span class='sub'>Zatím z mála měření.</span>":""}</p>`}
-      <p class="sub" style="font-size:12px;margin:8px 0 0">Údaje regulátoru (cloud) a měniče (Flip) nejsou úplně ze stejné chvíle, proto se bere medián za 3 dny${w.off?` a odečítá rozdíl přístrojů bez proudu (${nf(w.off,2)} V)`:""}.</p>`;
-  } else box.innerHTML = `<b>Co vidí aplikace</b><p class="sub">Zatím žádná napětí z Victronu – porovnání začne, až Flip pošle data.</p>`;
+      <p class="sub" style="font-size:12px;margin:8px 0 0">Údaje regulátoru (cloud) a měniče (Raspberry) nejsou úplně ze stejné chvíle, proto se bere medián za 3 dny${w.off?` a odečítá rozdíl přístrojů bez proudu (${nf(w.off,2)} V)`:""}.</p>`;
+  } else box.innerHTML = `<b>Co vidí aplikace</b><p class="sub">Zatím žádná napětí z Victronu – porovnání začne, až Raspberry pošle data.</p>`;
   const done = m.done || {};
   const mv = k => m[k]!=null && m[k]!=="" ? parseFloat(String(m[k]).replace(",", ".")) : null;
   $("wm_steps").innerHTML = WSTEPS.map((s,i)=>{
@@ -3451,7 +3451,7 @@ function detLights(body){
   const d = DATA, L = lightsNow(d), G = (d.psim_log||[]).slice().reverse(), P = d.psim_st;
   const byDay = {}; for(const g of G){ const k = relDay(g[0]); (byDay[k] = byDay[k] || []).push(g); }
   const btn = x => { const pd = LT_PEND[x.raw||x.n]; if(!d.nt) return "";
-    if(pd && !pd.err) return ` <span class="sub">⏳ ${pd.on ? "rozsvěcím" : "zhasínám"}…${pd.slow ? " Flip zatím neodpověděl, čekám…" : ""}</span>`;
+    if(pd && !pd.err) return ` <span class="sub">⏳ ${pd.on ? "rozsvěcím" : "zhasínám"}…${pd.slow ? " Raspberry zatím neodpovědělo, čekám…" : ""}</span>`;
     return ` <button type="button" style="margin-left:6px;padding:3px 10px" onclick='ltSet(${JSON.stringify(x.raw||x.n)}, ${!x.on})'>${x.on ? "Zhasnout" : "Rozsvítit"}</button>${pd && pd.err ? `<div class="sub" style="color:var(--crit)">${escH(pd.err)}</div>` : ""}`; };
   body.innerHTML = `<div class="card"><b>Teď</b>${L.some(x=>x.live) ? ` <span class="sub">🟢 živě</span>` : ""}${d.nt ? `<div class="sub" style="margin:2px 0 4px">Živé spojení: ${LT_ST.open ? "✓ napojeno" : "✗ nenapojeno"} · ${LT_ST.last ? `poslední stav od Flipu ${new Date(LT_ST.last).toLocaleTimeString("cs-CZ")}` : "od Flipu zatím nic"}</div>` : ""}${L.map(x=>rowI(escH(x.n), (x.on==null ? "–" : x.on ? `<b style="color:var(--good)">svítí</b>` : `<span class="sub">nesvítí</span>`) + btn(x))).join("") || `<div class="sub">Flip zatím žádná světla nehlásí.</div>`}</div>
     ${psimChart(d)}
@@ -3639,7 +3639,7 @@ function tileSystem(d, h){
   for(const m of (d.plug_miss||[])) if(h.now - m.since >= (d.cfg?.zasuvky_stale_min ?? 8)*60) probs.push(`${escH(m.n)} není vidět od ${hmT(m.since)}`);   // 4.72
   if(probs.length) return {...t, cls:"bad", v:`<span style="font-size:18px">Problém</span>`, st: probs[0], a: probs.slice(1).concat(warns).join(" · ")};
   if(warns.length) return {...t, cls:"warn", v:`<span style="font-size:18px">Skoro vše</span>`, st: warns[0], a: warns.slice(1).join(" · ")};
-  return {...t, cls:"ok", v:`<span style="font-size:18px">Vše běží</span>`, st:"Flip · Victron · cloud", a:""};
+  return {...t, cls:"ok", v:`<span style="font-size:18px">Vše běží</span>`, st:`${piS ? "Raspberry" : "Flip"} · Victron · cloud`, a:""};
 }
 const SEV = {bad:0, warn:1, ok:2, na:3};
 function tileHtml(x){
@@ -3744,7 +3744,7 @@ function tileFlip(d, h){
     rows.push(["router", rt && rt.b!=null ? `${rt.c ? `<span style="color:var(--good)">nabíjí se ⚡</span>` : "nenabíjí se"}` : `<span class="sub">${routerTxt(g).slice(0,70)}</span>`, rt && rt.b!=null ? 0 : 1]);
     rows.push(["zásuvka (5)", rc ? `${rc.on ? "zapnutá" : "vypnutá"}${rc.why ? ` · ${rc.why}` : ""}` : routerCtl(d), 1]);
     const n = (d.net||{}).day || {}, MB = b => b==null ? "–" : b >= 1e9 ? `${nf(b/1e9,2)} GB` : `${nf(b/1e6, b < 1e7 ? 1 : 0)} MB`;
-    if(n.rt!=null || n.ph!=null) rows.push(["data dnes", `router ${MB(n.rt)} · Flip ${MB(n.ph)}`]);
+    if(n.rt!=null || n.ph!=null) rows.push(["data dnes", `router ${MB(n.rt)}${n.ph ? ` · Flip ${MB(n.ph)}` : ""}`]);
   } else {
     v = `${nf(ph.b)}<small>%</small>`;
     // 5.167: jeden srozumitelný řádek – nabíjí se / kdy se zapne (podrobnosti o zásuvce (9) v detailu Flipu)
@@ -3825,13 +3825,13 @@ function routerTxt(g){
 /* 5.44: data internetu na chatě (router M7000 – mobilní data) a kolik z toho Flip / aplikace Brána */
 function netCard(d){
   const n = d.net, MB = b => b==null ? "–" : b >= 1e9 ? `${nf(b/1e9,2)} GB` : `${nf(b/1e6, b < 1e7 ? 1 : 0)} MB`;
-  if(!n) return `<div class="card"><h2 style="margin:0 0 6px">📶 Data internetu</h2><span class="sub">Měří Flip ${FLIP_VER} – po jeho nahrání se tady objeví, kolik dat přenesl router a kolik z toho Flip.</span></div>`;
+  if(!n) return `<div class="card"><h2 style="margin:0 0 6px">📶 Data internetu</h2><span class="sub">Zatím žádná data – měří je Raspberry z routeru.</span></div>`;
   const x = n.day || {}, other = x.rt!=null && x.ph!=null ? Math.max(0, x.rt - x.ph) : null;
   const vals = n.info && n.info.vals ? Object.entries(n.info.vals).map(([k,v])=>`${k}=${v}`).join(", ") : "";
   return `<div class="card"><h2 style="margin:0 0 6px">📶 Data internetu – dnes</h2>
-    ${rowI("Router celkem (internet chaty)", x.rt!=null ? MB(x.rt) : `<span class="sub">router čítač nehlásí${n.info ? "" : " – čeká na Flip 1.9.3"}</span>`)}
-    ${rowI("z toho Flip (telefon přes Wi‑Fi)", MB(x.ph))}
-    ${rowI("&nbsp;&nbsp;z toho aplikace Brána", MB(x.app))}
+    ${rowI("Router celkem (internet chaty)", x.rt!=null ? MB(x.rt) : `<span class="sub">router čítač nehlásí</span>`)}
+    ${x.ph ? rowI("z toho Flip (telefon přes Wi‑Fi)", MB(x.ph)) : ""}
+    ${x.app ? rowI("&nbsp;&nbsp;z toho aplikace Brána", MB(x.app)) : ""}
     ${other!=null ? rowI("ostatní (kamery, jiná zařízení)", MB(other)) : ""}
     ${n.dev!=null ? rowI("Připojená zařízení k routeru", `<b style="color:var(${n.dev >= 10 ? "--crit" : n.dev >= 9 ? "--warn" : "--good"})">${n.dev} z 10</b>${n.dev >= 10 ? " – plný, další zařízení (generátor, zásuvka 7) se nepřipojí" : n.dev >= 9 ? " – zbývá 1 místo" : ""}`) : ""}
     ${n.info && n.info.vals ? Object.entries(n.info.vals).filter(([k])=>/statistic/i.test(k)).map(([k,v])=>rowI(`Router hlásí – ${k==="totalStatistics" ? "celkem (od vynulování)" : k==="dailyStatistics" ? "dnes" : k==="monthlyStatistics" ? "tento měsíc" : escH(k)}`, MB(v))).join("") : ""}
@@ -4145,11 +4145,11 @@ function piDet(d, tab){
       ${rowI("Naposledy se ozvalo", `${agoS(P.t)} <span class="sub">(${relDay(P.t)} ${hmT(P.t)})</span>${old ? ` <b style="color:var(--warn)">– déle než hodinu ticho</b>` : ""}`)}
       ${rowI("Verze", `${escH(P.ver || "–")} · běží ${up}${P.temp!=null ? ` · procesor ${nf(P.temp,1)} °C` : ""}`)}
       ${rowI("Zásuvky a světla Tapo", P.ntapo ? `vidí ${nf(P.ntapo)} zařízení` : "zatím nevidí žádné")}
-      ${rowI("Prostředník (povely z webu)", P.rl ? "připojené ✓" : "nepřipojené – povely jdou Flipu")}
+      ${rowI("Prostředník (povely z webu)", P.rl ? "připojené ✓" : "nepřipojené – povely z webu teď nedojdou")}
       ${rowI("Automatická světla", (()=>{ const ok = !old && P.ntapo > 0 && !/[cwt]/.test(P.miss||"") && /^0\.([2-9]|\d\d)|^[1-9]/.test(P.ver||""); return ok ? "obstarává Raspberry (přesně na čas)" : "obstarává hlídač přes Flip"; })())}
       ${P.miss ? rowI("Chybí", [...P.miss].map(c=>miss[c]||c).join(", ")) : ""}
       ${piBleRow(d)}
-      ${(()=>{ const C = d.pi_cmp; if(!C) return "";
+      ${(()=>{ const C = d.pi_cmp; if(!C || !(d.inverter && d.inverter.ph && Date.now()/1000 - (d.inverter.ph.t || d.inverter.t || 0) < 86400)) return "";   /* 6.380: srovnání s Flipem jen když Flip ještě běží */
         return rowI("Balík dat (proti Flipu)", `zásuvky <b>${nf(C.ok)}/${nf(C.plugs)}</b> sedí${C.bad && C.bad.length ? ` <span class="sub" style="color:var(--warn)">· liší se: ${C.bad.map(escH).join("; ")}</span>` : ""}${C.miss && C.miss.length ? ` <span class="sub">· jen Flip: ${C.miss.map(escH).join(", ")}</span>` : ""}`
           + (C.nT ? ` · teploty ${nf(C.nT)}× do ${nf(C.dT,1)} °C` : "") + (C.vic ? ` · Victron ${C.vic[0]!=null && C.vic[0] >= 0 ? nf(C.vic[0],0)+" VA" : "–"} (Flip ${C.vic[2]!=null && C.vic[2] >= 0 ? nf(C.vic[2],0)+" VA" : "–"})` : "")
           + (C.rt && C.rt[0]!=null ? ` · router ${nf(C.rt[0])} % (Flip ${C.rt[2]!=null ? nf(C.rt[2])+" %" : "–"})` : C.rt && C.rt[1] ? ` · router: ${escH(C.rt[1])}` : "")
@@ -6090,8 +6090,8 @@ const escH = t => String(t).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":
 function thWhy(x){
   if(x.t!=null || x.h!=null) return "";
   if(x.sn==null) return "zatím bez dat";
-  if(!x.sn) return "Flip ho neslyší – mimo dosah Bluetooth (nebo vybitý)";
-  if(!x.ok) return `Flip ho slyší (${x.sn}×), ale nejde přečíst – zkontroluj klíč (BLE KEY) a MAC`;
+  if(!x.sn) return "Raspberry ho neslyší – mimo dosah Bluetooth (nebo vybitý)";
+  if(!x.ok) return `Raspberry ho slyší (${x.sn}×), ale nejde přečíst – zkontroluj klíč (BLE KEY) a MAC`;
   return "zatím bez hodnot";
 }
 /* 5.220: pevné pořadí teploměrů – stejné na dlaždici i v kartě */
@@ -6383,8 +6383,8 @@ function detTemps(body){
   tabsWire("tt_tab", ["data","cool"]);
   const dataBox = $("tt_tab_data"), coolBox = $("tt_tab_cool");
   dataBox.insertAdjacentHTML("beforeend", tempSeg() + names.map(n=>chartCard(id(n), `${escH(n)}${role(n)}`, `°C · ${tempLab()}${n === cfg.teplomer_lednice ? ` · červeně ${lim} °C = upozornění` : n === cfg.teplomer_baterie ? ` · modře 0 °C (mráz)` : ""}`)).join("")
-    + `<div class="card"><h2 style="margin:0 0 6px">Teď</h2>${th.length ? th.map(x=>rowI(`<b>${escH(x.n)}</b>${role(x.n)}`, thWhy(x) ? thWhy(x) : `${x.old ? `<span class="sub">Flip ho teď neslyší – poslední hodnota:</span> <span style="color:var(--muted)">` : "<span>"}${x.t!=null ? nf(x.t,1)+" °C" : "–"}${x.h!=null ? ` · ${nf(x.h)} % vlhkost` : ""}${x.b!=null ? ` · baterie ${x.b} %${x.bt && Date.now()/1000 - x.bt > 3600 ? ` <span class="sub">(změřeno ${relDay(x.bt)} ${hmT(x.bt)})</span>` : ""}` : ""} · ${agoS(x.tm)}</span>`)).join("") : '<span class="sub">Flip zatím žádný teploměr neslyší.</span>'}</div>`
-    + `<div class="sub" style="margin:0 4px 12px;line-height:1.5">Teploměry Xiaomi vysílají přes Bluetooth, Flip je zachytí a pošle s ostatními daty. Který teploměr je u baterie a který v lednici, nastavíš v Nastavení (jménem jako ve Flipu). Teplota u baterie se bere pro hlídání mrazu a menší kapacitu v chladu, teplota v lednici pro upozornění nad ${lim} °C.</div>`);
+    + `<div class="card"><h2 style="margin:0 0 6px">Teď</h2>${th.length ? th.map(x=>rowI(`<b>${escH(x.n)}</b>${role(x.n)}`, thWhy(x) ? thWhy(x) : `${x.old ? `<span class="sub">Raspberry ho teď neslyší – poslední hodnota:</span> <span style="color:var(--muted)">` : "<span>"}${x.t!=null ? nf(x.t,1)+" °C" : "–"}${x.h!=null ? ` · ${nf(x.h)} % vlhkost` : ""}${x.b!=null ? ` · baterie ${x.b} %${x.bt && Date.now()/1000 - x.bt > 3600 ? ` <span class="sub">(změřeno ${relDay(x.bt)} ${hmT(x.bt)})</span>` : ""}` : ""} · ${agoS(x.tm)}</span>`)).join("") : '<span class="sub">Flip zatím žádný teploměr neslyší.</span>'}</div>`
+    + `<div class="sub" style="margin:0 4px 12px;line-height:1.5">Teploměry Xiaomi vysílají přes Bluetooth, Raspberry je zachytí a pošle s ostatními daty. Který teploměr je u baterie a který v lednici, nastavíš v Nastavení (jménem jako ve Flipu). Teplota u baterie se bere pro hlídání mrazu a menší kapacitu v chladu, teplota v lednici pro upozornění nad ${lim} °C.</div>`);
   coolCard(coolBox, d, h);
   for(const n of names){ const el = $(id(n)); if(!el) continue;
     const ser = pts.map(p=>({t:p.t, c:val(p, n)}));
