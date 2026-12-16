@@ -5312,6 +5312,8 @@ def read_ecoflow(data, st, now, topic, cfg):
                 continue
             others_ = [x for x in rivers if x is not r and (x.get("wh") or 768) >= 500]
             all_off_ = bool(others_) and not any(x.get("online") for x in others_)
+            if not all_off_:
+                continue          # 6.403: River, která chatu zrovna nenapájí, se po výměně normálně odpojí – známe její poslední stav (rv_last), nic se neradí
             from_ = datetime.fromtimestamp(o_["t"], TZ).strftime("%H:%M")
             lp_ = (data.get("rv_last") or {}).get(k6_) or {}
             txt_ = (f"{rv_short(r.get('name', ''))} nemá spojení s EcoFlow od {from_}"
