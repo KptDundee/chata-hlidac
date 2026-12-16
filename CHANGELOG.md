@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.422 – 17. 12. 2026
+
+- Skutečný stav na jednom místě (Petr: „vycházej z reality vždy a všude“). `is_away` (doma / pryč) teď bere stejnou odpověď jako plán (`away_list` – včetně polohy telefonu, která má větší váhu než kalendář); dřív pět míst s radami polohu neviděla. „Které River se nabíjejí“ bylo opsané na třech místech → `rivers_charging`. Pravidlo zapsané v PRAVIDLA.md.
+
 ## 6.421 – 16. 12. 2026
 
 - Jedno místo pro „z čeho chata teď opravdu jede“ (`cur_source`): používá ho plán (kontrola přepnutí podle plánu, rada před odjezdem / spaním), karta Plán i řetěz kroků. Dřív to byl opsaný výraz na třech místech.

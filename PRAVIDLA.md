@@ -135,6 +135,11 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 - Karta Plán: **24 h** (bod po bodu) · **Týden** (dlouhý odjezd, šetření soláru, dobití do plna, když začíná do 7 dní) ·
   **14 dní** (dobití solární baterie do plna kvůli zdraví; když to v zimě nemusí stačit, je poznámka i v týdnu).
 
+### Reality vždy a všude (Petr 16. 12. večer, 6.421–6.422)
+- Plán, rady, upozornění i karty vycházejí vždy od **skutečného stavu**, ne od toho, co „už mělo nastat“. Povel stroji, který nezabral, vytvoří novou situaci, na kterou se reaguje.
+- Skutečnost se zjišťuje **na jednom místě**, ostatní jen čtou: `cur_source` (z čeho chata jede), `rivers_charging` (které River se nabíjejí), `is_away` = `away_list` (doma / pryč včetně polohy telefonu), `rv_last` (poslední známé % vypnuté River).
+- Nové místo, které potřebuje takový údaj, použije tyto funkce; vlastní výpočet se nepíše.
+
 ## Navržené řešení
 1. **Jeden model výdrže** (B1, B2): River z úbytku %, solár z Ah – plán, odhad, výhled dne i aplikace z něj.
 2. **Jeden rozhodovač** (C, D, E): projde pravidla v pevném pořadí a vydá seznam rozhodnutí. Každé rozhodnutí má strukturu

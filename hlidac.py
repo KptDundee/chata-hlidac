@@ -1972,6 +1972,13 @@ def rel_day(t, now=None):
     return REL_DAY.get(n) or d.strftime("%-d. %-m.")
 
 
+def rivers_charging(data):
+    """6.422 (Petr 16. 12.: „vycházej z reality vždy a všude“): JEDINÉ místo, které říká, které velké River se TEĎ nabíjejí
+    (online, ne generátor, vstup > 20 W). Plán, rady a odhady berou „nabíjí se“ jen odsud."""
+    return [r for r in data.get("rivers") or [] if r.get("online") and not r.get("gen")
+            and ((r.get("ac_in_w") if r.get("ac_in_w") is not None else r.get("in_w")) or 0) > 20]
+
+
 def cur_source(data, cfg, ts):
     """6.421 (Petr 16. 12.: „vycházej z reality“): JEDINÉ místo, kde se bere, z čeho chata TEĎ opravdu jede – „s“ (měnič ze soláru),
     klíč River, která ji napájí, nebo None (nevíme). Plán, rady i karta Plán berou skutečnost odsud, nikdy z toho, co plán chce."""
@@ -7823,12 +7830,9 @@ def rt_names_guard(cfg, st):
     cfg["rt_lost"] = len(lost)
 
 def is_away(cfg, plan, now):
-    """Jsem teď pryč? Podle plánu (plan_day – i den zkopírovaný z minulého týdne)."""
-    for i in (-1, 0):
-        d = (now + timedelta(days=i)).date()
-        if any(a <= now < b for a, b, f in plan_day(plan, d)[0]):
-            return True
-    return False
+    """Jsem teď pryč? 6.422 (Petr: „vycházej z reality vždy a všude“): stejná odpověď jako plán – z away_list (plán / kalendář
+    + poloha telefonu, která má větší váhu, 6.345). Dřív se tu poloha neviděla a rady jely podle plánu, i když jsem už byl na chatě."""
+    return any(a <= now < b for a, b, f in away_list(cfg, plan, now, days=1))
 
 
 def day_end(cfg, d):
@@ -9147,12 +9151,7 @@ def window_plan(data, st, now, topic, cfg):
             L_, s_ = M["ah_now"], dict(soc0)
             T_, C_, SOL_, ST_, PV_, G_ = [], [], [], [], [], []
             RVS_ = {k: [] for k in RV}
-            chg_ = set()
-            for r_ in data.get("rivers") or []:
-                k6_ = str(r_.get("sn") or "")[-6:]
-                if k6_ in RV and r_.get("online") and not r_.get("gen") and \
-                        ((r_.get("ac_in_w") if r_.get("ac_in_w") is not None else r_.get("in_w")) or 0) > 20:
-                    chg_.add(k6_)
+            chg_ = {str(r_.get("sn") or "")[-6:] for r_ in rivers_charging(data)} & set(RV)
             charging_now_ = bool(chg_)
             c0_ = 0                                   # 6.242: rada „nabij“ – průběh nabíjí od nejpozdějšího začátku, ne hned
             if need and not found and in_win:
@@ -9419,8 +9418,7 @@ def window_plan(data, st, now, topic, cfg):
     else:
         st.pop("wp_adv", None)
     data["wplan"]["adv_t"] = wa_.get("t") if adv_ else None
-    charging = any(((r.get("ac_in_w") if r.get("ac_in_w") is not None else r.get("in_w")) or 0) > 20
-                   for r in data.get("rivers") or [] if r.get("online") and not r.get("gen"))
+    charging = bool(rivers_charging(data))
     act = in_win and not found and not charging
     why = f"Do {rd(w1)} {hm(w1)} (další možnost pustit generátor) to s tím, co je teď v solární baterii a River, nevydrží."
     if act and need:
@@ -9738,8 +9736,7 @@ def river_charge_hint(data, st, now, topic, cfg):
         night_wh = (df.get("night_ah") or 0) * 12.4 * 0.88          # co by chata vzala přes noc (bez ztrát měniče)
         if not any(v["soc"] - night_wh / max(1.0, v["cap"]) * 100 >= res for v in RV.values()):
             why.append("solár do rána nevydrží a žádná River na noc nestačí")
-    charging = any(((r.get("ac_in_w") if r.get("ac_in_w") is not None else r.get("in_w")) or 0) > 20
-                   for r in data.get("rivers") or [] if r.get("online") and not r.get("gen"))
+    charging = bool(rivers_charging(data))
     home = not is_away(cfg, PLAN, now)
     full = bool(RV) and all(v["soc"] >= 95 for v in RV.values())
     act = False and bool(why) and home and not charging and 6 <= hr < 22     # 5.203: vypnuto – nahradí plán podle okna generátoru
