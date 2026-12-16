@@ -126,3 +126,19 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 3. Z toho seznamu: hlavní rada („Co teď udělat“), bublina v animaci, dlaždice, stránky, hodinky i upozornění. Aplikace nic
    nepočítá ani nevyčítá z textu.
 4. Raspberry dál provádí rychlé věci (světla, zásuvky, výkon generátoru) – parametry dostává od hlídače.
+
+## Stav (16. 12. 2026)
+| Krok | Stav |
+|---|---|
+| Rady mají strukturu (co / na co / do kdy) a dělí se na „Co teď“ a „Později“ – `todo_add`, `build_todo` | ✅ 6.381 |
+| Aplikace, animace, hodinky, dlaždice, stránka River jen přebírají `data.todo` | ✅ 6.381 |
+| Výdrž River – jeden model (`energy_model` + `rv_use_wh`) pro plán, odhad i „vydrží do“ | ✅ ověřeno 6.382 |
+| Kategorie pravidel (`RULE_CAT`) a rozhodnutí rozporů u přepnutí zdroje (`build_todo`) | ✅ 6.382 |
+| Upozornění na přepnutí zdroje jen z výsledné rady, 30 min před termínem (`ADVICE_ALARMS`) | ✅ 6.383 |
+| Upozornění na nabíjení (wp_chg, wp_pre, chg, rvchg) z výsledné rady | ⏳ |
+| Solární # dopředu – sloučit 4 simulace (výhled dne, noční předpověď, battery_sim, plán) | ⏳ |
+| Teplo / hrnec – kdy radu ukázat rozhoduje ještě aplikace (`heatTask`, `dryAdv`) | ⏳ |
+| Napětí baterie – text rady v aplikaci (`batAcute`) | ⏳ |
+
+**Kde se mění pravidla:** kategorie a priority → `RULE_CAT`; co a na co → `todo_act`; „Co teď / Později“ a upozornění →
+`build_todo`; výdrž → `energy_model`, `rv_use_wh`.
