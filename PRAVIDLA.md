@@ -119,6 +119,12 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
    vznikají ze stejného rozhodnutí.
 4. **Výdrž River** všude (i v plánu) jen z modelu skutečného úbytku %.
 
+### Doplněno 16. 12. 2026 odpoledne (Petr)
+- Nikde „doma → nic“: rada o přepnutí zdroje se hlídá vždy. Doma i při spaní / odjezdu stejné pravidlo, jen termín je buď okamžik v plánu, nebo začátek úseku (spaní / odjezd) – s předstihem, ne na poslední chvíli.
+- Plánovací rezerva River = 15 % (`river_rezerva_noc_pct`): plán se nejdřív snaží držet obě River nad ní; když to nejde, platí minimum 5 % (`river_rezerva_pct`). Rada „přepni na druhou River“ přijde při dosažení 15 %. „Hrozící vybití“ je už varování.
+- Nabíjení z generátoru zůstává co nejpozději před odjezdem (6.344 platí, s hranicí 15 %).
+- Rady se počítají vždy ze skutečného stavu (jako povel stroji): když se nic nestalo, vznikla nová situace a rada se přepočítá. Nepočítá se s tím, že se něco „mělo stát“.
+
 ## Navržené řešení
 1. **Jeden model výdrže** (B1, B2): River z úbytku %, solár z Ah – plán, odhad, výhled dne i aplikace z něj.
 2. **Jeden rozhodovač** (C, D, E): projde pravidla v pevném pořadí a vydá seznam rozhodnutí. Každé rozhodnutí má strukturu
