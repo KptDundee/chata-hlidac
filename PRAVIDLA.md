@@ -1,0 +1,115 @@
+# Pravidla chaty – katalog (inventura 16. 12. 2026)
+
+Cíl: každé pravidlo a každé rozhodnutí se počítá **na jediném místě** (hlídač → `data["rozhodnuti"]`), všechny ostatní
+části (aplikace, animace, hodinky, upozornění, Raspberry) ho jen převezmou. Změna pravidla = změna na jednom místě.
+
+Značky: ✅ jedno místo · ⚠ víc míst (duplicita) · ❌ rozpor (různé výsledky)
+
+---
+
+## A. Přítomnost – doma / pryč / spím
+| Pravidlo | Zdroj |
+|---|---|
+| Pryč = kalendář (plán týdne), cesta se počítá k „pryč“ | Petr |
+| Poloha telefonu (příjezd) ruší „pryč“ podle kalendáře, plán se ale z polohy nestaví | Petr |
+| Odjezd přepisuje spaní (při odjezdu jsem vzhůru, spaní končí 30 min před odjezdem) | Petr 12. 12. |
+| Spaní ~od půlnoci; 0:00–5:45 jen opravdu nutná upozornění | Petr |
+
+Kde se počítá: hlídač `away_list`, `sleep_ivs`, `asleep`, `home()`, `BLK` (✅ jedno místo). Raspberry dostává hotový rozvrh
+(`pi_sched`) ✅. Aplikace jen zobrazuje / edituje kalendář ✅.
+
+## B. Výdrž zdrojů
+### B1. River – kolik vydrží
+| Pravidlo | Zdroj |
+|---|---|
+| Výdrž River jen ze skutečného úbytku %, ne ze zásuvky (River sama něco spotřebuje) | Petr |
+| Jedna River nevydrží celý den, celý den = obě | Petr |
+
+Kde se počítá – **❌ dva různé modely**:
+1. `river_runtimes` / `river_supply` (hlídač) – z úbytku % → „ČERV vydrží do 19:06“ (správně podle pravidla)
+2. `window_plan` → odhad průběhu `wtl` / `river_models` (hlídač) – z odběru chaty ve Wh a kapacity → „ČERV 17:00 ještě 43 %“
+3. aplikace `riverMorning` / `rvNight` – přebírá 1., ale má vlastní logiku „druhá River vystačí“
+
+→ 15. 12. ráno: 1. říkal „dojde v 19:06 (pryč)“, 2. „vydrží, přepni až před spaním“.
+
+### B2. Solární baterie – #
+| Pravidlo | Zdroj |
+|---|---|
+| # = počítání Ah s pevnou kapacitou; 100 # jen při Float; ráno po noci na River kontrola klidovým napětím | Petr |
+| Dobrá nad 50 #; alarm ~20 # (12,0 V); odpojení 11,6 V | Petr |
+
+Kde se počítá: `hash_soc` ✅. Průběh dopředu: ⚠ `day_outlook` (`day_fc`), `forecast` (noc), `battery_sim`, `window_plan` (sim) –
+čtyři simulace téhož.
+
+## C. Volba zdroje a přepínání (solár ↔ River, River ↔ River)
+| Pravidlo | Zdroj |
+|---|---|
+| Hlavní kritérium: ušetřit (nejméně energie z River / benzínu) při bezpečném vybíjení solární baterie | Petr |
+| Doma: noc z River; výjimka – solár v noci, když by zítřejší výroba jinak propadla | Petr |
+| Doma přes den: solár, když panely vyrábějí – start ~70 #, zpátky na River při 50 # | Petr |
+| Solár ≥ 90 # přes den a chata na River → výrazná rada „přepni na solár“ | Petr |
+| Dny dobití do plna (zdraví baterie) platí | Petr |
+| Zima: nevybíjet solár, když ho zítra nebude čím dobít | Petr |
+| Pryč: solár smí pod 50 #, nikdy pod ~20 #; na odjezd neplatí „solár až od 90 #“ | Petr |
+| Dlouhé nepřítomnosti: plán dopředu ušetří / nabije solár do plna | Petr |
+| River dojde, když jsem pryč / spím → přepnout před tím úsekem (rada s časem, upozornění 30 min předem) | Petr |
+| Když River do rána nevydrží a druhá je nabitá → klidná rada „před spaním přepni na …“, červeně jen když nic nestačí | Petr 13. 12. |
+| Obě River vybíjet rovnoměrně k dalšímu oknu generátoru (spaní / pryč pokryté) | Petr |
+| Když jsem přepnutí neudělal, plán vždy přepočítat ze skutečnosti | Petr |
+| Každá rada říká, CO udělat (ne jen čas) | Petr |
+
+Kde se rozhoduje – **⚠❌ sedm míst v hlídači + pět v aplikaci**:
+- hlídač: `window_plan` (plán + `wp_sw`, `wp_sw2`, odhad za plánem), `day_outlook` (solár přes den: `sol_low`, `sol_back`,
+  `sol_back2`, `sol_soft`, `day` + 10 rad), `eve_plan` (`eve` – večer na River), `urgent_river` (`night`), `away_plan`
+  (`dep`, `short`), `rsol_rules`, `check_river` (River dochází)
+- aplikace: superstránka (`superHtml`), animace (`sceneTask` – vyčítá radu **z textu** regulárními výrazy), dlaždice River
+  (`tileRiver`), stránka River (`riverOverview`, `detRiver`, `rvNight`), výhled dne (`dayFcRow`, `t50Row`, `planCovers`)
+
+## D. Nabíjení z generátoru
+| Pravidlo | Zdroj |
+|---|---|
+| Generátor jen 6:00–22:00 (běh motoru) | Petr |
+| Mít nabitou záložní River | Petr |
+| Před dlouhou pauzou bez generátoru nabít obě do plna (když to stihne) | Petr 12. 12. |
+| Výkon dělit podle toho, kolik které River chybí (ať skončí spolu, generátor běží co nejkratší dobu) | Petr |
+| Start bez zátěže, zásuvka (7) až když je na Wi‑Fi | Petr |
+| Rychlý návrat výkonu po zakašlání motoru, opravdový start s rozehřátím | Petr |
+
+Kde se rozhoduje: **⚠ tři místa radí „nabij“** – `window_plan` (`wp_chg`, `wp_pre`, `wp_none`), `away_plan` (`chg`),
+`river_charge_hint` (`rvchg`, `rvchg20`). Řízení výkonu: Raspberry (`pi_gen_ctl`) ✅.
+
+## E. Ochrana solární baterie (napětí)
+| Pravidlo | Zdroj |
+|---|---|
+| Raději občas planý poplach než pozdní upozornění | Petr |
+| Upozornění při odběru navíc za měničem | Petr |
+
+Kde: hlídač `check` (`bat_low`), `day_outlook` (`sol_low`), aplikace `batAcute` (prahy z nastavení ✅, ale vlastní text rady ⚠).
+
+## F. Palivo
+Platí novější údaj (generátor / ruční tankování), ≤ 2 % = prázdná, upozornění na dolití podle generátoru. `gen_tank_est` ✅.
+
+## G. Teplo, mráz, vlhkost, lednice
+Hlídač `heat_plan`, `frost_check`, `thermo_check`, `dry_check`, `fridge_check` ✅; aplikace `heatTask` / `dryAdv` přebírají
+data hlídače, ale **rozhodují samy**, kdy radu ukázat (⚠ např. „zatop do“ hodinu předem, hrnec 30 min předem).
+
+## H. Světla, kamery, zdání přítomnosti
+Zdání přítomnosti jen večer (západ – půlnoc), první hodinu po odjezdu ne, terasa + chodba náhodně; terasa při příjezdu podle
+polohy, sama zhasne po ~20 min; kamery podle přítomnosti. Hlídač spočítá rozvrh, Raspberry provádí ✅.
+
+## I. Síť, router, Raspberry
+Raspberry: znovupřipojení Wi‑Fi, restart routeru, vlastní restart – pravidla jen v Raspberry ✅. Upozornění „Raspberry se
+neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
+
+## J. Data internetu
+`data_quota` ✅.
+
+---
+
+## Navržené řešení
+1. **Jeden model výdrže** (B1, B2): River z úbytku %, solár z Ah – plán, odhad, výhled dne i aplikace z něj.
+2. **Jeden rozhodovač** (C, D, E): projde pravidla v pevném pořadí a vydá seznam rozhodnutí. Každé rozhodnutí má strukturu
+   (co, čeho se týká, do kdy, proč, priorita, kdy upozornit) – ne volný text.
+3. Z toho seznamu: hlavní rada („Co teď udělat“), bublina v animaci, dlaždice, stránky, hodinky i upozornění. Aplikace nic
+   nepočítá ani nevyčítá z textu.
+4. Raspberry dál provádí rychlé věci (světla, zásuvky, výkon generátoru) – parametry dostává od hlídače.
