@@ -106,6 +106,19 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 
 ---
 
+## Rozhodnuto 16. 12. 2026 (Petr)
+1. **Pořadí pravidel pro volbu zdroje**, když si odporují:
+   1. bezpečnost – nic nedojde, když jsem pryč / spím; solár nikdy pod ~20 #
+   2. zdraví solární baterie – den dobití do plna; v zimě nevybíjet, když zítra nebude čím dobít
+   3. úspora – solár přes den doma od ~70 #, zpět na River při 50 #, od 90 # výrazná rada; noc z River, pokud by zítřejší
+      výroba nepropadla
+   4. pohodlí – co nejméně přepínání, obě River rovnoměrně k oknu generátoru
+2. **„Co teď udělat“** (superstránka, animace, hodinky) = jen co udělat před příštím odjezdem nebo spaním; pozdější rady
+   pod tím jako „Později: …“ s časem.
+3. **Upozornění**: jedno pravidlo pro všechny rady s termínem – 30 min před termínem, naléhavé hned. Rada i upozornění
+   vznikají ze stejného rozhodnutí.
+4. **Výdrž River** všude (i v plánu) jen z modelu skutečného úbytku %.
+
 ## Navržené řešení
 1. **Jeden model výdrže** (B1, B2): River z úbytku %, solár z Ah – plán, odhad, výhled dne i aplikace z něj.
 2. **Jeden rozhodovač** (C, D, E): projde pravidla v pevném pořadí a vydá seznam rozhodnutí. Každé rozhodnutí má strukturu
