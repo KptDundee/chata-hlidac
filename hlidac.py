@@ -642,6 +642,23 @@ def migrate_plug_ids(data, st, cfg):
     print("Přejmenování staré historie zásuvek:", data["tp_mig"])
 
 
+def mw_avg(inv, prev=None):
+    """6.429 (Petr 17. 12.: špička 800 W při rozběhu kompresoru trvá sekundy): odběr měniče pro bod = PRŮMĚR za interval
+    z čítače energie zásuvky (ne okamžitá hodnota, která se v # počítá na celých ~10 min). Bez čítače zůstává okamžitá."""
+    mw = inv.get("mw")
+    mip = str(inv.get("mip") or "")
+    if mw is None or not mip:
+        return mw
+    avg = next((v_ for k_, v_ in (inv.get("avg") or {}).items() if str(k_) == mip), None)
+    if avg is None and prev:
+        dt = inv["t"] - prev["t"]
+        wh = lambda x: next((p.get("wh") for p in x.get("tp", []) if str(p.get("ip")) == mip), None)
+        a, b = wh(prev), wh(inv)
+        if a is not None and b is not None and b >= a and 100 <= dt <= 1800:
+            avg = (b - a) * 3600 / dt
+    return round(avg, 1) if avg is not None else mw
+
+
 def backfill_flip(data, now, cfg):
     """Flip posílá každých 10 min, ale hlídač (cron GitHubu) běží nepravidelně – často jen po 30–45 min. Ze zpráv
     v ntfy (drží 12 h) doplní odběr a zásuvky i do mezer mezi běhy: k bodu regulátoru ze stejné chvíle (±5 min),
@@ -655,7 +672,7 @@ def backfill_flip(data, now, cfg):
     pts = data["points"]
     times = [p["t"] for p in pts]
     added = filled = 0
-    for m in msgs[:-1]:                        # poslední zprávu zpracuje běžný běh
+    for n_, m in enumerate(msgs[:-1]):         # poslední zprávu zpracuje běžný běh
         inv = inv_from_msg(m, now, cfg)
         if not inv or inv["t"] < cut:
             continue
@@ -690,7 +707,7 @@ def backfill_flip(data, now, cfg):
         if inv.get("w") is not None:
             pt["ac_w"] = inv["w"]
         if inv.get("mw") is not None:
-            pt["mw"] = inv["mw"]
+            pt["mw"] = mw_avg(inv, inv_from_msg(msgs[n_ - 1], now, cfg) if n_ else None)
         if (inv.get("gen") or {}).get("w") is not None:
             pt["gw"] = inv["gen"]["w"]
         if plugs:
@@ -724,7 +741,7 @@ def attach_flip(data, st, inv, now, cfg, topic):
     if inv.get("w") is not None:
         pt["ac_w"] = inv["w"]
     if inv.get("mw") is not None:
-        pt["mw"] = inv["mw"]
+        pt["mw"] = mw_avg(inv)
     if (inv.get("gen") or {}).get("w") is not None:
         pt["gw"] = inv["gen"]["w"]
     if inv.get("v") is not None:            # napětí měřené měničem → jen k bodu regulátoru ze STEJNÉ chvíle
@@ -5373,6 +5390,14 @@ def hash_soc(data, st, now, cfg):
     Každý bod se vztahuje k nejbližšímu plnému nabití: po něm = od posledního plného (max. 3 dny),
     před ním = kolik chybělo do následujícího plného (max. 3 dny), jinak nejlepší stav za 2 dny.
     Body: q / hq = Ah od plné (≤ 0). data["hq"] = shrnutí pro web."""
+    if not st.get("mw_spike_6429"):             # 6.429: jednorázově zrušit špičku z 17. 12. 09:43 (rozběh kompresoru, 799 W) – odběr z bodu pryč
+        st["mw_spike_6429"] = 1
+        t0_, t1_ = datetime(2026, 12, 17, 9, 38, tzinfo=TZ).timestamp(), datetime(2026, 12, 17, 9, 48, tzinfo=TZ).timestamp()
+        for p in data.get("points", []):
+            if t0_ <= p["t"] <= t1_ and (p.get("mw") or 0) > 500:
+                p.pop("mw", None)
+                p.pop("ac_w", None)
+                print(f"Jednorázová oprava: špička {datetime.fromtimestamp(p['t'], TZ).strftime('%H:%M')} zrušena (odběr z bodu odstraněn)")
     pts = [p for p in data.get("points", []) if p.get("bat_v") and p.get("bat_a") is not None]
     if len(pts) < 2:
         return

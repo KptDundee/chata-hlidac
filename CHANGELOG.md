@@ -32,6 +32,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.429 – 17. 12. 2026
+
+- Oprava # (špička při rozběhu kompresoru): do bodu se místo okamžitého odběru měniče ukládá PRŮMĚR z čítače energie zásuvky za interval (`mw_avg`), okamžitá hodnota jen když čítač chybí. Příčina: 17. 12. 09:43 chytilo měření rozběh kompresoru (799 W, trvá sekundy) a # to počítalo na celých 10 min (~12 Ah = 16 #, 38 → 22 #), následovala falešná rada „přepni na River – baterie pod alarmem“. Test: špička jako okamžitá hodnota 95 → 79 #, jako průměr 94 #. Jednorázově zrušen odběr v bodě z 17. 12. 09:43.
+
 ## 6.428 – 17. 12. 2026
 
 - Text „odhad za plánem“ změněn na „odhad podle plánu“ (rady, aplikace; aplikace pozná i starý text z uložených dat).
