@@ -8468,7 +8468,7 @@ def plan_card(data, st, now, cfg, topic):
         for x in chain:
             ev.append({"t": x["d"] or x["a"], "k": "sw", "to": x["to"], "txt": f"{'Teď přepni' if x['d'] and x['d'] <= ts + 300 else 'Do ' + hm(x['d']) + ' přepni' if x['d'] else 'Plán přepíná'} na {nmf(x['to'])}"
                        + (f" (plán chce {hm(x['a'])}, ale {'spíš' if any(abs(x['d'] - a) < 60 for a, b in SLl) else 'budeš pryč'})" if x["d"] and x["d"] != x["a"] else "")
-                       + (" – odhad za plánem" if x["est"] else "")
+                       + (" – odhad podle plánu" if x["est"] else "")
                        + (f" · solár {x['sol']['s0']} # → nejníž {x['sol']['mn']} # do {hm(x['sol']['t1'])} (hranice {fl_['aw'] if any(b[0] <= x['a'] < b[1] for b in AWl) else fl_['s']} #)"
                           if x.get("sol") and fl_ else "")})
         for a, b in AWl:
@@ -8505,7 +8505,7 @@ def plan_card(data, st, now, cfg, topic):
                 continue
             to_ = nmf(c["to"])
             now_u = c["d"] <= ts + 300
-            why = "odhad za plánem" if c["est"] else "podle plánu"
+            why = "odhad podle plánu" if c["est"] else "podle plánu"
             aft_ = next((b for b in BLK_ if 0 <= c["d"] - b[1] <= 600), None)           # změna hned po návratu / probuzení
             lead_ = f"po {'probuzení' if aft_ and any(abs(aft_[1] - b2) < 60 for a2, b2 in SLl) else 'návratu'} ({hmd(c['d'], now)}) přepni" if aft_ else f"do {hmd(c['d'], now)} přepni"
             todo_add(data, 6, (f"přepni na {to_} teď" if now_u else f"{lead_} na {to_}") + f" – {why}", "warn",

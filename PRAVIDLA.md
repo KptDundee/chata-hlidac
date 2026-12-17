@@ -60,7 +60,7 @@ Kde se počítá: `hash_soc` ✅. Průběh dopředu: ⚠ `day_outlook` (`day_fc`
 | Každá rada říká, CO udělat (ne jen čas) | Petr |
 
 Kde se rozhoduje – **⚠❌ sedm míst v hlídači + pět v aplikaci**:
-- hlídač: `window_plan` (plán + `wp_sw`, `wp_sw2`, odhad za plánem), `day_outlook` (solár přes den: `sol_low`, `sol_back`,
+- hlídač: `window_plan` (plán + `wp_sw`, `wp_sw2`, odhad podle plánu), `day_outlook` (solár přes den: `sol_low`, `sol_back`,
   `sol_back2`, `sol_soft`, `day` + 10 rad), `eve_plan` (`eve` – večer na River), `urgent_river` (`night`), `away_plan`
   (`dep`, `short`), `rsol_rules`, `check_river` (River dochází)
 - aplikace: superstránka (`superHtml`), animace (`sceneTask` – vyčítá radu **z textu** regulárními výrazy), dlaždice River

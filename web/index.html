@@ -2005,7 +2005,7 @@ function tilePlanCard(d, h){
   if(!ok) return {...t, cls:"na", v:"–", st:"plán se ještě nespočítal"};
   const nx = (P.h24||[]).find(e => e.k === "sw" && e.t > h.now - 600), wk = (P.week||[]).filter(x => x.k === "away" && !x.ok).length;
   return {...t, cls: wk ? "warn" : "ok", v: nx ? `${hmT(nx.t)}<small>${nx.t - h.now > 36*3600 ? "" : relDay(nx.t)}</small>` : "Beze změn",
-    st: nx ? escH(nx.txt.replace(/ \(plán chce[^)]*\)/, "").replace(/ · solár.*$/, "").replace(/ – odhad za plánem/, "")) : "dalších 24 h chata jede stejně",
+    st: nx ? escH(nx.txt.replace(/ \(plán chce[^)]*\)/, "").replace(/ · solár.*$/, "").replace(/ – odhad (za|podle) plán(em|u)/, "")) : "dalších 24 h chata jede stejně",
     a: wk ? `⚠ týden: ${wk}× žádná River nevydrží` : "24 h · týden · 14 dní"};
 }
 function planCardTile(d, h){
@@ -2014,7 +2014,7 @@ function planCardTile(d, h){
   const nx = (P.h24||[]).find(e => e.k === "sw" && e.t > h.now - 600);
   const FP = d.fullplan, wk = (P.week||[]).filter(x => x.k === "away" && !x.ok).length;
   return piTile("clock", "Plán", nx ? `${pcDay(nx.t)}${hmT(nx.t)}` : "Beze změn", wk ? "warn" : "",
-    nx ? escH(nx.txt.replace(/ \(plán chce[^)]*\)/, "").replace(/ – odhad za plánem/, "")) : "dalších 24 h chata jede stejně" + (wk ? ` · ⚠ týden: ${wk}× nevydrží` : ""));
+    nx ? escH(nx.txt.replace(/ \(plán chce[^)]*\)/, "").replace(/ – odhad (za|podle) plán(em|u)/, "")) : "dalších 24 h chata jede stejně" + (wk ? ` · ⚠ týden: ${wk}× nevydrží` : ""));
 }
 function detPlanCard(body){
   const d = DATA, P = d.plan_card, h = homeData(d), now = Date.now()/1000;
