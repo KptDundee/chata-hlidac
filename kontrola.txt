@@ -203,3 +203,14 @@ Našel jsem 8 věcí – pro tebe: 2.
 6. 🔧 Oprava v hlídači: **Pokoj až 39,8 °C** (2:30–4:00) bez upozornění. Může to být teploměrem u kamen (domněnka), ale i přetopením. Návrh: 1× upozornit nad ~35 °C, i v noci. Vliv: může přijít planý poplach.
 7. 🔧 Oprava v hlídači: **Falešný 🚨 „nabíjejí jen na 200 W“** v 15:53 – velké byly plné, malá nebrala. Návrh: neberoucí River nepočítat. Vliv: nezapojená malá se musí hlásit zvlášť.
 8. ℹ Jen info: **Regulátor** mlčel 12:09–14:13 (9 zpráv), začalo to při přepnutí River. Nabíjení 1,68 kWh za 1:17 h, obě plné. 192 běhů: 190 OK, 2 zrušené, bez tracebacku. Včerejší kontrola v souboru chybí.
+
+=== 2026-12-17 19:37 ===
+Našel jsem 8 věcí – pro tebe: 3.
+1. 🔴 Udělej ty: **Zítra před nabíjením dolij ~3 l benzínu** – nádrž je na 0 %, na obě River je potřeba ~1,3 l. Dolévej do vypnutého, vychladlého generátoru (kanystry 11,5 l).
+2. 🔴 Udělej ty: **Dnes před spaním (do půlnoci) přepoj chatu ze ŽLUT (73 %) na ČERV (88 %)** – ŽLUT by došla ~6:53, když spíš. Zítra kolem 10:00 zpět na ŽLUT a nabij radši do 14:00; plán čeká až na 18:33, to by obě klesly na ~5 %.
+3. 🔴 Udělej ty: **Malá River 39 %** (za den −39 %), včera ani dnes z generátoru nebrala nic; dojde asi zítra večer. Při nabíjení zkontroluj kabel v jejím AC vstupu a vstup ve W v EcoFlow.
+4. 🔧 Oprava v hlídači: **Falešné „nabíjení jsem zastavil“** – při 2 % benzínu se zásuvka 7 nevypnula, nabíjelo se ~1,7 kW dál ~6 min až do tvého Stopu (16:43). Domněnka: dostala novou IP a Raspberry ji nevidělo. Návrh: hledat ji podle MAC a vypnutí ověřit. Vliv: start/stop nabíjení, rada k Wi‑Fi.
+5. 🔧 Oprava v hlídači: **Chybí rada „dolij“** (trvá) – radí „nabij“ i s prázdnou nádrží. Vliv: jen rady.
+6. 🔧 Oprava v hlídači: **Plán jde na 5 %** místo rezervy 15 % z PRAVIDLA.md, i když by to dřívější nabíjení vyřešilo. Návrh: při nabíjení doma držet 15 %. Vliv: čas nabíjení; nesmí vrátit chybu z 6.399 (solár při 45 #).
+7. 🔧 Oprava v hlídači: **Malá v plánu** – počítá 11 Wh/den a že se nabije, skutečnost ~90 Wh/den. Návrh: brát úbytek %. Vliv: jen malá v plánu.
+8. ℹ Jen info: Ranní skákání rad a falešný alarm 22 # už řeší 6.426–6.429. Nabíjení 0,96 kWh. 174 běhů: 169 OK, 5 zrušených, bez tracebacku.
