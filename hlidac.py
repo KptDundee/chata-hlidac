@@ -8859,7 +8859,8 @@ def window_plan(data, st, now, topic, cfg):
     # bez noční hranice – přepnout stejně nejde a každá Wh ze soláru je Wh, kterou neplatí River
     away_seg = [any(a <= s0 < b for a, b in AW) for s0, s1 in segs]
     floor_aw = max(0.0, ((cfg.get("solar_pryc_pct") or 25) - M["alarm_soc"]) / 100 * M["cap"])
-    aw_after = [any(away_seg[k] for k in range(i_ + 1, len(segs))) for i_ in range(len(segs))]     # 6.426: pryč až později v plánu
+    # 6.426: do odjezdu zbývá míň než hodina → na River se kvůli tomu přepínat nemá smysl (pravidlo 1 h), solár smí dojet
+    aw_after = [any(away_seg[k] and segs[k][0] - segs[i_][0] < 3600 for k in range(i_ + 1, len(segs))) for i_ in range(len(segs))]
     # 6.75 (Petr: „když plán počítal s tím, že přepnu, a já to neudělal, musí se změnit podle aktuální situace – vždycky“):
     # rada „přepni teď na X“ nesplněná přes hodinu → do přepnutí (nebo do konce dne) plán s X v úsecích, kdy jsem doma
     # a vzhůru, nepočítá (počítá s tím, na čem chata jede); pokud pak River nevystačí, poradí nabít
@@ -8973,8 +8974,8 @@ def window_plan(data, st, now, topic, cfg):
                             ok = False
                             break
                         if L2 < fl_ and L2 < Lp_:
-                            # 6.426 (Petr 17. 12.: „plán ať se nedívá jen o krok dopředu, ale na celý den“): doma pod hranicí smí
-                            # solár jet, když běží dál až do odjezdu (tam platí hranice „pryč“) – hodnotí se celý běh, ne úsek
+                            # 6.426 (Petr 17. 12.): doma pod hranicí smí solár jet poslední hodinu před odjezdem, když běží dál až do
+                            # odjezdu (tam platí hranice „pryč“) – hodnotí se celý běh, ne úsek (River na <1 h nemá smysl)
                             if aw_after[i] and L2 >= floor_aw:
                                 lv2 = True
                             else:

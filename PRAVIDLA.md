@@ -51,7 +51,7 @@ Kde se počítá: `hash_soc` ✅. Průběh dopředu: ⚠ `day_outlook` (`day_fc`
 | Dny dobití do plna (zdraví baterie) platí | Petr |
 | Zima: nevybíjet solár, když ho zítra nebude čím dobít | Petr |
 | Pryč: solár smí pod 50 #, nikdy pod ~20 #; na odjezd neplatí „solár až od 90 #“ | Petr |
-| Plán hodnotí celý den najednou: solár smí doma pod 50 #, když běží dál až do odjezdu (tam platí hranice „pryč“) – nehodnotí se úsek po úseku | Petr 17. 12. |
+| Poslední hodinu před odjezdem smí solár doma i pod 50 #, když běží dál do odjezdu (River na méně než hodinu nemá smysl) | Petr 17. 12. |
 | Dlouhé nepřítomnosti: plán dopředu ušetří / nabije solár do plna | Petr |
 | River dojde, když jsem pryč / spím → přepnout před tím úsekem (rada s časem, upozornění 30 min předem) | Petr |
 | Když River do rána nevydrží a druhá je nabitá → klidná rada „před spaním přepni na …“, červeně jen když nic nestačí | Petr 13. 12. |
