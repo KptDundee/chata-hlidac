@@ -9211,6 +9211,10 @@ def window_plan(data, st, now, topic, cfg):
             RVS_ = {k: [] for k in RV}
             chg_ = {str(r_.get("sn") or "")[-6:] for r_ in rivers_charging(data)} & set(RV)
             charging_now_ = bool(chg_)
+            if chg_:
+                # 6.430 (Petr 17. 12.: karta ukázala „nabíjení: River ŽLUT“): generátor dělí výkon mezi všechny velké River pod 95 %,
+                # Raspberry je jen rozjíždí postupně → když nabíjí aspoň jeden, plán počítá s nabíjením všech (6.244 „vždy obě“)
+                chg_ |= {k for k in RV if soc0[k] < 95}
             c0_ = 0                                   # 6.242: rada „nabij“ – průběh nabíjí od nejpozdějšího začátku, ne hned
             if need and not found and in_win:
                 # 6.244 (Petr: „vždy nabíjíme obě“): s radou nabít se nabíjejí všechny velké River, které nejsou plné
