@@ -8895,10 +8895,7 @@ def window_plan(data, st, now, topic, cfg):
                     a0_ = segs[0][0]
                     for j in range(1, len(plan) + 1):
                         if j == len(plan) or plan[j] != plan[j - 1]:
-                            # 6.424 (Petr 17. 12. 6:23: ráno plán přeskočil ze soláru na ŽLUT a zpět): první úsek, který jen pokračuje
-                            # v tom, z čeho chata už jede, trvá už dávno – nepočítá se od začátku plánu. Dřív, když do odjezdu
-                            # zbývala míň než hodina, plán „ČERV → solár při odjezdu“ vyřadil (ČERV by jela < 1 h) a zvolil River.
-                            if j < len(plan) and segs[j][0] - a0_ < 3600 and not (a0_ == segs[0][0] and plan[0] == cur):
+                            if j < len(plan) and segs[j][0] - a0_ < 3600:
                                 return
                             if j < len(plan):
                                 a0_ = segs[j][0]
