@@ -9133,6 +9133,24 @@ def window_plan(data, st, now, topic, cfg):
                 print(f"Plán – solár dál místo {nm(P_[j_])} od {hm(segs[j_][0])}: nejníž ~{pc_(lo_):.0f} # ({rd(lo_t)} {hm(lo_t)}), "
                       f"spodní hranice {pc_(floor_s):.0f} #, konec plánu {rd(w1)} {hm(w1)}; klíč plánu {found[0]}")
                 break
+    try:                                                      # 6.423: proč plán (ne)bere solár – celý plán ze soláru, kde je nejníž a proti jaké hranici
+        L_, lo_, lo_t, lo_fl, bad_ = M["ah_now"], None, None, None, None
+        for i_ in range(len(segs)):
+            for k_, (pr_, la_, ia_, lw_) in enumerate(steps[i_]):
+                Lp_ = L_
+                L_ = min(L_ + pr_, top) - la_
+                fl_x = min(floor_s, floor_aw) if away_seg[i_] else floor_s
+                if lo_ is None or L_ < lo_:
+                    lo_, lo_t, lo_fl = L_, segs[i_][0] + k_ * 600, fl_x
+                if bad_ is None and (L_ < 0 or (L_ < fl_x and L_ < Lp_)):
+                    bad_ = (segs[i_][0] + k_ * 600, L_, fl_x)
+        pc2_ = lambda x: M["alarm_soc"] + x / max(1.0, M["cap"]) * 100
+        if lo_ is not None:
+            print(f"Plán – celý plán ze soláru: start {pc2_(M['ah_now']):.0f} #, nejníž ~{pc2_(lo_):.0f} # ({rd(lo_t)} {hm(lo_t)}, hranice tam {pc2_(lo_fl):.0f} #), "
+                  + (f"NEVYCHÁZÍ od {rd(bad_[0])} {hm(bad_[0])} (~{pc2_(bad_[1]):.0f} # pod hranicí {pc2_(bad_[2]):.0f} #)" if bad_ else "vychází")
+                  + f"; vybráno: {'solár' if any(c_ == 's' for c_ in (pl[1] if pl else [])) else 'River'}")
+    except Exception as e_:
+        print("Plán – celý plán ze soláru:", type(e_).__name__, e_)
     data["wplan"] = {"t": int(ts), "win": bool(in_win), "w0_end": int(w0_end), "w1": int(w1), "ok": bool(found),
                      "segs": wp_merge(segs, pl[1], home, nm) if pl else [],
                      "need": {k_: v_ for k_, v_ in (need or {}).items() if k_ != "plan"} or None,
