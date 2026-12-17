@@ -8859,6 +8859,7 @@ def window_plan(data, st, now, topic, cfg):
     # bez noční hranice – přepnout stejně nejde a každá Wh ze soláru je Wh, kterou neplatí River
     away_seg = [any(a <= s0 < b for a, b in AW) for s0, s1 in segs]
     floor_aw = max(0.0, ((cfg.get("solar_pryc_pct") or 25) - M["alarm_soc"]) / 100 * M["cap"])
+    aw_after = [any(away_seg[k] for k in range(i_ + 1, len(segs))) for i_ in range(len(segs))]     # 6.426: pryč až později v plánu
     # 6.75 (Petr: „když plán počítal s tím, že přepnu, a já to neudělal, musí se změnit podle aktuální situace – vždycky“):
     # rada „přepni teď na X“ nesplněná přes hodinu → do přepnutí (nebo do konce dne) plán s X v úsecích, kdy jsem doma
     # a vzhůru, nepočítá (počítá s tím, na čem chata jede); pokud pak River nevystačí, poradí nabít
@@ -8886,8 +8887,10 @@ def window_plan(data, st, now, topic, cfg):
         # doby chata River vybíjí. Dřív se River „nabila“ hned na začátku plánu a nejpozdější začátek byl jen konec okna − doba.
         cands, cmin = [], [float("inf")]
 
-        def rec(i, L, soc, plan, used_wh, mg=100.0, dr=0.0):
+        def rec(i, L, soc, plan, used_wh, mg=100.0, dr=0.0, lv=False):
             if i == len(segs):
+                if lv:
+                    return                       # 6.426: solár pod hranicí doma a nedojel do odjezdu
                 sw = sum(1 for j in range(1, len(plan)) if plan[j] != plan[j - 1]) + (1 if cur and plan and plan[0] != cur else 0)
                 # 5.217 (Petr): jedna River ať zůstane co nejplnější (na noc / odjezd, kdy přepnout nejde) – nejdřív se bere ta načatá
                 # 5.218 (Petr): přepínat na méně než hodinu nemá smysl – každý úsek se stejným zdrojem aspoň 1 h (kromě posledního)
@@ -8948,7 +8951,9 @@ def window_plan(data, st, now, topic, cfg):
             if sun and i == 0 and (on_s or not st0 or L >= start_L):
                 choices = ["s"]                          # 5.217: dokud solár stačí, jede solár
             for c in choices:
-                L2, s2, ok, wh, dr2 = L, dict(soc), True, 0.0, dr
+                if lv and c != "s":
+                    continue                         # 6.426: běh soláru pod hranicí musí pokračovat do odjezdu
+                L2, s2, ok, wh, dr2, lv2 = L, dict(soc), True, 0.0, dr, lv
                 for j_s, (pr, la, ia, lw) in enumerate(steps[i]):
                     if chg:
                         t_c = segs[i][0] + j_s * 600
@@ -8964,9 +8969,17 @@ def window_plan(data, st, now, topic, cfg):
                         # než polovinu spotřeby – jinak jde většina výroby rovnou do chaty a baterie doplácí málo (šetrná hranice)
                         # 6.75: pryč → až k solar_pryc_pct (bez noční hranice); doma bez slunce → plná − zítřejší přebytek
                         fl_ = min(floor, floor_aw) if away_seg[i] else dis if dis is not None and pr < 0.01 else floor
-                        if L2 < 0 or (L2 < fl_ and L2 < Lp_):
+                        if L2 < 0:
                             ok = False
                             break
+                        if L2 < fl_ and L2 < Lp_:
+                            # 6.426 (Petr 17. 12.: „plán ať se nedívá jen o krok dopředu, ale na celý den“): doma pod hranicí smí
+                            # solár jet, když běží dál až do odjezdu (tam platí hranice „pryč“) – hodnotí se celý běh, ne úsek
+                            if aw_after[i] and L2 >= floor_aw:
+                                lv2 = True
+                            else:
+                                ok = False
+                                break
                     else:
                         L2 = max(-1e9, min(L2 + pr, top) - ia)
                         s2[c] -= lw / max(1.0, RV[c]["cap"]) * 100
@@ -8978,7 +8991,8 @@ def window_plan(data, st, now, topic, cfg):
                     uw = dict(used_wh)
                     if c != "s":
                         uw[c] = uw.get(c, 0.0) + wh
-                    rec(i + 1, L2, s2, plan + [c], uw, min(mg, s2[c]) if c != "s" and fixed[i] else mg, dr2)
+                    rec(i + 1, L2, s2, plan + [c], uw, min(mg, s2[c]) if c != "s" and fixed[i] else mg, dr2,
+                        lv2 if (c == "s" and not away_seg[i]) else False)
         rec(0, M["ah_now"], dict(soc0), [], {})
         if not cands:
             return None
