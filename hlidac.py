@@ -9727,6 +9727,13 @@ def window_plan(data, st, now, topic, cfg):
                 t_src = ch_["src"]
             # 6.404: bez změny zdroje v plánu se žádné přepnutí nevymýšlí (dřív se v tom případě radil solár i při 45 # – proti pravidlům);
             # když River dojde, řeší to plán (nabíjení) a varování
+            # 6.434 (Petr 18. 12.: „přepni na ČERV teď“ při ČERV 7 %, která dojde za pár minut): na River, která do času přepnutí
+            # (a při vybíjení vůbec) nevydrží, se radit nesmí – výdrž z jednoho výpočtu (rv_run, river_runtimes); nabíjená River neubývá
+            if dl_ and t_src != "s" and t_src not in {str(r.get("sn", ""))[-6:] for r in rivers_charging(data)}:
+                u_t = (data.get("rv_run") or {}).get(str(t_src)[-6:])
+                if u_t is not None and u_t <= max(dl_, ts) + 600:
+                    print(f"Přepnutí (doma): na River {rv_short(RV[t_src]['name'])} se neradí – vydrží jen do {hm(u_t)}, přepnutí by bylo {hm(max(dl_, ts))}")
+                    dl_ = None
             if dl_ and dl_ <= ts + 12 * 3600:
                 to_u = "solár" if t_src == "s" else f"River {rv_short(RV[t_src]['name'])}"
                 now_u = dl_ <= ts + 300
