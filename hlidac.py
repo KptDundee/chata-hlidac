@@ -9567,6 +9567,13 @@ def window_plan(data, st, now, topic, cfg):
     # (stačí běžná upozornění na River). Dřív se počítalo s další možností až v okně generátoru (14:08) → „přepni teď“.
     blk_ = list(BLK)
     U_ = sup_.get("until")
+    # 6.433 (Petr 18. 12.: „app ví, že se nabíjí – jak to, že rada ‚přepni na ČERV, ŽLUT je na rezervě‘ to nezohlednila?“): River, ze které chata
+    # jede, se právě nabíjí (generátor) → neubývá, výdrž „do HH:MM“ (počítaná jako vybíjení) neplatí; žádné rady o přepnutí kvůli rezervě.
+    # Reálný stav bere jediné místo rivers_charging (6.422).
+    sup_chg_ = bool(sup_.get("sn")) and any(str(r.get("sn", ""))[-6:] == sup_["sn"] for r in rivers_charging(data))
+    if sup_chg_:
+        U_ = None
+        print(f"Přepnutí River: {sup_.get('name')} se právě nabíjí → neubývá, žádná rada o přepnutí kvůli rezervě")
     cut_ = next(((a, b) for a, b in blk_ if U_ and a <= U_ < b and a > ts), None) if home(ts) else None
     is_sleep = cut_ and any(abs(cut_[0] - a) < 60 for a, b in SL)
     need_sw = bool(found and seg0 and seg0["src"] != "s" and sup_.get("sn") and sup_["sn"] != seg0["src"] and cut_)
@@ -9704,7 +9711,7 @@ def window_plan(data, st, now, topic, cfg):
     try:
         segs_u = data["wplan"]["segs"] or []
         have_sw = any(x.get("act") == "switch" and x.get("at") and x["at"] <= ts + 12 * 3600 for x in data.get("todo_x", []))
-        if home(ts) and not asleep(cfg, now) and sup_.get("sn") and not data["wplan"].get("now_to") and not have_sw:
+        if home(ts) and not asleep(cfg, now) and sup_.get("sn") and not sup_chg_ and not data["wplan"].get("now_to") and not have_sw:
             cur_src = "s" if cur_w == "s" else sup_["sn"]
             ch_ = next((sg for sg in segs_u if sg["a"] > ts and sg["src"] != cur_src), None)
             dl_ = None

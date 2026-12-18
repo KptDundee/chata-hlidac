@@ -32,6 +32,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.433 – 18. 12. 2026
+
+- Rada „Přepni na River ČERV teď – ŽLUT je na rezervě“ se vydávala, i když se ŽLUT právě nabíjela z generátoru (Petr: „app ví, že se nabíjí, a rada to nezohlednila“). Výdrž „do HH:MM“ se počítá jako vybíjení, při nabíjení neplatí. Teď: když se River, ze které chata jede, nabíjí (jediné místo `rivers_charging`), žádná rada o přepnutí kvůli rezervě a výdrž se v radách nepoužije.
+
 ## 6.432 – 18. 12. 2026
 
 - „Flip“ v textech, když data chodí z Raspberry (Petr: „Flip data posílá“ v upozornění na regulátor): jedno místo `gw_name(cfg)` v hlídači a `gwN(d)` v aplikaci dává jméno zařízení, které posílá data (Raspberry, dokud zdroj_dat = raspberry). Použito v upozornění „Regulátor neposílá data“, teploměrech („… ho neslyší“), zásuvkách („… ji v síti nenašel“), výpisech světel a v seznamu světel v aplikaci. Texty vázané čistě na telefon Flip (jeho baterie, Wi‑Fi, verze) zůstávají, běží jen při zdroji Flip.
