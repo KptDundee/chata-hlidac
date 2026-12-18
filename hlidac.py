@@ -9042,10 +9042,8 @@ def window_plan(data, st, now, topic, cfg):
         return _search(*a_, **k_)
 
     soc0 = {k: v["soc"] for k, v in RV.items()}
-    for k_u, t_u in (data.get("rv_unsure") or {}).items():          # 6.349: nejisté % offline River (mezitím nabíjení)
-        if k_u in RV:
-            todo_add(data, 6, f"{rv_short(RV[k_u]['name'])} nemá spojení od {rel_day(t_u, now)} {datetime.fromtimestamp(t_u, TZ):%H:%M} a mezitím se nabíjelo "
-                              f"– plán počítá s posledními {RV[k_u]['soc']:.0f} %; zapni ji / připoj k Wi‑Fi, ať ví, kolik má", "warn", "rv")
+    # 6.435 (Petr 18. 12.: „červená nemá spojení, protože ji po nabití vždy vypnu – proč mi radíš ji zapnout?“): rada „… nemá spojení – zapni ji / připoj
+    # k Wi‑Fi“ zrušena. Vypnutá River po nabití je běžný stav; plán počítá s posledním známým % a nejistota zůstává vidět na kartě River („mezitím se nabíjelo“).
     print("Plán – River pro nabíjení: " + "; ".join(f"{v['name']} {v['soc']:.0f} %, nabíjení ~{v['chg_w']:.0f} W, na 100 % ~{v['per100']:.0f} Wh"
                                                   f" → 0–100 % ~{v['per100'] / max(100.0, v['chg_w']):.1f} h" for v in RV.values()))
 

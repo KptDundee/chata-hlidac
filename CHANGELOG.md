@@ -32,6 +32,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.435 – 18. 12. 2026
+
+- Zrušena rada „River nemá spojení od … a mezitím se nabíjelo – zapni ji / připoj k Wi‑Fi“ (Petr: River po nabití vždy vypíná, rada nebyla nikdy potřeba). Plán dál počítá s posledním známým %, nejistota zůstává vidět na kartě River.
+
 ## 6.434 – 18. 12. 2026
 
 - Rada „přepni na River X“ (doma, 6.399) se nevydá, když X do času přepnutí nevydrží (výdrž z `rv_run`) – Petr 18. 12.: „přepni na ČERV teď“ při ČERV 7 %, která dojde za minuty. Nabíjená River se nevylučuje. V logu: „na River … se neradí – vydrží jen do …“.
