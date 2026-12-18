@@ -2592,7 +2592,7 @@ def welcome_light(data, st, now, topic, cfg):
         return
     L = lights_by(data, str(cfg.get("svetla_vitani_svetlo") or "terasa").split(","))
     if not L:
-        print("Vítání: světlo pro příchod v datech Flipu není")
+        print(f"Vítání: světlo pro příchod v datech {gw_name(cfg, True)} není")
         return
     p = L[0]
     ip, nm = str(p["ip"]), str(p.get("n") or p["ip"]).replace(" (TP)", "")
@@ -3258,7 +3258,7 @@ def geo_poll(data, st, now, topic, cfg):
                     off_ = min(time.time() + 3600, max(time.time() + po * 60, (b_.timestamp() if b_ else 0) + po * 60))   # 6.213
                     vs.update(ip=ip, nm=nm, raw=str(Lt[0].get("n") or ""), off_at=int(off_), b=int(b_.timestamp()) if b_ else vs.get("b"))
                     psim_log(data, nm, ok_, po * 60, None, ip)
-                    print(f"Poloha telefonu: příjezd → {nm} rozsvíceno" + (" – Flip potvrdil ✓" if ok_ else " (bez potvrzení – i přes ntfy)"))
+                    print(f"Poloha telefonu: příjezd → {nm} rozsvíceno" + (f" – {gw_name(cfg)} potvrdil ✓" if ok_ else " (bez potvrzení – i přes ntfy)"))
         # okamžitý pokyn: co teď udělat (z posledního výpočtu)
         T = (data.get("todo") or {}).get("list") or []
         todo = [x.get("txt") or "" for x in T if x.get("lvl") in ("warn", "crit")][:3] or [x.get("txt") or "" for x in T][:2]
@@ -3353,7 +3353,7 @@ def presence_sim(data, st, now, topic, cfg):
     ps["last"] = int(t0)
     psim_log(data, nm, ok_on, dur_, t0, ip)
     print(f"Zdání přítomnosti: {nm} rozsvíceno v {datetime.fromtimestamp(t0, TZ).strftime('%H:%M:%S')} na {dur_} s"
-          + ("" if ok_on is None else " – Flip potvrdil ✓" if ok_on else " – Flip NEPOTVRDIL ✗") + ("" if ok_off is not False else " (zhasnutí nepotvrzeno – posláno i přes ntfy)"))
+          + ("" if ok_on is None else f" – {gw_name(cfg)} potvrdil ✓" if ok_on else f" – {gw_name(cfg)} NEPOTVRDIL ✗") + ("" if ok_off is not False else " (zhasnutí nepotvrzeno – posláno i přes ntfy)"))
 
 
 def dur(sec):
@@ -4734,6 +4734,12 @@ def wake_flip(topic, wait_s=110):
             pass
     if wait_s:
         print("Flip na probuzení neodpověděl (starší verze, spí nebo bez internetu)")
+
+
+def gw_name(cfg, gen=False):
+    """6.432 (Petr 18. 12.: v upozornění „Flip data posílá“, přitom data chodí z Raspberry): jméno zařízení, které na chatě posílá data –
+    jedno místo pro všechny texty (Raspberry, dokud zdroj_dat = raspberry; jinak Flip / Flipu)."""
+    return "Raspberry" if pi_source(cfg) else ("Flipu" if gen else "Flip")
 
 
 def pi_source(cfg):
@@ -7060,9 +7066,10 @@ def thermo_check(data, st, now, topic, cfg):
         last = e.get("last") or e["first"]
         why = None
         if not has:
-            why = "Flip ho neslyší – mimo dosah Bluetooth nebo vybitý" if x.get("sn") == 0 else \
-                  f"Flip ho slyší, ale nejde přečíst – zkontroluj klíč a MAC" if x.get("sn") and not x.get("ok") else \
-                  "Flip ho nemá v nastavení" if want and not x else "Flip od něj nemá hodnotu"
+            gw_ = gw_name(cfg)
+            why = f"{gw_} ho neslyší – mimo dosah Bluetooth nebo vybitý" if x.get("sn") == 0 else \
+                  f"{gw_} ho slyší, ale nejde přečíst – zkontroluj klíč a MAC" if x.get("sn") and not x.get("ok") else \
+                  f"{gw_} ho nemá v nastavení" if want and not x else f"{gw_} od něj nemá hodnotu"
         quiet = ts - last >= lim_min * 60
         if quiet and not e.get("warned"):
             digest(st, f"🌡️ Teploměr {n} nehlásí", f"Poslední hodnota {rel_day(last, now)} {datetime.fromtimestamp(last, TZ).strftime('%H:%M')}. {why or ''}".strip())
@@ -10865,7 +10872,7 @@ def plug_watch(data, st, now, topic, cfg):
         if not bad:
             pw[i] = {}
             continue
-        why = "Flip ji v síti nenašel" if p is None else (f"nedostupná – {p['ow']}" if p.get("ow") else "nedostupná (bez proudu nebo mimo Wi-Fi)") if p.get("off") or p.get("gone") \
+        why = f"{gw_name(cfg)} ji v síti nenašel" if p is None else (f"nedostupná – {p['ow']}" if p.get("ow") else "nedostupná (bez proudu nebo mimo Wi-Fi)") if p.get("off") or p.get("gone") \
             else f"chyba: {str(p.get('err'))[:60]}"
         if "401" in why:
             why = "odmítá přihlášení (aktualizace softwaru zásuvky / Kompatibilita s třetími stranami v Tapo)"
@@ -11891,7 +11898,7 @@ def check(v, st, now, topic, cfg, rise, set_, data_ref=None):
         flip_ok = inv and now.timestamp() - inv.get("t", 0) < 1800
         last_t = data_ref.get("updated")
         since = f"od {rel_day(last_t, now)} {datetime.fromtimestamp(last_t, TZ).strftime('%H:%M')}" if last_t else ""
-        why = ("Flip data posílá." if flip_ok else "Nechodí ani data z Flipu.") + \
+        why = (f"{gw_name(cfg)} data posílá." if flip_ok else f"Nechodí ani data z {gw_name(cfg, True)}.") + \
             "\n💡 Často pomůže vypnout a zapnout Wi‑Fi modul regulátoru."
         vv = f"\nNapětí teď podle Victronu: {fmt(inv.get('v'), 2)} V." if flip_ok and inv.get("v") is not None else ""
     alarm(st, topic, "reg", stale, "📡 Regulátor neposílá data",
