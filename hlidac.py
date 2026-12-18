@@ -5325,7 +5325,9 @@ def read_ecoflow(data, st, now, topic, cfg):
     for r in rivers:
         k6_ = str(r.get("sn", ""))[-6:]
         L_u = rl.get(k6_) or {}
-        if (r.get("wh") or 768) >= 500 and not r.get("online") and L_u.get("t") \
+        # 6.436 (Petr 18. 12.: „proč si systém nepamatuje poslední údaj, 100 %?“): River, která měla naposledy ≥ 95 %, se už nabít víc nemůže –
+        # není co být nejisté (a nejistota by zbytečně potlačila rady, 9126)
+        if (r.get("wh") or 768) >= 500 and not r.get("online") and L_u.get("t") and (L_u.get("soc") or 0) < 95 \
                 and any(x[0] > L_u["t"] and (x[1] or 0) > 100 for x in gp_u):
             uns_[k6_] = int(L_u["t"])
             print(f"River {r.get('name')}: bez spojení od {datetime.fromtimestamp(L_u['t'], TZ):%d.%m. %H:%M}, mezitím běžel generátor "
