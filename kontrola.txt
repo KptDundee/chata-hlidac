@@ -214,3 +214,13 @@ Našel jsem 8 věcí – pro tebe: 3.
 6. 🔧 Oprava v hlídači: **Plán jde na 5 %** místo rezervy 15 % z PRAVIDLA.md, i když by to dřívější nabíjení vyřešilo. Návrh: při nabíjení doma držet 15 %. Vliv: čas nabíjení; nesmí vrátit chybu z 6.399 (solár při 45 #).
 7. 🔧 Oprava v hlídači: **Malá v plánu** – počítá 11 Wh/den a že se nabije, skutečnost ~90 Wh/den. Návrh: brát úbytek %. Vliv: jen malá v plánu.
 8. ℹ Jen info: Ranní skákání rad a falešný alarm 22 # už řeší 6.426–6.429. Nabíjení 0,96 kWh. 174 běhů: 169 OK, 5 zrušených, bez tracebacku.
+
+=== 2026-12-18 19:38 ===
+Našel jsem 7 věcí – pro tebe: 1.
+1. 🔴 Udělej ty: **Před spaním (do půlnoci) přepoj chatu ze ŽLUT (94 %) na ČERV (100 %)** – ŽLUT dojde ~8:43, spíš do 9:00. ČERV od 18:46 neposílá data: po zapnutí ověř v EcoFlow, že ukazuje %.
+2. 🔧 Oprava v hlídači: **Protichůdné rady** – 9:03–12:23 přišlo 15× „přepni na solár teď“ (plán, 97 #) a v 9:33 a 10:43 zároveň „ČERV má jen X % – přepoj na ŽLUT“; přepnul jsi na ŽLUT. Návrh: rada u vybité River ukáže cíl podle plánu, stejná rada max. 1× za ~30 min. Vliv: všechny rady k přepnutí.
+3. 🔧 Oprava v hlídači: **# nepřevzalo klidovou kotvu** 17. 12. 23:30 (12,72 V = 99 %) a drželo 45 # až do ranní kontroly 7:43 (→ 97 #); v noci pak „nabij nejpozději“ skákalo 9:43 ↔ 19:43. Kotva 10:12 (12,98 V) vznikla při nabíjení (trvá). Návrh: kotvu převzít hned, při nabíjení ne. Vliv: #, plán, test kapacity.
+4. 🔧 Oprava v hlídači: **Regulátor mlčel 3×** – 23:30–1:40, 12:31–14:03, 15:53–17:56, vždy začalo při přepnutí zdroje (domněnka: Raspberry pak ztratí spojení s regulátorem). Návrh: po přepnutí hned znovu připojit; 17 zpráv po 10 min nahradit jednou. Vliv: data regulátoru, upozornění.
+5. 🔧 Oprava v hlídači: **Malá River 15 %** – 16:43–17:33 5 zpráv, čas zhasnutí skákal 19:27 / 23:13 / 19:54 / 21:30. Návrh: jedna zpráva, vyhlazený odhad. Vliv: jen upozornění malé.
+6. ℹ Jen info: Falešné „přepni na ČERV – ŽLUT je na rezervě“ (16:43–17:40, ČERV 7 %) už řeší 6.433/6.434.
+7. ℹ Jen info: **Nabíjení** 17:35–18:46 1,88 kWh (~1,6 kW), obě velké 100 %, **malá tentokrát brala** (~230 W). Nádrž 68 %, kanystry 7,5 l. 155 běhů OK + 5 přeskočených, bez tracebacku.
