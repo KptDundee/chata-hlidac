@@ -2030,11 +2030,12 @@ function detPlanCard(body){
   const stale = now - P.t > 1800 ? `<div class="sub" style="margin-bottom:6px">⚠ Plán je z ${relDay(P.t)} ${hmT(P.t)} – hlídač ho zatím nepřepočítal.</div>` : "";
   const end = P.end && Object.keys(P.end).length ? `<div class="sub" style="margin-top:8px">Za 24 h podle plánu: ${Object.entries(P.end).map(([k,v])=>`${escH(rvN(k))} ${v} %`).join(" · ")}</div>` : "";
   const det = (t, hh) => `<details style="margin-top:10px"><summary class="sub" style="cursor:pointer;padding:4px 0">${t}</summary><div style="margin-top:4px">${hh}</div></details>`;
-  const h24 = `<div id="pc_tab_h24"${vis("h24")}>${stale}<div class="sub" style="margin-bottom:4px">Dalších 24 hodin – stejný průběh, jaký kreslí animace. Rady na přepnutí z toho vycházejí.</div>
+  const FC = d.fullplan && d.fullplan.cur ? `<div class="card" style="margin:0 0 8px"><b>🔋 Dnes dobití solární baterie do plna – nech chatu na River</b><div class="sub" style="margin-top:3px">Zdraví baterie: solár jen nabíjí, dokud nebude plná (Float).</div></div>` : "";   /* 6.437 */
+  const h24 = `<div id="pc_tab_h24"${vis("h24")}>${stale}${FC}<div class="sub" style="margin-bottom:4px">Dalších 24 hodin – stejný průběh, jaký kreslí animace. Rady na přepnutí z toho vycházejí.</div>
     ${(P.h24||[]).length ? P.h24.map(row).join("") : `<div class="sub">Průběh plánu zatím není.</div>`}${end}
     ${det("Jak plán počítá (okno generátoru)", wplanHtml(d).replace(/^<div class="card">/, "<div>") || `<div class="sub">Zatím nespočítáno.</div>`)}</div>`;
   const FP = d.fullplan, wk = P.week || [];
-  const fullTxt = F => !F ? "" : !F.start ? `${F.days_since} dní bez plného nabití – den dobíjení se vybere podle předpovědi, začít se musí nejpozději ${pcDm(F.deadline)}`
+  const fullTxt = F => !F ? "" : !F.start ? `${F.days_since} dní bez plného nabití – den dobíjení se vybere podle předpovědi co nejpozději tak, aby byla plná do ${pcDm(F.deadline)}`
     : F.cur ? `Dobíjení do plna běží · den ${F.cur}${F.n ? ` z ${F.n}` : ""} – chata jede na River, solár jen nabíjí`
     : `Dobití solární baterie do plna: od ${pcDm(F.start)}, ${F.n ? `asi ${F.n} ${F.n===1?"den":F.n<5?"dny":"dní"}` : "víc dní (předpověď na to nestačí)"} – chata ty dny jede na River`;
   const fullNote = F => F && F.start && (F.late || !F.n) ? `<div class="sub" style="margin-top:3px">⚠ Podle předpovědi to nemusí stačit – baterie se v zimě nemusí dobít do plna ani za týden. Hlídač to přepočítává každý běh.</div>` : "";
@@ -2045,7 +2046,7 @@ function detPlanCard(body){
     ${sv && !a7 ? `<div class="sub">☀️ Šetříme solár na odjezd ${wdD(sv.a)} ${hmT(sv.a)} – nezapojuj ho.</div>` : ""}</div>`;
   const d14 = `<div id="pc_tab_d14"${vis("d14")}>
     ${FP ? `<div class="card" style="margin:0 0 8px"><b>🔋 ${escH(fullTxt(FP))}</b>${fullNote(FP)}
-      <div class="sub" style="margin-top:6px">Od posledního plného nabití (Float) uplynulo ${FP.days_since} dní. Dobíjení do plna se plánuje od ${d.cfg?.plne_nabiti_od_dni ?? 7} dní bez Float a musí začít nejpozději ${FP.lim}. den (${pcDm(FP.deadline)}). Ty dny chata jede na River, solár se jen nabíjí.</div></div>`
+      <div class="sub" style="margin-top:6px">Od posledního plného nabití (Float) uplynulo ${FP.days_since} dní. Dobíjení do plna se plánuje od ${d.cfg?.plne_nabiti_od_dni ?? 7} dní bez Float a vybere se co nejpozdější začátek, při kterém se podle předpovědi stihne dobít do ${FP.lim}. dne (${pcDm(FP.deadline)}). Ty dny chata jede na River, solár se jen nabíjí.</div></div>`
       : `<div class="sub" style="padding:6px 0">Solární baterie byla plná před méně než ${d.cfg?.plne_nabiti_od_dni ?? 7} dny – dobíjení do plna se nechystá.</div>`}</div>`;
   body.insertAdjacentHTML("beforeend", `<div class="card">${TB.html}${h24}${tyd}${d14}</div>`);
   tabsWire("pc_tab", ["h24","tyd","d14"]);
@@ -7227,7 +7228,7 @@ function genBar(){
   el.innerHTML = `<span class="dot">⛽</span><span class="ab" style="white-space:normal;overflow:visible">Generátor · hotovo ${relDay(P.fin)==="dnes" ? "" : relDay(P.fin)+" "}~${hmT(P.fin)} <span style="font-weight:500;color:var(--text2);white-space:nowrap">· zbývá ${left > 0 ? lt : "chvilka"}${DATA.live_t && now - DATA.live_t < 120 ? ` · 🟢 živě (${Math.max(0, Math.round(now - DATA.live_t))} s)` : ""}</span></span><span class="go" style="position:static">›</span>`;
 }
 setInterval(genBar, 5000);   // 6.113: odpočet a „živě (s)“
-/* 5.149: proužek – plán dobití solární baterie do plna (od 7 dní bez Float, začít nejpozději 14. den) */
+/* 5.149: proužek – plán dobití solární baterie do plna (od 7 dní bez Float; 6.437: co nejpozdější začátek, aby byla plná do 14. dne) */
 function fullBar(){
   const el = $("fullbar"); if(!el || !DATA) return;
   const F = DATA.fullplan; el.classList.toggle("hide", !F); if(!F) return;

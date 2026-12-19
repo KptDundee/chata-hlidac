@@ -32,6 +32,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.437 – 19. 12. 2026
+
+- Dobití solární baterie do plna (Petr 19. 12.: „má se to jen týden dopředu hlídat, aby se to stihlo dobít – jinak baterii prakticky nebudeme používat“): od 7. dne bez Float se vybere **nejpozdější** začátek, při kterém se podle předpovědi baterie dobije do 14. dne (dřív nejbližší možný den → dobíjení skoro každý týden). Když se v předpovědi nestihne, začne se nejpozději 14. den. Starý vybraný den se jednorázově zrušil.
+- Den dobití, který začal, trvá do Float – v 9:00 už nezmizí (dřív závisel na odhadu stavu baterie). Do logu „Dobití do plna: … dní bez Float, dobít do …, začátek …“.
+- Jedno místo `sol_blk`: kdy plán nebere solár (šetření na odjezd, den dobití doma) – platí pro přesný výpočet i pro odhad podle plánu (dřív odhad den dobití neznal → „do 10:53 přepni na solár“ v den dobití).
+- V den dobití je „dnes dobití solární baterie do plna – nech chatu na River“ rada (dřív jen informace → na superstránce „Vše v pořádku“) a je i v kartě Plán, záložce 24 h. Texty karty: „co nejpozději, aby byla plná do …“.
+
 ## 6.436 – 18. 12. 2026
 
 - „Nejisté %“ u River bez spojení (6.349) se nenastaví, když měla naposledy ≥ 95 % – víc se nabít nemůže. ČERV, kterou Petr po nabití na 100 % vypne, tak není „nejistá“ jen proto, že generátor dál nabíjel druhou River (a nepotlačí rady na nabíjení).

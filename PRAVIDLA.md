@@ -48,7 +48,7 @@ Kde se počítá: `hash_soc` ✅. Průběh dopředu: ⚠ `day_outlook` (`day_fc`
 | Doma: noc z River; výjimka – solár v noci, když by zítřejší výroba jinak propadla | Petr |
 | Doma přes den: solár, když panely vyrábějí – start ~70 #, zpátky na River při 50 # | Petr |
 | Solár ≥ 90 # přes den a chata na River → výrazná rada „přepni na solár“ | Petr |
-| Dny dobití do plna (zdraví baterie) platí | Petr |
+| Dny dobití do plna (zdraví baterie) platí. Od 7. dne bez Float se vybere **nejpozdější** začátek, při kterém se podle předpovědi baterie dobije do 14. dne; do té doby solár normálně. Den dobití, který začal, trvá do Float. V den dobití plán (výpočet i odhad) solár doma nebere a hlavní rada je „nech chatu na River“ | Petr 19. 12. |
 | Zima: nevybíjet solár, když ho zítra nebude čím dobít | Petr |
 | Pryč: solár smí pod 50 #, nikdy pod ~20 #; na odjezd neplatí „solár až od 90 #“ | Petr |
 | Poslední hodinu před odjezdem smí solár doma i pod 50 #, když běží dál do odjezdu (River na méně než hodinu nemá smysl) | Petr 17. 12. |

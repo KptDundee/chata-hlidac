@@ -6830,10 +6830,13 @@ def full_charge_plan(data, st, now, topic, cfg):
     last = data.get("last_full")
     od, lim = cfg.get("plne_nabiti_od_dni") or 7, cfg.get("plne_nabiti_dni") or 14
     fp = st.setdefault("fullplan", {})
+    if fp.get("v") != 2:                                # 6.437: nové pravidlo (nejpozdější začátek) – starý vybraný den neplatí
+        fp.clear()
+        fp["v"] = 2
     if not last or (now.timestamp() - last) / 86400 < od:
         if fp.get("start"):
             log("ev", "Solární baterie plně nabitá – plán dobití skončil")
-        st["fullplan"] = {}
+        st["fullplan"] = {"v": 2}
         data["fullplan"] = None
         return
     ds = (now.timestamp() - last) / 86400
@@ -6859,9 +6862,10 @@ def full_charge_plan(data, st, now, topic, cfg):
         return None, round(need)
 
     run_ = fp.get("start") and fp["start"] <= today.isoformat()
-    if run_ and data.get("soc_est") is not None:        # dobíjení už běží – zbytek od dneška z aktuálního stavu
+    if run_:                                            # dobíjení už běží – trvá do Float (6.437: i bez odhadu stavu, v 9:00 nezmizí)
+        soc_r = data.get("soc_est") if data.get("soc_est") is not None else (data.get("hq") or {}).get("pct")
         i0 = next((i for i, r in enumerate(rows) if r["d"] == today.isoformat()), None)
-        n_left, need = days_needed(i0, data["soc_est"]) if i0 is not None else (None, None)
+        n_left, need = days_needed(i0, soc_r if soc_r is not None else 50) if i0 is not None else (None, None)
         d = Date_from(fp["start"])
         end = today + timedelta(days=(n_left or 1) - 1)
         best = (False, (end - d).days + 1 if n_left else None, d, end, need)
@@ -6872,12 +6876,16 @@ def full_charge_plan(data, st, now, topic, cfg):
             if d == today and now.hour >= 9:
                 continue                                # dnes začít jde jen ráno
             if d > deadline:
-                break                                   # začít se musí nejpozději 14. den
+                break
             n, need = days_needed(i, r.get("m") if r.get("m") is not None else 50)
             end = d + timedelta(days=(n or len(rows) - i) - 1)
-            cand = (n is None, n or 99, d, end, need)   # nejdřív ty, co se dobijí, z nich nejméně dní, pak nejdřív
-            if best is None or cand[:3] < best[:3]:
+            # 6.437 (Petr 19. 12.: „má se to jen týden dopředu hlídat, aby se to stihlo dobít – jinak baterii prakticky nebudeme
+            # používat“): NEJPOZDĚJŠÍ začátek, při kterém se podle předpovědi dobije do termínu (14. den); do té doby solár normálně
+            cand = (n is None or end > deadline, d, n or 99, end, need)
+            if best is None or (not cand[0] and (best[0] or d > best[1])):
                 best = cand
+        if best:
+            best = (best[0], best[2], best[1], best[3], best[4])
         if best and best[0]:                            # v předpovědi se nedobije – začít co nejpozději, ale do 14. dne
             d_ = min(deadline, Date_from(rows[-1]["d"]))
             best = (True, None, d_, d_ + timedelta(days=6), best[4])
@@ -6887,6 +6895,8 @@ def full_charge_plan(data, st, now, topic, cfg):
     late, n, d, end, need = best
     n = None if n == 99 else n
     cur = (today - d).days + 1 if d <= today else None
+    print(f"Dobití do plna: {int(ds)} dní bez Float, dobít do {deadline:%d.%m.}, začátek {d:%d.%m.}" + (f", ~{n} d" if n else ", předpověď nestačí")
+          + (f" – běží, den {cur}" if cur else "") + (" (nejpozději)" if late else ""))
     data["fullplan"] = {"start": d.isoformat(), "n": n, "end": end.isoformat(), "days_since": int(ds), "lim": lim,
                         "deadline": deadline.isoformat(), "late": late, "need": need, "cur": cur, "t": int(now.timestamp())}
     dm = lambda x: f"{WD[x.weekday()]} {x.day}. {x.month}."
@@ -7474,7 +7484,7 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
         todo_add(data, 4, (f"přepni na solár – plán s tím počítá (zpátky na River při {back_pct} #)" if plan_s_ else
                            f"přepni na solár – panely vyrábějí ~{fmt(pv_)} W, jde to rovnou do chaty a šetří River (zpátky na River při {back_pct} #)"), "warn", nt=nt2_)
     if on_river and home_ and fullchg_:
-        todo_add(data, 2, "dnes dobití solární baterie do plna – nech chatu na River", "ok")
+        todo_add(data, 2, "dnes dobití solární baterie do plna – nech chatu na River", "warn", "sol")   # 6.437: hlavní rada i na superstránce
     if on_solar and home_ and fullchg_ and day_ok_ and not plan_ok_:   # 6.77: den dobíjení do plna – na soláru se baterie do Float nedostane
         todo_add(data, 5, "dnes dobití solární baterie do plna (zdraví baterie) – přepni chatu na River", "warn", "sol")
     # 6.132 (Petr: pojistka): v den dobíjení do plna přepnuto na solár (přes den, doma) → výrazné upozornění, ať dá zpátky River
@@ -8883,6 +8893,9 @@ def window_plan(data, st, now, topic, cfg):
     fullchg_w = bool((data.get("fullplan") or {}).get("cur")) and (data.get("last_full") or 0) < ts - 12 * 3600
     _r_, _z_ = sun_times(cfg["sirka"], cfg["delka"], now.date())
     fc_end = _z_.timestamp() if (fullchg_w and _z_) else 0
+    # 6.437: kdy plán (výpočet i odhad) solár pro chatu nebere – jedno místo: šetření soláru na odjezd (6.240/6.295) a den dobití
+    # do plna, když jsem doma (6.77; dřív ho odhad neznal → „do 10:53 přepni na solár“ v den dobití)
+    sol_blk = lambda t_, away_: bool((sv_end and t_ < sv_end) or (fc_end and not away_ and t_ < fc_end))
     sv_dep = (st.get("sol_save") or {}).get("dep") or 0                    # 6.240: šetření soláru do odjezdu
     sv_end = sol_cut(st, cfg, now) if sv_dep else 0                       # 6.339: … jen do začátku úseku pryč + spaní
     if sv_end and sv_end != sv_dep:
@@ -8966,12 +8979,11 @@ def window_plan(data, st, now, topic, cfg):
             if i == 0 and late_to and not home(segs[0][0]):
                 choices = [cur, late_to]                                         # 6.194: přepnutí po čase spaní
             on_s = (plan[-1] == "s") if plan else (cur == "s")
-            if fc_end and not away_seg[i] and segs[i][0] < fc_end:
-                choices = [c_ for c_ in choices if c_ != "s"] or choices            # 6.77: den dobíjení do plna
+            if sol_blk(segs[i][0], away_seg[i]):
+                choices = [c_ for c_ in choices if c_ != "s"] or choices            # 6.77 / 6.240: sol_blk
             # 6.240: šetření soláru na dlouhý odjezd; 6.295 (Petr: „radí to solár, což jsme kvůli sobotě zakázali“ – plán
             # dával solár na krátké „pryč“ zítra 6–12 před dlouhým odjezdem): platí i pro krátké odjezdy před ním
-            if sv_end and segs[i][0] < sv_end:
-                choices = [c_ for c_ in choices if c_ != "s"] or choices
+            # (6.437: obojí v sol_blk výš)
             # 6.191 (Petr 0:48: „solár je na polovině a mám přepínat na solár?“ – rada „přepni na ŽLUT“ se hodinu neplnila,
             # plán ji pak nesměl použít ani před spaním a zbyl jen solár): nesplněná rada neplatí poslední hodinu před
             # spaním / odjezdem – tehdy plán zase smí radit kteroukoli River
@@ -9297,7 +9309,7 @@ def window_plan(data, st, now, topic, cfg):
                         solp = M["alarm_soc"] + L_ / M["cap"] * 100
                         day_ = pr >= 0.5 * la
                         rvb = max(RV, key=lambda k: s_[k]) if RV else None
-                        sv_on = bool(sv_end) and t_ < sv_end          # 6.295: šetření soláru na odjezd – odhad dál solár nebere
+                        sv_on = sol_blk(t_, any(a <= t_ < b for a, b in AW))   # 6.295 / 6.437: šetření na odjezd, den dobití – odhad solár nebere
                         if day_ and not sv_on and (solp >= den_ or (c_ == "s" and solp > set_)):
                             want = "s"
                         elif c_ != "s" and s_.get(c_, 0) > 15:
