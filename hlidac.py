@@ -4504,6 +4504,17 @@ def data_quota(data, st, now, cfg, topic):
     # rozpad po dnech (router / z toho Raspberry, Flip, zbytek = kamery a ostatní) a po hodinách za 48 h – pro rozbor
     print("Data po dnech (MB, router | Raspberry | Flip | ostatní): " + "; ".join(
         f"{r[0][8:]}.{r[0][5:7]}. {r[1]:.0f}|{min(r[2], r[1]):.0f}|{r[3]:.0f}|{max(0, r[1] - min(r[2], r[1]) - r[3]):.0f}" for r in rows[-10:]))
+    # 6.441 (rozbor spotřeby po dnech, jen do záznamu): Wh za den po zásuvkách (z přírůstků počítadel Tapo) + body se špičkou měniče
+    try:
+        nm_ = data.get("plug_names") or {}
+        dk_ = sorted(data.get("days") or {})[-6:]
+        print("Zásuvky po dnech (Wh): " + " ‖ ".join(f"{k_[8:]}.{k_[5:7]}. " + ", ".join(
+            f"{(nm_.get(i_) or i_)[:10]} {v_:.0f}" for i_, v_ in sorted(((data['days'][k_].get('tp') or {}).items()), key=lambda x: -x[1]) if v_ >= 5)
+            for k_ in dk_))
+        sp_ = [p_ for p_ in data.get("points") or [] if (p_.get("mw") or 0) > 400 and p_["t"] >= now.timestamp() - 5 * 86400]
+        print("Body se špičkou měniče > 400 W (5 dní): " + (", ".join(f"{datetime.fromtimestamp(p_['t'], TZ):%d.%m. %H:%M} {p_['mw']:.0f} W" for p_ in sp_[:30]) or "žádné"))
+    except Exception as e_:
+        print("Zásuvky po dnech:", e_)
     hb = {}
     for p_ in data.get("points") or []:
         if p_.get("nr") and p_["t"] >= now.timestamp() - 48 * 3600:

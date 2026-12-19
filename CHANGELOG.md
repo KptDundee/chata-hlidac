@@ -32,6 +32,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.441 – 19. 12. 2026
+
+- Jen do záznamu běhu: spotřeba po dnech po zásuvkách (Wh z počítadel Tapo) a body se špičkou měniče > 400 W – rozbor vysoké spotřeby 16. 12. (Petr: rozběh lednice?).
+
 ## 6.440 – 19. 12. 2026
 
 - **Chata bez proudu nepřišla** (Petr 19. 12. 10:31: ČERV se vybila, vypadla Wi‑Fi, žádná zpráva): upozornění „má jen 10 %“ už běželo a River, která přestala posílat data (offline), se dál nekontrolovala (kód skončil hned), takže „vypnula se“ nikdy nenastalo. Teď:
