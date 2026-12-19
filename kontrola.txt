@@ -224,3 +224,11 @@ Našel jsem 7 věcí – pro tebe: 1.
 5. 🔧 Oprava v hlídači: **Malá River 15 %** – 16:43–17:33 5 zpráv, čas zhasnutí skákal 19:27 / 23:13 / 19:54 / 21:30. Návrh: jedna zpráva, vyhlazený odhad. Vliv: jen upozornění malé.
 6. ℹ Jen info: Falešné „přepni na ČERV – ŽLUT je na rezervě“ (16:43–17:40, ČERV 7 %) už řeší 6.433/6.434.
 7. ℹ Jen info: **Nabíjení** 17:35–18:46 1,88 kWh (~1,6 kW), obě velké 100 %, **malá tentokrát brala** (~230 W). Nádrž 68 %, kanystry 7,5 l. 155 běhů OK + 5 přeskočených, bez tracebacku.
+
+=== 2026-12-19 19:39 ===
+Našel jsem 5 věcí – pro tebe: 1.
+1. 🔴 Udělej ty: **Dnes hned (do 20:00) nabij obě velké River** – ČERV má 15 %, ŽLUT 63 %. Postup: 1) Zapoj do generátoru ČERV, ŽLUT a malou (69 %). 2) Spusť generátor. 3) Po ~1 min zkontroluj v EcoFlow, že každá velká bere ~700–900 W. 4) Po ~10 min zkontroluj, jestli generátor pořád běží (v poledne se zastavil po 8 min). Benzín stačí: v nádrži ~2,5 l, potřeba ~0,8 l. Potom přepínej podle aplikace.
+2. 🔧 Oprava v hlídači: **Předčasný konec nabíjení beze slova** – v 12:46 nabíjelo ~1650 W, v 12:54 se motor zastavil (ČERV 5→15 %, ŽLUT 75→86 %). Zpráva „Nabíjení skončilo (0,18 kWh)“ neřekla, že se nenabilo, ani proč. Kód chyby generátoru se do záznamu neukládá. Domněnka: zastavil ho buď generátor sám, nebo ručně. Návrh: při zastavení před cílem zapsat kód chyby a stav motoru a ve zprávě napsat „předčasně – ČERV 15 % místo 100 %“. Vliv: jen zpráva o konci nabíjení.
+3. 🔧 Oprava v hlídači: **Stav baterie v # je moc vysoko** – ranní kontrola v 7:53 (12,54 V = 79 %, # 93) prošla bez opravy. V 9:13 pak vznikla kotva 12,77 V = 100 % během nabíjení (Boost od 8:23). Večer klid 12,49 V ≈ 73 %, ale ukazuje 81 #. Navazuje na včerejší bod 3. Vliv: plán chce zítra 9:50–16:10 jet ze soláru bez slunce, baterie se může vybít hlouběji, než plán čeká. Návrh: kotvy nebrat při nabíjení; ranní kontrola ať opravuje už od rozdílu ~8 %.
+4. 🔧 Oprava v hlídači: **Malá River v plánu (trvá z 17. 12.)** – za den klesla 100→69 %, plán počítá s 14 Wh/den a „za 24 h ~99 %“. Vliv: jen malá v plánu.
+5. ℹ Jen info: Výpadek proudu 10:10–10:45 (ČERV se vybila, rada z 9:03 přepnout na ŽLUT nebyla provedena) už řeší 6.440. Od včerejší kontroly 170 běhů: 167 OK, 2 přeskočené, 1 selhal (18. 12. 21:03 – GitHub byl nedostupný, není to chyba hlídače), bez tracebacku.
