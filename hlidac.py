@@ -8609,7 +8609,8 @@ def plan_card(data, st, now, cfg, topic):
             now_u = c["d"] <= ts + 300
             why = "odhad podle plánu" if c["est"] else "podle plánu"
             aft_ = next((b for b in BLK_ if 0 <= c["d"] - b[1] <= 600), None)           # změna hned po návratu / probuzení
-            lead_ = f"po {'probuzení' if aft_ and any(abs(aft_[1] - b2) < 60 for a2, b2 in SLl) else 'návratu'} ({hmd(c['d'], now)}) přepni" if aft_ else (f"do {hmd(c['d'], now)} přepni" if c["d"] != c["a"] else f"{vmd(c['d'], now)} přepni")
+            lead_ = f"po {'probuzení' if aft_ and any(abs(aft_[1] - b2) < 60 for a2, b2 in SLl) else 'návratu'} ({hmd(c['d'], now)}) přepni" if aft_ else (f"před spaním ({hmd(c['d'], now)}) přepni" if any(abs(c["d"] - a2) < 60 for a2, b2 in SLl)
+                                    else f"do {hmd(c['d'], now)} přepni" if c["d"] != c["a"] else f"{vmd(c['d'], now)} přepni")
             todo_add(data, 6, (f"přepni na {to_} teď" if now_u else f"{lead_} na {to_}") + f" – {why}", "warn",
                      "sol" if "s" in (c["to"], c["fr"]) else "rv", at=int(max(c["d"], ts)), to=c["to"], cat=3)
         data.setdefault("wplan", {})["chain"] = [{"a": c["a"], "d": c["d"], "to": c["to"]} for c in chain]
