@@ -8520,7 +8520,9 @@ def plan_card(data, st, now, cfg, topic):
                 seg_ = [(vv_[j], j) for j in range(i_s, min(je_ + 1, len(vv_))) if vv_[j] is not None]
                 lo_ = min(seg_) if seg_ else None
                 low_ = lo_ and lo_[0] < min(vv_[i_s], vv_[je_]) - 0.5
-                return {"n": nmf(k), "a": a_, "b": b_, "t1": int(T_[je_]),
+                G__ = W.get("g") or []
+                chg__ = k != "s" and any(k in str(G__[j] or "").split(",") for j in range(i_s, min(je_ + 1, len(G__))))
+                return {"n": nmf(k), "a": a_, "b": b_, "t1": int(T_[je_]), "chg": chg__,
                         "lo": (f"{lo_[0]:.0f} {'#' if k == 's' else '%'}") if low_ else None, "lot": int(T_[lo_[1]]) if low_ else None}
             k0_ = real_ if real_ else C_[i0]
             ev.append({"t": int(ts), "k": "now", "txt": "Teď jede chata " + ("ze soláru" if k0_ == "s" else f"z {nmf(k0_)}"),
