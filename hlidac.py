@@ -2012,6 +2012,14 @@ def cur_source(data, cfg, ts):
     return (data.get("river_sup") or {}).get("sn") or None
 
 
+def vmd(t, now=None):
+    """6.447 (Petr 19. 12.: „co znamená ‚do zítra 9:50‘? nejpozději? od teď do 9:50?“): přepnutí, které plán chce v určitý čas
+    (ne dřív) – „v 16:00“, „zítra v 09:50“. „do …“ jen u termínu, do kdy to musí být (před spaním / odjezdem)."""
+    n = now or datetime.now(TZ)
+    d = datetime.fromtimestamp(t, TZ)
+    return f"v {d:%H:%M}" if d.date() == n.date() else f"{rel_day(t, n)} v {d:%H:%M}"
+
+
 def hmd(t, now=None):
     """6.410 (Petr: „nejpozději v 17:03“ – bylo to zítra, v 17:58 četl jako dnes): čas v textu rady; jiný den než dnes se vždy
     napíše („zítra 17:03“). Všechny rady s časem, který může být za půlnocí, berou čas odsud."""
@@ -8561,7 +8569,7 @@ def plan_card(data, st, now, cfg, topic):
                     j = None
         fl_ = (data.get("wplan") or {}).get("fl")
         for x in chain:
-            ev.append({"t": x["d"] or x["a"], "k": "sw", "to": x["to"], "txt": f"{'Teď přepni' if x['d'] and x['d'] <= ts + 300 else 'Do ' + hm(x['d']) + ' přepni' if x['d'] else 'Plán přepíná'} na {nmf(x['to'])}"
+            ev.append({"t": x["d"] or x["a"], "k": "sw", "to": x["to"], "txt": f"{'Teď přepni' if x['d'] and x['d'] <= ts + 300 else ('Do ' + hm(x['d']) if x['d'] != x['a'] else 'V ' + hm(x['d'])) + ' přepni' if x['d'] else 'Plán přepíná'} na {nmf(x['to'])}"
                        + (f" (plán chce {hm(x['a'])}, ale {'spíš' if any(abs(x['d'] - a) < 60 for a, b in SLl) else 'budeš pryč'})" if x["d"] and x["d"] != x["a"] else "")
                        + (" – odhad podle plánu" if x["est"] else ""), "lv": x.get("lv"),
                        "hr": (f"{fl_['aw'] if any(b[0] <= x['a'] < b[1] for b in AWl) else fl_['s']} #" if x.get("sol") and fl_ else None)})
@@ -8601,7 +8609,7 @@ def plan_card(data, st, now, cfg, topic):
             now_u = c["d"] <= ts + 300
             why = "odhad podle plánu" if c["est"] else "podle plánu"
             aft_ = next((b for b in BLK_ if 0 <= c["d"] - b[1] <= 600), None)           # změna hned po návratu / probuzení
-            lead_ = f"po {'probuzení' if aft_ and any(abs(aft_[1] - b2) < 60 for a2, b2 in SLl) else 'návratu'} ({hmd(c['d'], now)}) přepni" if aft_ else f"do {hmd(c['d'], now)} přepni"
+            lead_ = f"po {'probuzení' if aft_ and any(abs(aft_[1] - b2) < 60 for a2, b2 in SLl) else 'návratu'} ({hmd(c['d'], now)}) přepni" if aft_ else (f"do {hmd(c['d'], now)} přepni" if c["d"] != c["a"] else f"{vmd(c['d'], now)} přepni")
             todo_add(data, 6, (f"přepni na {to_} teď" if now_u else f"{lead_} na {to_}") + f" – {why}", "warn",
                      "sol" if "s" in (c["to"], c["fr"]) else "rv", at=int(max(c["d"], ts)), to=c["to"], cat=3)
         data.setdefault("wplan", {})["chain"] = [{"a": c["a"], "d": c["d"], "to": c["to"]} for c in chain]
