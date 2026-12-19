@@ -232,3 +232,4 @@ kamery = IN CAMERA, VCHOD, OKO     # kamery Tapo, které Raspberry přepíná po
 kamery_noc = IN CAMERA, VCHOD      # které z nich zapnout i doma, když spíš (spaní → vstávání)
 pi_teplota_max = 75               # upozornit, když procesor Raspberry přesáhne tolik °C (při 80 °C samo zpomaluje); konec o 10 °C níž
 zatopeno = 1796495408
+hrnec = 1797655696
