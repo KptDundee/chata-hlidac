@@ -122,6 +122,7 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 
 ### Doplněno 16. 12. 2026 odpoledne (Petr)
 - Nikde „doma → nic“: rada o přepnutí zdroje se hlídá vždy. Doma i při spaní / odjezdu stejné pravidlo, jen termín je buď okamžik v plánu, nebo začátek úseku (spaní / odjezd) – s předstihem, ne na poslední chvíli.
+- Upozornění na River, ze které chata jede (Petr 19. 12.): ≤ 15 % „má jen … – přepoj“ → ≤ 5 % hned nová naléhavá zpráva „za chvíli dojde proud“ → vybitá / offline a z chaty nic nechodí (Raspberry mlčí > 10 min) hned „Chata je bez proudu“. Každé zhoršení = nová zpráva s nejvyšší prioritou, i když bylo předchozí potvrzené nebo odložené.
 - Plánovací rezerva River = 15 % (`river_rezerva_noc_pct`): plán se nejdřív snaží držet obě River nad ní; když to nejde, platí minimum 5 % (`river_rezerva_pct`). Rada „přepni na druhou River“ přijde při dosažení 15 %. „Hrozící vybití“ je už varování.
 - Nabíjení z generátoru zůstává co nejpozději před odjezdem (6.344 platí, s hranicí 15 %).
 - Rady se počítají vždy ze skutečného stavu (jako povel stroji): když se nic nestalo, vznikla nová situace a rada se přepočítá. Nepočítá se s tím, že se něco „mělo stát“.

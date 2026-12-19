@@ -1289,7 +1289,7 @@ ADVICE_ALARMS = {"wp_sw", "wp_sw2", "eve", "night", "dep", "sol_back", "sol_back
 # rozhodnutí): upozornění na přepnutí zdroje už neposílají jednotlivé části hlídače, ale build_todo z výsledné rady
 
 
-def alarm(st, topic, key, active, title="", msg="", prio=5, tags="rotating_light,warning", ok_title=None, ok_msg="", cat=1):
+def alarm(st, topic, key, active, title="", msg="", prio=5, tags="rotating_light,warning", ok_title=None, ok_msg="", cat=1, lvl=0):
     """Kategorie 1 a 2: upozornění s tlačítky, opakuje se, dokud trvá, není potvrzené ani odložené.
     5.131: kategorie 2 (doporučení) v nočním klidu nic neposílá – ani poprvé, ani opakování; když to po skončení klidu
     pořád platí, přijde normálně."""
@@ -1318,7 +1318,14 @@ def alarm(st, topic, key, active, title="", msg="", prio=5, tags="rotating_light
     btn = [act("Řeším", "ok"), act("Za 30 min", "30"), act("Za 1 h", "60")]
     if not e:
         ntfy(topic, title, msg, prio, tags, actions=btn, view=False)
-        al[key] = {"t0": ts, "last": ts, "title": title[:80]}
+        al[key] = {"t0": ts, "last": ts, "title": title[:80], "lvl": lvl}
+        return
+    # 6.440 (Petr 19. 12.: „River se vybila, chata bez proudu – nic nepřišlo“; upozornění „má jen 10 %“ už běželo a vypnutí
+    # jen tiše změnilo text): zhoršení (vyšší stupeň) = nová zpráva hned, i když bylo potvrzené („Řeším“) nebo odložené
+    if lvl > (e.get("lvl") or 0):
+        ntfy(topic, title, msg, prio, tags, actions=btn, view=False)
+        e.update(last=ts, title=title[:80], lvl=lvl, ack=False, snz=0)
+        print(f"Upozornění {key}: zhoršení na stupeň {lvl} – posláno znovu: {title[:80]}")
         return
     if e.get("ack") or ts < (e.get("snz") or 0) or ts - e.get("last", 0) < ALARM_REPEAT_S:
         return
@@ -11846,6 +11853,22 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
             solar = time.time() - inv_.get("t", 0) < 1800 and inv_src(inv_, cfg) == "s"
             if other or solar:
                 alarm(st, topic, k, False, ok_title=f"✓ {r['name']}: chata už jede z {'River ' + other['name'] if other else 'soláru'}")
+                return
+        # 6.440 (Petr 19. 12.: ČERV se vybila na 5 %, chata bez proudu, vypadla Wi‑Fi – nepřišlo nic): River, ze které chata jela,
+        # je offline s ≤ 5 % (poslední známé) a z chaty nic nechodí (Raspberry mlčí přes 10 min) → chata je bez proudu. Hlídač běží
+        # v cloudu a EcoFlow čte z cloudu – zpráva odejde i bez Wi‑Fi na chatě.
+        k6_ = str(r["sn"])[-6:]
+        soc_l = soc if soc is not None else ((data or {}).get("rv_last") or {}).get(k6_, {}).get("soc")
+        inv_ = (data or {}).get("inverter") or {}
+        if (r.get("wh") or 768) >= 500 and (k in (st.get("al") or {}) or st.get("rv_sup_last") == k6_) \
+                and soc_l is not None and soc_l <= 5 and time.time() - (inv_.get("t") or 0) > 600:
+            oth_ = max((o for o in rivers or [] if o is not r and (o.get("wh") or 768) >= 500 and o.get("soc") is not None
+                        and o["soc"] > 20), key=lambda o: o["soc"], default=None)
+            alarm(st, topic, k, True, f"🔴 Chata je bez proudu – River {r['name']} se vybila ({fmt(soc_l)} %) – "
+                  + (f"přepoj chatu na River {oth_['name']}" if oth_ else "přepni chatu na solár / pusť generátor"),
+                  f"River {r['name']} je offline s {fmt(soc_l)} % a z chaty nechodí žádná data (Raspberry mlčí od "
+                  f"{datetime.fromtimestamp(inv_.get('t') or 0, TZ):%H:%M}) – chata je nejspíš bez 230 V (lednice, Wi‑Fi).",
+                  5, "rotating_light,battery", lvl=3)
         return
     name = r["name"]
     io = f"{name}: {fmt(soc)} %, nabíjení {fmt(r.get('in_w'))} W, odběr {fmt(r.get('out_w'))} W"
@@ -11854,7 +11877,10 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
     out_w, in_w = r.get("out_w") or 0, r.get("in_w") or 0
     was = k in (st.get("al") or {})
     supplying = out_w > (2 if small else 20) and in_w <= 20
-    died = was and soc <= 5 and out_w <= 3 and in_w <= 20
+    # 6.440: „vybila se“ i bez předchozího upozornění, když chata naposledy jela právě z ní (st["rv_sup_last"])
+    if supplying and not small:
+        st["rv_sup_last"] = str(r["sn"])[-6:]
+    died = (was or (not small and st.get("rv_sup_last") == str(r["sn"])[-6:])) and soc <= 5 and out_w <= 3 and in_w <= 20
     active = bool(cfg["river_vymenit"]) and in_w <= 20 and soc <= (lim + 5 if was else lim) and (supplying or died)
     # 5.132: v nočním klidu jen když River opravdu nevydrží do konce klidu (rána) – „15 %“ v noci, když do rána zbude
     # ještě aspoň rezerva, nebudí. Výdrž stejná jako všude (river_sup: obvyklý odběr × změřená kapacita River).
@@ -11892,9 +11918,9 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
                 else "Pusť generátor a nabij River – solár šetříme na dlouhý odjezd (v nouzi přepni na solár)." if sav_
                 else "Druhá River je taky skoro prázdná – pusť generátor a nabij je.")
         # 6.35 (Petr: „červené, ale neuvádí řešení“): i „vypnula se“ hned s tím, co udělat
-        title = (f"🔴 River {name} se vypnula ({fmt(soc)} %) – " + (f"přepoj chatu na River {oth['name']}" if oth
+        title = (f"🔴 Chata je bez proudu – River {name} se vybila ({fmt(soc)} %) – " + (f"přepoj chatu na River {oth['name']}" if oth
                  else "přepni chatu na solár" if sol_ else "pusť generátor a nabij River")) if died \
-            else f"🔄 River {name} má jen {fmt(soc)} % – " + (f"přepoj chatu na River {oth['name']}" if oth
+            else (f"🚨 River {name} má jen {fmt(soc)} % – za chvíli dojde proud – " if soc <= 5 else f"🔄 River {name} má jen {fmt(soc)} % – ") + (f"přepoj chatu na River {oth['name']}" if oth
                                                               else "přepni chatu na solár" if sol_ else "pusť generátor a nabij River")
         msg = (f"{io}.\nRiver přestala dodávat – pokud z ní jela chata, je teď bez 230 V (lednice, Wi‑Fi, Flip)." if died
                else f"{io}.{rest}\n{what}")
@@ -11912,7 +11938,7 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
         gp_ = str(cfg.get("gen_povel") or "").split(":")
         if not died and len(gp_) >= 2 and gp_[0] == "start" and gp_[-1].isdigit() and time.time() - int(gp_[-1]) < 900:
             active = active and was
-    alarm(st, topic, k, active, title, msg, 5, "rotating_light,battery",
+    alarm(st, topic, k, active, title, msg, 5, "rotating_light,battery", lvl=(3 if died else 2 if soc <= 5 else 1) if not small else 0,
           ok_title=f"✓ {name}: {'nabíjí se' if in_w > 20 else 'už nedodává'} ({fmt(soc)} %)")
     # Nabitá při nabíjení → jen do souhrnu (konec nabíjení z generátoru hlásí řízení generátoru)
     charging = in_w > 20
