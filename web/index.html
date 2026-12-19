@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.442", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.443", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2023,10 +2023,17 @@ function detPlanCard(body){
   if(!P){ body.insertAdjacentHTML("beforeend", `<div class="card"><div class="sub">Plán se ještě nespočítal – počká se na další běh hlídače.</div></div>`); return; }
   const TB = tabsHead("pc_tab", [["h24","24 h"],["tyd","Týden"],["d14","14 dní"]]), vis = k => TB.cur===k ? "" : ' style="display:none"';
   const ic = {now:"🏠", sw:"🔁", gen:"⛽", aw:"🚗", sl:"😴"};
+  /* 6.443 (Petr: „i konečné hodnoty – kolik co má při odpojení; názorněji“): pod přepnutím úsek zdroje – stav na začátku → při odpojení */
+  const lvRow = e => { const L = e.lv; if(!L || !L.a) return "";
+    return `<div style="margin-top:4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:13.5px">
+      <span style="font-weight:600">${escH(L.n)}</span>
+      <span style="font-variant-numeric:tabular-nums;font-weight:700">${escH(L.a)}${L.b ? ` → ${escH(L.b)}` : ""}</span>
+      ${L.t1 ? `<span class="sub">při odpojení ${pcDay(L.t1)}${hmT(L.t1)}</span>` : ""}
+      ${L.lo ? `<span class="sub">nejníž ${escH(L.lo)} v ${hmT(L.lot)}</span>` : ""}${e.hr ? `<span class="sub">hranice ${escH(e.hr)}</span>` : ""}</div>`; };
   const row = e => { const t1 = e.t1 && e.k !== "now" ? `–${hmT(e.t1)}` : "", sol = e.k === "sw" && e.to === "s";
     return `<div style="display:grid;grid-template-columns:78px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.35">
       <div style="font-variant-numeric:tabular-nums;font-weight:700">${e.k==="now" ? "teď" : `${pcDay(e.t)}${hmT(e.t)}${t1}`}</div>
-      <div>${sol ? "☀️" : ic[e.k]||""} ${escH(e.txt)}</div></div>`; };
+      <div>${sol ? "☀️" : ic[e.k]||""} ${escH(e.txt)}${lvRow(e)}</div></div>`; };
   const stale = now - P.t > 1800 ? `<div class="sub" style="margin-bottom:6px">⚠ Plán je z ${relDay(P.t)} ${hmT(P.t)} – hlídač ho zatím nepřepočítal.</div>` : "";
   const end = P.end && Object.keys(P.end).length ? `<div class="sub" style="margin-top:8px">Za 24 h podle plánu: ${Object.entries(P.end).map(([k,v])=>`${escH(rvN(k))} ${v} %`).join(" · ")}</div>` : "";
   const det = (t, hh) => `<details style="margin-top:10px"><summary class="sub" style="cursor:pointer;padding:4px 0">${t}</summary><div style="margin-top:4px">${hh}</div></details>`;
@@ -4919,7 +4926,11 @@ function superHtml(d, h){
   const BED = HH.bed && HH.bed > now && HH.bed - now <= 3*3600 && !AWAY ? HH.bed : null;
   const HEATNOW = !AWAY && !!heatTodo(d);
   /* 1 – co teď udělat (todo hlídače) */
-  const TQ = todoGet(d), TD = TQ.now.filter(x=>x.lvl === "crit" || x.lvl === "warn");
+  /* 6.443 (Petr 19. 12.: „nahoře je hned několik rad – slouží jen k té nejbližší, nebo když je něco akutního / hrozí problém“):
+     naléhavé (crit) všechny, z ostatních jen jedna – ta nejbližší (bez termínu = teď, jinak nejdřívější termín) */
+  const TQ = todoGet(d), TC_ = TQ.now.filter(x=>x.lvl === "crit"),
+        TW_ = TQ.now.filter(x=>x.lvl === "warn").sort((a,b)=>(a.at||0)-(b.at||0)).slice(0, 1),
+        TD = [...TC_, ...TW_];
   /* 6.381 (Petr 16. 12.): „Co teď“ = před příštím odjezdem / spaním; pozdější rada jako „Později: …“ */
   const LATER = TQ.later[0] ? `Později: ${cap1(ovTx(TQ.later[0].txt).replace(/\(\s*(do\s[^)]*)\)/g, "$1").replace(/\s*\([^)]*\)/g, "").trim())}` : "";
   TD.sort((a,b)=>(a.lvl === "crit" ? 0 : 1) - (b.lvl === "crit" ? 0 : 1));

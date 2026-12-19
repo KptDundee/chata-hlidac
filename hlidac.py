@@ -8509,11 +8509,25 @@ def plan_card(data, st, now, cfg, topic):
                 v_ = RVL_.get(k) or []
                 return f"{v_[i]:.0f} %" if i < len(v_) and v_[i] is not None else None
             ix_ = lambda t: max((k for k, tt in enumerate(T_) if tt <= t), default=0)
+            # 6.443 (Petr: „i konečné hodnoty – kolik co má, když se odpojuje; názorněji“): úsek zdroje = od kdy do kdy a stav na začátku
+            # a na konci (při odpojení); web ho ukáže pod řádkem jako „ŽLUT 73 % → 40 % · do 22:00“
+            def run_(k, i_s, i_a):
+                je_ = next((j for j in range(i_a + 1, len(C_)) if C_[j] != C_[i_a]), len(C_) - 1)
+                a_, b_ = lv_(k, i_s), lv_(k, je_)
+                if not (a_ and b_):
+                    return None
+                vv_ = SOL_ if k == "s" else (RVL_.get(k) or [])
+                seg_ = [(vv_[j], j) for j in range(i_s, min(je_ + 1, len(vv_))) if vv_[j] is not None]
+                lo_ = min(seg_) if seg_ else None
+                low_ = lo_ and lo_[0] < min(vv_[i_s], vv_[je_]) - 0.5
+                return {"n": nmf(k), "a": a_, "b": b_, "t1": int(T_[je_]),
+                        "lo": (f"{lo_[0]:.0f} {'#' if k == 's' else '%'}") if low_ else None, "lot": int(T_[lo_[1]]) if low_ else None}
             k0_ = real_ if real_ else C_[i0]
-            ev.append({"t": int(ts), "k": "now", "txt": f"Teď jede chata z {nmf(k0_)}" + (f" ({lv_(k0_, i0)})" if lv_(k0_, i0) else "")})
+            ev.append({"t": int(ts), "k": "now", "txt": f"Teď jede chata z {nmf(k0_)}",
+                       "lv": run_(k0_, i0, i0) if k0_ == C_[i0] else ({"n": nmf(k0_), "a": lv_(k0_, i0), "b": None, "t1": None} if lv_(k0_, i0) else None)})
             if real_ and real_ != C_[i0]:                       # plán teď chce jiný zdroj, než ze kterého chata jede
                 blk0 = next((b for b in BLK_ if b[0] <= ts < b[1]), None)
-                chain.append({"a": int(ts), "d": None if blk0 else int(ts), "to": C_[i0], "fr": real_, "est": False, "sol": None, "i": i0})
+                chain.append({"a": int(ts), "d": None if blk0 else int(ts), "to": C_[i0], "fr": real_, "est": False, "sol": None, "lv": run_(C_[i0], i0, i0)})
             for i in range(i0 + 1, len(T_)):
                 if T_[i] > end_:
                     break
@@ -8529,7 +8543,7 @@ def plan_card(data, st, now, cfg, topic):
                         je = next((k for k in range(i + 1, len(T_)) if C_[k] != "s"), len(T_) - 1)
                         sol_ = {"s0": round(SO_[i]), "mn": round(min(SO_[i:je + 1])), "s1": round(SO_[je]), "t1": int(T_[je])}
                     chain.append({"a": int(a), "d": int(d) if d else None, "to": C_[i], "fr": C_[i - 1], "est": i >= est_, "sol": sol_,
-                                  "i": ix_(d) if d else i})
+                                  "lv": run_(C_[i], ix_(d) if d else i, i)})
             G_ = W.get("g") or []
             j = None
             for i in range(i0, min(len(T_), len(G_))):
@@ -8547,10 +8561,8 @@ def plan_card(data, st, now, cfg, topic):
         for x in chain:
             ev.append({"t": x["d"] or x["a"], "k": "sw", "to": x["to"], "txt": f"{'Teď přepni' if x['d'] and x['d'] <= ts + 300 else 'Do ' + hm(x['d']) + ' přepni' if x['d'] else 'Plán přepíná'} na {nmf(x['to'])}"
                        + (f" (plán chce {hm(x['a'])}, ale {'spíš' if any(abs(x['d'] - a) < 60 for a, b in SLl) else 'budeš pryč'})" if x["d"] and x["d"] != x["a"] else "")
-                       + (" – odhad podle plánu" if x["est"] else "")
-                       + ((lambda f_, t_: f" · {nmf(x['fr'])} {f_} → {nmf(x['to'])} {t_}" if f_ and t_ else "")(lv_(x["fr"], x.get("i")), lv_(x["to"], x.get("i"))))
-                       + (f" · solár {x['sol']['s0']} # → nejníž {x['sol']['mn']} # do {hm(x['sol']['t1'])} (hranice {fl_['aw'] if any(b[0] <= x['a'] < b[1] for b in AWl) else fl_['s']} #)"
-                          if x.get("sol") and fl_ else "")})
+                       + (" – odhad podle plánu" if x["est"] else ""), "lv": x.get("lv"),
+                       "hr": (f"{fl_['aw'] if any(b[0] <= x['a'] < b[1] for b in AWl) else fl_['s']} #" if x.get("sol") and fl_ else None)})
         for a, b in AWl:
             if a < end_:
                 ev.append({"t": int(max(a, ts)), "t1": int(b), "k": "aw", "txt": f"Pryč do {hm(b)}" if a <= ts else f"Odjezd – pryč do {hm(b)}"})
