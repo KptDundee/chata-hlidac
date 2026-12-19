@@ -8498,10 +8498,22 @@ def plan_card(data, st, now, cfg, topic):
             real_ = cur_source(data, cfg, ts)
             if real_ is not None and real_ != "s" and real_ not in nm:
                 real_ = None
-            ev.append({"t": int(ts), "k": "now", "txt": f"Teď jede chata z {nmf(real_ if real_ else C_[i0])}"})
+            # 6.442 (Petr 19. 12.: „při přepnutí známe počáteční stav a máme odhad, jaký bude – chci ta čísla v plánu (jen v textu)“):
+            # stav zdroje v daném kroku průběhu plánu (River %, solár #) – z téhož průběhu, z jakého je plán
+            RVL_, SOL_ = W.get("rv") or {}, W.get("sol") or []
+            def lv_(k, i):
+                if i is None or i < 0:
+                    return None
+                if k == "s":
+                    return f"{SOL_[i]:.0f} #" if i < len(SOL_) and SOL_[i] is not None else None
+                v_ = RVL_.get(k) or []
+                return f"{v_[i]:.0f} %" if i < len(v_) and v_[i] is not None else None
+            ix_ = lambda t: max((k for k, tt in enumerate(T_) if tt <= t), default=0)
+            k0_ = real_ if real_ else C_[i0]
+            ev.append({"t": int(ts), "k": "now", "txt": f"Teď jede chata z {nmf(k0_)}" + (f" ({lv_(k0_, i0)})" if lv_(k0_, i0) else "")})
             if real_ and real_ != C_[i0]:                       # plán teď chce jiný zdroj, než ze kterého chata jede
                 blk0 = next((b for b in BLK_ if b[0] <= ts < b[1]), None)
-                chain.append({"a": int(ts), "d": None if blk0 else int(ts), "to": C_[i0], "fr": real_, "est": False, "sol": None})
+                chain.append({"a": int(ts), "d": None if blk0 else int(ts), "to": C_[i0], "fr": real_, "est": False, "sol": None, "i": i0})
             for i in range(i0 + 1, len(T_)):
                 if T_[i] > end_:
                     break
@@ -8516,7 +8528,8 @@ def plan_card(data, st, now, cfg, topic):
                     if C_[i] == "s" and len(SO_) == len(T_):          # solár: kolik # má při přepnutí, nejníž a na konci úseku
                         je = next((k for k in range(i + 1, len(T_)) if C_[k] != "s"), len(T_) - 1)
                         sol_ = {"s0": round(SO_[i]), "mn": round(min(SO_[i:je + 1])), "s1": round(SO_[je]), "t1": int(T_[je])}
-                    chain.append({"a": int(a), "d": int(d) if d else None, "to": C_[i], "fr": C_[i - 1], "est": i >= est_, "sol": sol_})
+                    chain.append({"a": int(a), "d": int(d) if d else None, "to": C_[i], "fr": C_[i - 1], "est": i >= est_, "sol": sol_,
+                                  "i": ix_(d) if d else i})
             G_ = W.get("g") or []
             j = None
             for i in range(i0, min(len(T_), len(G_))):
@@ -8535,6 +8548,7 @@ def plan_card(data, st, now, cfg, topic):
             ev.append({"t": x["d"] or x["a"], "k": "sw", "to": x["to"], "txt": f"{'Teď přepni' if x['d'] and x['d'] <= ts + 300 else 'Do ' + hm(x['d']) + ' přepni' if x['d'] else 'Plán přepíná'} na {nmf(x['to'])}"
                        + (f" (plán chce {hm(x['a'])}, ale {'spíš' if any(abs(x['d'] - a) < 60 for a, b in SLl) else 'budeš pryč'})" if x["d"] and x["d"] != x["a"] else "")
                        + (" – odhad podle plánu" if x["est"] else "")
+                       + ((lambda f_, t_: f" · {nmf(x['fr'])} {f_} → {nmf(x['to'])} {t_}" if f_ and t_ else "")(lv_(x["fr"], x.get("i")), lv_(x["to"], x.get("i"))))
                        + (f" · solár {x['sol']['s0']} # → nejníž {x['sol']['mn']} # do {hm(x['sol']['t1'])} (hranice {fl_['aw'] if any(b[0] <= x['a'] < b[1] for b in AWl) else fl_['s']} #)"
                           if x.get("sol") and fl_ else "")})
         for a, b in AWl:
