@@ -32,6 +32,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.451 – 20. 12. 2026
+
+- Přepnutí River → River kvůli vyrovnání před nabíjením má v radě i v kartě Plán důvod: „v 17:20 přepni na River ŽLUT – vyrovnání River před nabíjením ve 20:00 (pak ČERV ~18 %, ŽLUT ~14 % – generátor nabíjí obě najednou)“. Jedno místo `bal_why` (z průběhu plánu): jen když River, ze které se přepíná, není u rezervy a při nabíjení mají obě podobně (do 15 %). Obecné „obě River vybité k nabíjení podobně“ u každého přepnutí zrušeno.
+
 ## 6.450 – 19. 12. 2026
 
 - Vyrovnání River před nabíjením (Petr: „když jsem doma, ať se přepojuje z jedné River na druhou tak, aby v okamžiku nabíjení měly cca stejně“):

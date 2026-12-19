@@ -2012,6 +2012,28 @@ def cur_source(data, cfg, ts):
     return (data.get("river_sup") or {}).get("sn") or None
 
 
+def bal_why(W, fr, to, i_sw, cfg, nm):
+    """6.451 (Petr 20. 12.: „když se bude přepínat kvůli vyrovnání kapacity pro nabíjení, ať je to zmíněno v radě – jinak by se mi to
+    mohlo zdát divné“): přepnutí River → River, když plán později nabíjí z generátoru a River, ze které se přepíná, ještě není u
+    rezervy (tedy nejde o vybití, ale o vyrovnání). Text z téhož průběhu plánu (wtl). Jinak None."""
+    try:
+        if not fr or not to or "s" in (fr, to) or fr == to:
+            return None
+        G_, T_, RV_ = W.get("g") or [], W.get("t") or [], W.get("rv") or {}
+        j = next((k for k in range(i_sw, len(G_)) if G_[k]), None)
+        if j is not None and j > i_sw:
+            j -= 1                           # stav těsně před nabíjením (v kroku nabíjení už je přičtené)
+        a_, b_ = RV_.get(fr) or [], RV_.get(to) or []
+        if j is None or i_sw >= len(a_) or j >= len(a_) or j >= len(b_) or a_[i_sw] is None:
+            return None
+        if a_[i_sw] <= float(cfg.get("river_rezerva_noc_pct") or 15) + 2 or abs(a_[j] - b_[j]) > 15:
+            return None                      # River u rezervy (přepíná se kvůli vybití) / při nabíjení nejsou podobně
+        return (f"vyrovnání River před nabíjením v {datetime.fromtimestamp(T_[j] + 600, TZ):%H:%M} "
+                f"(pak {nm(fr)} ~{a_[j]:.0f} %, {nm(to)} ~{b_[j]:.0f} % – generátor nabíjí obě najednou)")
+    except Exception:
+        return None
+
+
 def vmd(t, now=None):
     """6.447 (Petr 19. 12.: „co znamená ‚do zítra 9:50‘? nejpozději? od teď do 9:50?“): přepnutí, které plán chce v určitý čas
     (ne dřív) – „v 16:00“, „zítra v 09:50“. „do …“ jen u termínu, do kdy to musí být (před spaním / odjezdem)."""
@@ -8580,7 +8602,9 @@ def plan_card(data, st, now, cfg, topic):
         for x in chain:
             ev.append({"t": x["d"] or x["a"], "k": "sw", "to": x["to"], "txt": f"{'Teď přepni' if x['d'] and x['d'] <= ts + 300 else ('Do ' + hm(x['d']) if x['d'] != x['a'] else 'V ' + hm(x['d'])) + ' přepni' if x['d'] else 'Plán přepíná'} na {nmf(x['to'])}"
                        + (f" (plán chce {hm(x['a'])}, ale {'spíš' if any(abs(x['d'] - a) < 60 for a, b in SLl) else 'budeš pryč'})" if x["d"] and x["d"] != x["a"] else "")
-                       + (" – odhad podle plánu" if x["est"] else ""), "lv": x.get("lv"),
+                       + (" – odhad podle plánu" if x["est"] else "")
+                       + ((lambda b_: f" – {b_}" if b_ else "")(bal_why(W, x["fr"], x["to"], max((k for k, tt in enumerate(T_) if tt <= (x["d"] or x["a"])), default=0), cfg, nmf))),
+                       "lv": x.get("lv"),
                        "hr": (f"{fl_['aw'] if any(b[0] <= x['a'] < b[1] for b in AWl) else fl_['s']} #" if x.get("sol") and fl_ else None)})
         for a, b in AWl:
             if a < end_:
@@ -8616,7 +8640,8 @@ def plan_card(data, st, now, cfg, topic):
                 continue
             to_ = nmf(c["to"])
             now_u = c["d"] <= ts + 300
-            why = "odhad podle plánu" if c["est"] else "podle plánu"
+            why = bal_why(W, c["fr"], c["to"], max((k for k, tt in enumerate(T_) if tt <= c["d"]), default=0), cfg, nmf) \
+                or ("odhad podle plánu" if c["est"] else "podle plánu")
             aft_ = next((b for b in BLK_ if 0 <= c["d"] - b[1] <= 600), None)           # změna hned po návratu / probuzení
             lead_ = f"po {'probuzení' if aft_ and any(abs(aft_[1] - b2) < 60 for a2, b2 in SLl) else 'návratu'} ({hmd(c['d'], now)}) přepni" if aft_ else (f"před spaním ({hmd(c['d'], now)}) přepni" if any(abs(c["d"] - a2) < 60 for a2, b2 in SLl)
                                     else f"do {hmd(c['d'], now)} přepni" if c["d"] != c["a"] else f"{vmd(c['d'], now)} přepni")
@@ -9824,7 +9849,8 @@ def window_plan(data, st, now, topic, cfg):
                  f"šetříme solár na {wd_cz(sv_end)}" if sv_end and seg_n["src"] != "s" and cur_w == "s" else
                  "dnes dobití solární baterie do plna" if fc_end and seg_n["src"] != "s" and cur_w == "s" else
                  "plán s tím počítá – šetří River (palivo)" if seg_n["src"] == "s" else
-                 "plán s tím počítá" + (" – obě River vybité k nabíjení podobně" if cur_w != "s" else ""))
+                 bal_why(data.get("wtl") or {}, cur_w, seg_n["src"], 0, cfg, lambda k: rv_short(RV[k]["name"]))
+                 or "plán s tím počítá")
         nk_ = now.strftime("%Y-%m-%d") + ":" + str(seg_n["src"])
         nt_ = {"title": f"{'☀️' if seg_n['src'] == 's' else '🔌'} Přepni chatu na {to_n}", "msg": f"Podle plánu: {why_n}.", "prio": 3,
                "tags": "sunny" if seg_n["src"] == "s" else "electric_plug", "done": lambda k_=nk_: st.__setitem__("wp_now_n", k_)} \
