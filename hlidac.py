@@ -8604,11 +8604,14 @@ def build_todo(data, st, now, cfg, topic):
     seen_c, L3_ = {}, []
     for x in L:
         a_, t_ = todo_act(x["txt"]) if "act" not in x else (x["act"], x.get("to"))
-        if a_ == "charge" and t_:
-            if t_ in seen_c:
-                print(f"Rada sloučena: „{x['txt']}“ = „{seen_c[t_]['txt']}“ (stejné nabití)")
+        # 6.438 (Petr 19. 12.: „ČERV má jen 10 % – přepoj na ŽLUT“ + „přepni na River ŽLUT – plán s tím počítá“): stejné
+        # přepnutí na stejný zdroj (obě teď, nebo obě na stejný čas) taky jednou – zůstane ta důležitější
+        if a_ in ("charge", "switch") and t_:
+            kk_ = (a_, t_) if a_ == "charge" else (a_, t_, x.get("at"))
+            if kk_ in seen_c:
+                print(f"Rada sloučena: „{x['txt']}“ = „{seen_c[kk_]['txt']}“ (stejné {'nabití' if a_ == 'charge' else 'přepnutí'})")
                 continue
-            seen_c[t_] = x
+            seen_c[kk_] = x
         L3_.append(x)
     L = L3_
     for x in L:                                           # 6.381: i rady z upozornění mají co / na co

@@ -32,6 +32,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.438 – 19. 12. 2026
+
+- Stejná rada na přepnutí na stejný zdroj dvakrát (např. „ČERV má jen 10 % – přepoj na ŽLUT“ a „přepni na River ŽLUT – plán s tím počítá“) → jednou, zůstane důležitější. Jedno místo (`build_todo`, stejně jako u nabití 6.391); přepnutí na různé časy se neslučují.
+
 ## 6.437 – 19. 12. 2026
 
 - Dobití solární baterie do plna (Petr 19. 12.: „má se to jen týden dopředu hlídat, aby se to stihlo dobít – jinak baterii prakticky nebudeme používat“): od 7. dne bez Float se vybere **nejpozdější** začátek, při kterém se podle předpovědi baterie dobije do 14. dne (dřív nejbližší možný den → dobíjení skoro každý týden). Když se v předpovědi nestihne, začne se nejpozději 14. den. Starý vybraný den se jednorázově zrušil.
