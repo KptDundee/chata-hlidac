@@ -8523,7 +8523,7 @@ def plan_card(data, st, now, cfg, topic):
                 return {"n": nmf(k), "a": a_, "b": b_, "t1": int(T_[je_]),
                         "lo": (f"{lo_[0]:.0f} {'#' if k == 's' else '%'}") if low_ else None, "lot": int(T_[lo_[1]]) if low_ else None}
             k0_ = real_ if real_ else C_[i0]
-            ev.append({"t": int(ts), "k": "now", "txt": f"Teď jede chata z {nmf(k0_)}",
+            ev.append({"t": int(ts), "k": "now", "txt": "Teď jede chata " + ("ze soláru" if k0_ == "s" else f"z {nmf(k0_)}"),
                        "lv": run_(k0_, i0, i0) if k0_ == C_[i0] else ({"n": nmf(k0_), "a": lv_(k0_, i0), "b": None, "t1": None} if lv_(k0_, i0) else None)})
             if real_ and real_ != C_[i0]:                       # plán teď chce jiný zdroj, než ze kterého chata jede
                 blk0 = next((b for b in BLK_ if b[0] <= ts < b[1]), None)
