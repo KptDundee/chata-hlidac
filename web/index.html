@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.424", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.439", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -5002,6 +5002,9 @@ function superHtml(d, h){
   { const tf = tileFridge(d, h); if(tf && (tf.cls === "bad" || tf.cls === "warn")) pb.push([tf.cls, cap1(ovTx(tf.st)) || "Lednice", "fridge"]); }
   { const th = (d.inverter && d.inverter.th) || [], deaf = th.filter(x=>thWhy(x) || x.old || (x.tm && now - x.tm > 1800)).length;
     if(deaf) pb.push(["warn", `${deaf} ${deaf === 1 ? "teploměr neslyší" : "teploměry neslyší"}`, "temps"]); }
+  /* 6.439 (Petr: „mám v telefonu 6.424 a nejde nahrát novou – neupozorňuješ“): hlídač má novější verzi než tahle aplikace */
+  { const cv = (a,b) => { const x=String(a).split(".").map(Number), y=String(b).split(".").map(Number); return (x[0]-y[0]) || ((x[1]||0)-(y[1]||0)); };
+    if(d.ver && cv(d.ver, WEB_VER) > 0) pb.unshift(["warn", `Aplikace je stará (${WEB_VER}, hlídač ${d.ver}) – zavři ji úplně a otevři znovu`, "sys"]); }
   const top = pb.sort((a,b)=>(OV_LV[a[0]]==="crit"?0:1)-(OV_LV[b[0]]==="crit"?0:1))[0];
   const upd = d.checked || d.updated;
   const hero = ovHero(top ? top[0] : "ok", top ? escH(top[1]) : "Vše v pořádku",

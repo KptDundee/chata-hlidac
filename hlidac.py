@@ -2112,6 +2112,10 @@ def main():
         print("Kalibrace napětí:", e)
     try:
         data["ver"] = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "VERSION")).read().strip()
+        # 6.439 (Petr 19. 12.: „mám na telefonu 6.424 a nejde nahrát novou“ – WEB_VER se od 6.424 neměnil): kontrola, že web nese stejnou verzi
+        wv_ = re.search(r'const WEB_VER = "([\d.]+)"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "index.html")).read())
+        if not wv_ or wv_.group(1) != data["ver"]:
+            print(f"CHYBA VERZE: web/index.html má WEB_VER {wv_.group(1) if wv_ else '?'}, hlídač {data['ver']} – aplikace se neaktualizuje")
     except OSError:
         data["ver"] = None
     rivers = read_ecoflow(data, st, now, topic, cfg)
@@ -8857,8 +8861,21 @@ def window_plan(data, st, now, topic, cfg):
             t_ += 600
     bounds = sorted(pts_) + [w1]
     segs = [(bounds[i], bounds[i + 1]) for i in range(len(bounds) - 1) if bounds[i + 1] - bounds[i] >= 300]
+    # 6.439 (Petr 19. 12.: „řekli jsme si, že dnes solár – když to jde, tak solár, šetří to peníze“; pravidlo 6.28: v zimě přes den
+    # solár až na šetrnou hranici, noční hranice „plná − zítřejší přebytek“ jen BEZ SLUNCE = večer a noc): den = slunce nad obzorem,
+    # ne „panely něco vyrábějí“ (při zatažené obloze v prosinci vyrábějí ~0 → celý den se bral jako noc a solár plán nepoužil).
+    # Jedno místo pro výpočet (hranice) i odhad (volba soláru).
+    _sun_c = {}
+
+    def sun_up(t_):
+        d_ = datetime.fromtimestamp(t_, TZ).date()
+        if d_ not in _sun_c:
+            r_, z_ = sun_times(cfg["sirka"], cfg["delka"], d_)
+            _sun_c[d_] = (r_.timestamp(), z_.timestamp()) if r_ and z_ else (0, 0)
+        return _sun_c[d_][0] <= t_ < _sun_c[d_][1]
+
     # průběh po 10 min (stejný pro všechny varianty)
-    steps = []
+    steps, dayf = [], []
     for a, b in segs:
         t, row = a, []
         while t < b:
@@ -8869,6 +8886,7 @@ def window_plan(data, st, now, topic, cfg):
             row.append((pr_, M["load_a"](t) * dt / 3600, M["idle_a"] * dt / 3600, M["load_w"](t) * dt / 3600))
             t += dt
         steps.append(row)
+        dayf.append([sun_up(a + j * 600) for j in range(len(row))])
     top = M["ah_now"] + M["room"]
     use = river_usage(data, now)
     srcs = ["s"] + list(RV)
@@ -9018,7 +9036,7 @@ def window_plan(data, st, now, topic, cfg):
                         # 5.216/5.219/5.220: pod hranicí jen když se nabíjí; „zítřejší přebytek“ (dis) jen když panely kryjí míň
                         # než polovinu spotřeby – jinak jde většina výroby rovnou do chaty a baterie doplácí málo (šetrná hranice)
                         # 6.75: pryč → až k solar_pryc_pct (bez noční hranice); doma bez slunce → plná − zítřejší přebytek
-                        fl_ = min(floor, floor_aw) if away_seg[i] else dis if dis is not None and pr < 0.01 else floor
+                        fl_ = min(floor, floor_aw) if away_seg[i] else dis if dis is not None and not dayf[i][j_s] else floor   # 6.439
                         if L2 < 0:
                             ok = False
                             break
@@ -9310,7 +9328,7 @@ def window_plan(data, st, now, topic, cfg):
                             if est_chg_ is None:
                                 est_chg_ = (int(t_), sorted(chg_))      # 6.384: první nabíjení v odhadu → rada „nabij“ s časem
                         solp = M["alarm_soc"] + L_ / M["cap"] * 100
-                        day_ = pr >= 0.5 * la
+                        day_ = sun_up(t_)                               # 6.439: den = slunce nahoře (dřív výroba ≥ ½ spotřeby)
                         rvb = max(RV, key=lambda k: s_[k]) if RV else None
                         sv_on = sol_blk(t_, any(a <= t_ < b for a, b in AW))   # 6.295 / 6.437: šetření na odjezd, den dobití – odhad solár nebere
                         if day_ and not sv_on and (solp >= den_ or (c_ == "s" and solp > set_)):

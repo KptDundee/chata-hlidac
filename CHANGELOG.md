@@ -32,6 +32,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.439 – 19. 12. 2026
+
+- **Verze aplikace stála na 6.424** (Petr: „mám na telefonu 6.424 a nejde nahrát novou“): od 6.424 se při nových verzích neměnil `WEB_VER` v aplikaci (chyba v mém postupu), takže aplikace nepoznala, že je venku novější, a sama se nepřenačetla. Opraveno: nová verze jen přes `tools/bump.py` (VERSION i WEB_VER najednou, jinak chyba); hlídač při každém běhu kontroluje shodu („CHYBA VERZE“ v logu); na superstránce upozornění „Aplikace je stará – zavři ji úplně a otevři znovu“, když má hlídač novější verzi než aplikace.
+- Solár přes den i v zataženém zimním dni (Petr: „když to jde, tak solár – šetří to peníze“; pravidlo 6.28): noční hranice „plná − zítřejší přebytek“ platí jen BEZ SLUNCE (od západu do východu). Dřív se „bez slunce“ poznalo podle výroby panelů – při zatažené obloze ~0 → celý den jako noc a plán solár nepoužil. Den = slunce nad obzorem, jedno místo `sun_up` pro výpočet i odhad podle plánu.
+
 ## 6.438 – 19. 12. 2026
 
 - Stejná rada na přepnutí na stejný zdroj dvakrát (např. „ČERV má jen 10 % – přepoj na ŽLUT“ a „přepni na River ŽLUT – plán s tím počítá“) → jednou, zůstane důležitější. Jedno místo (`build_todo`, stejně jako u nabití 6.391); přepnutí na různé časy se neslučují.
