@@ -8923,6 +8923,32 @@ def window_plan(data, st, now, topic, cfg):
                     sun0 = True
                 break
             t_ += 600
+    # 6.450 (Petr 19. 12.: „když jsem doma, ať se přepojuje z jedné River na druhou tak, aby při nabíjení měly cca stejně“):
+    # plán přepíná jen na hranicích úseků – přidá se okamžik, kdy plnější River (kdyby jela sama) klesne na úroveň té druhé,
+    # počítáno od teď a od chvíle, kdy přestane stačit solár (západ). Je to jen MOŽNOST přepnutí navíc; zda ji plán využije,
+    # rozhodne výpočet (bezpečnost, solár, vyrovnání při začátku nabíjení).
+    try:
+        big_ = sorted((k for k in RV if (RV[k].get("cap") or 0) >= 500 and RV[k].get("soc") is not None), key=lambda k: -RV[k]["soc"])
+        if home(ts) and len(big_) >= 2:
+            kf_, ke_, add_b = big_[0], big_[-1], []
+            dwh_ = (RV[kf_]["soc"] - RV[ke_]["soc"]) / 100 * RV[kf_]["cap"]
+            z0_ = sun_times(cfg["sirka"], cfg["delka"], now.date())[1]
+            for st_b in {ts, *([z0_.timestamp()] if z0_ and z0_.timestamp() > ts else [])}:
+                acc_, t_b = 0.0, st_b
+                while acc_ < dwh_ and t_b < w1:
+                    acc_ += (M["load_w"](t_b) or 0) / 6
+                    t_b += 600
+                # bod vyrovnání i hodiny po něm (druhá River pak taky ubývá – přesný okamžik závisí na začátku nabíjení,
+                # který plán teprve hledá); nejvýš 4 body, ať výpočet zůstane rychlý
+                for h_b in range(4):
+                    t_bb = t_b + h_b * 3600
+                    if dwh_ >= 50 and ts + 3600 <= t_bb < w1 and home(t_bb) and not any(abs(t_bb - x) < 1800 for x in pts_):
+                        pts_.add(t_bb)
+                        add_b.append(t_bb)
+            print(f"Plán – vyrovnání River: {pn_(RV[kf_]['name'])} {RV[kf_]['soc']:.0f} %, {pn_(RV[ke_]['name'])} {RV[ke_]['soc']:.0f} % → přepnutí navíc možné v "
+                  + (", ".join(datetime.fromtimestamp(x, TZ).strftime("%H:%M") for x in sorted(add_b)) or "–"))
+    except Exception as e_:
+        print("Plán – vyrovnání River:", e_)
     bounds = sorted(pts_) + [w1]
     segs = [(bounds[i], bounds[i + 1]) for i in range(len(bounds) - 1) if bounds[i + 1] - bounds[i] >= 300]
     # 6.439 (Petr 19. 12.: „řekli jsme si, že dnes solár – když to jde, tak solár, šetří to peníze“; pravidlo 6.28: v zimě přes den
@@ -9020,7 +9046,7 @@ def window_plan(data, st, now, topic, cfg):
         # doby chata River vybíjí. Dřív se River „nabila“ hned na začátku plánu a nejpozdější začátek byl jen konec okna − doba.
         cands, cmin = [], [float("inf")]
 
-        def rec(i, L, soc, plan, used_wh, mg=100.0, dr=0.0, lv=False):
+        def rec(i, L, soc, plan, used_wh, mg=100.0, dr=0.0, lv=False, pc=None):
             if i == len(segs):
                 if lv:
                     return                       # 6.426: solár pod hranicí doma a nedojel do odjezdu
@@ -9046,7 +9072,11 @@ def window_plan(data, st, now, topic, cfg):
                 # obě River co nejvíc vybité (nabíjí se obě najednou), hrubě nad počtem přepnutí, jemně pod ním
                 mg_min = float(cfg.get("river_rezerva_noc_pct") or 15)
                 short = max(0, round((mg_min - mg) / 5 + 0.49)) if mg < mg_min else 0
-                hi_ = max(soc.values()) if soc else 0
+                # 6.450 (Petr 19. 12.: „když jsem doma, ať se přepojuje z jedné River na druhou tak, aby v okamžiku nabíjení
+                # měly cca stejně“; max. příkon 870 W → když je jedna plná, druhá se nabíjí sama a generátor jede na půl): River
+                # se porovnávají v okamžiku ZAČÁTKU nabíjení (pc), ne na konci plánu – po nabití mají obě ~100 % a vyrovnání
+                # tak dřív při plánovaném nabíjení nepůsobilo. Bezpečnost (rezervy) zůstává podmínkou, solár se kvůli tomu nebere.
+                hi_ = max((pc or soc).values()) if (pc or soc) else 0
                 # 6.31 (Petr: „nebylo by lepší solár ráno a přes den? i to málo, co vyrobí, jde rovnou do spotřebičů“): když
                 # dvě varianty berou z River skoro stejně (po 100 Wh), vyhraje ta, kde solár jede, když panely vyrábějí (dr = Ah
                 # výroby spotřebované rovnou, bez ztrát nabíjení a vybíjení baterie); solár do noci jen když to jinak nejde
@@ -9085,11 +9115,13 @@ def window_plan(data, st, now, topic, cfg):
             for c in choices:
                 if lv and c != "s":
                     continue                         # 6.426: běh soláru pod hranicí musí pokračovat do odjezdu
-                L2, s2, ok, wh, dr2, lv2 = L, dict(soc), True, 0.0, dr, lv
+                L2, s2, ok, wh, dr2, lv2, pc2 = L, dict(soc), True, 0.0, dr, lv, pc
                 for j_s, (pr, la, ia, lw) in enumerate(steps[i]):
                     if chg:
                         t_c = segs[i][0] + j_s * 600
                         if t_c >= chg[1] and home(t_c) and gen_ok(t_c):
+                            if pc2 is None:
+                                pc2 = {k_c: s2[k_c] for k_c in chg[0]}        # 6.450: stav River při začátku nabíjení
                             for k_c in chg[0]:
                                 if s2[k_c] < chg[2]:
                                     s2[k_c] = min(chg[2], s2[k_c] + RV[k_c]["chg_w"] / 6 / max(1.0, RV[k_c]["per100"]) * 100)
@@ -9124,7 +9156,7 @@ def window_plan(data, st, now, topic, cfg):
                     if c != "s":
                         uw[c] = uw.get(c, 0.0) + wh
                     rec(i + 1, L2, s2, plan + [c], uw, min(mg, s2[c]) if c != "s" and fixed[i] else mg, dr2,
-                        lv2 if (c == "s" and not away_seg[i]) else False)
+                        lv2 if (c == "s" and not away_seg[i]) else False, pc2)
         rec(0, M["ah_now"], dict(soc0), [], {})
         if not cands:
             return None
