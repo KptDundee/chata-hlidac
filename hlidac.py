@@ -5339,6 +5339,15 @@ def read_ecoflow(data, st, now, topic, cfg):
     rivers = [r for r in rivers if not r.get("gen")]
     data["ef_gens"] = gens
     data["rivers"] = rivers
+    # 6.449 (Petr 19. 12.: „generátor říká, co a kdy servisovat – dokážeme to z něj získat?“): jen do záznamu – údaje z posledního
+    # běhu generátoru, které by mohly být servis (olej, motohodiny, údržba)
+    try:
+        gq_l = ((data.get("gen_q_run") or {}).get("q")) or {}
+        hit_ = {k_: v_ for k_, v_ in gq_l.items() if re.search(r"oil|maint|serv|hour|runtime|run_?time|total|engine|filter|spark|clean|care|life|count", k_, re.I)}
+        print(f"Generátor – údaje k servisu (z běhu {datetime.fromtimestamp((data.get('gen_q_run') or {}).get('t') or 0, TZ):%d.%m. %H:%M}, "
+              f"{len(gq_l)} údajů): " + (json.dumps(hit_, ensure_ascii=False)[:1500] if hit_ else "nic") + " | všechny klíče: " + ", ".join(sorted(gq_l))[:2500])
+    except Exception as e_:
+        print("Generátor – údaje k servisu:", e_)
     gen_gap(data, st, now, cfg, gens)                 # 6.292: generátor nebyl na Wi‑Fi → dopočítat, co mezitím vyrobil
     for g_ in gens:                                   # 5.196: do záznamu běhu – přišla data z generátoru? (není citlivé)
         gd_ = g_.get("gd") or {}
