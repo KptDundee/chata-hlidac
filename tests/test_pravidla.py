@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 import hlidac as H  # noqa: E402
 
 TZ = H.TZ
-_ORIG = {k: getattr(H, k) for k in ("energy_model", "river_models", "away_list", "sleep_ivs", "inv_src",
+_ORIG = {k: getattr(H, k) for k in ("energy_model", "river_models", "away_list", "sleep_ivs", "asleep", "inv_src",
                                      "rivers_charging", "cur_source", "ntfy", "in_quiet", "digest", "eff_cap")}
 TESTY = []
 
@@ -44,7 +44,7 @@ def d(h, m=0, den=17):
 
 # ---------------------------------------------------------------- simulace plánu
 def plan(cas=d(11), sol=60, rv=(50, 50), cur="r", zdroj="AAA111", slunce=0.0, zatez_w=40.0, pryc=(), spani=None,
-         nabiji=(), data_navic=None, cfg_navic=None):
+         nabiji=(), data_navic=None, cfg_navic=None, stav=None, karta=False):
     """Spustí window_plan na smyšlených datech. slunce = výroba v A mezi 9–15 h. Vrací (data, výpis, kroky)."""
     _reset()
     ts = cas.timestamp()
@@ -63,6 +63,7 @@ def plan(cas=d(11), sol=60, rv=(50, 50), cur="r", zdroj="AAA111", slunce=0.0, za
     H.away_list = lambda c, p, n, days=3: [(a, b, {}) for a, b in pryc]
     sp = spani if spani is not None else [(d(0, 0, cas.day + 1), d(9, 0, cas.day + 1))]
     H.sleep_ivs = lambda c, n: [(a.timestamp(), b.timestamp()) for a, b in sp]
+    H.asleep = lambda c, n: any(a <= n < b for a, b in sp)
     H.inv_src = lambda inv, c: "s" if cur == "s" else "r"
     H.rivers_charging = lambda dd: [{"sn": k} for k in nabiji]
     H.cur_source = lambda dd, c, t: "s" if cur == "s" else zdroj
@@ -73,7 +74,10 @@ def plan(cas=d(11), sol=60, rv=(50, 50), cur="r", zdroj="AAA111", slunce=0.0, za
     data.update(data_navic or {})
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        H.window_plan(data, {}, cas, "t", cfg)
+        st_ = stav if stav is not None else {}
+        H.window_plan(data, st_, cas, "t", cfg)
+        if karta:                                   # 6.468: i řetěz kroků (rady na přepnutí z plánu – jediné místo)
+            H.plan_card(data, st_, cas, cfg, "t")
     return data, buf.getvalue(), data.get("wtl") or {}
 
 
@@ -504,11 +508,77 @@ def d_plan_pocita_s_bezicim_nabijenim():
 def r_rada_rika_duvod_z_vypoctu():
     """Rady (Petr 20. 12., A): rada na přepnutí říká skutečný důvod z výpočtu plánu, ne „plán s tím počítá“.
     Večer bez nabíjení (ČERV 30 %, ŽLUT 51 %, chata na ŽLUT, noc na ŽLUT): plán chce ČERV – aby ŽLUT šla do noci co nejplnější."""
-    data, out, w = plan(cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
+    data, out, w = plan(karta=True, cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
                         pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))])
     rr = [x["txt"] for x in data.get("todo_x", []) if x.get("act") == "switch" and x.get("to") == "AAA111"]
     assert rr, f"čekám radu na ČERV, plán: {kroky_txt(w)}"
-    assert all("plán s tím počítá" not in t for t in rr) and any("ŽLUT vydrží" in t for t in rr), rr
+    assert all("plán s tím počítá" not in t for t in rr) and any("ŽLUT na spaní / odjezd neklesne" in t for t in rr), rr
+
+
+SITUACE_PREPNUTI = {
+    "večer bez nabíjení": dict(cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222",
+                               pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))]),
+    "den doma, ČERV dochází": dict(cas=d(10, 0, den=20), sol=40, rv=(30, 90), cur="r", zdroj="AAA111", spani=[(d(0, 0, 21), d(9, 0, 21))]),
+    "den, ČERV dochází, odjezd": dict(cas=d(10, 0, den=20), sol=40, rv=(22, 90), cur="r", zdroj="AAA111",
+                                      pryc=[(d(13, 0, 20), d(23, 0, 20))], spani=[(d(0, 0, 21), d(9, 0, 21))]),
+    "před spaním, ŽLUT nevydrží noc": dict(cas=d(21, 0, den=20), sol=40, rv=(90, 25), cur="r", zdroj="BBB222",
+                                           spani=[(d(0, 0, 21), d(9, 0, 21))]),
+}
+
+
+@pravidlo
+def r_rady_prepnuti_jedno_misto():
+    """Rady (Petr 20. 12.): rady na přepnutí z plánu vznikají na jediném místě – řetěz kroků (plan_card). Každý krok řetězu
+    (do 24 h, kdy jde jednat) = právě jedna rada se stejným zdrojem a termínem; žádná jiná rada na přepnutí z plánu.
+    River → River v čase podle plánu (ne při 15 %), upozornění 30 min předem."""
+    for jm, k in SITUACE_PREPNUTI.items():
+        data, out, w = plan(karta=True, **k)
+        sw = [x for x in data.get("todo_x", []) if x.get("act") == "switch"]
+        ch = [c for c in (data.get("wplan") or {}).get("chain", []) if c.get("d")]
+        cizi = [f"{x['by']}: {x['txt']}" for x in sw if x["by"] != "plan_card"]
+        assert not cizi, f"{jm}: rady mimo řetěz {cizi}"
+        for c in ch:
+            n = [x for x in sw if x.get("to") == c["to"] and x.get("at") and abs(x["at"] - max(c["d"], k["cas"].timestamp())) <= 120]
+            assert len(n) == 1, f"{jm}: krok {datetime.fromtimestamp(c['d'], TZ):%H:%M} → {c['to']}: rady {[x['txt'] for x in sw]}"
+        assert len(sw) == len(ch), f"{jm}: {len(sw)} rad na {len(ch)} kroků: {[x['txt'] for x in sw]}"
+
+
+@pravidlo
+def r_duvod_rezervy_cisla():
+    """Rady (Petr 20. 12., A): důvod „rezerva na spaní / odjezd“ porovnává nejnižší stav River během spaní / odjezdu –
+    vybraný plán musí mít vyšší číslo než varianta bez přepnutí."""
+    for jm, k in SITUACE_PREPNUTI.items():
+        data, out, w = plan(karta=True, **k)
+        for x in data.get("todo_x", []):
+            m = re.search(r"nejníž ~(\d+) % místo ~(\d+) %", x["txt"])
+            if m:
+                assert int(m.group(1)) > int(m.group(2)), f"{jm}: {x['txt']}"
+            assert "na konci plánu" not in x["txt"], f"{jm}: {x['txt']}"
+
+
+@pravidlo
+def r_kdykoli_do_spani():
+    """Rady (Petr 6.274: „je mi jedno, jestli přepnu teď nebo za 3 h“): plán chce teď jinou River, ale ta, ze které chata jede,
+    vydrží do spaní → jedna rada „kdykoli do 00:00 přepni na …“ s termínem začátku spaní."""
+    data, out, w = plan(karta=True, cas=d(18, 0, den=20), sol=40, rv=(95, 40), cur="r", zdroj="BBB222",
+                        spani=[(d(0, 0, 21), d(9, 0, 21))], data_navic={"river_sup": {"sn": "BBB222", "until": d(3, 0, 21).timestamp()}})
+    r = [x for x in data["todo_x"] if x.get("act") == "switch"]
+    assert len(r) == 1 and r[0]["txt"].startswith("kdykoli do") and r[0]["at"] == int(d(0, 0, 21).timestamp()), [x["txt"] for x in r]
+
+
+@pravidlo
+def r_melo_byt_pred_spanim():
+    """Rady (Petr 6.194): když plán na začátku spaní chce jiný zdroj, rada platí po čase spaní dál, dokud nepřepnu nebo nevstanu –
+    „přepni na X – mělo být před spaním (00:00)“."""
+    st = {}
+    k = dict(SITUACE_PREPNUTI["večer bez nabíjení"])
+    k.update(cas=d(23, 40, den=20), zdroj="AAA111")
+    data, out, w = plan(karta=True, stav=st, **k)
+    assert any(x.get("act") == "switch" and x.get("to") == "BBB222" for x in data["todo_x"]), [x["txt"] for x in data["todo_x"]]
+    k.update(cas=d(0, 20, den=21))
+    data, out, w = plan(karta=True, stav=st, **k)
+    r = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch"]
+    assert len(r) == 1 and "mělo být před spaním" in r[0] and "ŽLUT" in r[0], r
 
 
 @pravidlo

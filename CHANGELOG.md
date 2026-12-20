@@ -28,6 +28,20 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.468 – 20. 12. 2026
+- **Rady na přepnutí z plánu jen z jednoho místa – řetěz kroků** (Petr: „ano“; dřív 7 míst, stejná rada chodila dvakrát s jiným
+  textem). Z `window_plan` zrušeny rady „přepni teď“, „před spaním / odjezdem přepni“, přepnutí z odhadu průběhu, „mělo být
+  před spaním“ a „přepni při 15 %“. Do řetězu (`plan_card`) přeneseno: „kdykoli do HH:MM“ (6.274) a „mělo být před spaním“ (6.194).
+  V `window_plan` zbylo jen bezpečnostní varování „kdykoli do … – Y dojde“, když River dojde během spaní / odjezdu a plán to neřeší.
+- **River → River v čase podle plánu (do 5 %)**, upozornění 30 min předem (Petr: „při 5 % stačí, aby naběhla lednice … info
+  s předstihem; 30 min, nebudeme dávat víc pravidel“). Rada „při 15 %“ zrušena (i výjimka „dřívější termín až 6 h“ v řetězu).
+- **Pravidlo 6.68 („nepřepínat, když vydrží“) zrušeno** (Petr: vyrovnání ano; „když je reálná možnost nabít, nabije se“) –
+  i ve zprávě 70 min před odjezdem (`dep_confirm`), která měla vlastní kopii.
+- Důvod „rezerva“ (6.466) opraven: porovnává nejnižší stav River během spaní / odjezdu (dřív stav na konci plánu → „~12 % místo
+  ~43 %“). Důvod u soláru blokovaného pravidlem: „šetříme solár na …“ / „dnes dobití do plna“ místo „nevyšel by“.
+- Testy: `r_rady_prepnuti_jedno_misto` (4 situace: každý krok řetězu = právě jedna rada), `r_duvod_rezervy_cisla`,
+  `r_kdykoli_do_spani`, `r_melo_byt_pred_spanim`; simulace v testech spouští i řetěz kroků.
+
 ## 6.467 – 20. 12. 2026
 - **Plán počítá s nabíjením, které už běží** (Petr: „přepoj na ČERV – chata bere ze ŽLUT, obě se nabíjejí, rozdílné nabíjení
   ještě zdůrazním – proč se to radí?“; „B – ano“). Hledání plánu dřív s běžícím nabíjením z generátoru nepočítalo (průběh na 24 h

@@ -65,9 +65,9 @@ Kde se počítá: `hash_soc` ✅. Průběh dopředu: ⚠ `day_outlook` (`day_fc`
 | Obě River vybíjet rovnoměrně k dalšímu oknu generátoru (spaní / pryč pokryté) | Petr |
 | Když jsem přepnutí neudělal, plán vždy přepočítat ze skutečnosti | Petr |
 | Každá rada říká, CO udělat (ne jen čas) | Petr |
-| Každá rada na přepnutí říká skutečný důvod z výpočtu plánu (v čem je plán lepší než nejlepší plán bez toho přepnutí – např. „ať ŽLUT vydrží spaní / odjezd s větší rezervou (~11 % místo ~7 %)“), ne „plán s tím počítá“ (`_search` → `WHY_`, `wp_merge` „why“) | Petr 20. 12. |
+| Každá rada na přepnutí říká skutečný důvod z výpočtu plánu (v čem je plán lepší než nejlepší plán bez toho přepnutí – např. „ať ŽLUT na spaní / odjezd neklesne tak nízko (nejníž ~11 % místo ~7 %)“ – nejnižší stav během spaní / odjezdu, 6.468), ne „plán s tím počítá“ (`_search` → `WHY_`, `wp_merge` „why“) | Petr 20. 12. |
 
-Kde se rozhoduje – **⚠❌ sedm míst v hlídači + pět v aplikaci**:
+Kde se rozhoduje – **stav 20. 12. (6.468): rady na přepnutí z plánu jen řetěz kroků (`plan_card`)**; níže starý seznam – zbylé části hlídače jsou zálohy (mlčí, když plán běží) nebo bezpečnost; aplikace ⚠ (otevřené body):
 - hlídač: `window_plan` (plán + `wp_sw`, `wp_sw2`, odhad podle plánu), `day_outlook` (solár přes den: `sol_low`, `sol_back`,
   `sol_back2`, `sol_soft`, `day` + 10 rad), `eve_plan` (`eve` – večer na River), `urgent_river` (`night`), `away_plan`
   (`dep`, `short`), `rsol_rules`, `check_river` (River dochází)
@@ -144,7 +144,7 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 - Předpověď vybití (Petr 20. 12.): podle úbytku právě zapojeného zdroje (River → rezerva, solár → alarm) upozornění 30 min předem. Při jízdě z River měnič mlčí vždy – nepoužívá se.
 - Upozornění na River, ze které chata jede (Petr 19. 12.): ≤ 15 % „má jen … – přepoj“ → ≤ 5 % hned nová naléhavá zpráva „za chvíli dojde proud“ → vybitá / offline a z chaty nic nechodí (Raspberry mlčí > 10 min) hned „Chata je bez proudu“. Každé zhoršení = nová zpráva s nejvyšší prioritou, i když bylo předchozí potvrzené nebo odložené.
 - Změna rady v upozornění (Petr 20. 12.): „Dřívější rada … už neplatí“ jen když se změní, CO udělat (jiný zdroj / jiná River / jiná akce). Když se změní jen čas, zpráva ohlásí „Změnil se čas (dřív …)“. Jiný text téže rady se nehlásí. (`adv_supersede`)
-- Plánovací rezerva River = 15 % (`river_rezerva_noc_pct`): plán se nejdřív snaží držet obě River nad ní; když to nejde, platí minimum 5 % (`river_rezerva_pct`). Rada „přepni na druhou River“ přijde při dosažení 15 %. „Hrozící vybití“ je už varování.
+- Plánovací rezerva River = 15 % (`river_rezerva_noc_pct`): plán se nejdřív snaží držet obě River nad ní; když to nejde, platí minimum 5 % (`river_rezerva_pct`). Přepnutí na druhou River je v čase podle plánu (River se využije do 5 %), upozornění 30 min předem jako u všech rad – rada „při 15 %“ zrušena (Petr 20. 12.: „při 5 % stačí, aby naběhla lednice a River se vypne – info s předstihem; 30 min, nebudeme dávat víc pravidel“). „Hrozící vybití“ je už varování.
 - Nabíjení z generátoru zůstává co nejpozději před odjezdem (6.344 platí, s hranicí 15 %).
 - Rady se počítají vždy ze skutečného stavu (jako povel stroji): když se nic nestalo, vznikla nová situace a rada se přepočítá. Nepočítá se s tím, že se něco „mělo stát“.
 
@@ -153,7 +153,13 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 - Rada na přepnutí zdroje je vždy **celý řetěz kroků na 24 h** – každá změna zdroje je jedna rada „do HH:MM přepni na …“
   (termín = čas změny; spadá-li do spaní / odjezdu, začátek úseku; hned po návratu / probuzení „po návratu (HH:MM) přepni …“).
 - Rada na přepnutí s termínem, která se s řetězem neshoduje (jiný zdroj / čas), se **nahradí** (log „Rada nahrazena řetězem plánu“).
-  Rady „přepni teď“ (bez termínu) zůstávají. Upozornění 30 min před každým krokem platí beze změny.
+  Upozornění 30 min před každým krokem platí beze změny.
+- **Jediné místo pro rady na přepnutí z plánu = řetěz kroků (`plan_card`)** (Petr 20. 12., 6.468): teď / v HH:MM / do (před spaním,
+  před odjezdem) / po návratu, probuzení; navíc „kdykoli do HH:MM“ (6.274 – plán chce teď jinou River, ale ta současná vydrží do
+  spaní / odjezdu) a „přepni na X – mělo být před spaním“ (6.194 – plán na začátku spaní chce jiný zdroj; platí do přepnutí / vstávání).
+  `window_plan` rady na přepnutí nedává; zbylo jen bezpečnostní varování „kdykoli do … – Y dojde“, když River dojde během spaní /
+  odjezdu a průběh plánu do té doby nepřepne jinam. Pravidlo 6.68 („nepřepínat River → River, když vydrží“) zrušeno – platí plán
+  (vyrovnání jen mezi bezpečnými plány; plán počítá do další skutečné možnosti nabít).
 - Aplikace (karta Plán, dlaždice, superstránka) jen zobrazují `data.plan_card`; nic nepočítají.
 - Karta Plán: **24 h** (bod po bodu) · **Týden** (dlouhý odjezd, šetření soláru, dobití do plna, když začíná do 7 dní) ·
   **14 dní** (dobití solární baterie do plna kvůli zdraví; když to v zimě nemusí stačit, je poznámka i v týdnu).
@@ -173,8 +179,9 @@ Odkud rada je: **plán** = z výpočtu plánu (řetěz kroků, nabíjení); **z�
 | „… – vyrovnání River před nabíjením v … (pak … %)“ | plán | přepnutí mezi River, aby se při nabíjení nabíjely obě najednou (generátor naplno) |
 | „nabij … z generátoru – začni nejpozději v …“, „nabij obě do plna“, „minimum … % splněno“ | plán | kdy pustit generátor, aby River vydržely přes noc / odjezd; generátor jen 6–22 h |
 | „⚠ ani tak to nevydrží: dojde …“ | plán | varování, že ani s nabitím plán nevychází (krizovka) |
-| „kdykoli do … přepni na River X – Y dojde ~…“ | plán | napájecí River dojde dřív, než se dá jednat (spaní / odjezd) |
-| „přepni na X – mělo být před spaním“ | plán | nesplněná rada před spaním – ještě jde napravit |
+| „kdykoli do … přepni na X – Y vydrží do ~…“ | plán (řetěz) | plán chce jinou River, stačí do spaní / odjezdu |
+| „kdykoli do … přepni na River X – Y dojde ~…“ | bezpečnost | napájecí River dojde během spaní / odjezdu a plán to neřeší |
+| „přepni na X – mělo být před spaním“ | plán (řetěz) | nesplněná rada před spaním – ještě jde napravit |
 | „dnes dobití solární baterie do plna – nech chatu na River“ | info (z plánu dobití) | den dobití (zdraví baterie) – solár jen nabíjí, chata na River |
 | „zítra nech chatu na River – dobití do plna“ (večer 19–22 h) | info | předem upozorní na zítřejší den dobití |
 | „šetříme solár na dlouhý odjezd – nezapojuj ho“ | info | solár se šetří na delší nepřítomnost (plán ho do té doby nebere) |
