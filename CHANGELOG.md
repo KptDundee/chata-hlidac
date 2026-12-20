@@ -32,6 +32,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.461 – 20. 12. 2026
+
+- „Z chaty nechodí data“ = Raspberry není připojené k prostředníkovi (stav z běhu hlídače) – nic víc (Petr 20. 12.: „regulátor do toho vůbec necpi, často se odpojuje; prostě pokud není připojen k prostředníkovi a hotovo“). Zrušeno čekání 20 min i údaje měniče / hlášení / regulátoru.
+
 ## 6.460 – 20. 12. 2026
 
 - Planá upozornění „Z chaty nechodí data“ (Petr 20. 12. 15:3x, 16:03 – na chatě vše fungovalo): hlídač bral čas posledního údaje měniče, který se neobnovuje s každým hlášením Raspberry (hlášení 16:00, měnič 15:42). Teď je spojení s chatou nejnovější z: hlášení Raspberry, měnič, měření regulátoru (cloud přes Wi‑Fi chaty); a když je Raspberry právě připojené k prostředníkovi, chata žije. Upozornění přijde 20 min po posledním z nich.

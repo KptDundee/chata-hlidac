@@ -316,7 +316,7 @@ def x_zasuvka_5_se_neridi():
     assert m and m.group(1).strip() == '""', m and m.group(1)
 
 
-def _ticho(src_last_s, pct, min_bez_dat):
+def _ticho(src_last_s, pct, pripojeno):
     _reset()
     sent = []
     H.ntfy = lambda topic, title, *a, **k: sent.append(title)
@@ -325,8 +325,8 @@ def _ticho(src_last_s, pct, min_bez_dat):
     H.inv_src = lambda inv, c: "s" if src_last_s else "r"
     st = {}
     with contextlib.redirect_stdout(io.StringIO()):
-        H.pi_silence(st, {"inverter": {"t": time.time() - 60}, "hq": {"pct": pct}}, {}, "t")       # data chodí – chata jede z …
-        H.pi_silence(st, {"inverter": {"t": time.time() - min_bez_dat * 60}, "hq": {"pct": pct}}, {}, "t")
+        H.pi_silence(st, {"inverter": {"t": time.time() - 60}, "hq": {"pct": pct}, "rl_st": {"pi": True, "t": time.time()}}, {}, "t")
+        H.pi_silence(st, {"inverter": {"t": time.time() - 60}, "hq": {"pct": pct}, "rl_st": {"pi": pripojeno, "t": time.time()}}, {}, "t")
     H.pi_source = _PI_SRC
     return sent
 
@@ -337,21 +337,20 @@ _PI_SRC = H.pi_source
 @pravidlo
 def u_bez_proudu_solar_vybity():
     """Upozornění (Petr 20. 12.): „bez proudu“ = chatu nenapájí nic – i když jela ze soláru a solární baterie je u alarmu."""
-    s = _ticho(True, 21, 25)
+    s = _ticho(True, 21, False)
     assert s and "bez proudu" in s[-1], s
 
 
 @pravidlo
-def u_ticho_z_chaty_20_min():
-    """Upozornění (Petr 20. 12.): z chaty nechodí data přes 20 min → hned zpráva (ne až za 60 min); dřív ne."""
-    assert _ticho(True, 70, 25) and "nechodí data" in _ticho(True, 70, 25)[-1]
-    assert not _ticho(True, 70, 15)
+def u_ticho_z_chaty():
+    """Upozornění (Petr 20. 12.): „z chaty nechodí data“ = Raspberry není připojené k prostředníkovi – nic víc."""
+    assert _ticho(True, 70, False) and "nechodí data" in _ticho(True, 70, False)[-1]
+    assert not _ticho(True, 70, True)
 
 
 @pravidlo
 def u_ticho_jen_kdyz_opravdu_nic():
-    """Upozornění (Petr 20. 12. 16:03: „tady funguje všechno normálně“): „nechodí data“ jen když z chaty nepřišlo nic – ani hlášení
-    Raspberry, ani měření regulátoru, a Raspberry není připojené k prostředníkovi."""
+    """Upozornění (Petr 20. 12. 16:16): stará data měniče, hlášení ani regulátor nerozhodují – když je Raspberry připojené, žádné upozornění."""
     _reset()
     sent = []
     H.ntfy = lambda topic, title, *a, **k: sent.append(title)
@@ -360,8 +359,7 @@ def u_ticho_jen_kdyz_opravdu_nic():
     H.inv_src = lambda inv, c: "s"
     now = time.time()
     with contextlib.redirect_stdout(io.StringIO()):
-        H.pi_silence({}, {"inverter": {"t": now - 21 * 60}, "pi": {"t": now - 3 * 60}, "hq": {"pct": 31}}, {}, "t")
-        H.pi_silence({}, {"inverter": {"t": now - 25 * 60}, "pi": {"t": now - 25 * 60}, "updated": now - 60, "hq": {"pct": 31}}, {}, "t")
+        H.pi_silence({}, {"inverter": {"t": now - 90 * 60}, "pi": {"t": now - 90 * 60}, "rl_st": {"pi": True, "t": now - 60}, "hq": {"pct": 31}}, {}, "t")
         H.pi_silence({}, {"inverter": {"t": now - 25 * 60}, "pi": {"t": now - 25 * 60}, "rl_st": {"pi": True, "t": now - 60}, "hq": {"pct": 31}}, {}, "t")
     H.pi_source = _PI_SRC
     assert not sent, sent

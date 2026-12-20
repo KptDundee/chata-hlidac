@@ -12014,7 +12014,9 @@ def pi_silence(st, data, cfg, topic):
         fresh_ = bool(inv_s.get("t")) and time.time() - inv_s["t"] < 600
         if fresh_:                                     # 6.457: z čeho chata naposledy jela (dokud data chodila)
             st["src_last"] = "s" if inv_src(inv_s, cfg) == "s" else (st.get("rv_sup_last") or "r")
-        sil_ = bool(t_pi) and time.time() - t_pi > 1200 and not rl_live_
+        # 6.461 (Petr 20. 12.: „prostě pokud není připojen k prostředníkovi a hotovo! Nic víc“): z chaty nechodí data = Raspberry
+        # není připojené k prostředníkovi (stav z tohoto běhu). Žádná jiná podmínka.
+        sil_ = rl_.get("pi") is False and time.time() - (rl_.get("t") or 0) < 900
         # 6.457 (Petr 20. 12.: „bez proudu, když chatu nenapájí nic“): jela ze soláru a solární baterie byla naposledy u alarmu
         # (měnič se vypíná) → chata je bez proudu; jinak „nechodí data“. Vybitou River hlásí check_river („bez proudu“ stupeň 3).
         a_soc_ = ocv_soc((cfg.get("baterie_kriticka_V") or 12.0) + 0.05)
