@@ -277,6 +277,31 @@ def u_bez_proudu_jen_kdyz_chata_mlci():
     assert not any("bez proudu" in x for x in s), s
 
 
+@pravidlo
+def u_bez_proudu_ne_kdyz_chata_na_solaru():
+    """Upozornění (Petr 20. 12.): „chata je bez proudu“ ne, když chata jede ze soláru – vybitá River, ze které jela včera, nevadí."""
+    _reset()
+    sent = []
+    H.ntfy = lambda topic, title, *a, **k: sent.append(title)
+    H.in_quiet = lambda *a, **k: False
+    H.inv_src = lambda inv, c: "s"
+    st = {"rv_sup_last": "AAA111"}
+    data = {"inverter": {"t": time.time() - 13 * 60}}
+    r = {"sn": "AAA111", "name": "ČERV", "wh": 1024, "soc": 4, "online": False, "out_w": 0, "in_w": 0}
+    with contextlib.redirect_stdout(io.StringIO()):
+        H.sup_forget(st, data, {})
+        H.check_river(r, st, "t", {"river_vymenit_pod": 15, "river_vymenit": True}, data, [r])
+    assert not any("bez proudu" in x for x in sent), sent
+
+
+@pravidlo
+def x_zasuvka_5_se_neridi():
+    """6.456 (Petr 20. 12.): zásuvku 5 (router + Raspberry) hlídač Raspberry nikdy neposílá k vypínání."""
+    src = open(os.path.join(ROOT, "hlidac.py")).read()
+    m = re.search(r'S\["rc"\] = \{"ip": ([^,]+),', src)
+    assert m and m.group(1).strip() == '""', m and m.group(1)
+
+
 # ================================================================ rady
 def _todo(rady, now=d(10)):
     _reset()

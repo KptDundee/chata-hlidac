@@ -32,6 +32,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.456 – 20. 12. 2026
+
+- **Planý poplach „Chata je bez proudu“** (Petr 20. 12. 12:03 a 12:23, chata jela hodiny ze soláru): „River, ze které chata naposledy jela“ zůstala ČERV ze včerejška → vybitá offline ČERV + chvíle bez dat = „bez proudu“. Teď se zapomene, jakmile chata jede ze soláru (jiná River ji přepíše). Test z dnešní situace (na 6.455 selže).
+- **Z chaty nechodí data přes 20 min** → hned upozornění „📡 Z chaty nechodí data od … – zkontroluj zásuvku 5 (router + Raspberry) a proud“ (dřív až regulátor po 60 min). „Bez proudu“ jen když chata jela z vybité River.
+- **Zásuvka 5 (router + Raspberry) se už nikdy neřídí**: hlídač Raspberry řízení „nabíjení routeru“ neposílá. Router TL‑MR100 nemá baterii; po restartu Raspberry nemusí hned poznat, který router běží, a řízení pro starý router s baterií mohlo zásuvku vypnout (sebe i Wi‑Fi). Že se to dnes stalo právě takhle, záznamy neprokazují – Raspberry by o vypnutí nestihlo podat zprávu.
+
 ## 6.455 – 20. 12. 2026
 
 - **Testy pravidel** (Petr: „udělej to pro všechna pravidla a každé otestuj“): `tests/test_pravidla.py` – 25 pravidel (volba zdroje, šetrná hranice, noc, pryč, den dobití, poslední hodina před odjezdem, vyrovnání River, bezpečnost přes noc, generátor 6–22 a obě River, dobití do plna, upozornění River a „bez proudu“, rady – sled / rozpor / sloučení / formulace / důvod vyrovnání, noční klid, verze, jméno zařízení, průměr místo špičky). Na kódu 6.449 jich 6 selže (chyby opravené v 6.450–6.454) – testy je chytí.

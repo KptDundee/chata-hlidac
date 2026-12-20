@@ -3108,7 +3108,10 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
     # 6.258 (krok 7c): nabíjení routeru na Raspberry – zásuvka (prázdná = neřídit), „slunce navíc“, act = Raspberry opravdu
     # přepíná (jen když je zdrojem dat; dokud jede Flip, řídí Flip a Raspberry jen zkusmo)
     rc_ = data.get("router_chg") or {}
-    S["rc"] = {"ip": str(cfg.get("zasuvka_router") or "").strip() if cfg.get("router_nabijeni_rizeni", True) else "",
+    # 6.456 (Petr 20. 12.: zásuvka 5 byla vypnutá a Raspberry se restartovalo): router TL‑MR100 nemá baterii a na zásuvce 5 je
+    # i Raspberry – řízení „nabíjení routeru“ se už neposílá vůbec (Raspberry po restartu nemusí hned poznat druhý router a mohlo
+    # by zásuvku vypnout – samo sebe i Wi‑Fi). Zásuvka 5 zůstává trvale zapnutá.
+    S["rc"] = {"ip": "",
                "free": bool(rc_.get("rfree")), "act": 1 if pi_source(cfg) else 0}
     # 6.232 (Raspberry krok 5, Petr: „doma vypnout, od půlnoci do vstávání zapnout jen VCHOD a IN CAMERA, OKO nechat vypnuté“):
     # kamery Tapo – okna „pryč“ (plán + poloha jako u zdání) a „spaní“ (spaní → vstávání podle Nastavení); Raspberry
@@ -5416,10 +5419,22 @@ def read_ecoflow(data, st, now, topic, cfg):
             nxt[k] = [iw, ow]
     st["rv_e_prev"], st["rv_e_t"] = nxt, tnow
     data["rivers_t"] = int(now.timestamp())
+    # 6.456 (Petr 20. 12.: „chata je bez proudu“, přitom jela hodiny ze soláru): „River, ze které chata naposledy jela“ (6.440)
+    # zůstala ČERV ze včerejška. Jedno místo: když chata jede ze soláru nebo z jiné River, zapomene se.
+    inv_s = data.get("inverter") or {}
+    sup_forget(st, data, cfg)
     for r in rivers:
         print(f"EcoFlow {r['name']}: {fmt(r.get('soc'))} %, vstup {fmt(r.get('in_w'))} W, výstup {fmt(r.get('out_w'))} W"
               + ("" if r["online"] else " (offline)"))
         check_river(r, st, topic, cfg, data, rivers)
+    # 6.456 (Petr 20. 12.: zásuvka 5 – router + Raspberry – byla vypnutá; „nechci se to dozvědět až za 35 min“): z chaty nechodí
+    # data přes 20 min (Raspberry hlásí každých 5–15 min) → hned upozornění s tím, co zkontrolovat
+    if pi_source(cfg):
+        t_pi = inv_s.get("t") or 0
+        alarm(st, topic, "pi_ticho", bool(t_pi) and time.time() - t_pi > 1200,
+              f"📡 Z chaty nechodí data od {datetime.fromtimestamp(t_pi, TZ):%H:%M} – zkontroluj zásuvku 5 (router + Raspberry) a proud",
+              "Raspberry ani router se neozývají. Bývá to vypnutá zásuvka 5, výpadek proudu nebo zaseklý router.", 5,
+              "rotating_light,satellite", ok_title="✓ Data z chaty zase chodí", cat=1, lvl=1)
     # 6.401 (Petr 16. 12.: „při výměně River vždy vypadne spojení – ať appka hlídá a řekne to“): velká River bez spojení s EcoFlow
     # → hlídač nezná její % ani ze které chata jede, nemůže radit přepnutí. Po 20 min (výměna / restart River) rada „zkontroluj“,
     # upozornění jednou za výpadek; po obnovení spojení rada sama zmizí
@@ -11978,6 +11993,14 @@ def gen_charge_ctl(data, st, now, topic, cfg):
             print("Raspberry – rozvrh:", e)
     data["gen_cont"] = bool(gs.get("active"))
 
+def sup_forget(st, data, cfg):
+    """6.456: „River, ze které chata naposledy jela“ se zapomene, když chata jede ze soláru (jiná River ji přepíše v check_river)."""
+    inv_s = (data or {}).get("inverter") or {}
+    if st.get("rv_sup_last") and time.time() - (inv_s.get("t") or 0) < 1800 and inv_src(inv_s, cfg) == "s":
+        print(f"River, ze které chata jela ({st['rv_sup_last']}): chata teď jede ze soláru → zapomenuto")
+        st.pop("rv_sup_last", None)
+
+
 def check_river(r, st, topic, cfg, data=None, rivers=None):
     """5.95: jedno upozornění na River (kategorie 1): River, ze které něco jede (velká = chata, malá = 12V světla),
     má river_vymenit_pod (15 %) a míň a nenabíjí se → „vyměň / přepoj“, opakuje se do přepojení / nabití / „Řeším“.
@@ -12019,7 +12042,7 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
     supplying = out_w > (2 if small else 20) and in_w <= 20
     # 6.440: „vybila se“ i bez předchozího upozornění, když chata naposledy jela právě z ní (st["rv_sup_last"])
     if supplying and not small:
-        st["rv_sup_last"] = str(r["sn"])[-6:]
+        st["rv_sup_last"] = str(r["sn"])[-6:]       # jede z ní teď (6.456: jiná River / solár → přepíše / zapomene)
     died = (was or (not small and st.get("rv_sup_last") == str(r["sn"])[-6:])) and soc <= 5 and out_w <= 3 and in_w <= 20
     active = bool(cfg["river_vymenit"]) and in_w <= 20 and soc <= (lim + 5 if was else lim) and (supplying or died)
     # 5.132: v nočním klidu jen když River opravdu nevydrží do konce klidu (rána) – „15 %“ v noci, když do rána zbude
