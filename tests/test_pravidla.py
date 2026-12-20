@@ -349,6 +349,37 @@ def u_ticho_z_chaty_20_min():
 
 
 @pravidlo
+def u_ticho_jen_kdyz_opravdu_nic():
+    """Upozornění (Petr 20. 12. 16:03: „tady funguje všechno normálně“): „nechodí data“ jen když z chaty nepřišlo nic – ani hlášení
+    Raspberry, ani měření regulátoru, a Raspberry není připojené k prostředníkovi."""
+    _reset()
+    sent = []
+    H.ntfy = lambda topic, title, *a, **k: sent.append(title)
+    H.in_quiet = lambda *a, **k: False
+    H.pi_source = lambda c: True
+    H.inv_src = lambda inv, c: "s"
+    now = time.time()
+    with contextlib.redirect_stdout(io.StringIO()):
+        H.pi_silence({}, {"inverter": {"t": now - 21 * 60}, "pi": {"t": now - 3 * 60}, "hq": {"pct": 31}}, {}, "t")
+        H.pi_silence({}, {"inverter": {"t": now - 25 * 60}, "pi": {"t": now - 25 * 60}, "updated": now - 60, "hq": {"pct": 31}}, {}, "t")
+        H.pi_silence({}, {"inverter": {"t": now - 25 * 60}, "pi": {"t": now - 25 * 60}, "rl_st": {"pi": True, "t": now - 60}, "hq": {"pct": 31}}, {}, "t")
+    H.pi_source = _PI_SRC
+    assert not sent, sent
+
+
+@pravidlo
+def u_ticho_je_v_aplikaci():
+    """Aplikace (Petr 20. 12.: „tohle info vůbec není v app“): upozornění „z chaty nechodí data / bez proudu“ je i v radách aplikace."""
+    _reset()
+    data = {"todo_x": [], "wplan": {}}
+    st = {"al": {"pi_ticho": {"t0": time.time(), "title": "📡 Z chaty nechodí data od 15:42 – zkontroluj zásuvku 5", "lvl": 1}}}
+    with contextlib.redirect_stdout(io.StringIO()):
+        H.build_todo(data, st, d(16), {}, "t")
+    txt = [x["txt"] if isinstance(x, dict) else str(x) for x in (data.get("todo") or {}).get("list") or []]
+    assert any("nechodí data" in x for x in txt), txt
+
+
+@pravidlo
 def r_solar_zpet_jen_z_planu():
     """Rady (Petr 20. 12.): rada o přepnutí ze soláru zpátky na River je jen z plánu – stará „zpátky na River při 50 #“ ne."""
     src = open(os.path.join(ROOT, "hlidac.py")).read()

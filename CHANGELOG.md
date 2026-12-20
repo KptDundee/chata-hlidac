@@ -32,6 +32,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.460 – 20. 12. 2026
+
+- Planá upozornění „Z chaty nechodí data“ (Petr 20. 12. 15:3x, 16:03 – na chatě vše fungovalo): hlídač bral čas posledního údaje měniče, který se neobnovuje s každým hlášením Raspberry (hlášení 16:00, měnič 15:42). Teď je spojení s chatou nejnovější z: hlášení Raspberry, měnič, měření regulátoru (cloud přes Wi‑Fi chaty); a když je Raspberry právě připojené k prostředníkovi, chata žije. Upozornění přijde 20 min po posledním z nich.
+- Upozornění „z chaty nechodí data / bez proudu“ je i v radách aplikace (dřív jen zpráva v telefonu).
+- Testy: 35.
+
 ## 6.459 – 20. 12. 2026
 
 - Rada „nabij ČERV a ŽLUT – nejpozději ve 21:10“ při ČERV 7 % (Petr: do 22:00 se nestihne dobít, River se mají nabíjet do plna): nejpozdější začátek se hledal tak, aby River byly stejně nabité na konci dne – a zbytek „dobilo“ zítřejší ranní nabíjení. Teď se porovnává konec TOHO nabíjení (do konce okna generátoru): pozdější začátek jen když se stihne totéž co při začátku hned. Test: ČERV 7 %, ŽLUT 62 %, návrat 20:00 → dřív „nejpozději 21:40“ (ČERV do 22:00 jen 35 %), teď „20:10“ (ČERV ~92 %+). Pravidlo zapsáno do PRAVIDLA.md (D).

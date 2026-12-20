@@ -8696,10 +8696,10 @@ def build_todo(data, st, now, cfg, topic):
         if k in short:
             p_, t_, l_ = short[k]
             L.append({"p": p_, "txt": t_, "lvl": l_, "tile": "rv" if k == "wp_none" or k.startswith("rv") else "sol"})
-        elif k.startswith("rv_"):
+        elif k.startswith("rv_") or k == "pi_ticho":       # 6.460: „z chaty nechodí data / bez proudu“ i v aplikaci
             t_ = _re.sub(r"^[^\wÁ-ž]+", "", str(e.get("title") or "")).strip()
             L.append({"p": 8 if k == "wp_chg1" else 7 if k.startswith("rv_") else 6, "txt": t_[:1].lower() + t_[1:], "lvl": "crit" if k != "wp_chg" else "warn",
-                      "tile": "rv"})                    # 5.273: nabíjení River a stav River → dlaždice EcoFlow
+                      "tile": "sys" if k == "pi_ticho" else "rv"})    # 5.273: nabíjení River a stav River → dlaždice EcoFlow
     L.sort(key=lambda x: -x["p"])
     seen_, L2_ = set(), []                               # 5.217: stejná rada jen jednou (ta důležitější)
     for x in L:
@@ -12005,11 +12005,16 @@ def pi_silence(st, data, cfg, topic):
     """6.456/6.457: z chaty nechodí data přes 20 min → upozornění; jela ze soláru a baterie u alarmu → „chata je bez proudu“."""
     inv_s = (data or {}).get("inverter") or {}
     if pi_source(cfg):
-        t_pi = inv_s.get("t") or 0
-        fresh_ = bool(t_pi) and time.time() - t_pi < 600
+        # 6.460 (Petr 20. 12. 16:03: „tady funguje všechno normálně – je to dnes po několikáté“): čas měniče se neaktualizuje
+        # s každým hlášením (16:00 hlášení, měnič 15:42) → plané poplachy. Spojení s chatou = nejnovější z: měnič, hlášení
+        # Raspberry, měření regulátoru (cloud přes Wi‑Fi chaty); a Raspberry připojené k prostředníkovi právě teď = žije.
+        rl_ = (data or {}).get("rl_st") or {}
+        t_pi = max(inv_s.get("t") or 0, ((data or {}).get("pi") or {}).get("t") or 0, (data or {}).get("updated") or 0)
+        rl_live_ = bool(rl_.get("pi")) and time.time() - (rl_.get("t") or 0) < 900
+        fresh_ = bool(inv_s.get("t")) and time.time() - inv_s["t"] < 600
         if fresh_:                                     # 6.457: z čeho chata naposledy jela (dokud data chodila)
             st["src_last"] = "s" if inv_src(inv_s, cfg) == "s" else (st.get("rv_sup_last") or "r")
-        sil_ = bool(t_pi) and time.time() - t_pi > 1200
+        sil_ = bool(t_pi) and time.time() - t_pi > 1200 and not rl_live_
         # 6.457 (Petr 20. 12.: „bez proudu, když chatu nenapájí nic“): jela ze soláru a solární baterie byla naposledy u alarmu
         # (měnič se vypíná) → chata je bez proudu; jinak „nechodí data“. Vybitou River hlásí check_river („bez proudu“ stupeň 3).
         a_soc_ = ocv_soc((cfg.get("baterie_kriticka_V") or 12.0) + 0.05)
