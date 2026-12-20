@@ -491,10 +491,20 @@ def r_rozpor_ve_stejnou_dobu():
 
 
 @pravidlo
+def d_plan_pocita_s_bezicim_nabijenim():
+    """D (Petr 20. 12., B): když nabíjení z generátoru už běží, hledání plánu s ním počítá stejně jako průběh na 24 h
+    (6.430: všechny velké River pod 95 % do plna). Obě River 20 / 25 %, ve 20:10 se nabíjejí → plán vyjde, žádné „nevyjde – nabij“."""
+    data, out, w = plan(cas=d(20, 10, den=20), sol=55, rv=(20, 25), cur="r", zdroj="BBB222", nabiji=("AAA111", "BBB222"),
+                        spani=[(d(0, 0, 21), d(9, 0, 21))])
+    po = next((l for l in out.splitlines() if l.startswith("Plán okna")), "")
+    assert data["wplan"]["ok"] and "nevyjde" not in po, po
+
+
+@pravidlo
 def r_rada_rika_duvod_z_vypoctu():
     """Rady (Petr 20. 12., A): rada na přepnutí říká skutečný důvod z výpočtu plánu, ne „plán s tím počítá“.
-    20. 12. 20:23: obě River se nabíjejí, chata na ŽLUT, plán chce ČERV – aby ŽLUT šla do noci co nejplnější."""
-    data, out, w = plan(cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=("AAA111", "BBB222"),
+    Večer bez nabíjení (ČERV 30 %, ŽLUT 51 %, chata na ŽLUT, noc na ŽLUT): plán chce ČERV – aby ŽLUT šla do noci co nejplnější."""
+    data, out, w = plan(cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
                         pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))])
     rr = [x["txt"] for x in data.get("todo_x", []) if x.get("act") == "switch" and x.get("to") == "AAA111"]
     assert rr, f"čekám radu na ČERV, plán: {kroky_txt(w)}"

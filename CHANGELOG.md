@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.467 – 20. 12. 2026
+- **Plán počítá s nabíjením, které už běží** (Petr: „přepoj na ČERV – chata bere ze ŽLUT, obě se nabíjejí, rozdílné nabíjení
+  ještě zdůrazním – proč se to radí?“; „B – ano“). Hledání plánu dřív s běžícím nabíjením z generátoru nepočítalo (průběh na 24 h
+  ano – 6.430) → 20. 12. 20:23 plán „bez nabíjení“ radil přepnout na ČERV. Teď stejné pravidlo jako průběh: všechny velké River
+  pod 95 % do plna od teď. Stejná situace teď: chata zůstává na ŽLUT, žádné přepnutí. Test `d_plan_pocita_s_bezicim_nabijenim`;
+  test důvodu rady (6.466) přepsán na situaci bez nabíjení.
+
 ## 6.466 – 20. 12. 2026
 - **Zahřátí motoru před zátěží** (Petr: „studený motor houpe, někdy zhasne – připojit zátěž se zpožděním, třeba 30 s; teprve pak
   odpočet do plné zátěže; čas měnit na stránce nabíjení“). Nové nastavení `gen_zahrati_s` (výchozí 30 s) – stránka Generátor

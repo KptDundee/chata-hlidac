@@ -85,6 +85,7 @@ Kde se rozhoduje – **⚠❌ sedm míst v hlídači + pět v aplikaci**:
 | Výjimka z „do plna v jednom běhu“: večer jen část a příště obě najednou VÝHRADNĚ když se tím River vyrovnají (při dalším nabíjení obě < 95 %, rozdíl ≤ 15 %) a žádná River nikdy pod 20 %; „příště“ = první čas, kdy jsem doma vzhůru v okně generátoru (kalendář). Rada „v HH:MM vypni generátor – … (důvod)“ s upozorněním; generátor vypínám já | Petr 20. 12. |
 | Nabíjet River pokud možno do plna v jednom běhu generátoru; „začni nejpozději v …“ jen tak pozdě, aby se do 22:00 stihlo totéž, co při začátku hned (žádné dobíjení zbytku zítra) | Petr 20. 12. |
 | Výkon dělit podle toho, kolik které River chybí (ať skončí spolu, generátor běží co nejkratší dobu) | Petr |
+| Nabíjení, které už běží, počítá plán všude stejně (hledání plánu i průběh na 24 h): od teď se nabíjejí všechny velké River pod 95 % do plna (6.430) | Petr 20. 12. |
 | Start bez zátěže, zásuvka (7) až když je na Wi‑Fi | Petr |
 | Zátěž (zásuvka 7) až po zahřátí motoru: „Zahřátí motoru před zátěží“ (`gen_zahrati_s`, výchozí 30 s, mění se na stránce nabíjení) od naskočení motoru; pak klidový výkon a po 30 s plný. Stejná hodnota pro Raspberry i zálohu hlídače (`gen_warm_s`) | Petr 20. 12. |
 | Rychlý návrat výkonu po zakašlání motoru, opravdový start s rozehřátím | Petr |

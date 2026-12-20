@@ -9439,14 +9439,22 @@ def window_plan(data, st, now, topic, cfg):
     # 5.249 (Petr: River skoro prázdné a plán „vyšel“ jen díky vybití solární baterie v noci – v zimě nesmysl):
     # 1) bez hlubšího vybíjení (jen zítřejší přebytek); 2) jsem doma v okně generátoru → radši nabít River (tak, aby to
     #    vyšlo bez hlubšího vybíjení); 3) teprve když nabíjet nejde (mimo okno, pryč, nestihne se), šetrná hranice a alarm
-    found = (sun0 and search(soc0, floor_s, True, dis=floor_x)) or search(soc0, floor_s, dis=floor_x)
+    # 6.467 (Petr 20. 12.: „přepoj na ČERV – chata bere ze ŽLUT, obě se nabíjejí – proč se to radí?“): hledání plánu nepočítalo
+    # s nabíjením z generátoru, které už běží (průběh na 24 h ano – 6.430) → dva modely. Teď stejné pravidlo jako průběh:
+    # když se aspoň jedna velká River nabíjí, nabíjejí se od teď všechny velké River pod 95 % do plna (doma, 6–22 h).
+    rc_ = {str(r_.get("sn") or "")[-6:] for r_ in rivers_charging(data)} & set(RV)
+    run_chg = (rc_ | {k for k in RV if soc0[k] < 95}, ts, 100.0) if rc_ else None
+    if run_chg:
+        print(f"Plán – nabíjení už běží: počítá se s nabíjením {', '.join(rv_short(RV[k]['name']) for k in sorted(run_chg[0]))} do plna")
+    found = (sun0 and search(soc0, floor_s, True, dis=floor_x, chg=run_chg)) or search(soc0, floor_s, dis=floor_x, chg=run_chg)
     need = None
     if not found and in_win and RV:
         need = find_need(True)
         if need and need["latest"] < ts:
             need = None
     if not found and not need:
-        found = search(soc0, floor_s) or search(soc0) or search(soc0, minrun=False) or search(soc0, minrun=False, st0=False)
+        found = search(soc0, floor_s, chg=run_chg) or search(soc0, chg=run_chg) or search(soc0, minrun=False, chg=run_chg) \
+            or search(soc0, minrun=False, st0=False, chg=run_chg)
         if not found and RV:
             need = find_need(False)
     # 6.344 (Petr 11. 12.: „zítra jsem celý den pryč, nabíjet nepůjde – až přijedu, ať jsou River co nejplnější: dnes co
