@@ -32,6 +32,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.464 – 20. 12. 2026
+
+- **Výkon generátoru v plánu** (Petr 20. 12.: „když plán počítá, že to vyjde do 22 h, a já uberu výkon nebo zapojím malou River, nevyjde to“): jedno místo `gen_rates` – strop podle paliva − rezerva − jiný spotřebič (aplikace) − malá River, River ≤ 870 W, dělení podle toho, kolik chybí. Platí pro hledání plánu, odhad, časy „začni nejpozději“ i plán nepřítomnosti.
+- **Malá River v plánu**: když není plná, nabíjí se s velkými a rada to řekne („nabij ČERV a ŽLUT a malou (40 %)“); když by v průběhu plánu klesla pod 10 % a nabíjení není v plánu, rada „nabij malou River – světla dojdou ~…“.
+- **Večer část, příště obě najednou**: jen když se tím River vyrovnají a žádná neklesne pod 20 % (rezerva pro tuhle variantu); „příště“ podle kalendáře (doma a vzhůru v okně generátoru). Rada a upozornění „⛽ v HH:MM vypni generátor – … (důvod)“. Zatím v odhadu plánu (nabíjení mimo právě běžící okno), ne v nabíjení, které plán radí v okně.
+- Testy: 38.
+
 ## 6.463 – 20. 12. 2026
 
 - „Chata je bez proudu“ u vybité River (offline s ≤ 5 %): „z chaty nic nechodí“ = Raspberry není připojené k prostředníkovi (dřív podle měniče, který při jízdě z River mlčí vždy). Solár: jako poslední záloha (Raspberry odpojené a baterie byla u alarmu) – ochrana před vybitím (upozornění 30 min předem, pod alarmem ~20 # / 12,0 V) platí dál (Petr 20. 12.).

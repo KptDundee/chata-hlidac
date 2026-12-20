@@ -218,6 +218,30 @@ def d_nabit_do_plna_v_jednom_behu():
     assert i and w["rv"]["AAA111"][i[-1]] >= 90, f"ČERV po nabíjení {w['rv']['AAA111'][i[-1]] if i else None} %"
 
 
+@pravidlo
+def d_rozpocet_generatoru():
+    """D (Petr 20. 12.): plán počítá výkon pro River z generátoru: strop − rezerva − jiný spotřebič (z aplikace) − malá River; každá ≤ 870 W."""
+    r = H.gen_rates({"gen_palivo": "benzin", "gen_max_benzin_W": 1800}, {}, {}, {"A": 800, "B": 800})
+    assert abs(r["A"] - 870) < 1 and abs(r["B"] - 870) < 1, r
+    st = {"gen_ctl": {"jine": 50}}
+    data = {"rivers": [{"sn": "SMALL1", "wh": 256, "soc": 40, "online": True}]}
+    r = H.gen_rates({"gen_palivo": "benzin", "gen_max_benzin_W": 1800}, st, data, {"A": 800, "B": 800})
+    assert abs(r["A"] + r["B"] - (1800 - 50 - 200)) < 1, r
+
+
+@pravidlo
+def d_vecer_cast_rano_dobiti():
+    """D (Petr 20. 12.): „večer část, ráno obě“ VÝHRADNĚ když se tím River vyrovnají (při dalším nabíjení obě současně) a nikdy pod 20 %;
+    ráno = až budu doma a vzhůru (kalendář); rada „vypni generátor“ s důvodem."""
+    data, out, w = plan(cas=d(15, 33), sol=66, rv=(7, 62), slunce=0.0, zatez_w=40.0, pryc=[(d(17), d(20))])
+    rad = [x for x in data["todo_x"] if "vypni generátor" in x["txt"]]
+    assert rad and "vyrovnání" in rad[0]["txt"] and "09:00" in rad[0]["txt"], [x["txt"] for x in data["todo_x"]]
+    m = re.search(r"při dalším nabíjení (.*?), nejníž (\d+) %", out)
+    assert m and int(m.group(2)) >= 20, out[-300:]
+    data, out, w = plan(cas=d(15, 33), sol=66, rv=(7, 62), slunce=0.0, zatez_w=55.0, pryc=[(d(17), d(20))])
+    assert not [x for x in data["todo_x"] if "vypni generátor" in x["txt"]], "nevyrovná je → nemá být"
+
+
 # ================================================================ dobití do plna (zdraví baterie)
 def _fcp(now, last, kwh, st=None, soc=80):
     _reset()

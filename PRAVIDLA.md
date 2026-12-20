@@ -72,6 +72,9 @@ Kde se rozhoduje – **⚠❌ sedm míst v hlídači + pět v aplikaci**:
 | Generátor jen 6:00–22:00 (běh motoru) | Petr |
 | Mít nabitou záložní River | Petr |
 | Před dlouhou pauzou bez generátoru nabít obě do plna (když to stihne) | Petr 12. 12. |
+| Plán počítá výkon generátoru pro River: strop podle paliva − rezerva − jiný spotřebič („Ubrat pro jiný spotřebič“ v aplikaci) − malá River; River ≤ 870 W, dělí se tak, ať skončí spolu | Petr 20. 12. |
+| Malou River řídí plán: když není plná, nabíjí se s velkými (rada „… a malou“); když by došla a nabíjení není v plánu, rada „nabij malou River – světla dojdou ~…“ | Petr 20. 12. |
+| Výjimka z „do plna v jednom běhu“: večer jen část a příště obě najednou VÝHRADNĚ když se tím River vyrovnají (při dalším nabíjení obě < 95 %, rozdíl ≤ 15 %) a žádná River nikdy pod 20 %; „příště“ = první čas, kdy jsem doma vzhůru v okně generátoru (kalendář). Rada „v HH:MM vypni generátor – … (důvod)“ s upozorněním; generátor vypínám já | Petr 20. 12. |
 | Nabíjet River pokud možno do plna v jednom běhu generátoru; „začni nejpozději v …“ jen tak pozdě, aby se do 22:00 stihlo totéž, co při začátku hned (žádné dobíjení zbytku zítra) | Petr 20. 12. |
 | Výkon dělit podle toho, kolik které River chybí (ať skončí spolu, generátor běží co nejkratší dobu) | Petr |
 | Start bez zátěže, zásuvka (7) až když je na Wi‑Fi | Petr |
