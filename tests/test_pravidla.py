@@ -541,6 +541,11 @@ def r_rady_prepnuti_jedno_misto():
             n = [x for x in sw if x.get("to") == c["to"] and x.get("at") and abs(x["at"] - max(c["d"], k["cas"].timestamp())) <= 120]
             assert len(n) == 1, f"{jm}: krok {datetime.fromtimestamp(c['d'], TZ):%H:%M} → {c['to']}: rady {[x['txt'] for x in sw]}"
         assert len(sw) == len(ch), f"{jm}: {len(sw)} rad na {len(ch)} kroků: {[x['txt'] for x in sw]}"
+        for c in ch:                                    # 6.469: animace ▶ převezme text kroku – stejný jako rada
+            assert c.get("txt") and any(x["txt"].startswith(c["txt"]) for x in sw), f"{jm}: krok bez textu rady {c}"
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    pf = web[web.index("function planFrames"):web.index("function planFrames") + 4000]
+    assert "wplan||{}).chain" in pf and "přepni na ${nm(" not in pf, "animace ▶ si kroky „přepni“ skládá sama"
 
 
 @pravidlo

@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.469 – 21. 12. 2026
+- **Animace ▶ (přehrání plánu) převezme kroky „přepni“ z řetězu kroků hlídače** (Petr: „animaci udělej“). Dřív si je
+  `planFrames` skládala sama z průběhu plánu (vlastní texty „před spaním / před odjezdem / kdykoli do“). Teď hlídač ke každému
+  kroku řetězu uloží text rady (`wplan.chain[].txt`) a animace ho ukáže ve stejném čase. Hodinky: bublina ukazuje rady hlídače
+  (už jen z řetězu) – přehrávání ▶ na hodinkách není. Test v `r_rady_prepnuti_jedno_misto`.
+
 ## 6.468 – 20. 12. 2026
 - **Rady na přepnutí z plánu jen z jednoho místa – řetěz kroků** (Petr: „ano“; dřív 7 míst, stejná rada chodila dvakrát s jiným
   textem). Z `window_plan` zrušeny rady „přepni teď“, „před spaním / odjezdem přepni“, přepnutí z odhadu průběhu, „mělo být

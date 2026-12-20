@@ -8770,11 +8770,14 @@ def plan_card(data, st, now, cfg, topic):
             if not c["d"] or c["d"] > end_:
                 continue
             # 6.453: stejná rada už je jen v okně ±30 min (dřív 6 h před → „v 14:18 přepni na ŽLUT“ zmizela kvůli „v 20:50 na ŽLUT“)
-            if any(x.get("act") == "switch" and x.get("to") == c["to"] and x.get("at") and abs(x["at"] - c["d"]) <= 1800 for x in keep):
+            dup_ = next((x for x in keep if x.get("act") == "switch" and x.get("to") == c["to"] and x.get("at") and abs(x["at"] - c["d"]) <= 1800), None)
+            if dup_:
+                c["txt"] = dup_["txt"].split(" – ")[0]          # 6.469: animace ▶ ukáže tutéž radu
                 continue
             to_ = nmf(c["to"])
             now_u = c["d"] <= ts + 300
             if c.get("kd"):                                   # 6.274: kdykoli do spaní / odjezdu – napájecí River do té doby vydrží
+                c["txt"] = f"kdykoli do {hmd(c['d'], now)} přepni na {to_}"       # 6.469: animace ▶ převezme text kroku
                 todo_add(data, 6, f"kdykoli do {hmd(c['d'], now)} přepni na {to_} – {nmf(c['fr'])} vydrží do ~{hm(c['kd'])}", "warn", "rv",
                          at=int(c["d"]), to=c["to"], cat=3)
                 data.setdefault("wplan", {})["sw_to"] = c["to"]
@@ -8788,9 +8791,12 @@ def plan_card(data, st, now, cfg, topic):
             aft_ = next((b for b in BLK_ if 0 <= c["d"] - b[1] <= 600), None)           # změna hned po návratu / probuzení
             lead_ = f"po {'probuzení' if aft_ and any(abs(aft_[1] - b2) < 60 for a2, b2 in SLl) else 'návratu'} ({hmd(c['d'], now)}) přepni" if aft_ else (f"před spaním ({hmd(c['d'], now)}) přepni" if any(abs(c["d"] - a2) < 60 for a2, b2 in SLl)
                                     else f"do {hmd(c['d'], now)} přepni" if c["d"] != c["a"] else f"{vmd(c['d'], now)} přepni")
-            todo_add(data, 6, (f"přepni na {to_} teď" if now_u else f"{lead_} na {to_}") + f" – {why}", "warn",
+            c["txt"] = f"přepni na {to_} teď" if now_u else f"{lead_} na {to_}"      # 6.469: animace ▶ převezme text kroku
+            todo_add(data, 6, c["txt"] + f" – {why}", "warn",
                      "sol" if "s" in (c["to"], c["fr"]) else "rv", at=int(max(c["d"], ts)), to=c["to"], cat=3)
-        data.setdefault("wplan", {})["chain"] = [{"a": c["a"], "d": c["d"], "to": c["to"]} for c in chain]
+        # 6.469 (Petr 21. 12.: „animaci udělej“): krok řetězu i s textem rady – přehrávání plánu ▶ v aplikaci ho jen převezme
+        data.setdefault("wplan", {})["chain"] = [dict({"a": c["a"], "d": c["d"], "to": c["to"]}, **({"txt": c["txt"]} if c.get("txt") else {}))
+                                                 for c in chain]
         print("Řetěz kroků (24 h): " + (" → ".join(f"{hm(c['d'] or c['a'])} {nmf(c['to'])}" for c in chain) or "bez změny zdroje"))
     except Exception as e_:
         print("Plán – řetěz kroků:", type(e_).__name__, e_)
