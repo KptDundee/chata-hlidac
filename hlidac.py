@@ -9469,12 +9469,14 @@ def window_plan(data, st, now, topic, cfg):
             c_ = C_[-1] if C_ else (cur if cur == "s" or cur in RV else "s")
             lsw_, chd_ = T_[-1] if T_ else ts, set()
             est_chg_ = None
+            est_fin_ = None
             n0_ = len(T_)
             snap_ = (L_, dict(s_), c_, lsw_, set(chd_), set(chg_))
 
             def run_est_(gate_, verb_):
-                nonlocal L_, c_, lsw_, chd_, chg_, est_chg_
+                nonlocal L_, c_, lsw_, chd_, chg_, est_chg_, est_fin_
                 est_chg_ = None
+                est_fin_ = None
                 t_ = (T_[-1] + 600) if T_ else ts
                 while t_ < ts + 24 * 3600:
                     pr = M["prod_ah"](t_, 600)
@@ -9539,6 +9541,8 @@ def window_plan(data, st, now, topic, cfg):
                         if want != c_ and (last_ or t_ - lsw_ >= 3600):
                             c_, lsw_ = want, t_
                     charge(t_, chg_, lambda t: stv(t) == "h" and gen_ok(t))
+                    if est_chg_ is not None and est_fin_ is None and not chg_:
+                        est_fin_ = {k: s_[k] for k in est_chg_[1] if k in s_}   # 6.459: stav River na konci PRVNÍHO nabíjení
                     put(t_, c_, pr, la, ia, lw)
                     t_ += 600
 
@@ -9573,6 +9577,10 @@ def window_plan(data, st, now, topic, cfg):
             run_est_(0, False)
             ec0_, rk0_ = est_chg_, risk_est_(n0_)
             fin0_ = {k: RVS_[k][-1] for k in RV if RVS_[k]}      # kam se River nabijí při nejdřívějším začátku
+            # 6.459 (Petr 20. 12.: „rada nabij nejpozději ve 21:10 – ČERV má 7 %, do 22 h se nestihne dobít; River se mají pokud
+            # možno nabíjet na 100 %“): pozdější začátek smí jen tehdy, když JEDNO nabíjení (do konce okna generátoru) skončí
+            # stejně jako při nejdřívějším začátku – dřív se porovnával až konec dne, takže zbytek „dobilo“ zítřejší ranní nabíjení
+            sfin0_ = dict(est_fin_ or {})
             low0_ = lowR_()                                      # 6.407: nejnižší bod průběhu, když se nabíjí hned (plán B)
             undo_est_()
             gate_best_ = 0
@@ -9585,7 +9593,8 @@ def window_plan(data, st, now, topic, cfg):
                     run_est_(mid_, False)
                     # nabíjení se musí stihnout: na konci stejně nabité jako při nejdřívějším začátku a mezitím nikdy pod rezervu River
                     okm_ = est_chg_ is not None and risk_est_(n0_) is None and \
-                        all(RVS_[k] and RVS_[k][-1] >= fin0_.get(k, 0) - 2 and min(RVS_[k][n0_:] or [100]) >= res for k in RV)
+                        all(RVS_[k] and RVS_[k][-1] >= fin0_.get(k, 0) - 2 and min(RVS_[k][n0_:] or [100]) >= res for k in RV) and \
+                        all((est_fin_ or {}).get(k, 0) >= v_ - 2 for k, v_ in sfin0_.items())
                     undo_est_()
                     if okm_:
                         lo_ = mid_

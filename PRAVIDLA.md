@@ -72,6 +72,7 @@ Kde se rozhoduje – **⚠❌ sedm míst v hlídači + pět v aplikaci**:
 | Generátor jen 6:00–22:00 (běh motoru) | Petr |
 | Mít nabitou záložní River | Petr |
 | Před dlouhou pauzou bez generátoru nabít obě do plna (když to stihne) | Petr 12. 12. |
+| Nabíjet River pokud možno do plna v jednom běhu generátoru; „začni nejpozději v …“ jen tak pozdě, aby se do 22:00 stihlo totéž, co při začátku hned (žádné dobíjení zbytku zítra) | Petr 20. 12. |
 | Výkon dělit podle toho, kolik které River chybí (ať skončí spolu, generátor běží co nejkratší dobu) | Petr |
 | Start bez zátěže, zásuvka (7) až když je na Wi‑Fi | Petr |
 | Rychlý návrat výkonu po zakašlání motoru, opravdový start s rozehřátím | Petr |

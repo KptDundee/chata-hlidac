@@ -204,6 +204,20 @@ def d_generator_nabiji_obe():
     assert g and all("AAA111" in x and "BBB222" in x for x in g[:3]), f"nabíjení: {g[:3]}"
 
 
+@pravidlo
+def d_nabit_do_plna_v_jednom_behu():
+    """D (Petr 20. 12.): River se nabíjí pokud možno do plna v jednom běhu – „nejpozději v …“ musí stihnout totéž co začátek hned
+    (dřív „nejpozději 21:40“ při ČERV 7 % → do 22:00 jen 35 %, zbytek až zítra)."""
+    data, _, w = plan(cas=d(15, 33), sol=66, rv=(7, 62), slunce=0.0, zatez_w=55.0, pryc=[(d(17), d(20))])
+    rad = [x["txt"] for x in data["todo_x"] if x["txt"].startswith("nabij")]
+    assert rad, "žádná rada nabij"
+    m = re.search(r"(\d{1,2}):(\d{2})", rad[0])
+    assert m and int(m.group(1)) * 60 + int(m.group(2)) <= 20 * 60 + 50, rad[0]
+    g, T = w.get("g") or [], w["t"]
+    i = [k for k, x in enumerate(g) if x and datetime.fromtimestamp(T[k], TZ).day == 17]
+    assert i and w["rv"]["AAA111"][i[-1]] >= 90, f"ČERV po nabíjení {w['rv']['AAA111'][i[-1]] if i else None} %"
+
+
 # ================================================================ dobití do plna (zdraví baterie)
 def _fcp(now, last, kwh, st=None, soc=80):
     _reset()
