@@ -143,6 +143,32 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 - Skutečnost se zjišťuje **na jednom místě**, ostatní jen čtou: `cur_source` (z čeho chata jede), `rivers_charging` (které River se nabíjejí), `is_away` = `away_list` (doma / pryč včetně polohy telefonu), `rv_last` (poslední známé % vypnuté River).
 - Nové místo, které potřebuje takový údaj, použije tyto funkce; vlastní výpočet se nepíše.
 
+## Katalog rad – co která řeší (Petr 20. 12., 6.458)
+
+Odkud rada je: **plán** = z výpočtu plánu (řetěz kroků, nabíjení); **záloha** = jen když plán chybí nebo je starší než 15 min (chyba výpočtu) – jinak mlčí; **info** = upozornění, které plán nemění; **technická** = něco se pokazilo / je potřeba ruka.
+
+| Rada | Odkud | Co řeší |
+|---|---|---|
+| „v 16:00 přepni na …“, „před spaním (00:00) přepni na …“, „do 17:00 (před odjezdem) přepni …“, „přepni na … teď – podle plánu“ | plán | kdy a na co přepnout chatu, aby vyšla úspora (solár), bezpečnost (nic nedojde) a vyrovnání River |
+| „… – vyrovnání River před nabíjením v … (pak … %)“ | plán | přepnutí mezi River, aby se při nabíjení nabíjely obě najednou (generátor naplno) |
+| „nabij … z generátoru – začni nejpozději v …“, „nabij obě do plna“, „minimum … % splněno“ | plán | kdy pustit generátor, aby River vydržely přes noc / odjezd; generátor jen 6–22 h |
+| „⚠ ani tak to nevydrží: dojde …“ | plán | varování, že ani s nabitím plán nevychází (krizovka) |
+| „kdykoli do … přepni na River X – Y dojde ~…“ | plán | napájecí River dojde dřív, než se dá jednat (spaní / odjezd) |
+| „přepni na X – mělo být před spaním“ | plán | nesplněná rada před spaním – ještě jde napravit |
+| „dnes dobití solární baterie do plna – nech chatu na River“ | info (z plánu dobití) | den dobití (zdraví baterie) – solár jen nabíjí, chata na River |
+| „zítra nech chatu na River – dobití do plna“ (večer 19–22 h) | info | předem upozorní na zítřejší den dobití |
+| „šetříme solár na dlouhý odjezd – nezapojuj ho“ | info | solár se šetří na delší nepřítomnost (plán ho do té doby nebere) |
+| „žádná River nevydrží – nabij je, nebo uprav plán“ (víkend / týden dopředu) | info – krizovka | plán na dny dopředu nevychází ani s nabitím; plán by měl řídit tak, aby to nenastalo |
+| „zítra zapoj River na zásuvku 8 – ze soláru půjde nabít …“, „před odjezdem zapoj nabíjení River ze soláru“ | info | přebytek soláru (jaro / podzim) – nabít River zadarmo |
+| „před nabíjením uvolni místo na Wi‑Fi“ | technická | router / opakovač nepojme všechna zařízení při nabíjení |
+| „vypni generátor – benzín …“, „dolij benzín“, „připrav novou lahev PB“ | technická | palivo |
+| „nabíjení z generátoru neběží“, „River nabíjejí jen na ~200 W“, „za ~5 min vypni generátor“ | technická | generátor / nabíjení |
+| „… bez spojení s EcoFlow – oprav hned“ | technická | River nekomunikuje |
+| „zatop teď / zatop do …“, „ve … mít … °C“, „dej na kamna hrnec“ | info (teplo) | teplota v chatě, suchý vzduch |
+| „je voda puštěná?“ | info | mráz a voda |
+| Upozornění „River má jen … % / za chvíli dojde proud / chata je bez proudu“, „Z chaty nechodí data“ | technická – bezpečnost | výpadek proudu nebo dat, každé zhoršení nová zpráva |
+| „přepni na solár – vyrábí víc, než chata bere“, „můžeš přepnout na solár – vydrží do …“, „šetrně přepni na River …“, „přepni na solár – plán s tím počítá“, „po … přepni na River“, „přepni na River – šetrnější než solár“, „dnes dobití – přepni na River“ (pojistka) | záloha | staré rady pro případ, že plán chybí; když plán běží, mlčí (6.298, 6.458) |
+
 ## Testy pravidel (Petr 20. 12., 6.455)
 - Každé pravidlo, které jde ověřit výpočtem, má test v `tests/test_pravidla.py` (smyšlená situace s pevnými čísly a očekávaný výsledek podle pravidla).
 - Testy běží před každou novou verzí (`tools/bump.py` – když neprojdou, verze se nevydá) a na GitHubu po každém nahrání (workflow „Testy pravidel“).

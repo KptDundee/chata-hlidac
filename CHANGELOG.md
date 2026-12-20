@@ -32,6 +32,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.458 – 20. 12. 2026
+
+- Prošel jsem rady mimo plán (Petr 20. 12.): skoro všechny staré rady o přepnutí už jsou jen záloha (mlčí, když plán běží – 6.298). Výjimka byla pojistka „dnes dobití – přepni chatu na River“ s upozorněním – radila totéž co plán (dvě rady, dvě zprávy). Teď jen jako záloha.
+- PRAVIDLA.md: **Katalog rad** – u každé rady odkud je (plán / info / technická / záloha) a co řeší.
+- Testy: 32 pravidel.
+
 ## 6.457 – 20. 12. 2026
 
 - Hlavní animace: šipka baterie → chata ukazuje „chata 65 W · z baterie 80 W“ (Petr: animace 80 W a spotřeba 65 W ve stejnou chvíli – 80 W je odběr z baterie včetně ztrát a klidového odběru měniče, 65 W spotřeba chaty za měničem).

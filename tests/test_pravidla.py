@@ -349,6 +349,18 @@ def x_animace_spotreba_a_z_baterie():
     assert "chata ${nf(f.ac)} W · z baterie ${nf(f.w)} W" in w
 
 
+@pravidlo
+def r_zalozni_rady_mlci_s_planem():
+    """Rady (Petr 20. 12.): staré rady o přepnutí jsou jen záloha – když plán běží, mlčí (katalog rad v PRAVIDLA.md)."""
+    src = open(os.path.join(ROOT, "hlidac.py")).read()
+    assert "if on_solar and home_ and fullchg_ and rise and set_ and rise <= now < set_ and not plan_ok_:" in src
+    for t in ("přepni na solár – vyrábí víc, než chata bere\", \"ok\")", "můžeš přepnout na solár – vydrží do"):
+        i = src.index(t)
+        ln = src.rfind("\n    if ", 0, i)
+        blk = src[ln:i]
+        assert "not plan_ok_" in blk or "if plan_ok_:" in src[src.rfind("\n    if plan_ok_", 0, i):i], f"záloha bez podmínky plánu: {t}"
+
+
 # ================================================================ rady
 def _todo(rady, now=d(10)):
     _reset()

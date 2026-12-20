@@ -7560,7 +7560,9 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
         todo_add(data, 5, "dnes dobití solární baterie do plna (zdraví baterie) – přepni chatu na River", "warn", "sol")
     # 6.132 (Petr: pojistka): v den dobíjení do plna přepnuto na solár (přes den, doma) → výrazné upozornění, ať dá zpátky River
     fcw_ = st.setdefault("fc_warn", {})
-    if on_solar and home_ and fullchg_ and rise and set_ and rise <= now < set_:
+    # 6.458 (procházení rad mimo plán, Petr 20. 12.): když je plán čerstvý, přepnutí v den dobití radí plán (solár zakázán →
+    # „přepni na River teď“); tahle pojistka jen jako záloha bez plánu (jinak dvě stejné rady a dvě upozornění)
+    if on_solar and home_ and fullchg_ and rise and set_ and rise <= now < set_ and not plan_ok_:
         if fcw_.get("d") != now.strftime("%Y-%m-%d") and not in_quiet():
             _t4 = "dnes dobití solární baterie do plna (zdraví baterie) – přepni chatu na River"
             data["todo_x"] = [y for y in (data.get("todo_x") or []) if y.get("txt") != _t4]
