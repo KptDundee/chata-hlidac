@@ -2354,6 +2354,7 @@ def main():
                          ("Plán podle okna generátoru", lambda: window_plan(data, st, now, topic, cfg)),
                          ("Výhled dne", lambda: day_outlook(data, st, now, topic, cfg, rise, set_)),
                          ("Kdy na River", lambda: eve_plan(data, st, now, topic, cfg)),
+                         ("Předpověď vybití", lambda: predict_empty(data, st, now, topic, cfg)),
                          ("Plán nepřítomnosti", lambda: away_plan(data, st, now, topic, cfg)),
                          ("Plán na 7 dní", lambda: away7(data, st, now, topic, cfg)),
                          ("Měnič při River", lambda: inv_on_river(data, st, now, topic, cfg)),
@@ -8696,10 +8697,10 @@ def build_todo(data, st, now, cfg, topic):
         if k in short:
             p_, t_, l_ = short[k]
             L.append({"p": p_, "txt": t_, "lvl": l_, "tile": "rv" if k == "wp_none" or k.startswith("rv") else "sol"})
-        elif k.startswith("rv_") or k == "pi_ticho":       # 6.460: „z chaty nechodí data / bez proudu“ i v aplikaci
+        elif k.startswith("rv_") or k in ("pi_ticho", "pred_empty"):   # 6.460 / 6.462: i v aplikaci
             t_ = _re.sub(r"^[^\wÁ-ž]+", "", str(e.get("title") or "")).strip()
             L.append({"p": 8 if k == "wp_chg1" else 7 if k.startswith("rv_") else 6, "txt": t_[:1].lower() + t_[1:], "lvl": "crit" if k != "wp_chg" else "warn",
-                      "tile": "sys" if k == "pi_ticho" else "rv"})    # 5.273: nabíjení River a stav River → dlaždice EcoFlow
+                      "tile": "sys" if k == "pi_ticho" else "sol" if (k == "pred_empty" and "Solární" in str(e.get("title"))) else "rv"})    # 5.273: nabíjení River a stav River → dlaždice EcoFlow
     L.sort(key=lambda x: -x["p"])
     seen_, L2_ = set(), []                               # 5.217: stejná rada jen jednou (ta důležitější)
     for x in L:
@@ -10843,6 +10844,30 @@ def river_supply(data, st, now, topic, cfg, rise, set_):
     morning = (rise + timedelta(days=1) if evening else rise) + timedelta(hours=1)
     if until < morning.timestamp():
         st["_rvn"] = {"n": r["name"], "soc": r["soc"], "avg": avg, "until": int(until), "res": res, "m": int(morning.timestamp())}
+
+
+def predict_empty(data, st, now, topic, cfg):
+    """6.462 (Petr 20. 12.: „že je chata bez proudu, se dá předvídat podle toho, jak klesá % nebo # PRÁVĚ zapojeného zdroje“;
+    schváleno: 30 min předem): právě zapojený zdroj (cur_source) – River dojde na rezervu (výdrž rv_run), solár na alarm
+    (Výhled dne, t_empty) – za ≤ 30 min → upozornění. Nabíjená River neubývá → nic."""
+    ts = now.timestamp()
+    src = cur_source(data, cfg, ts)
+    t_e, title = None, None
+    if src == "s":
+        t_e = (data.get("day_fc") or {}).get("t_empty")
+        if t_e:
+            title = f"⏳ Solární baterie dojde na alarm ~{datetime.fromtimestamp(t_e, TZ):%H:%M} – přepni chatu na River"
+    elif src:
+        k6 = str(src)[-6:]
+        chg = any(str(r.get("sn", ""))[-6:] == k6 for r in rivers_charging(data))
+        t_e = None if chg else (data.get("rv_run") or {}).get(k6)
+        nm = next((r.get("name") for r in data.get("rivers") or [] if str(r.get("sn", ""))[-6:] == k6), "River")
+        if t_e:
+            title = f"⏳ River {rv_short(nm)} dojde ~{datetime.fromtimestamp(t_e, TZ):%H:%M} ({cfg.get('river_rezerva_pct') or 5} %) – přepoj chatu / nabij"
+    on = bool(t_e) and ts <= t_e <= ts + 1800
+    print(f"Předpověď vybití: zdroj {src or '?'}, dojde {datetime.fromtimestamp(t_e, TZ).strftime('%H:%M') if t_e else '–'}" + (" → upozornění" if on else ""))
+    alarm(st, topic, "pred_empty", on, title or "", "Podle toho, jak ubývá právě zapojený zdroj. Plán se průběžně přepočítává.", 5,
+          "hourglass,warning", ok_title=False, cat=1, lvl=1)
 
 
 def river_runtimes(data, now, cfg):

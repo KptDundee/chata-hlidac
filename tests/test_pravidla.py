@@ -404,6 +404,30 @@ def r_zalozni_rady_mlci_s_planem():
         assert "not plan_ok_" in blk or "if plan_ok_:" in src[src.rfind("\n    if plan_ok_", 0, i):i], f"záloha bez podmínky plánu: {t}"
 
 
+def _pred(src, minut, nabiji=False):
+    _reset()
+    sent = []
+    H.ntfy = lambda topic, title, *a, **k: sent.append(title)
+    H.in_quiet = lambda *a, **k: False
+    H.cur_source = lambda dd, c, t: src
+    H.rivers_charging = lambda dd: [{"sn": "AAA111"}] if nabiji else []
+    now = datetime.now(TZ)
+    t_e = int(now.timestamp() + minut * 60)
+    data = {"rv_run": {"AAA111": t_e}, "day_fc": {"t_empty": t_e}, "rivers": [{"sn": "AAA111", "name": "ČERV. VELKÁ ECFLW old"}]}
+    with contextlib.redirect_stdout(io.StringIO()):
+        H.predict_empty(data, {}, now, "t", {})
+    return sent
+
+
+@pravidlo
+def u_predpoved_vybiti_30_min():
+    """Upozornění (Petr 20. 12.): podle úbytku PRÁVĚ zapojeného zdroje 30 min předem „River / solár dojde ~HH:MM“; nabíjená River ne."""
+    assert _pred("AAA111", 20) and "dojde" in _pred("AAA111", 20)[0]
+    assert not _pred("AAA111", 45)
+    assert not _pred("AAA111", 20, nabiji=True)
+    assert _pred("s", 20) and "Solární" in _pred("s", 20)[0]
+
+
 # ================================================================ rady
 def _todo(rady, now=d(10)):
     _reset()
