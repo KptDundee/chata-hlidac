@@ -5429,12 +5429,7 @@ def read_ecoflow(data, st, now, topic, cfg):
         check_river(r, st, topic, cfg, data, rivers)
     # 6.456 (Petr 20. 12.: zásuvka 5 – router + Raspberry – byla vypnutá; „nechci se to dozvědět až za 35 min“): z chaty nechodí
     # data přes 20 min (Raspberry hlásí každých 5–15 min) → hned upozornění s tím, co zkontrolovat
-    if pi_source(cfg):
-        t_pi = inv_s.get("t") or 0
-        alarm(st, topic, "pi_ticho", bool(t_pi) and time.time() - t_pi > 1200,
-              f"📡 Z chaty nechodí data od {datetime.fromtimestamp(t_pi, TZ):%H:%M} – zkontroluj zásuvku 5 (router + Raspberry) a proud",
-              "Raspberry ani router se neozývají. Bývá to vypnutá zásuvka 5, výpadek proudu nebo zaseklý router.", 5,
-              "rotating_light,satellite", ok_title="✓ Data z chaty zase chodí", cat=1, lvl=1)
+    pi_silence(st, data, cfg, topic)
     # 6.401 (Petr 16. 12.: „při výměně River vždy vypadne spojení – ať appka hlídá a řekne to“): velká River bez spojení s EcoFlow
     # → hlídač nezná její % ani ze které chata jede, nemůže radit přepnutí. Po 20 min (výměna / restart River) rada „zkontroluj“,
     # upozornění jednou za výpadek; po obnovení spojení rada sama zmizí
@@ -7581,16 +7576,18 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     rv_back = f"River {rv_short(best['name'])} ({fmt(best['soc'])} %)" if rv_ok_ else "River"
     do_ = (f"přepni chatu na {rv_back}" if rv_ok_ else
            "River jsou skoro prázdné – nabij je generátorem a pak přepni chatu na River")
-    if on_solar and home_ and (hq["pct"] > back_pct or not plan_ok_ or (wp0_.get("now_to") or "s") == "s"):
+    # 6.457 (Petr 20. 12.: rada „zpátky na River ŽLUT při 50 #“ odporovala plánu – pryč smí solár až na 25 #): rada o přepnutí
+    # ze soláru zpátky na River je jen z plánu (řetěz kroků); tady už ne. Bezpečnost pod alarmem dál hlídá sol_low.
+    if False:
         todo_add(data, 1 if hq["pct"] > back_pct else 6, (f"zpátky na {rv_back} při {back_pct} #" if rv_ok_ else
                  f"při {back_pct} # zpátky na River – předtím je nabij") if hq["pct"] > back_pct else do_,
                  "ok" if hq["pct"] > back_pct else "warn")
     was_b_ = "sol_back" in (st.get("al") or {})
-    alarm(st, topic, "sol_back", on_solar and awake_ and not covers and back2_pct < hq["pct"] <= back_pct + (3 if was_b_ else 0),
+    alarm(st, topic, "sol_back", False,                    # 6.457: jen z plánu (viz výš)
           f"🔋 Solární baterie {hq['pct']} # – " + ("přepni chatu na River" if rv_ok_ else "nabij River a přepni na ně"),
           f"Spodní hranice solární baterie je {back_pct} # (rezerva a ochrana baterie) – {do_}.\n"
           f"Když nepřepneš, při {back2_pct} # napíšu důrazně.", 3, "battery", ok_title=False, cat=2)
-    alarm(st, topic, "sol_back2", on_solar and awake_ and not covers and alarm_soc <= hq["pct"] <= back2_pct,
+    alarm(st, topic, "sol_back2", False,                   # 6.457: jen z plánu; pod alarmem sol_low
           f"⚠️ Solární baterie už {hq['pct']} # – " + ("přepni chatu na River" if rv_ok_ else "nabij River a přepni na ně"),
           f"Je pod spodní hranicí {back_pct} #. Ze soláru už ne – {do_}.",
           4, "warning,battery", ok_title=False, cat=2)
@@ -11992,6 +11989,30 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         except Exception as e:
             print("Raspberry – rozvrh:", e)
     data["gen_cont"] = bool(gs.get("active"))
+
+def pi_silence(st, data, cfg, topic):
+    """6.456/6.457: z chaty nechodí data přes 20 min → upozornění; jela ze soláru a baterie u alarmu → „chata je bez proudu“."""
+    inv_s = (data or {}).get("inverter") or {}
+    if pi_source(cfg):
+        t_pi = inv_s.get("t") or 0
+        fresh_ = bool(t_pi) and time.time() - t_pi < 600
+        if fresh_:                                     # 6.457: z čeho chata naposledy jela (dokud data chodila)
+            st["src_last"] = "s" if inv_src(inv_s, cfg) == "s" else (st.get("rv_sup_last") or "r")
+        sil_ = bool(t_pi) and time.time() - t_pi > 1200
+        # 6.457 (Petr 20. 12.: „bez proudu, když chatu nenapájí nic“): jela ze soláru a solární baterie byla naposledy u alarmu
+        # (měnič se vypíná) → chata je bez proudu; jinak „nechodí data“. Vybitou River hlásí check_river („bez proudu“ stupeň 3).
+        a_soc_ = ocv_soc((cfg.get("baterie_kriticka_V") or 12.0) + 0.05)
+        pct_ = (data.get("hq") or {}).get("pct")
+        sol_dead_ = st.get("src_last") == "s" and pct_ is not None and pct_ <= a_soc_ + 2
+        rv_dead_ = any(k_.startswith("rv_") and (e_.get("lvl") or 0) >= 3 for k_, e_ in (st.get("al") or {}).items())
+        alarm(st, topic, "pi_ticho", sil_ and not rv_dead_,
+              (f"🔴 Chata je bez proudu – solární baterie vybitá ({pct_} #), z chaty nechodí data od {datetime.fromtimestamp(t_pi, TZ):%H:%M} – přepni na River"
+               if sol_dead_ else
+               f"📡 Z chaty nechodí data od {datetime.fromtimestamp(t_pi, TZ):%H:%M} – zkontroluj zásuvku 5 (router + Raspberry) a proud"),
+              ("Chata jela ze soláru a baterie byla naposledy u alarmu – měnič se nejspíš vypnul (lednice, Wi‑Fi bez proudu)." if sol_dead_ else
+               "Raspberry ani router se neozývají. Bývá to vypnutá zásuvka 5, výpadek proudu nebo zaseklý router."), 5,
+              "rotating_light,satellite", ok_title="✓ Data z chaty zase chodí", cat=1, lvl=3 if sol_dead_ else 1)
+
 
 def sup_forget(st, data, cfg):
     """6.456: „River, ze které chata naposledy jela“ se zapomene, když chata jede ze soláru (jiná River ji přepíše v check_river)."""

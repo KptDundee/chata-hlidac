@@ -302,6 +302,53 @@ def x_zasuvka_5_se_neridi():
     assert m and m.group(1).strip() == '""', m and m.group(1)
 
 
+def _ticho(src_last_s, pct, min_bez_dat):
+    _reset()
+    sent = []
+    H.ntfy = lambda topic, title, *a, **k: sent.append(title)
+    H.in_quiet = lambda *a, **k: False
+    H.pi_source = lambda c: True
+    H.inv_src = lambda inv, c: "s" if src_last_s else "r"
+    st = {}
+    with contextlib.redirect_stdout(io.StringIO()):
+        H.pi_silence(st, {"inverter": {"t": time.time() - 60}, "hq": {"pct": pct}}, {}, "t")       # data chodí – chata jede z …
+        H.pi_silence(st, {"inverter": {"t": time.time() - min_bez_dat * 60}, "hq": {"pct": pct}}, {}, "t")
+    H.pi_source = _PI_SRC
+    return sent
+
+
+_PI_SRC = H.pi_source
+
+
+@pravidlo
+def u_bez_proudu_solar_vybity():
+    """Upozornění (Petr 20. 12.): „bez proudu“ = chatu nenapájí nic – i když jela ze soláru a solární baterie je u alarmu."""
+    s = _ticho(True, 21, 25)
+    assert s and "bez proudu" in s[-1], s
+
+
+@pravidlo
+def u_ticho_z_chaty_20_min():
+    """Upozornění (Petr 20. 12.): z chaty nechodí data přes 20 min → hned zpráva (ne až za 60 min); dřív ne."""
+    assert _ticho(True, 70, 25) and "nechodí data" in _ticho(True, 70, 25)[-1]
+    assert not _ticho(True, 70, 15)
+
+
+@pravidlo
+def r_solar_zpet_jen_z_planu():
+    """Rady (Petr 20. 12.): rada o přepnutí ze soláru zpátky na River je jen z plánu – stará „zpátky na River při 50 #“ ne."""
+    src = open(os.path.join(ROOT, "hlidac.py")).read()
+    assert 'alarm(st, topic, "sol_back", False' in src and 'alarm(st, topic, "sol_back2", False' in src
+    assert "    if False:\n        todo_add(data, 1 if hq[\"pct\"] > back_pct else 6," in src
+
+
+@pravidlo
+def x_animace_spotreba_a_z_baterie():
+    """6.457 (Petr 20. 12.: animace 80 W, spotřeba 65 W): šipka baterie → chata ukazuje spotřebu chaty i odběr z baterie."""
+    w = open(os.path.join(ROOT, "web", "index.html")).read()
+    assert "chata ${nf(f.ac)} W · z baterie ${nf(f.w)} W" in w
+
+
 # ================================================================ rady
 def _todo(rady, now=d(10)):
     _reset()

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.456", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.457", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2720,7 +2720,9 @@ function sceneState(d, h){
     return tr >= 0 || (c.k ? tr > -0.25 * c.k * (T - To) : false); })();
   const flows = [];
   if(pv!=null && pv > 3) flows.push({k:"pv", w:pv});
-  if(!h.rvOn && h.loadB!=null && h.loadB > 3) flows.push({k:"bh", w:h.loadB});
+  /* 6.457 (Petr 20. 12.: „hlavní animace ukazuje odběr 80 W a spotřeba 65 W ve stejnou chvíli“): šipka baterie → chata nese obojí –
+     spotřebu chaty (za měničem) a kolik se bere z baterie (+ ztráty a klidový odběr měniče) */
+  if(!h.rvOn && h.loadB!=null && h.loadB > 3) flows.push({k:"bh", w:h.loadB, ac:(h.invF && h.inv && h.inv.mw!=null) ? h.inv.mw : null});
   R.forEach((x,i)=>{ if(x.sup) flows.push({k:"rh", i, w: x.outw || sup.w || (h.inv && h.inv.mw) || null}); });
   if(GP) R.forEach((x,i)=>{ if(x.inw > 20 || (R.every(y=>y.inw <= 20) && i===0)) flows.push({k:"gr", i, w: x.inw || GP.gw || GP.tot_in || null}); });
   /* 6.275 (Petr: „app ví, že chata je na ČERV, ale animace ukazuje napájení ze ŽLUTÉ i ČERVENÉ“): 230 V z River, ze které chata
@@ -2952,7 +2954,7 @@ function sceneSvg(s, wide, opt){
       <path d="${p}" fill="none" stroke="${col}" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="8 22" class="scfl" style="${st}"/>
       <path d="${p}" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" stroke-dasharray="8 22" class="scfl" style="${st}" opacity=".9"/>`;
     const lp = typeof lab[f.k]==="function" ? lab[f.k](f.i) : lab[f.k];
-    if(f.w!=null && lp) o += `<text x="${lp[0].toFixed(1)}" y="${lp[1].toFixed(1)}" font-size="10.5" font-weight="700" text-anchor="${lp[2]}" fill="#fff" style="paint-order:stroke" stroke="${ink}" stroke-width="3">${nf(f.w)} W</text>`;
+    if(f.w!=null && lp) o += `<text x="${lp[0].toFixed(1)}" y="${lp[1].toFixed(1)}" font-size="10.5" font-weight="700" text-anchor="${lp[2]}" fill="#fff" style="paint-order:stroke" stroke="${ink}" stroke-width="3">${f.k==="bh" && f.ac!=null ? `chata ${nf(f.ac)} W · z baterie ${nf(f.w)} W` : `${nf(f.w)} W`}</text>`;
   }
   if(s.rain || s.snow){ let r = 3; const rnd = () => (r = (r*9301 + 49297) % 233280)/233280;
     for(let i=0;i<24;i++){ const x = (rnd()*W).toFixed(0), dl = (rnd()*3).toFixed(2), du = (s.snow ? 4 + rnd()*3 : 0.9 + rnd()*0.5).toFixed(2);

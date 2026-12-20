@@ -32,6 +32,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.457 – 20. 12. 2026
+
+- Hlavní animace: šipka baterie → chata ukazuje „chata 65 W · z baterie 80 W“ (Petr: animace 80 W a spotřeba 65 W ve stejnou chvíli – 80 W je odběr z baterie včetně ztrát a klidového odběru měniče, 65 W spotřeba chaty za měničem).
+- Rada „zpátky na River … při 50 #“ a upozornění na 50 # zrušeny – odporovaly plánu (pryč smí solár až na 25 #). Přepnutí ze soláru zpátky na River řekne jen plán; pod alarmem dál hlídá bezpečnostní upozornění.
+- „Chata je bez proudu“ = nenapájí ji nic: i když jela ze soláru a solární baterie byla naposledy u alarmu, a z chaty nechodí data přes 20 min (dřív jen vybitá River).
+- Testy: 31 pravidel (na 6.456 čtyři nové selžou).
+
 ## 6.456 – 20. 12. 2026
 
 - **Planý poplach „Chata je bez proudu“** (Petr 20. 12. 12:03 a 12:23, chata jela hodiny ze soláru): „River, ze které chata naposledy jela“ zůstala ČERV ze včerejška → vybitá offline ČERV + chvíle bez dat = „bez proudu“. Teď se zapomene, jakmile chata jede ze soláru (jiná River ji přepíše). Test z dnešní situace (na 6.455 selže).
