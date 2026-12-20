@@ -270,9 +270,9 @@ def _river_alarmy(seq, pi_mlci=False):
     oth = {"sn": "BBB222", "name": "ŽLUT", "wh": 1024, "soc": 75, "online": True, "out_w": 0, "in_w": 0}
     for soc, out, on in seq:
         r = {"sn": "AAA111", "name": "ČERV", "wh": 1024, "soc": soc, "online": on, "out_w": out, "in_w": 0}
-        inv_t = time.time() - (900 if pi_mlci else 60)
+        dd = {"inverter": {"t": time.time() - 3600}, "rl_st": {"pi": not pi_mlci, "t": time.time()}}   # měnič při River mlčí vždy
         with contextlib.redirect_stdout(io.StringIO()):
-            H.check_river(r, st, "t", cfg, {"inverter": {"t": inv_t}}, [r, oth])
+            H.check_river(r, st, "t", cfg, dd, [r, oth])
     return sent
 
 
@@ -286,7 +286,8 @@ def u_river_stupne():
 
 @pravidlo
 def u_bez_proudu_jen_kdyz_chata_mlci():
-    """Upozornění (Petr 19. 12.): „chata je bez proudu“ jen když z chaty nic nechodí (Raspberry mlčí > 10 min)."""
+    """Upozornění (Petr 20. 12.): „chata je bez proudu“ u River jen když Raspberry není připojené k prostředníkovi – ne podle měniče
+    (při jízdě z River mlčí vždy)."""
     s = _river_alarmy([(12, 40, True), (5, 0, False)], pi_mlci=False)
     assert not any("bez proudu" in x for x in s), s
 
@@ -300,7 +301,7 @@ def u_bez_proudu_ne_kdyz_chata_na_solaru():
     H.in_quiet = lambda *a, **k: False
     H.inv_src = lambda inv, c: "s"
     st = {"rv_sup_last": "AAA111"}
-    data = {"inverter": {"t": time.time() - 13 * 60}}
+    data = {"inverter": {"t": time.time() - 13 * 60}, "rl_st": {"pi": False, "t": time.time()}}
     r = {"sn": "AAA111", "name": "ČERV", "wh": 1024, "soc": 4, "online": False, "out_w": 0, "in_w": 0}
     with contextlib.redirect_stdout(io.StringIO()):
         H.sup_forget(st, data, {})

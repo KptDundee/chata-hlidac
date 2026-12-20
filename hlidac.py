@@ -12088,7 +12088,9 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
         soc_l = soc if soc is not None else ((data or {}).get("rv_last") or {}).get(k6_, {}).get("soc")
         inv_ = (data or {}).get("inverter") or {}
         if (r.get("wh") or 768) >= 500 and (k in (st.get("al") or {}) or st.get("rv_sup_last") == k6_) \
-                and soc_l is not None and soc_l <= 5 and time.time() - (inv_.get("t") or 0) > 600:
+                and soc_l is not None and soc_l <= 5 and ((data or {}).get("rl_st") or {}).get("pi") is False:
+            # 6.463 (Petr 20. 12.: „když jede chata z River, měnič mlčí vždy“): z chaty nic nechodí = Raspberry není připojené
+            # k prostředníkovi (jako pi_ticho, 6.461) – ne podle měniče
             oth_ = max((o for o in rivers or [] if o is not r and (o.get("wh") or 768) >= 500 and o.get("soc") is not None
                         and o["soc"] > 20), key=lambda o: o["soc"], default=None)
             alarm(st, topic, k, True, f"🔴 Chata je bez proudu – River {r['name']} se vybila ({fmt(soc_l)} %) – "
