@@ -8636,7 +8636,8 @@ def plan_card(data, st, now, cfg, topic):
         for c in chain:
             if not c["d"] or c["d"] > end_:
                 continue
-            if any(x.get("act") == "switch" and x.get("to") == c["to"] and x.get("at") and c["d"] - 6 * 3600 <= x["at"] <= c["d"] + 1800 for x in keep):
+            # 6.453: stejná rada už je jen v okně ±30 min (dřív 6 h před → „v 14:18 přepni na ŽLUT“ zmizela kvůli „v 20:50 na ŽLUT“)
+            if any(x.get("act") == "switch" and x.get("to") == c["to"] and x.get("at") and abs(x["at"] - c["d"]) <= 1800 for x in keep):
                 continue
             to_ = nmf(c["to"])
             now_u = c["d"] <= ts + 300

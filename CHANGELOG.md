@@ -32,6 +32,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.453 – 20. 12. 2026
+
+- Řetěz plánu: rada na přepnutí se nevynechá kvůli jiné radě na stejný zdroj o několik hodin později („v 14:18 přepni na ŽLUT“ chyběla kvůli „v 20:50 přepni na ŽLUT“) – shoda jen v okně ±30 min.
+
 ## 6.452 – 20. 12. 2026
 
 - Proč dnes plán nedal solár (Petr 20. 12. 9:25): dvě chyby v hledání plánu:
