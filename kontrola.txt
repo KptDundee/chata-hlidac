@@ -232,3 +232,14 @@ Našel jsem 5 věcí – pro tebe: 1.
 3. 🔧 Oprava v hlídači: **Stav baterie v # je moc vysoko** – ranní kontrola v 7:53 (12,54 V = 79 %, # 93) prošla bez opravy. V 9:13 pak vznikla kotva 12,77 V = 100 % během nabíjení (Boost od 8:23). Večer klid 12,49 V ≈ 73 %, ale ukazuje 81 #. Navazuje na včerejší bod 3. Vliv: plán chce zítra 9:50–16:10 jet ze soláru bez slunce, baterie se může vybít hlouběji, než plán čeká. Návrh: kotvy nebrat při nabíjení; ranní kontrola ať opravuje už od rozdílu ~8 %.
 4. 🔧 Oprava v hlídači: **Malá River v plánu (trvá z 17. 12.)** – za den klesla 100→69 %, plán počítá s 14 Wh/den a „za 24 h ~99 %“. Vliv: jen malá v plánu.
 5. ℹ Jen info: Výpadek proudu 10:10–10:45 (ČERV se vybila, rada z 9:03 přepnout na ŽLUT nebyla provedena) už řeší 6.440. Od včerejší kontroly 170 běhů: 167 OK, 2 přeskočené, 1 selhal (18. 12. 21:03 – GitHub byl nedostupný, není to chyba hlídače), bez tracebacku.
+
+=== 2026-12-20 19:39 ===
+Našel jsem 8 věcí – pro tebe: 2.
+1. 🔴 Udělej ty: **Hned (do 20:00) nabij obě velké i malou** – ČERV 4 %, ŽLUT 42 % (dojde ~0:43), malá 23 %. 1) Zapoj ČERV, ŽLUT a malou do generátoru, spusť ho. 2) Po ~1 min ověř v EcoFlow vstup: velké ~700–870 W, **malá ~130 W** (včera brala celou dobu 0 W – zkontroluj její kabel). 3) Po ~5 min ověř, že generátor pořád běží (včera ve 20:05 se zastavil po 3 min). Benzín stačí (~1,7 l, potřeba ~1,1 l). Před spaním přepni na ČERV.
+2. 🔴 Udělej ty: **Zítra před nabíjením (plán ~11:30) dolij ~3 l benzínu** – po dnešku zbude odhadem ~0,6 l a zítřejší nabíjení potřebuje ~0,6 l (můj odhad). Dolévej do vypnutého, vychladlého generátoru (kanystry 7,5 l).
+3. 🔧 Oprava v hlídači: **Předčasný konec nabíjení (trvá z 19. 12.)** – 19. 12. 20:02 jelo ~1680 W, ve 20:05 motor stál, ve 20:15 jen „skončilo 0,07 kWh“, žádné 🚨; chvíli předtím „✓ Nabíjení běží“. Návrh: při zastavení před cílem upozornit s kódem chyby. Vliv: zprávy o nabíjení.
+4. 🔧 Oprava v hlídači: **Malá v plánu (trvá)** – počítá ~14 Wh/den, skutečně 69→23 % za 24 h, takže rada „malá pod 10 %“ (6.464) se nespustí. Návrh: brát úbytek %. Vliv: jen malá.
+5. 🔧 Oprava v hlídači: **Wi‑Fi rada „Před nabíjením uvolni místo“** přišla 19. 12. 20:53 uprostřed nabíjení a nabízí odpojit i Epever (regulátor). Návrh: při nabíjení neposílat, Epever nenabízet. Vliv: jen tato rada.
+6. 🔧 Oprava v hlídači: **Jména na Wi‑Fi** – kamera VCHOD (.104) se v datech routeru jmenuje „(3) ČERV“ a hlídač se na .104/.120 hlásí jako na Tapo (401). Domněnka: staré IP v seznamu. Vliv: jen statistika dat a log.
+7. ℹ Jen info: Ranní výpadek ~10:23–10:50 (ČERV došla, „přepni na solár“ 6× po 10 min bez reakce), planá „bez proudu“ 10:43–12:32 a „nechodí data“ 15:33/16:03 už řeší 6.456–6.463.
+8. ℹ Jen info: Regulátor zamrzl 10:33–12:03 (trvá). Kotva 09:23 vznikla při Boost (trvá), ranní kontrola # opravila 81→69. 178 běhů: 174 OK, 4 zrušené, bez tracebacku.
