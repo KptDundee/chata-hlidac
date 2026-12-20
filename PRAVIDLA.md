@@ -7,6 +7,13 @@ Značky: ✅ jedno místo · ⚠ víc míst (duplicita) · ❌ rozpor (různé v
 
 ---
 
+## Výjimky z „rozhoduje jen hlídač“ (Petr 20. 12.)
+Mimo hlídač smí rozhodovat jen:
+1. **okamžitá reakce na tlačítko** (Zatopeno, hrnec…) – než hlídač znovu proběhne;
+2. **záloha při výpadku** – data hlídače jsou stará / hlídač neběží; musí používat stejné parametry (nastavení) jako hlídač a být označená jako záloha;
+3. **rychlé řízení v Raspberry** (výkon River každých 10 s, světla, zásuvky) – pravidla a parametry dostává od hlídače.
+Všechno ostatní počítá hlídač na jednom místě, ostatní jen převezmou.
+
 ## A. Přítomnost – doma / pryč / spím
 | Pravidlo | Zdroj |
 |---|---|
@@ -58,6 +65,7 @@ Kde se počítá: `hash_soc` ✅. Průběh dopředu: ⚠ `day_outlook` (`day_fc`
 | Obě River vybíjet rovnoměrně k dalšímu oknu generátoru (spaní / pryč pokryté) | Petr |
 | Když jsem přepnutí neudělal, plán vždy přepočítat ze skutečnosti | Petr |
 | Každá rada říká, CO udělat (ne jen čas) | Petr |
+| Každá rada na přepnutí říká skutečný důvod z výpočtu plánu (v čem je plán lepší než nejlepší plán bez toho přepnutí – např. „ať ŽLUT vydrží spaní / odjezd s větší rezervou (~11 % místo ~7 %)“), ne „plán s tím počítá“ (`_search` → `WHY_`, `wp_merge` „why“) | Petr 20. 12. |
 
 Kde se rozhoduje – **⚠❌ sedm míst v hlídači + pět v aplikaci**:
 - hlídač: `window_plan` (plán + `wp_sw`, `wp_sw2`, odhad podle plánu), `day_outlook` (solár přes den: `sol_low`, `sol_back`,
@@ -78,6 +86,7 @@ Kde se rozhoduje – **⚠❌ sedm míst v hlídači + pět v aplikaci**:
 | Nabíjet River pokud možno do plna v jednom běhu generátoru; „začni nejpozději v …“ jen tak pozdě, aby se do 22:00 stihlo totéž, co při začátku hned (žádné dobíjení zbytku zítra) | Petr 20. 12. |
 | Výkon dělit podle toho, kolik které River chybí (ať skončí spolu, generátor běží co nejkratší dobu) | Petr |
 | Start bez zátěže, zásuvka (7) až když je na Wi‑Fi | Petr |
+| Zátěž (zásuvka 7) až po zahřátí motoru: „Zahřátí motoru před zátěží“ (`gen_zahrati_s`, výchozí 30 s, mění se na stránce nabíjení) od naskočení motoru; pak klidový výkon a po 30 s plný. Stejná hodnota pro Raspberry i zálohu hlídače (`gen_warm_s`) | Petr 20. 12. |
 | Rychlý návrat výkonu po zakašlání motoru, opravdový start s rozehřátím | Petr |
 
 Kde se rozhoduje: **⚠ tři místa radí „nabij“** – `window_plan` (`wp_chg`, `wp_pre`, `wp_none`), `away_plan` (`chg`),

@@ -491,6 +491,17 @@ def r_rozpor_ve_stejnou_dobu():
 
 
 @pravidlo
+def r_rada_rika_duvod_z_vypoctu():
+    """Rady (Petr 20. 12., A): rada na přepnutí říká skutečný důvod z výpočtu plánu, ne „plán s tím počítá“.
+    20. 12. 20:23: obě River se nabíjejí, chata na ŽLUT, plán chce ČERV – aby ŽLUT šla do noci co nejplnější."""
+    data, out, w = plan(cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=("AAA111", "BBB222"),
+                        pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))])
+    rr = [x["txt"] for x in data.get("todo_x", []) if x.get("act") == "switch" and x.get("to") == "AAA111"]
+    assert rr, f"čekám radu na ČERV, plán: {kroky_txt(w)}"
+    assert all("plán s tím počítá" not in t for t in rr) and any("ŽLUT vydrží" in t for t in rr), rr
+
+
+@pravidlo
 def r_formulace_casu():
     """Rady (Petr 19. 12.): přesný čas „v 16:00“ / „zítra v 09:50“, „do …“ jen u termínu nejpozději."""
     now = d(10)
@@ -528,6 +539,18 @@ def r_zmena_casu_se_ohlasi():
     H.adv_supersede(st, {"act": "switch", "to": "BBB222", "txt": "v 20:00 přepni na River ŽLUT", "at": int(d(20).timestamp())}, t)
     n = H.adv_supersede(st, {"act": "switch", "to": "BBB222", "txt": "přepni na River ŽLUT teď", "at": int(t + 600)}, t + 600)
     assert "Změnil se čas" in n and "už neplatí" not in n and "v 20:00" in n, n
+
+
+# ================================================================ D. generátor
+@pravidlo
+def d_zahrati_motoru():
+    """D (Petr 20. 12.): zásuvka 7 (zátěž) se zapne až po zahřátí motoru – nastavení „gen_zahrati_s“ (výchozí 30 s),
+    stejná hodnota pro Raspberry i zálohu v hlídači; teprve potom klidový výkon a po 30 s plný výkon."""
+    assert H.gen_warm_s({}) == 30
+    assert H.gen_warm_s({"gen_zahrati_s": 45}) == 45
+    assert not H.p7_warm_ok(0, {}) and not H.p7_warm_ok(29, {}) and H.p7_warm_ok(30, {})
+    src = open(os.path.join(ROOT, "pi", "chata_pi.py")).read()
+    assert "P7_WARM = 15" not in src and '"warm"' in src, "Raspberry má brát zahřátí od hlídače (rozvrh gen.warm)"
 
 
 # ================================================================ G. teplo

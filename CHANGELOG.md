@@ -28,6 +28,18 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.466 – 20. 12. 2026
+- **Zahřátí motoru před zátěží** (Petr: „studený motor houpe, někdy zhasne – připojit zátěž se zpožděním, třeba 30 s; teprve pak
+  odpočet do plné zátěže; čas měnit na stránce nabíjení“). Nové nastavení `gen_zahrati_s` (výchozí 30 s) – stránka Generátor
+  (⚙ u karty i v textu postupu). Raspberry 0.56 bere hodnotu z rozvrhu od hlídače (dřív pevně 15 s). Záloha hlídače (motor běží
+  bez zátěže) zapne zásuvku 7 až po stejné době – dřív zapínala hned při prvním zjištění. Jedno místo: `gen_warm_s`. Test `d_zahrati_motoru`.
+- **Rada na přepnutí říká skutečný důvod z výpočtu plánu** (Petr: „přepoj na ČERV – proč se to radí?“, rada říkala jen „plán s tím
+  počítá“). Plán u každé změny zdroje porovná vybraný plán s nejlepším plánem bez toho přepnutí a zapíše, v čem je lepší (rezerva
+  na spaní / odjezd, solár z panelů, méně Wh z River, vyrovnání, méně přepínání). Rozhodnutí plánu se nemění. Test `r_rada_rika_duvod_z_vypoctu`.
+- PRAVIDLA.md: výjimky z „rozhoduje jen hlídač“ (Petr 20. 12.: tlačítko, záloha při výpadku, rychlé řízení v Raspberry).
+- Zjištěno (neopraveno, návrh Petrovi): hledání plánu nepočítá s nabíjením z generátoru, které už běží (20. 12. 20:23 obě River
+  nabíjené, plán bez nabíjení → „přepni na ČERV“).
+
 ## 6.465 – 20. 12. 2026
 - **„Topí se“ – jedno pravidlo na jednom místě** (Petr: rada „zatop“ a zároveň kouř z komína – „to nedává smysl“; zvolil „1b“).
   Dřív hlídač bral „topí se“ = teplota neklesá, aplikace pro kouř vlastní pravidlo 6.190 → 20. 12. v 18:33 (22,0 °C, venku 3,8 °C,

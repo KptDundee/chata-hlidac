@@ -40,7 +40,7 @@ DEFAULTS = {
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
     "river_sn": "",
-    "gen_rizeni": True, "gen_rizeni_pi": True, "gen_palivo": "benzin", "gen_max_benzin_W": 1800, "gen_max_lpg_W": 1600, "gen_nadrz_l": 4.0, "gen_benzin_dolit_pct": 5, "gen_benzin_stop_pct": 2, "gen_plyn_min_C": 0, "kanystry": "", "lahve_pb": "", "gen_rezerva_W": 100,
+    "gen_rizeni": True, "gen_rizeni_pi": True, "gen_palivo": "benzin", "gen_max_benzin_W": 1800, "gen_max_lpg_W": 1600, "gen_nadrz_l": 4.0, "gen_benzin_dolit_pct": 5, "gen_benzin_stop_pct": 2, "gen_plyn_min_C": 0, "kanystry": "", "lahve_pb": "", "gen_rezerva_W": 100, "gen_zahrati_s": 30,
     "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "zatopeno": "", "hrnec": "", "kamery": "", "kamery_noc": "", "pi_teplota_max": 75, "gen_jine": "", "gen_rucne": "", "gen_spotrebice": "",
     "zasuvky_stale": "1, 4, 5, 9", "zasuvky_stale_min": 8,
     "zasuvka_flip": "9", "flip_nabijeni_rizeni": True, "flip_min_pct": 30, "brana_restart": "22:10", "zasuvka_router": "5", "router_nabijeni_rizeni": True, "chladnuti_teplomer": "Pokoj", "chladnuti_rano": "7:00", "chladnuti_noc_od": "0:00", "chladnuti_noc_do": "7:00", "chladnuti_cil_C": 21, "chladnuti_min_vecery": 5, "venku_sirka": 50.095, "venku_delka": 14.517, "flip_teplota_max_C": 40, "kabely_ubytek_V": 0.35, "kabely_odpor_mOhm": 20, "oprava_spoju": "2026-10-14 18:00", "nutne_river_v": "22:00", "den_do": "22:00",
@@ -3005,6 +3005,20 @@ def pig_poll(data):
             pass
 
 
+def gen_warm_s(cfg):
+    """6.466 (Petr 20. 12.: „studený motor houpe, někdy zhasne – připojit zátěž se zpožděním, ať se zahřeje, třeba 30 s;
+    čas měnit na stránce nabíjení“): jediné místo – kolik s po naskočení motoru (zásuvka 7 na Wi‑Fi) zapnout zátěž."""
+    try:
+        return max(0, int(float(str(cfg.get("gen_zahrati_s") if cfg.get("gen_zahrati_s") is not None else 30).replace(",", "."))))
+    except (TypeError, ValueError):
+        return 30
+
+
+def p7_warm_ok(el_s, cfg):
+    """6.466: záloha hlídače (motor běží bez zátěže) zapne zásuvku 7 až po zahřátí – stejná hodnota jako Raspberry."""
+    return el_s >= gen_warm_s(cfg)
+
+
 def pi_sched(data, st, now, topic, cfg, quiet=False):
     """6.204 (Raspberry krok 2): rozvrh světel na 24 h pro Raspberry (ntfy <topic>-pis) – Raspberry je zapíná přesně na čas.
     sim.win = okna zdání přítomnosti (pryč, po západu do půlnoci, od od_h po odjezdu, ne posledních ~15 min před příchodem,
@@ -3146,7 +3160,7 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
         next((str(r.get("sn")) for r in data.get("rivers") or [] if str(r.get("sn") or "").upper().startswith("DG")), None)
     gs_ = st.get("gen_ctl") or {}
     if gsn_:
-        S["gen"] = {"sn": gsn_, "p7": str(cfg.get("zasuvka_generator") or "7"),
+        S["gen"] = {"sn": gsn_, "p7": str(cfg.get("zasuvka_generator") or "7"), "warm": gen_warm_s(cfg),   # 6.466: zahřátí motoru
                     "on": int(gs_.get("btn") or gs_.get("t_on") or 0) if gs_.get("active") else 0}   # 6.224: i relace bez tlačítka
         C_ = pi_gen_ctl(data, st, cfg)
         if C_:
@@ -8045,7 +8059,7 @@ def energy_model(data, cfg, now):
             "room": ((100 - hq["pct"]) / 100 * cap) if hq.get("pct") is not None else None}
 
 
-def wp_merge(segs, P, home, nm):
+def wp_merge(segs, P, home, nm, why=None):
     """6.36: po sobě jdoucí úseky se stejným zdrojem sloučit – konec (b) = konec posledního z nich. Dřív zůstal konec
     prvního úseku (05:50–06:00 solár), web po 06:00 neviděl žádný aktuální úsek a psal „ne – plán jede z River“,
     i když plán říkal solár až do 10:00."""
@@ -8055,6 +8069,8 @@ def wp_merge(segs, P, home, nm):
             out[-1]["b"] = int(b)
         else:
             out.append({"a": int(a), "b": int(b), "home": home(a), "src": P[i], "name": nm(P[i])})
+            if why and why.get(i):
+                out[-1]["why"] = why[i]                       # 6.466: proč plán v tomhle úseku přepíná (z výpočtu plánu)
     return out
 
 
@@ -8728,8 +8744,12 @@ def plan_card(data, st, now, cfg, topic):
                 continue
             to_ = nmf(c["to"])
             now_u = c["d"] <= ts + 300
-            why = bal_why(W, c["fr"], c["to"], max((k for k, tt in enumerate(T_) if tt <= c["d"]), default=0), cfg, nmf) \
-                or ("odhad podle plánu" if c["est"] else "podle plánu")
+            # 6.466: důvod z výpočtu plánu (úsek plánu, kde změna začíná); vyrovnání podrobněji z bal_why; odhad důvod nemá
+            pw_ = None if c["est"] else next((g_.get("why") for g_ in ((data.get("wplan") or {}).get("segs") or [])
+                                              if g_["src"] == c["to"] and g_["a"] - 600 <= c["a"] < g_["b"]), None)
+            why = (pw_ if pw_ and not pw_.startswith("vyrovnání") else None) \
+                or bal_why(W, c["fr"], c["to"], max((k for k, tt in enumerate(T_) if tt <= c["d"]), default=0), cfg, nmf) \
+                or pw_ or ("odhad podle plánu" if c["est"] else "podle plánu")
             aft_ = next((b for b in BLK_ if 0 <= c["d"] - b[1] <= 600), None)           # změna hned po návratu / probuzení
             lead_ = f"po {'probuzení' if aft_ and any(abs(aft_[1] - b2) < 60 for a2, b2 in SLl) else 'návratu'} ({hmd(c['d'], now)}) přepni" if aft_ else (f"před spaním ({hmd(c['d'], now)}) přepni" if any(abs(c["d"] - a2) < 60 for a2, b2 in SLl)
                                     else f"do {hmd(c['d'], now)} přepni" if c["d"] != c["a"] else f"{vmd(c['d'], now)} přepni")
@@ -9177,8 +9197,11 @@ def window_plan(data, st, now, topic, cfg):
 
     pre_force = None       # 6.344: (River, do kdy) – před nabíjením obou do plna na dlouhou pauzu jede chata z plnější River
 
+    WHY_ = {}           # 6.466: proč plán v úseku j přepíná – z porovnání s nejlepší variantou bez toho přepnutí (tuple(plán) → {j: text})
+
     def _search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True, chg=None, res_=None):
         rs_ = res if res_ is None else res_
+        amin_ = {}      # 6.466: (úsek, zdroj) → nejméně Wh z River ze všech bezpečných plánů s tímhle zdrojem v úseku
         # 6.242 (Petr: „animovaný plán vůbec nesimuluje realitu“ – rada „nabij obě, začni nejpozději ve 20:00“, ale ŽLUT
         # 13 % došla ve 12:57): chg = (River, od kdy, na kolik %) – nabíjení se počítá v čase (doma, 6–22, chg_w), do té
         # doby chata River vybíjí. Dřív se River „nabila“ hned na začátku plánu a nejpozdější začátek byl jen konec okna − doba.
@@ -9223,6 +9246,9 @@ def window_plan(data, st, now, topic, cfg):
                 # (po 50 Wh) má přednost před vyrovnáním River (hi_ = nejvyšší stav River – nižší znamená víc vybité River, takže
                 # vyrovnání dřív vybíralo River místo soláru, až o 100 Wh). Vyrovnání mezi River (stejně Wh) platí dál.
                 rest = (short, -round(mg / 5) if short else 0, -round(dr / 0.5), round(wh_ / 50), round(hi_ / 20), sw, round(hi_ / 5), bal, wh_)
+                for j_a, c_a in enumerate(plan):
+                    if wh_ < amin_.get((j_a, c_a), float("inf")):
+                        amin_[(j_a, c_a)] = wh_
                 if wh_ <= cmin[0] + 100:                 # tolerance 100 Wh (ne zaokrouhlení – to dělilo skoro stejné varianty)
                     cands.append((wh_, rest, list(plan), L, dict(soc)))
                     if wh_ < cmin[0]:
@@ -9302,7 +9328,44 @@ def window_plan(data, st, now, topic, cfg):
         rec(0, M["ah_now"], dict(soc0), [], {})
         if not cands:
             return None
-        w_, r_, p_, l_, s_ = min((c_ for c_ in cands if c_[0] <= cmin[0] + 100), key=lambda c_: c_[1])
+        cc_ = [c_ for c_ in cands if c_[0] <= cmin[0] + 100]
+        w_, r_, p_, l_, s_ = min(cc_, key=lambda c_: c_[1])
+        # 6.466 (Petr 20. 12.: „přepoj na ČERV – proč se to radí?“; rada říkala jen „plán s tím počítá“): důvod každé změny
+        # zdroje = v čem je vybraný plán lepší než nejlepší plán, který v tom úseku zůstane na předchozím zdroji (pořadí
+        # stejné jako při výběru plánu – rest). Rozhodnutí plánu se tím nemění, jen se zapíše, proč.
+        try:
+            wy_ = {}
+            nm_ = lambda c: "solár" if c == "s" else rv_short(RV[c]["name"])
+            for j in range(len(p_)):
+                prev_ = p_[j - 1] if j else cur
+                if not prev_ or p_[j] == prev_:
+                    continue
+                alt_ = [c_ for c_ in cc_ if c_[2][j] == prev_]
+                if not alt_:
+                    wy_[j] = (f"méně energie z River (jinak o ~{amin_[(j, prev_)] - w_:.0f} Wh víc)" if (j, prev_) in amin_
+                              else f"na {nm_(prev_)} by plán nevyšel (něco by došlo / solár pod hranicí)")
+                    continue
+                a_ = min(alt_, key=lambda c_: c_[1])
+                k_ = next((i for i, (x, y) in enumerate(zip(r_, a_[1])) if x != y), None)
+                fx_ = next((p_[i] for i in range(len(p_)) if fixed[i] and p_[i] != "s"), None)
+                if k_ in (0, 1) and fx_:
+                    wy_[j] = (f"ať {nm_(fx_)} vydrží spaní / odjezd s větší rezervou (na konci plánu ~{s_.get(fx_, 0):.0f} % místo "
+                              f"~{a_[4].get(fx_, 0):.0f} %)")
+                elif k_ in (0, 1):
+                    wy_[j] = "ať River na spaní / odjezd vydrží s větší rezervou"
+                elif k_ == 2:
+                    wy_[j] = "solár jede, když panely vyrábějí (spotřeba rovnou z panelů)"
+                elif k_ in (3, 8):
+                    wy_[j] = f"méně energie z River (o ~{a_[0] - w_:.0f} Wh)"
+                elif k_ in (4, 6):
+                    wy_[j] = "vyrovnání River před nabíjením"
+                elif k_ == 5:
+                    wy_[j] = f"celkem méně přepínání ({r_[5]} místo {a_[1][5]})"
+                elif k_ == 7:
+                    wy_[j] = "rovnoměrnější využití obou River"
+            WHY_[tuple(p_)] = wy_
+        except Exception as e_:
+            print("Plán – důvod přepnutí:", type(e_).__name__, e_)
         return ((round(w_), ) + r_[:-1], p_, l_, s_)
 
     # 6.399 (Petr 16. 12.: „přepnout na druhou River, ať se kapacity dorovnají, nabíjet ideálně při 15–10 %“): PREF_ = plánovací
@@ -9472,7 +9535,7 @@ def window_plan(data, st, now, topic, cfg):
     except Exception as e_:
         print("Plán – celý plán ze soláru:", type(e_).__name__, e_)
     data["wplan"] = {"t": int(ts), "win": bool(in_win), "w0_end": int(w0_end), "w1": int(w1), "ok": bool(found),
-                     "segs": wp_merge(segs, pl[1], home, nm) if pl else [],
+                     "segs": wp_merge(segs, pl[1], home, nm, WHY_.get(tuple(pl[1]))) if pl else [],
                      "need": {k_: v_ for k_, v_ in (need or {}).items() if k_ != "plan"} or None,
                      "sur": round(sur_, 1)}   # 6.27: zítřejší přebytek Ah – web z něj říká, proč plán solár nebere
     # 6.186 (Petr: „přehraj plán do zítřka“): průběh plánu po 10 min do dalšího okna generátoru – zdroj, # solární baterie,
@@ -10041,9 +10104,11 @@ def window_plan(data, st, now, topic, cfg):
                  if pre_ and seg_n["src"] == pre_["run"] else
                  f"šetříme solár na {wd_cz(sv_end)}" if sv_end and seg_n["src"] != "s" and cur_w == "s" else
                  "dnes dobití solární baterie do plna" if fc_end and seg_n["src"] != "s" and cur_w == "s" else
-                 "plán s tím počítá – šetří River (palivo)" if seg_n["src"] == "s" else
+                 # 6.466: důvod z výpočtu plánu (wp_merge „why“); vyrovnání podrobněji z bal_why
+                 (seg_n.get("why") if seg_n.get("why") and not seg_n["why"].startswith("vyrovnání") else None) or
+                 ("plán s tím počítá – šetří River (palivo)" if seg_n["src"] == "s" and not seg_n.get("why") else None) or
                  bal_why(data.get("wtl") or {}, cur_w, seg_n["src"], 0, cfg, lambda k: rv_short(RV[k]["name"]))
-                 or "plán s tím počítá")
+                 or seg_n.get("why") or "plán s tím počítá")
         nk_ = now.strftime("%Y-%m-%d") + ":" + str(seg_n["src"])
         nt_ = {"title": f"{'☀️' if seg_n['src'] == 's' else '🔌'} Přepni chatu na {to_n}", "msg": f"Podle plánu: {why_n}.", "prio": 3,
                "tags": "sunny" if seg_n["src"] == "s" else "electric_plug", "done": lambda k_=nk_: st.__setitem__("wp_now_n", k_)} \
@@ -11660,8 +11725,10 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 and any((soc_(r) if soc_(r) is not None else 0) < 99 for r in ctl):
             gs["p7_t"] = gs.get("p7_t") or tnow
             el_ = tnow - gs["p7_t"]
-            print(f"Nabíjení z generátoru: generátor běží {el_} s bez zátěže – zásuvka {p7} vypnutá?")
-            if tnow - (gs.get("p7_cmd") or 0) >= 60:
+            print(f"Nabíjení z generátoru: generátor běží {el_} s bez zátěže – zásuvka {p7} vypnutá?"
+                  + ("" if p7_warm_ok(el_, cfg) else f" (zahřátí motoru {gen_warm_s(cfg)} s – zatím nezapínám)"))
+            # 6.466 (Petr 20. 12.): zátěž až po zahřátí motoru (gen_warm_s) – dřív záloha zapínala hned při prvním zjištění
+            if p7_warm_ok(el_, cfg) and tnow - (gs.get("p7_cmd") or 0) >= 60:
                 gs["p7_cmd"] = tnow
                 send_cmd(topic, p7, True, "generátor běží bez zátěže")
                 wake_flip(topic, 0)

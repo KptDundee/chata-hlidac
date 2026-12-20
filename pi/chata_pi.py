@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.56: zásuvka 7 se zapne až po zahřátí motoru podle nastavení „Zahřátí motoru“ (hlídač, výchozí 30 s; dřív pevně 15 s)
   - 0.55 (Petr: „přijíždím, ale terasa nesvítí“ – 16. 12. 19:42 běželo zdání (90 s) a vítání ho po 90 s zhasnulo):
           zdání nezhasne světlo, které drží vítání
   - 0.54: adresa prostředníka se pamatuje (po restartu hned připojení) a bez ní se zkouší každé 2 min, ne 1× za hodinu
@@ -102,7 +103,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.55"
+VER = "0.56"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1414,7 +1415,16 @@ def ef_login(email, password):
 class Gen:
     """Etapa A: zásuvka 7 podle motoru. Motor (pd.motorState) a výkon (pd.acPower) z MQTT aplikace EcoFlow."""
     WARM, STOP, END = 25, 20, 15 * 60
-    P7_WARM = 15                              # 0.40: s od naskočení zásuvky 7 do zapnutí (motor se zahřeje)
+
+    def p7_warm(self):
+        """0.56 (Petr 20. 12.: „studený motor houpe, někdy zhasne – zátěž se zpožděním, třeba 30 s, měnit na stránce nabíjení“):
+        s od naskočení zásuvky 7 do zapnutí – z rozvrhu od hlídače (gen.warm = nastavení gen_zahrati_s), jinak 30 s."""
+        with LOCK:
+            w = ((self.st.get("sched") or {}).get("gen") or {}).get("warm")
+        try:
+            return max(0, int(w)) if w is not None else 30
+        except (TypeError, ValueError):
+            return 30
 
     def __init__(self, st, tapo, relay):
         self.st, self.tapo, self.relay = st, tapo, relay
@@ -1584,11 +1594,12 @@ class Gen:
             if not getattr(self, "p7_done", False):
                 # 0.40 (Petr 9. 12.: „motor chvíli kolísá – prodlužme o 15 s, ať se promaže“): zapnout až P7_WARM s po naskočení
                 self.up_t = getattr(self, "up_t", 0) or now
-                if now - self.up_t < self.P7_WARM:
+                wm_ = self.p7_warm()                          # 0.56: zahřátí z nastavení (hlídač)
+                if now - self.up_t < wm_:
                     return
-                r = self.tapo.set(p7, True, f"zásuvka generátoru naskočila, motor {self.P7_WARM} s zahřátý")
+                r = self.tapo.set(p7, True, f"zásuvka generátoru naskočila, motor {wm_} s zahřátý")
                 el = int(now - (getattr(self, "start_t", 0) or now))
-                ev("gen7", r == 1, f"({p7}) zap {el} s po Startu (po {self.P7_WARM} s zahřátí)")
+                ev("gen7", r == 1, f"({p7}) zap {el} s po Startu (po {wm_} s zahřátí)")
                 self.p7_done = r == 1
                 self.relay.send_lights()
         else:
