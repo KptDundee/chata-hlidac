@@ -8974,6 +8974,23 @@ def window_plan(data, st, now, topic, cfg):
                   + (", ".join(datetime.fromtimestamp(x, TZ).strftime("%H:%M") for x in sorted(add_b)) or "–"))
     except Exception as e_:
         print("Plán – vyrovnání River:", e_)
+    # 6.452 (Petr 20. 12.: „proč dnes nepřepojuju na solár?“): přes den smí solár až na šetrnou hranici (6.28), ale plán přepíná jen
+    # na hranicích úseků – úsek 09:23–16:01 byl na solár celý moc dlouhý (hranici by podlezl ve 14:13), tak plán vzal River celý
+    # den. Přidá se okamžik, kdy solár (kdyby jel od teď) dojde na šetrnou hranici – solár pak může jet do té doby a pak River.
+    try:
+        if home(ts):
+            fs_ = max(0.0, ((cfg.get("baterie_setrna_pct") or 50) - M["alarm_soc"]) / 100 * M["cap"])
+            top_ = M["ah_now"] + M["room"]
+            L_, t_f = M["ah_now"], ts
+            while L_ > fs_ and t_f < w1:
+                L_ = min(L_ + M["prod_ah"](t_f, 600), top_) - M["load_a"](t_f) * 600 / 3600
+                t_f += 600
+            t_f -= 600                               # poslední krok ještě nad hranicí
+            if M["ah_now"] > fs_ and ts + 3600 <= t_f < w1 and home(t_f) and not any(abs(t_f - x) < 1200 for x in pts_):
+                pts_.add(t_f)
+                print(f"Plán – solár na šetrnou hranici: možné přepnutí v {datetime.fromtimestamp(t_f, TZ):%H:%M}")
+    except Exception as e_:
+        print("Plán – solár na šetrnou hranici:", e_)
     bounds = sorted(pts_) + [w1]
     segs = [(bounds[i], bounds[i + 1]) for i in range(len(bounds) - 1) if bounds[i + 1] - bounds[i] >= 300]
     # 6.439 (Petr 19. 12.: „řekli jsme si, že dnes solár – když to jde, tak solár, šetří to peníze“; pravidlo 6.28: v zimě přes den
@@ -9106,7 +9123,10 @@ def window_plan(data, st, now, topic, cfg):
                 # dvě varianty berou z River skoro stejně (po 100 Wh), vyhraje ta, kde solár jede, když panely vyrábějí (dr = Ah
                 # výroby spotřebované rovnou, bez ztrát nabíjení a vybíjení baterie); solár do noci jen když to jinak nejde
                 wh_ = sum(used_wh.values())
-                rest = (short, -round(mg / 5) if short else 0, -round(dr / 0.5), round(hi_ / 20), sw, round(hi_ / 5), bal, wh_)
+                # 6.452 (Petr 20. 12.: „proč dnes nepřepojuju na solár? když to jde, tak solár – šetří to peníze“): méně Wh z River
+                # (po 50 Wh) má přednost před vyrovnáním River (hi_ = nejvyšší stav River – nižší znamená víc vybité River, takže
+                # vyrovnání dřív vybíralo River místo soláru, až o 100 Wh). Vyrovnání mezi River (stejně Wh) platí dál.
+                rest = (short, -round(mg / 5) if short else 0, -round(dr / 0.5), round(wh_ / 50), round(hi_ / 20), sw, round(hi_ / 5), bal, wh_)
                 if wh_ <= cmin[0] + 100:                 # tolerance 100 Wh (ne zaokrouhlení – to dělilo skoro stejné varianty)
                     cands.append((wh_, rest, list(plan), L, dict(soc)))
                     if wh_ < cmin[0]:
