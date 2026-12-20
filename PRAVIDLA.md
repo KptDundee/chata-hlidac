@@ -143,6 +143,11 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 - Skutečnost se zjišťuje **na jednom místě**, ostatní jen čtou: `cur_source` (z čeho chata jede), `rivers_charging` (které River se nabíjejí), `is_away` = `away_list` (doma / pryč včetně polohy telefonu), `rv_last` (poslední známé % vypnuté River).
 - Nové místo, které potřebuje takový údaj, použije tyto funkce; vlastní výpočet se nepíše.
 
+## Testy pravidel (Petr 20. 12., 6.455)
+- Každé pravidlo, které jde ověřit výpočtem, má test v `tests/test_pravidla.py` (smyšlená situace s pevnými čísly a očekávaný výsledek podle pravidla).
+- Testy běží před každou novou verzí (`tools/bump.py` – když neprojdou, verze se nevydá) a na GitHubu po každém nahrání (workflow „Testy pravidel“).
+- Nové nebo změněné pravidlo: nejdřív test (musí na starém kódu selhat), pak kód.
+
 ## Navržené řešení
 1. **Jeden model výdrže** (B1, B2): River z úbytku %, solár z Ah – plán, odhad, výhled dne i aplikace z něj.
 2. **Jeden rozhodovač** (C, D, E): projde pravidla v pevném pořadí a vydá seznam rozhodnutí. Každé rozhodnutí má strukturu

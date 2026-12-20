@@ -32,6 +32,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.
 
+## 6.455 – 20. 12. 2026
+
+- **Testy pravidel** (Petr: „udělej to pro všechna pravidla a každé otestuj“): `tests/test_pravidla.py` – 25 pravidel (volba zdroje, šetrná hranice, noc, pryč, den dobití, poslední hodina před odjezdem, vyrovnání River, bezpečnost přes noc, generátor 6–22 a obě River, dobití do plna, upozornění River a „bez proudu“, rady – sled / rozpor / sloučení / formulace / důvod vyrovnání, noční klid, verze, jméno zařízení, průměr místo špičky). Na kódu 6.449 jich 6 selže (chyby opravené v 6.450–6.454) – testy je chytí.
+- Nová verze jen když testy projdou (`tools/bump.py`), na GitHubu workflow „Testy pravidel“ po každém nahrání.
+- Test našel chybu: v den dobití do plna plán ráno přesto dal solár – pravidlo „dokud solár stačí, jede solár“ (5.217) přebilo zákaz. Opraveno: zákaz (`sol_blk`) má přednost.
+
 ## 6.454 – 20. 12. 2026
 
 - Rozpor mezi radami k přepnutí jen u přepnutí na jiný zdroj ve stejnou dobu (do 30 min; bez času = teď). „v 14:23 přepni na ŽLUT“ a „před odjezdem (do 17:00) přepni na solár“ jsou sled kroků, ne rozpor (dřív se první potlačila).

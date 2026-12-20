@@ -1,0 +1,17 @@
+name: Testy pravidel
+# 6.455 (Petr 20. 12.): každé pravidlo z PRAVIDLA.md má test; když některé neprojde, je to vidět hned po nahrání
+on:
+  push:
+    branches: [main]
+    paths: ["hlidac.py", "tests/**", "web/index.html", "VERSION", "PRAVIDLA.md"]
+  workflow_dispatch:
+jobs:
+  testy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Knihovny
+        run: pip install -q cryptography paho-mqtt icalendar recurring_ical_events websocket-client
+      - name: Testy pravidel
+        run: python3 tests/test_pravidla.py

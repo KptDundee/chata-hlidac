@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""Testy pravidel (6.455, Petr 20. 12.: „udělej to pro všechna pravidla, která máme, a každé otestuj“).
+
+Každý test = jedno pravidlo z PRAVIDLA.md (text a zdroj v docstringu) na smyšlené situaci s pevnými čísly.
+Spouští se před každou novou verzí (tools/bump.py) a na GitHubu při každém nahrání (workflow „Testy pravidel“).
+Když některé pravidlo neprojde, nová verze se nevydá.
+
+Spuštění: python3 tests/test_pravidla.py        (konec s chybou, když něco neprojde)
+"""
+import contextlib
+import io
+import os
+import re
+import sys
+import time
+import traceback
+from datetime import datetime, timedelta
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import hlidac as H  # noqa: E402
+
+TZ = H.TZ
+_ORIG = {k: getattr(H, k) for k in ("energy_model", "river_models", "away_list", "sleep_ivs", "inv_src",
+                                     "rivers_charging", "cur_source", "ntfy", "in_quiet", "digest", "eff_cap")}
+TESTY = []
+
+
+def _reset():
+    for k, v in _ORIG.items():
+        setattr(H, k, v)
+    H.ntfy = lambda *a, **k: None          # testy nikdy nic neposílají
+    H.digest = lambda *a, **k: None
+
+
+def pravidlo(f):
+    TESTY.append(f)
+    return f
+
+
+def d(h, m=0, den=17):
+    return datetime(2026, 12, den, h, m, tzinfo=TZ)
+
+
+# ---------------------------------------------------------------- simulace plánu
+def plan(cas=d(11), sol=60, rv=(50, 50), cur="r", zdroj="AAA111", slunce=0.0, zatez_w=40.0, pryc=(), spani=None,
+         nabiji=(), data_navic=None, cfg_navic=None):
+    """Spustí window_plan na smyšlených datech. slunce = výroba v A mezi 9–15 h. Vrací (data, výpis, kroky)."""
+    _reset()
+    ts = cas.timestamp()
+    cap, alarm = 76.0, 23.0
+
+    def prod(t, dt):
+        h = datetime.fromtimestamp(t, TZ).hour
+        return (slunce if 9 <= h < 15 else 0.0) * dt / 3600
+
+    M = {"cap": cap, "alarm_soc": alarm, "idle_a": 0.15, "prod_ah": prod, "load_a": lambda t: zatez_w / 12.2,
+         "load_w": lambda t: zatez_w, "ah_now": (sol - alarm) / 100 * cap, "room": (100 - sol) / 100 * cap}
+    RVm = {"AAA111": {"name": "ČERV. VELKÁ ECFLW old", "soc": float(rv[0]), "cap": 900, "est": False, "per100": 863, "chg_w": 730},
+           "BBB222": {"name": "ŽLUT VELKÁ  ECFLW new", "soc": float(rv[1]), "cap": 900, "est": False, "per100": 952, "chg_w": 817}}
+    H.energy_model = lambda dd, c, n: M
+    H.river_models = lambda dd, c, n: RVm
+    H.away_list = lambda c, p, n, days=3: [(a, b, {}) for a, b in pryc]
+    sp = spani if spani is not None else [(d(0, 0, cas.day + 1), d(9, 0, cas.day + 1))]
+    H.sleep_ivs = lambda c, n: [(a.timestamp(), b.timestamp()) for a, b in sp]
+    H.inv_src = lambda inv, c: "s" if cur == "s" else "r"
+    H.rivers_charging = lambda dd: [{"sn": k} for k in nabiji]
+    H.cur_source = lambda dd, c, t: "s" if cur == "s" else zdroj
+    cfg = {"sirka": 50.0, "delka": 14.4, "baterie_setrna_pct": 50, "solar_pryc_pct": 25, "river_rezerva_noc_pct": 15,
+           "river_rezerva_pct": 5, "desulfator_W": 0, "den_do": "22:00"}
+    cfg.update(cfg_navic or {})
+    data = {"inverter": {"t": ts}, "river_sup": {"sn": zdroj}, "points": [], "rivers": [], "todo_x": [], "last_full": ts - 2 * 86400}
+    data.update(data_navic or {})
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        H.window_plan(data, {}, cas, "t", cfg)
+    return data, buf.getvalue(), data.get("wtl") or {}
+
+
+def kroky(w):
+    out, prev = [], None
+    for t, c in zip(w.get("t") or [], w.get("src") or []):
+        if c != prev:
+            out.append((t, c))
+            prev = c
+    return out
+
+
+def kroky_txt(w):
+    return " → ".join(f"{datetime.fromtimestamp(t, TZ):%H:%M} {c}" for t, c in kroky(w))
+
+
+def zdroj_v(w, t):
+    T = w.get("t") or []
+    i = max((k for k, tt in enumerate(T) if tt <= t.timestamp()), default=0)
+    return w["src"][i]
+
+
+def sol_v(w, t):
+    T = w.get("t") or []
+    i = max((k for k, tt in enumerate(T) if tt <= t.timestamp()), default=0)
+    return w["sol"][i]
+
+
+# ================================================================ C. volba zdroje
+@pravidlo
+def c_uspora_solar_pres_den():
+    """C / pořadí 3 – úspora: doma přes den solár, dokud je nad šetrnou hranicí (50 #), i když je zataženo (Petr 19.–20. 12.)."""
+    _, _, w = plan(cas=d(9, 23), sol=69, rv=(17, 65), slunce=0.0, pryc=[(d(17), d(20))])
+    assert zdroj_v(w, d(9, 30)) == "s", f"v 9:30 má jet solár, plán: {kroky_txt(w)}"
+    assert zdroj_v(w, d(12)) == "s", f"v 12:00 má jet solár, plán: {kroky_txt(w)}"
+
+
+@pravidlo
+def c_setrna_hranice_doma():
+    """C / pořadí 3 – doma přes den solár jen do 50 #, pak River (Petr)."""
+    _, _, w = plan(cas=d(9, 23), sol=69, rv=(60, 65), slunce=0.0)
+    for t, c, s in zip(w["t"], w["src"], w["sol"]):
+        tt = datetime.fromtimestamp(t, TZ)
+        if c == "s" and tt.date() == d(9).date() and 9 <= tt.hour < 16:
+            assert s >= 48.5, f"{tt:%H:%M} solár {s:.0f} # pod 50 #, plán: {kroky_txt(w)}"
+
+
+@pravidlo
+def c_uspora_pred_vyrovnanim():
+    """Pořadí 3 před 4 (Petr 19. 12.): solár se kvůli vyrovnání River nevynechá."""
+    _, _, w = plan(cas=d(9, 23), sol=69, rv=(17, 65), slunce=0.0, pryc=[(d(17), d(20))])
+    assert w["src"][0] == "s", f"teď má jet solár (úspora), plán: {kroky_txt(w)}"
+
+
+@pravidlo
+def c_noc_z_river():
+    """C: doma noc z River, když zítra nebude čím solár dobít (zima) (Petr)."""
+    _, _, w = plan(cas=d(18), sol=60, rv=(70, 70), slunce=0.0)
+    assert zdroj_v(w, d(23)) != "s", f"ve 23:00 nemá jet solár, plán: {kroky_txt(w)}"
+    assert zdroj_v(w, d(3, 0, 18)) != "s", f"ve 3:00 nemá jet solár, plán: {kroky_txt(w)}"
+
+
+@pravidlo
+def c_pryc_solar_az_25():
+    """C: pryč smí solár pod 50 #, nikdy pod 25 # (`solar_pryc_pct`) (Petr)."""
+    _, _, w = plan(cas=d(9), sol=60, rv=(20, 20), slunce=0.0, pryc=[(d(9, 30), d(20))])
+    assert min(w["sol"]) >= 23.5, f"solár klesl na {min(w['sol']):.0f} #, plán: {kroky_txt(w)}"
+
+
+@pravidlo
+def c_den_dobiti_bez_solaru():
+    """C: v den dobití do plna plán doma přes den solár nebere (Petr 19. 12.)."""
+    _, _, w = plan(cas=d(9, 0), sol=80, rv=(70, 70), slunce=4.0, data_navic={"fullplan": {"cur": 1}, "last_full": d(9).timestamp() - 8 * 86400})
+    for t, c in zip(w["t"], w["src"]):
+        tt = datetime.fromtimestamp(t, TZ)
+        if tt.date() == d(9).date() and 9 <= tt.hour < 15:
+            assert c != "s", f"v {tt:%H:%M} jede solár v den dobití, plán: {kroky_txt(w)}"
+
+
+@pravidlo
+def c_posledni_hodina_pred_odjezdem():
+    """C: poslední hodinu před odjezdem smí solár doma i pod 50 #, když běží dál do odjezdu (Petr 17. 12.)."""
+    _, _, w = plan(cas=d(6, 13), sol=49, rv=(34, 51), cur="s", slunce=6.0, pryc=[(d(6, 24), d(14))], spani=[])
+    assert w["src"][0] == "s", f"v 6:13 před odjezdem 6:24 má zůstat solár, plán: {kroky_txt(w)}"
+
+
+@pravidlo
+def c_vyrovnani_river():
+    """Pořadí 4 (Petr 19. 12.): doma obě River k začátku nabíjení podobně (do 15 %), když to nejde na úkor soláru."""
+    _, _, w = plan(cas=d(11), sol=40, rv=(60, 32), slunce=0.0, zatez_w=60.0)
+    g, rv = w.get("g") or [], w.get("rv") or {}
+    i = next((k for k, x in enumerate(g) if x), None)
+    assert i, f"plán nenabíjí, plán: {kroky_txt(w)}"
+    a, b = rv["AAA111"][i - 1], rv["BBB222"][i - 1]
+    assert abs(a - b) <= 15, f"při nabíjení ČERV {a:.0f} %, ŽLUT {b:.0f} %, plán: {kroky_txt(w)}"
+
+
+@pravidlo
+def c_nic_nedojde_pres_noc():
+    """Pořadí 1 – bezpečnost: přes spaní nedojde žádná River pod 5 % a solár pod alarm (Petr)."""
+    _, _, w = plan(cas=d(20), sol=55, rv=(30, 60), slunce=0.0)
+    T = w["t"]
+    for k, t in enumerate(T):
+        tt = datetime.fromtimestamp(t, TZ)
+        if tt.hour < 9 and tt.date() == d(0, 0, 18).date():
+            src = w["src"][k]
+            if src != "s":
+                assert w["rv"][src][k] >= 4.5, f"{tt:%H:%M} River {src} {w['rv'][src][k]:.0f} %, plán: {kroky_txt(w)}"
+            assert w["sol"][k] >= 22, f"{tt:%H:%M} solár {w['sol'][k]:.0f} #"
+
+
+# ================================================================ D. nabíjení z generátoru
+@pravidlo
+def d_generator_jen_6_22():
+    """D: generátor jen 6:00–22:00 (Petr)."""
+    _, _, w = plan(cas=d(15), sol=30, rv=(10, 12), slunce=0.0, zatez_w=60.0)
+    for t, g in zip(w["t"], w.get("g") or []):
+        if g:
+            h = datetime.fromtimestamp(t, TZ).hour
+            assert 6 <= h < 22, f"nabíjení v {datetime.fromtimestamp(t, TZ):%H:%M}"
+
+
+@pravidlo
+def d_generator_nabiji_obe():
+    """D / 6.244, 6.430: generátor nabíjí obě River (pod 95 %), i když zrovna jen jedna nabíjí (Petr 18. 12.)."""
+    _, _, w = plan(cas=d(18), sol=30, rv=(34, 29), slunce=0.0, zatez_w=60.0, nabiji=("BBB222",))
+    g = [x for x in (w.get("g") or []) if x]
+    assert g and all("AAA111" in x and "BBB222" in x for x in g[:3]), f"nabíjení: {g[:3]}"
+
+
+# ================================================================ dobití do plna (zdraví baterie)
+def _fcp(now, last, kwh, st=None, soc=80):
+    _reset()
+    H.eff_cap = lambda dd, c: 76
+    H.digest = lambda *a, **k: None
+    rows = [{"d": (now.date() + timedelta(days=i)).isoformat(), "kwh": k, "m": 80} for i, k in enumerate(kwh)]
+    data = {"last_full": last.timestamp(), "wxo": {"ol": {"days": rows}}, "days": {}, "soc_est": soc}
+    st = st if st is not None else {}
+    with contextlib.redirect_stdout(io.StringIO()):
+        H.full_charge_plan(data, st, now, "t", {"sirka": 50, "delka": 14})
+    return data["fullplan"], st
+
+
+@pravidlo
+def z_dobiti_az_od_7_dne():
+    """C: dobití do plna se plánuje od 7. dne bez Float (Petr 19. 12.)."""
+    fp, _ = _fcp(d(10), d(10) - timedelta(days=5), [0.5] * 8)
+    assert fp is None, f"po 5 dnech už plán dobití: {fp}"
+
+
+@pravidlo
+def z_dobiti_co_nejpozdeji():
+    """C: nejpozdější začátek, při kterém se podle předpovědi dobije do 14. dne (Petr 19. 12.)."""
+    last = d(10, 55, 11)
+    fp, _ = _fcp(d(10, 5, 19), last, [0.3, 0.4, 0.5, 0.6, 0.5, 0.4, 0.6, 0.5])
+    dl = datetime.fromisoformat(fp["deadline"]).date()
+    st = datetime.fromisoformat(fp["start"]).date()
+    assert dl == (last + timedelta(days=14)).date(), fp
+    assert st > d(10, 0, 19).date() and fp["cur"] is None, f"dnes nemá být den dobití: {fp}"
+
+
+@pravidlo
+def z_dobiti_nezmizi_v_9():
+    """C: den dobití, který začal, trvá do Float – v 9:00 nezmizí (Petr 19. 12.)."""
+    last = d(10, 55, 11)
+    _, st = _fcp(d(20, 0, 24), last, [0.5] * 8)
+    fp, _ = _fcp(d(10, 0, 25), last, [0.5] * 8, st=st, soc=None)
+    assert fp and fp.get("cur") == 1, f"den dobití po 9:00 zmizel: {fp}"
+
+
+# ================================================================ upozornění
+def _river_alarmy(seq, pi_mlci=False):
+    _reset()
+    sent = []
+    H.ntfy = lambda topic, title, *a, **k: sent.append(title)
+    H.in_quiet = lambda *a, **k: False
+    H.digest = lambda *a, **k: None
+    cfg = {"river_vymenit_pod": 15, "river_vymenit": True, "river_nabita": False}
+    st = {}
+    oth = {"sn": "BBB222", "name": "ŽLUT", "wh": 1024, "soc": 75, "online": True, "out_w": 0, "in_w": 0}
+    for soc, out, on in seq:
+        r = {"sn": "AAA111", "name": "ČERV", "wh": 1024, "soc": soc, "online": on, "out_w": out, "in_w": 0}
+        inv_t = time.time() - (900 if pi_mlci else 60)
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.check_river(r, st, "t", cfg, {"inverter": {"t": inv_t}}, [r, oth])
+    return sent
+
+
+@pravidlo
+def u_river_stupne():
+    """Upozornění (Petr 19. 12.): ≤ 15 % → ≤ 5 % „za chvíli dojde proud“ → vybitá „chata je bez proudu“, každé zhoršení nová zpráva."""
+    s = _river_alarmy([(12, 40, True), (5, 40, True), (5, 0, False)], pi_mlci=True)
+    assert len(s) == 3, s
+    assert "má jen" in s[0] and "dojde proud" in s[1] and "bez proudu" in s[2], s
+
+
+@pravidlo
+def u_bez_proudu_jen_kdyz_chata_mlci():
+    """Upozornění (Petr 19. 12.): „chata je bez proudu“ jen když z chaty nic nechodí (Raspberry mlčí > 10 min)."""
+    s = _river_alarmy([(12, 40, True), (5, 0, False)], pi_mlci=False)
+    assert not any("bez proudu" in x for x in s), s
+
+
+# ================================================================ rady
+def _todo(rady, now=d(10)):
+    _reset()
+    data = {"todo_x": [], "wplan": {}}
+    for r in rady:
+        H.todo_add(data, r.get("p", 5), r["txt"], r.get("lvl", "warn"), r.get("tile", "rv"), at=r.get("at"), to=r.get("to"),
+                   cat=r.get("cat", 3))
+    with contextlib.redirect_stdout(io.StringIO()):
+        H.build_todo(data, {}, now, {}, "t")
+    td = data.get("todo") or {}
+    return [x["txt"] if isinstance(x, dict) else str(x) for x in (td.get("list") or []) + (td.get("later") or [])]
+
+
+@pravidlo
+def r_sled_kroku_neni_rozpor():
+    """Rady (Petr 20. 12.): „v 14:23 přepni na ŽLUT“ a „před odjezdem (do 17:00) přepni na solár“ jsou sled kroků, obě zůstanou."""
+    r = _todo([{"txt": "v 14:23 přepni na River ŽLUT – podle plánu", "at": int(d(14, 23).timestamp()), "to": "BBB222"},
+               {"txt": "před odjezdem (do 17:00) přepni na solár", "at": int(d(17).timestamp()), "to": "s"}])
+    assert len(r) == 2, r
+
+
+@pravidlo
+def r_stejne_prepnuti_jednou():
+    """Rady (Petr 19. 12.): stejná rada na přepnutí na stejný zdroj jen jednou."""
+    r = _todo([{"txt": "přepni na River ŽLUT teď – podle plánu", "to": "BBB222"},
+               {"txt": "ČERV má jen 10 % – přepoj chatu na River ŽLUT", "to": "BBB222", "lvl": "crit", "cat": 1, "p": 7}])
+    assert len(r) == 1, r
+
+
+@pravidlo
+def r_rozpor_ve_stejnou_dobu():
+    """Pořadí pravidel: dvě rady „teď“ na jiný zdroj → platí vyšší priorita (1 bezpečnost > 3 úspora)."""
+    r = _todo([{"txt": "přepni na solár teď – podle plánu", "to": "s", "cat": 3},
+               {"txt": "přepni na River ŽLUT teď – ČERV dochází", "to": "BBB222", "cat": 1, "lvl": "crit", "p": 7}])
+    assert len(r) == 1 and "ŽLUT" in r[0], r
+
+
+@pravidlo
+def r_formulace_casu():
+    """Rady (Petr 19. 12.): přesný čas „v 16:00“ / „zítra v 09:50“, „do …“ jen u termínu nejpozději."""
+    now = d(10)
+    assert H.vmd(d(16).timestamp(), now) == "v 16:00"
+    assert H.vmd(d(9, 50, 18).timestamp(), now).endswith("v 09:50") and "zítra" in H.vmd(d(9, 50, 18).timestamp(), now)
+
+
+@pravidlo
+def r_duvod_vyrovnani():
+    """Rady (Petr 20. 12.): přepnutí kvůli vyrovnání River má v radě důvod „vyrovnání River před nabíjením“."""
+    W = {"t": [d(17).timestamp() + k * 600 for k in range(20)], "g": [""] * 10 + ["AAA111,BBB222"] * 10,
+         "rv": {"AAA111": [40 - k for k in range(20)], "BBB222": [30 - k * 0.5 for k in range(20)]}}
+    txt = H.bal_why(W, "AAA111", "BBB222", 0, {"river_rezerva_noc_pct": 15}, lambda k: k)
+    assert txt and "vyrovnání River před nabíjením" in txt, txt
+    assert H.bal_why(W, "AAA111", "s", 0, {}, lambda k: k) is None
+
+
+# ================================================================ A. přítomnost
+@pravidlo
+def a_nocni_klid():
+    """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
+    assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())
+    assert not H.in_quiet(d(5, 46).timestamp()) and not H.in_quiet(d(23, 59).timestamp())
+
+
+# ================================================================ ostatní
+@pravidlo
+def x_verze_web_a_hlidac():
+    """6.439: aplikace a hlídač mají stejnou verzi (jinak se aplikace v telefonu neaktualizuje)."""
+    v = open(os.path.join(ROOT, "VERSION")).read().strip()
+    w = re.search(r'const WEB_VER = "([\d.]+)"', open(os.path.join(ROOT, "web", "index.html")).read())
+    assert w and w.group(1) == v, f"VERSION {v}, WEB_VER {w and w.group(1)}"
+
+
+@pravidlo
+def x_jmeno_zarizeni():
+    """6.432: texty jmenují zařízení, které posílá data (Raspberry, když zdroj_dat = raspberry)."""
+    assert H.gw_name({"zdroj_dat": "raspberry"}) == "Raspberry"
+
+
+@pravidlo
+def x_spicka_mereni_prumer():
+    """6.429 (Petr 17. 12.: 800 W je jen rozběh na sekundy): do # se počítá průměr ze zásuvky, ne okamžitá špička."""
+    inv = {"t": 1000, "mw": 799, "mip": "7", "avg": {"7": 30.0}}
+    assert H.mw_avg(inv) == 30.0
+
+
+def main():
+    ok, bad = 0, []
+    for f in TESTY:
+        name = f.__name__
+        doc = (f.__doc__ or "").strip().splitlines()[0]
+        try:
+            f()
+            ok += 1
+            print(f"✓ {doc}")
+        except AssertionError as e:
+            bad.append(name)
+            print(f"✗ {doc}\n    → {e}")
+        except Exception as e:
+            bad.append(name)
+            print(f"✗ {doc}\n    → CHYBA {type(e).__name__}: {e}")
+            traceback.print_exc(limit=3)
+    print(f"\nPravidla: {ok} ✓, {len(bad)} ✗" + (f" ({', '.join(bad)})" if bad else ""))
+    return 0 if not bad else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

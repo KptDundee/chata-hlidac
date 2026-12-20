@@ -9160,8 +9160,8 @@ def window_plan(data, st, now, topic, cfg):
             # neplatí – na solár, kdykoli to vyjde levněji a baterie nespadne pod solar_pryc_pct
             if st0 and not on_s and L < start_L and not away_seg[i]:
                 choices = [c_ for c_ in choices if c_ != "s"] or choices      # 6.7: z River na solár až od solar_start_pct
-            if sun and i == 0 and (on_s or not st0 or L >= start_L):
-                choices = ["s"]                          # 5.217: dokud solár stačí, jede solár
+            if sun and i == 0 and (on_s or not st0 or L >= start_L) and not sol_blk(segs[i][0], away_seg[i]):
+                choices = ["s"]                          # 5.217: dokud solár stačí, jede solár (6.455: ne přes zákaz sol_blk – den dobití / šetření)
             for c in choices:
                 if lv and c != "s":
                     continue                         # 6.426: běh soláru pod hranicí musí pokračovat do odjezdu
