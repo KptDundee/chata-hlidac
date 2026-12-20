@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.464", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.465", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2709,15 +2709,9 @@ function sceneState(d, h){
   const tIn = th.find(x=>norm0(x.n)===norm0(cfg.chladnuti_teplomer||"") ) || th.find(x=>/pokoj/.test(norm0(x.n)));
   const tLoz = th.find(x=>/loznic/.test(norm0(x.n)));                 // 6.143: ložnice na střeše u okna
   const tBat = th.find(x=>/bater/.test(norm0(x.n)));                  // 6.147: teplota solární baterie (teploměr, jinak regulátor)
-  // 6.145 (Petr: kouř z komína, když se topí): pokoj je aspoň o 4 °C tepleji než venku a za poslední hodinu klesl
-  // méně než o polovinu toho, o kolik by bez topení vychladl podle naučeného modelu chladnutí (k × rozdíl proti venku).
-  // Bez modelu: jen když teplota neklesá. Jen obrázek – upozornění „Zatop“ se nemění.
-  const smoke = (()=>{ const c = d.cool || {}, T = c.T_now, To = c.out_now, tr = c.trend;
-    /* 6.190 (Petr: „kouř nesignalizuje oheň v kamnech, ale že se teplota drží nebo stoupá – nebo klesá výrazně pomaleji, než by
-       měla; v principu se chata jakoby otepluje“): pokoj aspoň o 4 °C tepleji než venku, venku pod 15 °C (v létě žádný kouř)
-       a teplota za hodinu neklesla, nebo klesla méně než o čtvrtinu toho, co by bez topení podle modelu */
-    if(T==null || To==null || tr==null || T - To < 4 || To >= 15) return false;
-    return tr >= 0 || (c.k ? tr > -0.25 * c.k * (T - To) : false); })();
+  /* 6.465 (Petr 20. 12.: rada „zatop“ a zároveň kouř z komína): „topí se“ počítá jen hlídač (topi_se, pravidlo 6.190) –
+     kouř, rada „zatop“ i hrnec z jednoho rozhodnutí; aplikace jen převezme */
+  const smoke = !!(d.heat && d.heat.topi);
   const flows = [];
   if(pv!=null && pv > 3) flows.push({k:"pv", w:pv});
   /* 6.457 (Petr 20. 12.: „hlavní animace ukazuje odběr 80 W a spotřeba 65 W ve stejnou chvíli“): šipka baterie → chata nese obojí –
@@ -6289,7 +6283,7 @@ function heatCard(d){
   const ifStop = hitT ? `kdyby se teď přestalo topit, ${limT} ${hitT}` : `kdyby se teď přestalo topit, ${limT} dalších 10 h nedosáhne`;
   const msg = st==="cool" ? `Teplota klesá – <b>${limT} dosáhne ${hitT}</b> → zatop do <b>~${hmT(H.warn)}</b>.`
     : st==="below" ? `<b style="color:var(--crit)">Už je pod ${limT}</b> – zatop.`
-    : st==="heat" ? `Teplota neklesá – topí se. <span class="sub">(${ifStop})</span>`
+    : st==="heat" ? `Topí se (teplota neklesá, nebo klesá výrazně pomaleji než bez topení). <span class="sub">(${ifStop})</span>`
     : st==="lit" ? `Zatopeno v ${hmT(heatLitAt(d))} – do ${hmT(heatLitAt(d) + 7200)} neupozorňuje (nebo dokud teplota nezačne stoupat).`
     : st==="ok" ? `Teplota klesá, ale do spaní pod ${limT} neklesne.${hitT ? ` <span class="sub">(${limT} ${hitT})</span>` : ""}`
     : st==="leave" ? `Odjíždíš v ${hmT(H.leave)}, vrátíš se ${hmT(H.back)} – ${limT} by bylo až ${hitT}, kdy budeš pryč → zatápět teď nemá smysl. Po příjezdu se ukáže, jestli zatopit.`
@@ -6415,7 +6409,7 @@ function coolCard(body, d, h){
   if(c.r10!=null) rowsD += rowI("Jak chata drží teplo", `−${nf(c.r10,2)} °C/h na každých 10 °C rozdílu <span class="sub">(${c.k_src==="noci" ? `hrubě z ${c.k_n} ${c.k_n===1?"noci":"nocí"}` : `z ${c.n} ${c.n===1?"noci":"nocí"}`}; čím blíž nule, tím líp)</span>`);
   if(learn) rows += rowI("Předpověď na ráno", `<span class="sub">až po ${c.need} nocích (teď ${c.n})</span>`);
   else if(c.pred!=null){
-    const heating = (c.trend ?? 0) > 0.2;
+    const heating = !!(d.heat && d.heat.topi);          // 6.465: „topí se“ jen z hlídače
     rows += rowI(`${heating ? "Kdybys teď přestal topit" : "Když se už netopí"} – ${relDay(c.morning)} ${hmT(c.morning)}`, `~${nf(c.pred,1)} °C`);
   }
   const whyH = !ev.length && (c.why||[]).length ? `<details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Proč se zatím neučí</summary><div class="sub" style="font-size:12px;margin-top:4px">${c.why.map(escH).join("<br>")}</div></details>` : "";

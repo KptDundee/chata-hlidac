@@ -6986,6 +6986,17 @@ def full_charge_plan(data, st, now, topic, cfg):
                             f"{int(ds)} dní bez plného nabití.", "prio": 3, "tags": "battery", "done": lambda: fp.__setitem__("eve", d.isoformat())})
 
 
+def topi_se(c):
+    """6.465 (Petr 20. 12. „1b“ – rada „zatop“ a zároveň kouř z komína): jediné pravidlo „topí se“ pro hlídač i aplikaci
+    (kouř v animaci, rada „zatop“, hrnec). Pravidlo z 6.190 (Petr: „kouř nesignalizuje oheň v kamnech, ale že se teplota
+    drží nebo stoupá – nebo klesá výrazně pomaleji, než by měla“): pokoj aspoň o 4 °C tepleji než venku, venku pod 15 °C
+    a teplota za hodinu neklesla, nebo klesla méně než o čtvrtinu toho, co by bez topení podle modelu chladnutí (k × rozdíl)."""
+    T, To, tr, k = c.get("T_now"), c.get("out_now"), c.get("trend"), c.get("k")
+    if T is None or To is None or tr is None or T - To < 4 or To >= 15:
+        return False
+    return bool(tr >= 0 or (k and tr > -0.25 * k * (T - To)))
+
+
 def heat_plan(data, st, now, topic, cfg):
     """5.153 / 5.154 (Petr): kdy zatopit přes den.
     Křivka (graf) vždy, když je naučené chladnutí: od teď 10 h dopředu, „kdyby se od teď netopilo“, podle předpovědi
@@ -6996,7 +7007,7 @@ def heat_plan(data, st, now, topic, cfg):
     c = data.get("cool") or {}
     lim, lead = float(cfg.get("chladnuti_min_C") or 19), int(cfg.get("chladnuti_predstih_min") or 60)
     ts = now.timestamp()
-    h = {"lim": lim, "lead": lead, "t": int(ts), "T": c.get("T_now"), "trend": c.get("trend")}
+    h = {"lim": lim, "lead": lead, "t": int(ts), "T": c.get("T_now"), "trend": c.get("trend"), "topi": topi_se(c)}   # 6.465: aplikace jen převezme
     data["heat"] = h
     hs = st.setdefault("heat", {})
     O = sorted((int(t), v) for t, v in ((st.get("wo") or {}).get("h") or {}).items())
@@ -7019,7 +7030,7 @@ def heat_plan(data, st, now, topic, cfg):
             hit = next((t for t, T in cv if T <= lim), None)
             if hit:
                 h["hit"], h["warn"] = int(hit), int(hit - lead * 60)
-    if c.get("trend") is not None and c["trend"] >= 0:
+    if h["topi"]:
         hs.pop("sent", None)                                 # topí se → další chladnutí smí upozornit znovu
     # 5.289 (Petr: „Noc – upozornění se teď neposílá. Proč ne?“): noc = když spíš (spaní → vstávání podle dne), ne pevně
     # 22:00–6:00 – večer před spaním upozornění chodí. Hranice „do kdy“ = spaní.
@@ -7058,7 +7069,7 @@ def heat_plan(data, st, now, topic, cfg):
         h["state"] = "night"
     elif c.get("T_now") is None or not c.get("k") or not h.get("curve"):
         h["state"] = "nomodel"
-    elif c.get("trend") is None or c["trend"] >= 0:
+    elif c.get("trend") is None or h["topi"]:              # 6.465: „topí se“ jen z topi_se (dřív trend ≥ 0)
         h["state"] = "heat"
     elif lit_:
         h["state"] = "lit"                                   # 6.219: Petr zmáčkl „Zatopeno“ – teplota ještě nestoupá
@@ -7071,7 +7082,7 @@ def heat_plan(data, st, now, topic, cfg):
     else:
         h["state"] = "cool"
     hm_ = lambda x: datetime.fromtimestamp(x, TZ).strftime("%H:%M") if x else "–"
-    print(f"Topení: stav {h['state']}, pokoj {c.get('T_now')} °C, trend {c.get('trend')} °C/h, {fmt(lim, 0)} °C by bylo v {hm_(h.get('hit'))} "
+    print(f"Topení: stav {h['state']}, topí se {'ano' if h['topi'] else 'ne'}, pokoj {c.get('T_now')} °C, trend {c.get('trend')} °C/h, {fmt(lim, 0)} °C by bylo v {hm_(h.get('hit'))} "
           f"(kdyby se od teď netopilo), zatopit do {hm_(h.get('warn'))}, spaní {hm_(h['bed'])}"
           + (f", odjezd {hm_(h['leave'])}–{hm_(h['back'])} → nezatápět" if h.get("leave") else ""))
     # 6.390 (Petr 16. 12., sjednocení rad): rady o topení a teplotě na noc dává jen hlídač (aplikace je jen ukáže); „sh“ = od kdy
@@ -8497,14 +8508,23 @@ def adv_topic(x):
 
 
 def adv_supersede(st, x, now_ts):
-    """Nová rada k téže věci jako dřív poslaná, ale jiná → věta „dřívější rada … už neplatí“ (a zapamatovat novou). Jinak ''."""
-    top_, key_ = adv_topic(x), f"{x.get('act')}:{x.get('to')}:{x['txt'][:40]}"
+    """Nová rada k téže věci jako dřív poslaná, ale jiná → věta „dřívější rada … už neplatí“ (a zapamatovat novou). Jinak ''.
+    6.465 (Petr 20. 12.: „přepni na ŽLUT teď“ + „přepni na ŽLUT už neplatí“ = blbost): rada se porovnává podle toho, CO udělat
+    (akce + na co), ne podle textu. Jiná akce → „už neplatí“; stejná akce, jiný čas → „Změnil se čas“ (ohlásí se změna času,
+    ne akce); stejná akce i čas, jen jiný text → nic. Čas „teď“ = termín do 5 min (jako v řetězu kroků)."""
+    top_, key_ = adv_topic(x), f"{x.get('act')}:{x.get('to')}"
+    at_ = x.get("at")
+    at_ = None if not at_ or at_ <= now_ts + 300 else int(at_)          # None = teď
     last = st.setdefault("adv_last", {})
     old, note = last.get(top_), ""
     if top_ != "jiné":
-        if old and old.get("k") != key_ and now_ts - old.get("t", 0) < 12 * 3600:
-            note = f"\n⟲ Dřívější rada „{old['txt']}“ už neplatí."
-        last[top_] = {"k": key_, "txt": x["txt"][:90], "t": int(now_ts)}
+        if old and now_ts - old.get("t", 0) < 12 * 3600:
+            if ":".join(str(old.get("k")).split(":")[:2]) != key_:      # starší záznam měl v klíči i text
+                note = f"\n⟲ Dřívější rada „{old['txt']}“ už neplatí."
+            elif old.get("at") != at_:
+                was_ = "teď" if not old.get("at") else vmd(old["at"], datetime.fromtimestamp(now_ts, TZ))
+                note = f"\n⟲ Změnil se čas (dřív {was_})."
+        last[top_] = {"k": key_, "at": at_, "txt": x["txt"][:90], "t": int(now_ts)}
     return note
 
 

@@ -28,6 +28,16 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.465 – 20. 12. 2026
+- **„Topí se“ – jedno pravidlo na jednom místě** (Petr: rada „zatop“ a zároveň kouř z komína – „to nedává smysl“; zvolil „1b“).
+  Dřív hlídač bral „topí se“ = teplota neklesá, aplikace pro kouř vlastní pravidlo 6.190 → 20. 12. v 18:33 (22,0 °C, venku 3,8 °C,
+  −0,2 °C/h) kouř šel a zároveň rada „zatop do 18:43“. Teď počítá jen hlídač (`topi_se`, pravidlo 6.190) → `data.heat.topi`;
+  z něj stav topení (rada „zatop“), hrnec, kouř v animaci i text na stránce teploty. Test `g_topi_se_jedno_pravidlo`.
+- **„Dřívější rada už neplatí“ jen při změně akce** (Petr: „přepni na ŽLUT teď“ + „přepni na ŽLUT už neplatí“ = blbost; „pokud se změní
+  čas, přijde nové info, že se změnil čas – ohlásí změnu času, nikoli akce“). `adv_supersede` porovnává akci a cíl, ne text:
+  jiná akce → „už neplatí“, jen jiný čas → „Změnil se čas (dřív …)“, jen jiný text → nic. Testy `r_uz_neplati_jen_pri_zmene_akce`,
+  `r_zmena_casu_se_ohlasi`.
+
 ## 6.424 – 17. 12. 2026
 
 - Plán: pravidlo „zdroj aspoň 1 h“ se už nepočítá od začátku plánu pro první úsek, který jen pokračuje v tom, z čeho chata už jede. Ráno 17. 12. (06:03–06:23) zbývalo do odjezdu míň než hodina, varianta „ČERV → solár při odjezdu“ se proto vyřadila a plán zvolil ŽLUT; rada „před odjezdem přepni na ŽLUT“ pak po hlášení odjezdu zase přešla na solár. Příčina odvozena z kódu a z logu (solár celý plán vycházel: 47 # → nejníž 40 #), v provozu se ověří při příštím odjezdu.

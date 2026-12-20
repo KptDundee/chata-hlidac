@@ -508,6 +508,42 @@ def r_duvod_vyrovnani():
     assert H.bal_why(W, "AAA111", "s", 0, {}, lambda k: k) is None
 
 
+@pravidlo
+def r_uz_neplati_jen_pri_zmene_akce():
+    """Upozornění (Petr 20. 12.): „dřívější rada už neplatí“ jen když se změní, CO udělat (jiný zdroj / River); jiný text téže rady nic."""
+    _reset()
+    st, t = {}, d(18).timestamp()
+    H.adv_supersede(st, {"act": "switch", "to": "BBB222", "txt": "přepni na River ŽLUT – plán s tím počítá"}, t)
+    n = H.adv_supersede(st, {"act": "switch", "to": "BBB222", "txt": "přepni na River ŽLUT teď – podle plánu", "at": int(t + 600)}, t + 600)
+    assert n == "", n
+    n = H.adv_supersede(st, {"act": "switch", "to": "AAA111", "txt": "přepni na River ČERV teď – podle plánu"}, t + 1200)
+    assert "už neplatí" in n, n
+
+
+@pravidlo
+def r_zmena_casu_se_ohlasi():
+    """Upozornění (Petr 20. 12.): změní se jen čas téže rady → zpráva ohlásí změnu času (ne „už neplatí“)."""
+    _reset()
+    st, t = {}, d(17).timestamp()
+    H.adv_supersede(st, {"act": "switch", "to": "BBB222", "txt": "v 20:00 přepni na River ŽLUT", "at": int(d(20).timestamp())}, t)
+    n = H.adv_supersede(st, {"act": "switch", "to": "BBB222", "txt": "přepni na River ŽLUT teď", "at": int(t + 600)}, t + 600)
+    assert "Změnil se čas" in n and "už neplatí" not in n and "v 20:00" in n, n
+
+
+# ================================================================ G. teplo
+@pravidlo
+def g_topi_se_jedno_pravidlo():
+    """G (Petr 6.190, 20. 12. „1b“): topí se = pokoj ≥ 4 °C tepleji než venku, venku pod 15 °C a teplota za hodinu
+    neklesla nebo klesla méně než o čtvrtinu toho, co by bez topení podle modelu chladnutí. Platí všude (kouř, zatop, hrnec)."""
+    c = {"T_now": 22.0, "out_now": 3.8, "trend": -0.2, "k": 0.0531}        # 20. 12. 18:33 – kouř šel, hlídač radil „zatop“
+    assert H.topi_se(c) is True
+    assert H.topi_se(dict(c, trend=-0.4)) is False
+    assert H.topi_se(dict(c, trend=0.1)) is True
+    assert H.topi_se(dict(c, out_now=16.0, trend=0.1)) is False
+    assert H.topi_se(dict(c, out_now=19.0, trend=0.1)) is False
+    assert H.topi_se(dict(c, trend=None)) is False
+
+
 # ================================================================ A. přítomnost
 @pravidlo
 def a_nocni_klid():

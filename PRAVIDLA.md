@@ -95,6 +95,10 @@ Kde: hlídač `check` (`bat_low`), `day_outlook` (`sol_low`), aplikace `batAcute
 Platí novější údaj (generátor / ruční tankování), ≤ 2 % = prázdná, upozornění na dolití podle generátoru. `gen_tank_est` ✅.
 
 ## G. Teplo, mráz, vlhkost, lednice
+| Pravidlo | Zdroj |
+|---|---|
+| „Topí se“ = pokoj aspoň o 4 °C tepleji než venku, venku pod 15 °C a teplota za hodinu neklesla, nebo klesla méně než o čtvrtinu toho, co by bez topení podle modelu chladnutí. Jedno pravidlo pro kouř v animaci, radu „zatop“ i hrnec – počítá jen hlídač (`topi_se` → `data.heat.topi`) | Petr 6.190, 20. 12. |
+
 Hlídač `heat_plan`, `frost_check`, `thermo_check`, `dry_check`, `fridge_check` ✅; aplikace `heatTask` / `dryAdv` přebírají
 data hlídače, ale **rozhodují samy**, kdy radu ukázat (⚠ např. „zatop do“ hodinu předem, hrnec 30 min předem).
 
@@ -129,6 +133,7 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 - Vyrovnání River před nabíjením (Petr 19. 12.): když jsem doma, plán přepíná chatu mezi River tak, aby při začátku nabíjení z generátoru měly obě podobně (max. příkon 870 W – jinak se nakonec nabíjí jedna sama a generátor jede na půl). Jen mezi bezpečnými plány: rezervy na noc / odjezd mají přednost a solár se kvůli vyrovnání nebere. Žádné přelévání energie mezi River (velké ztráty).
 - Předpověď vybití (Petr 20. 12.): podle úbytku právě zapojeného zdroje (River → rezerva, solár → alarm) upozornění 30 min předem. Při jízdě z River měnič mlčí vždy – nepoužívá se.
 - Upozornění na River, ze které chata jede (Petr 19. 12.): ≤ 15 % „má jen … – přepoj“ → ≤ 5 % hned nová naléhavá zpráva „za chvíli dojde proud“ → vybitá / offline a z chaty nic nechodí (Raspberry mlčí > 10 min) hned „Chata je bez proudu“. Každé zhoršení = nová zpráva s nejvyšší prioritou, i když bylo předchozí potvrzené nebo odložené.
+- Změna rady v upozornění (Petr 20. 12.): „Dřívější rada … už neplatí“ jen když se změní, CO udělat (jiný zdroj / jiná River / jiná akce). Když se změní jen čas, zpráva ohlásí „Změnil se čas (dřív …)“. Jiný text téže rady se nehlásí. (`adv_supersede`)
 - Plánovací rezerva River = 15 % (`river_rezerva_noc_pct`): plán se nejdřív snaží držet obě River nad ní; když to nejde, platí minimum 5 % (`river_rezerva_pct`). Rada „přepni na druhou River“ přijde při dosažení 15 %. „Hrozící vybití“ je už varování.
 - Nabíjení z generátoru zůstává co nejpozději před odjezdem (6.344 platí, s hranicí 15 %).
 - Rady se počítají vždy ze skutečného stavu (jako povel stroji): když se nic nestalo, vznikla nová situace a rada se přepočítá. Nepočítá se s tím, že se něco „mělo stát“.
