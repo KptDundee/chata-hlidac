@@ -8725,8 +8725,12 @@ def build_todo(data, st, now, cfg, topic):
         if W_.get("ok") and ts0 - (W_.get("t") or 0) < 1800 else None
     sw_now = [x for x in L if x["act"] == "switch" and x.get("to") and not (x.get("at") and x["at"] > nb0 + 120)]
     if sw_now:
-        best = min(sw_now, key=lambda x: (x["cat"], -x["p"]))
-        for x in sw_now:
+        # 6.454 (Petr 20. 12.: „v 14:23 přepni na ŽLUT“ zmizela jako „rozpor“ s „před odjezdem (do 17:00) přepni na solár“ – to je ale
+        # sled kroků, ne rozpor): v rozporu jsou jen přepnutí na jiný zdroj ve stejnou dobu (do 30 min od sebe; bez času = teď)
+        eff_ = lambda y: y.get("at") or ts0
+        for x in list(sw_now):
+            grp_ = [y for y in sw_now if abs(eff_(y) - eff_(x)) < 1800]
+            best = min(grp_, key=lambda y: (y["cat"], -y["p"]))
             why_ = None
             if x is not best and x["to"] != best["to"]:
                 why_ = f"rozpor – platí „{best['txt']}“ (pravidlo {best['cat']})"
