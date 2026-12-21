@@ -323,6 +323,32 @@ def u_river_stupne():
 
 
 @pravidlo
+def a_stav_baterie_z_hlidace():
+    """Aplikace (Petr 21. 12.: „ano“ – rozhodování z jednoho místa): stav solární baterie podle napětí počítá jen hlídač
+    (bat_state) – kritická pod 12,0 V a drží do 12,2 V, slábne pod 12,2 V a drží do 12,5 V, měnič odpojuje pod odpojeni_V;
+    když chata jede z River, rada „přepni na River“ nedává. Aplikace (stav baterie, hlavní stránka) a hodinky jen převezmou."""
+    cfg = {"baterie_kriticka_V": 12.0, "baterie_kriticka_reset_V": 12.2, "baterie_slabne_V": 12.2, "baterie_slabne_reset_V": 12.5, "odpojeni_V": 11.6}
+    st = {}
+    assert H.bat_state(12.6, st, cfg, False)["lvl"] == "ok"
+    assert H.bat_state(12.1, st, cfg, False)["lvl"] == "warn"
+    assert H.bat_state(12.3, st, cfg, False)["lvl"] == "warn"          # drží do 12,5 V
+    assert H.bat_state(12.6, st, cfg, False)["lvl"] == "ok"
+    x = H.bat_state(11.9, st, cfg, False)
+    assert x["lvl"] == "crit" and "River" in x["a"], x
+    assert H.bat_state(12.1, st, cfg, False)["lvl"] == "crit"          # drží do 12,2 V
+    assert H.bat_state(11.5, st, cfg, False)["lvl"] == "off"
+    y = H.bat_state(11.9, {}, cfg, True)
+    assert "přepni" not in y["a"].lower(), y                             # chata už jede z River
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    for fn in ("function batState", "function batAcute"):
+        b_ = web[web.index(fn):web.index("\n}", web.index(fn))]
+        assert "CRIT_V)" not in b_ and "WARN_V)" not in b_ and "OFF_V)" not in b_, f"{fn} si napětí vyhodnocuje sama"
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    wp = src[src.index("def watch_publish"):src.index("def watch_publish") + 1500]
+    assert "bat_state(" in wp, "hodinky si napětí vyhodnocují samy"
+
+
+@pravidlo
 def a_dlazdice_river_z_hlidace():
     """Aplikace (Petr 21. 12.: „všechna rozhodování mají jít z jednoho místa“; barvy „sedí“): barvu napájecí River a „vydrží do rána“
     počítá hlídač – 🔴 běží varování „dojde“ / bez proudu, 🟠 ≤ 15 % nebo do rána nevydrží, 🟢 jinak. Aplikace nic nedopočítává

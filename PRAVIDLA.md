@@ -14,6 +14,8 @@ Mimo hlídač smí rozhodovat jen:
 3. **rychlé řízení v Raspberry** (výkon River každých 10 s, světla, zásuvky) – pravidla a parametry dostává od hlídače.
 Všechno ostatní počítá hlídač na jednom místě, ostatní jen převezmou.
 
+Solární baterie – stav podle napětí (slábne pod 12,2 V do 12,5 V, kritická pod 12,0 V do 12,2 V, měnič odpojuje pod odpojeni_V; chata na River → bez rady „přepni na River“) počítá jen hlídač (`bat_state` → `data.bat`) pro upozornění, aplikaci (stav baterie, hlavní stránka, dlaždice, přehled) i hodinky (Petr 21. 12.). Barvení starých hodnot a předpovědí v grafech a tabulkách jsou jen orientační hranice z nastavení.
+
 Napájecí River – barva a „vydrží do rána“ počítá hlídač (`rv_lvl` → `river_sup.lvl`, `ok_m`; seznam River `rivers[].lvl`): 🔴 běží varování „River dojde“ / bez proudu, 🟠 ≤ 15 % nebo do rána nevydrží, 🟢 jinak (Petr 21. 12.). Aplikace nic nedopočítává; rada na dlaždici jen z rad hlídače.
 
 ## A. Přítomnost – doma / pryč / spím

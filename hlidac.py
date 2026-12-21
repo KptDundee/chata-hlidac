@@ -3702,11 +3702,9 @@ def watch_publish(data, v, st, now, topic, cfg):
     bv = v.get("bat_v")
     if bv is None:
         return
-    lvl = 0
-    if cfg["baterie_kriticka_V"] and bv < cfg["baterie_kriticka_V"]:
-        lvl = 2
-    elif cfg["baterie_slabne_V"] and bv < cfg["baterie_slabne_V"]:
-        lvl = 1
+    # 6.475: stav podle napětí z jednoho místa (bat_state – jako upozornění a aplikace, i s „drží do“)
+    lvl = {"off": 2, "crit": 2, "warn": 1}.get((data.get("bat") or {}).get("lvl")
+                                                or bat_state(bv, dict(st), cfg, cabin_on_river(data, cfg, now, st))["lvl"], 0)
     inv = data.get("inverter") or {}
     fresh = inv and now.timestamp() - inv.get("t", 0) < 1800
     stc = int(v["status"]) if v.get("status") is not None else -1
@@ -12339,6 +12337,37 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
     st[k + "_chg"] = charging
 
 
+def bat_state(bv, st, cfg, riv):
+    """6.475 (Petr 21. 12.: „ano“ – rozhodování z jednoho místa): stav solární baterie podle napětí – jediné místo pro upozornění,
+    aplikaci i hodinky. off = pod odpojeni_V (měnič vypíná), crit = pod baterie_kriticka_V (drží do …_reset_V), warn = pod
+    baterie_slabne_V (drží do …_reset_V), ok. riv = chata jede z River → rada „přepni na River“ nedává.
+    → {lvl, t (nadpis), m (vysvětlení), a (rada, může být prázdná), v}"""
+    lim, reset = cfg.get("baterie_kriticka_V"), cfg.get("baterie_kriticka_reset_V")
+    wv, wr, off_v = cfg.get("baterie_slabne_V"), cfg.get("baterie_slabne_reset_V"), cfg.get("odpojeni_V")
+    prev = st.get("bat_lvl")
+    crit = lim is not None and (bv < lim or (prev in ("crit", "off") and bv <= (reset or lim)))
+    warn = bool(wv) and (bv < wv or (prev in ("warn", "crit", "off") and bv <= (wr or wv)))
+    lvl = "off" if off_v and bv < off_v else "crit" if crit else "warn" if warn else "ok"
+    st["bat_lvl"] = lvl
+    v_ = fmt(bv, 2)
+    if lvl in ("crit", "off") and riv:
+        t_, m_, a_ = (f"⚠️ Solární baterie {v_} V, i když chata jede z River",
+                      "Něco ji vybíjí (měnič zapnutý naprázdno?) nebo je poškozená. Zkontroluj, co je na ní zapojené.",
+                      "zkontroluj, co ji vybíjí (měnič zapnutý naprázdno?)")
+    elif lvl == "off":
+        t_, m_, a_ = (f"🔌 Solární baterie {v_} V – měnič se vypíná, přepni chatu na River",
+                      f"Pod {fmt(off_v, 2)} V měnič vypíná 230 V kvůli ochraně baterie.", "přepni chatu na River – měnič se vypíná")
+    elif lvl == "crit":
+        t_, m_, a_ = (f"🛑 Solární baterie {v_} V – přepni chatu na River",
+                      f"Pod {fmt(lim, 2)} V se baterie poškozuje. Přepni chatu na River (nebo odpoj, co nejde nutně).",
+                      "přepni chatu na River (nebo odpoj, co nejde nutně)")
+    elif lvl == "warn":
+        t_, m_, a_ = (f"Solární baterie slábne ({v_} V)", f"Pod {fmt(wv, 2)} V.", "" if riv else "omez spotřebu – večer to může dojít")
+    else:
+        t_, m_, a_ = "", "", ""
+    return {"lvl": lvl, "t": t_, "m": m_, "a": a_, "v": round(bv, 2)}
+
+
 def check(v, st, now, topic, cfg, rise, set_, data_ref=None):
     data_ref = data_ref or {}
     bv, status = v["bat_v"], int(v["status"]) if v["status"] is not None else None
@@ -12367,6 +12396,8 @@ def check(v, st, now, topic, cfg, rise, set_, data_ref=None):
           ok_title="✓ Regulátor zase posílá data", ok_msg=line)
     st["stale"] = stale
     if stale or bv is None:
+        if data_ref is not None:
+            data_ref.pop("bat", None)                   # 6.475: stav baterie jen z čerstvých dat
         return
 
     # Float – 5.95: jen do souhrnu
@@ -12400,26 +12431,20 @@ def check(v, st, now, topic, cfg, rise, set_, data_ref=None):
     # Solární baterie – 5.95: jedno upozornění podle napětí (baterie_kriticka_V, 12,0 V), drží do baterie_kriticka_reset_V
     riv = cabin_on_river(data_ref, cfg, now, st) if data_ref else False      # 5.43
     lim, reset = cfg["baterie_kriticka_V"], cfg["baterie_kriticka_reset_V"]
-    was = "bat_low" in (st.get("al") or {})
-    low = lim is not None and (bv < lim or (was and bv <= (reset or lim)))
-    off_v = cfg.get("odpojeni_V")
-    if riv:
-        t_ = f"⚠️ Solární baterie {fmt(bv, 2)} V, i když chata jede z River"
-        m_ = "Něco ji vybíjí (měnič zapnutý naprázdno?) nebo je poškozená. Zkontroluj, co je na ní zapojené."
-    elif off_v and bv < off_v:
-        t_ = f"🔌 Solární baterie {fmt(bv, 2)} V – měnič se vypíná, přepni chatu na River"
-        m_ = f"Pod {fmt(off_v, 2)} V měnič vypíná 230 V kvůli ochraně baterie."
-    else:
-        t_ = f"🛑 Solární baterie {fmt(bv, 2)} V – přepni chatu na River"
-        m_ = f"Pod {fmt(lim, 2)} V se baterie poškozuje. Přepni chatu na River (nebo odpoj, co nejde nutně)."
+    bs_ = bat_state(bv, st, cfg, riv)                    # 6.475: jediné místo (upozornění, aplikace, hodinky)
+    low = bs_["lvl"] in ("crit", "off")
+    t_, m_ = bs_["t"], bs_["m"]
+    if data_ref is not None:
+        data_ref["bat"] = {k: bs_[k] for k in ("lvl", "t", "a", "v")}
+    print(f"Solární baterie – stav pro aplikaci a hodinky: {bs_['lvl']}" + (f" ({bs_['a']})" if bs_["a"] else ""))
     alarm(st, topic, "bat_low", low, t_, m_ + "\n" + line, 5, "rotating_light,warning",
           ok_title=f"✓ Solární baterie zase nad {fmt(reset or lim, 2)} V", ok_msg=line)
     # 12,2 V (baterie_slabne_V) jen do souhrnu
     wv = cfg.get("baterie_slabne_V")
-    if wv and bv < wv and not low and not riv and not st.get("warn_sent"):
+    if bs_["lvl"] == "warn" and not riv and not st.get("warn_sent"):
         digest(st, f"Solární baterie klesla pod {fmt(wv, 2)} V", line)
         st["warn_sent"] = True
-    if wv and bv > (cfg.get("baterie_slabne_reset_V") or wv):
+    if bs_["lvl"] == "ok":
         st["warn_sent"] = False
 
     # 5.86: noc má jen dvě pravidla – (1) od 22:00 (nutne_river_v) jedno rozhodnutí „přepni na River“ podle předpovědi

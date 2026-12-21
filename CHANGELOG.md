@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.475 – 21. 12. 2026
+- **Stav solární baterie podle napětí z jednoho místa** (Petr: „ano“). Dřív čtyři místa – upozornění hlídače (s „drží do“
+  a s ohledem na chatu na River), aplikace (stav baterie, hlavní stránka, dlaždice, přehled) a hodinky bez „drží do“ a s vlastními
+  radami (např. „přepni na River“, i když chata už jela z River). Teď `bat_state` v hlídači → `data.bat` {lvl, t, a, v}:
+  upozornění `bat_low`, souhrn „pod 12,2 V“, hodinky i aplikace berou totéž. Při starých datech regulátoru se stav nepošle.
+  Barvy starých hodnot a předpovědí v grafech zůstávají podle hranic z nastavení. Test `a_stav_baterie_z_hlidace`.
+
 ## 6.474 – 21. 12. 2026
 - **Dlaždice River – barva, „do rána“ a rada jen od hlídače** (Petr: „všechna rozhodování mají jít z jednoho místa, pokud to
   neohrožuje bezpečnost nebo možnost informaci předat“; barvy „sedí“). Hlídač počítá stav napájecí River (`rv_lvl`):
