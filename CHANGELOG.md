@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.477 – 21. 12. 2026
+- **Výhled solární baterie z jednoho místa** (Petr: „ano – ať dál radí, včetně řádku na superstránce, pokud je to aktuální“).
+  Aplikace si dřív sama skládala odpověď „přepnout na solár?“ (z úseků plánu – mohla se lišit od rady řetězu, a bez plánu podle
+  vlastního pravidla), sama porovnávala plán s výhledem (červený rámeček – `planCovers`) a sama určovala barvu výhledu
+  (`batOutlook`). Teď hlídač `sol_outlook` → `data.sol_out` {q, c, covered, lvl, night}: odpověď z jeho rad (teď / v HH:MM /
+  kdykoli do / ne – šetříme / dobíjení do plna / ne – plán jede z River; bez plánu záloha v hlídači). Aplikace ukáže na dlaždici,
+  ve výhledu, v řádku „do rána“ a nově i na superstránce v dlaždici „Na noc“, když chata jede ze soláru. Test `a_vyhled_solaru_z_hlidace`.
+
 ## 6.476 – 21. 12. 2026
 - **Solár doma při výrobě až na 35 #** (Petr: „proč teď přepnout na ŽLUT? odjíždím za hodinu, máme 52 #, celé dopoledne jedeme
   zadarmo … kdykoli to jde, máme solár využívat (při výrobě)“; „co kdybychom doma dali limit třeba 35 % – kompromis“; „posouváme

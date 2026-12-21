@@ -2382,6 +2382,7 @@ def main():
                          ("Plán – karta a řetěz kroků", lambda: plan_card(data, st, now, cfg, topic)),
                          ("Co teď udělat", lambda: build_todo(data, st, now, cfg, topic)),
                          ("Před odjezdem", lambda: dep_confirm(data, st, now, topic, cfg)),
+                         ("Výhled soláru pro aplikaci", lambda: data.__setitem__("sol_out", sol_outlook(data, now.timestamp(), cfg))),   # 6.477
                          ("Upozornění pro web", lambda: data.__setitem__("alarms", [{"k": k_, "title": e_.get("title", k_), "t0": e_.get("t0"),
                                                                                      "ack": bool(e_.get("ack")), "snz": e_.get("snz")}
                                                                                     for k_, e_ in (st.get("al") or {}).items()])),
@@ -12344,6 +12345,63 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
         if soc < 95:
             st[k + "_full"] = False
     st[k + "_chg"] = charging
+
+
+def sol_outlook(data, ts, cfg):
+    """6.477 (Petr 21. 12.: „ano – ať dál radí, včetně řádku na superstránce“): výhled solární baterie pro aplikaci – jediné místo.
+    q / c = odpověď na „přepnout na solár?“ (chata jede z River) z rad hlídače (stejná jako „Co teď udělat“); bez plánu záloha
+    podle výhledu dne. covered = plán přepne na River dřív, než solár dojde (pak výhled není červený). lvl = barva výhledu, když
+    chata jede ze soláru (ok / warn / bad, None = není co hlásit). night = do rána ze soláru vydrží (True / False / None)."""
+    now = datetime.fromtimestamp(ts, TZ)
+    hm = lambda t: datetime.fromtimestamp(t, TZ).strftime("%H:%M")
+    f = data.get("day_fc") or {}
+    if not f or ts - (f.get("t") or 0) > 1800:
+        return {}
+    W = data.get("wplan") or {}
+    wok = bool(W.get("ok")) and ts - (W.get("t") or 0) <= 1800
+    out = {"t": int(ts)}
+    on_river = f.get("src") == "river"
+    if on_river:
+        SV, SF = data.get("sol_save") or {}, data.get("sol_full") or {}
+        SFf = SF and ts - (SF.get("t") or 0) <= 1800
+        T_ = data.get("todo") or {}
+        adv = [(x, i_ == 0) for i_, L_ in enumerate((T_.get("list") or [], T_.get("later") or [])) for x in L_
+               if x.get("act") == "switch" and x.get("to") == "s"]
+        if f.get("dep") and f["dep"] <= ts and f.get("ret_t") and f["ret_t"] > ts:
+            out.update(q=f"jsi pryč – chata jede z River do návratu {hm(f['ret_t'])}, nic nepřepínáš", c="text2", k="jsi pryč")
+        elif SV.get("dep") and SV["dep"] > ts and (not SV.get("from") or SV["from"] <= ts):
+            out.update(q=f"ne – šetříme solár na {wd_cz(SV['dep'])} {hm(SV['dep'])}", c="text2")
+        elif SFf and SF.get("chg"):
+            out.update(q="nepřepínej – dnes dobíjení do plna (zdraví baterie)", c="accent", k="ℹ dnes dobíjení do plna")
+        elif SFf and SF.get("offer"):
+            out.update(q=f"ano · zpět při {SF.get('back')} #", c="good")
+        elif wok:
+            if adv:
+                x, nw_ = adv[0]
+                at_ = x.get("at")
+                out.update(q=("ano – teď" if nw_ and (not at_ or at_ <= ts + 300) else
+                              f"kdykoli do {hmd(at_, now)}" if str(x.get("txt", "")).startswith("kdykoli") and at_ else
+                              f"v {hmd(at_, now)}" if at_ else "ano"), c="good")
+            else:
+                out.update(q="ne – plán jede z River", c="text2")
+        else:                                            # bez plánu – záloha (dřív v aplikaci)
+            out.update(q="ano" if f.get("ok") and f.get("night_ok") else f"do {hm(f['end'])}" if f.get("ok") else "ne",
+                       c="good" if f.get("ok") else "text2")
+        return out
+    # chata jede ze soláru
+    te_ = f.get("t_empty")
+    g_ = next((x for x in (W.get("segs") or []) if x.get("src") != "s" and x.get("b", 0) > ts), None) if wok else None
+    out["covered"] = bool(wok and f.get("ok") is False and te_ and g_ and g_["a"] <= te_)
+    out["night"] = f.get("night_ok")
+    lvl = None
+    nfc = data.get("forecast") or {}
+    if not out["covered"]:
+        if nfc.get("until") and ts < nfc["until"]:
+            lvl = ("bad" if f.get("end") and nfc["t_off"] < f["end"] else "warn") if nfc.get("t_off") else "warn" if nfc.get("t_crit") else "ok"
+        else:
+            lvl = "bad" if f.get("ok") is False else "warn" if f.get("night_ok") is False else "ok"
+    out["lvl"] = lvl
+    return out
 
 
 def sol_floor_pct(cfg, away, producing):

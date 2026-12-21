@@ -323,6 +323,37 @@ def u_river_stupne():
 
 
 @pravidlo
+def a_vyhled_solaru_z_hlidace():
+    """Aplikace (Petr 21. 12.: „ano – ale ať dál radí, včetně řádku na superstránce“): odpověď „přepnout na solár?“ a barvu výhledu
+    solární baterie (i „plán přepne na River včas“) počítá hlídač (sol_outlook) z jeho rad a plánu; aplikace jen ukáže."""
+    t0 = d(12).timestamp()
+    fc = {"t": t0, "src": "river", "ok": True, "night_ok": True, "end": t0 + 9 * 3600, "t_empty": None}
+    def q(**k):
+        data = {"day_fc": dict(fc, **k.pop("fc", {})), "todo": {"t": t0, "list": k.pop("now_", []), "later": k.pop("later", [])}}
+        data.update(k)
+        return H.sol_outlook(data, t0, {})
+    r = q(wplan={"ok": True, "t": t0, "segs": [{"a": t0, "b": t0 + 3600, "src": "BBB222"}]},
+          later=[{"act": "switch", "to": "s", "at": int(d(15).timestamp()), "txt": "v 15:00 přepni na solár – …"}])
+    assert "15:00" in r["q"], r
+    r = q(wplan={"ok": True, "t": t0, "segs": []}, later=[{"act": "switch", "to": "s", "at": int(d(0, 0, 22).timestamp()), "txt": "kdykoli do 00:00 přepni na solár – …"}])
+    assert r["q"].startswith("kdykoli do") and "00:00" in r["q"], r
+    r = q(wplan={"ok": True, "t": t0, "segs": [{"a": t0, "b": t0 + 3600, "src": "BBB222"}]})
+    assert r["q"].startswith("ne"), r
+    r = q(sol_save={"dep": t0 + 86400, "from": t0 - 60})
+    assert "šetříme" in r["q"], r
+    assert q()["q"].startswith("ano"), q()                         # bez plánu – záloha v hlídači (dřív v aplikaci)
+    r = q(fc={"src": "solar", "ok": False, "t_empty": t0 + 5 * 3600},
+          wplan={"ok": True, "t": t0, "segs": [{"a": t0 + 3600, "b": t0 + 9 * 3600, "src": "BBB222"}]})
+    assert r["covered"] and r["lvl"] != "bad", r
+    r = q(fc={"src": "solar", "ok": False, "t_empty": t0 + 5 * 3600}, wplan={"ok": True, "t": t0, "segs": []})
+    assert not r["covered"] and r["lvl"] == "bad", r
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    df = web[web.index("function dayFcRow"):web.index("const fcEmptyT")]
+    assert "f.ok && f.night_ok" not in df and "WPl.segs" not in df, "aplikace si „přepnout na solár?“ skládá sama"
+    assert "function planCovers" not in web and "function batOutlook" not in web, "aplikace si výhled vyhodnocuje sama"
+
+
+@pravidlo
 def a_stav_baterie_z_hlidace():
     """Aplikace (Petr 21. 12.: „ano“ – rozhodování z jednoho místa): stav solární baterie podle napětí počítá jen hlídač
     (bat_state) – kritická pod 12,0 V a drží do 12,2 V, slábne pod 12,2 V a drží do 12,5 V, měnič odpojuje pod odpojeni_V;
