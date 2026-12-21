@@ -230,7 +230,7 @@ def d_rozpocet_generatoru():
     st = {"gen_ctl": {"jine": 50}}
     data = {"rivers": [{"sn": "SMALL1", "wh": 256, "soc": 40, "online": True}]}
     r = H.gen_rates({"gen_palivo": "benzin", "gen_max_benzin_W": 1800}, st, data, {"A": 800, "B": 800})
-    assert abs(r["A"] + r["B"] - (1800 - 50 - 200)) < 1, r
+    assert abs(r["A"] + r["B"] - (1800 - 50 - 200)) <= 10, r          # 6.479: po 10 W jako Raspberry (rozdel_vykon)
 
 
 @pravidlo
@@ -784,6 +784,24 @@ def r_zmena_casu_se_ohlasi():
 
 
 # ================================================================ D. generátor
+@pravidlo
+def d_rozdeleni_vykonu_jedno_misto():
+    """D (Petr 21. 12.: „má se to rozdělovat tak, aby bylo nabíjení co nejhospodárnější – platí i pro malou River“; „ano“):
+    rozdělení výkonu generátoru mezi River je napsané jednou (rozdel_vykon v kódu Raspberry) – Raspberry, záloha v hlídači
+    i model nabíjení v plánu počítají totéž. Podle toho, kolik které chybí (skončí spolu), + co dodává chatě, v mezích River."""
+    rv = H.rozdel_vykon(1500, {"A": 600, "B": 300}, {"A": 60, "B": 0}, {"A": (200, 870), "B": (200, 870)})
+    assert sum(rv.values()) == 1500 and rv["A"] > rv["B"] and all(v % 10 == 0 for v in rv.values()), rv
+    assert H.rozdel_vykon(2000, {"A": 600, "B": 600}, {}, {"A": (200, 870), "B": (200, 870)}) == {"A": 870, "B": 870}
+    assert H.rozdel_vykon(300, {"A": 600, "B": 100}, {}, {"A": (200, 870), "B": (200, 870)}) == {"A": 200, "B": 200}
+    src_pi = open(os.path.join(ROOT, "pi", "chata_pi.py"), encoding="utf-8").read()
+    src_h = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    assert "def rozdel_vykon(" in src_pi and "def rozdel_vykon(" not in src_h, "výpočet má být jednou – v kódu Raspberry"
+    assert src_h.count("cand = {sn: (le_ * n / tot") == 0 and src_pi.count("cand = {") == 1, "kopie výpočtu rozdělení"
+    st = {}
+    r = H.gen_rates({"gen_palivo": "benzin", "gen_max_benzin_W": 1800, "gen_rezerva_W": 100}, st, {}, {"A": 600, "B": 300})
+    assert r == H.rozdel_vykon(1700, {"A": 600, "B": 300}, {}, {"A": H.PRO_CHG_W, "B": H.PRO_CHG_W}), r
+
+
 @pravidlo
 def d_zahrati_motoru():
     """D (Petr 20. 12.): zásuvka 7 (zátěž) se zapne až po zahřátí motoru – nastavení „gen_zahrati_s“ (výchozí 30 s),

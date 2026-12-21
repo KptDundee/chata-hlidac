@@ -8303,6 +8303,22 @@ def river_models(data, cfg, now):
     return out
 
 
+def _load_rozdel_vykon():
+    """6.479 (Petr 21. 12.: „ano“ – rozdělení výkonu z jednoho místa): výpočet rozdělení výkonu generátoru je napsaný jednou,
+    v kódu Raspberry (pi/chata_pi.py, funkce rozdel_vykon – bez importů a bez stavu). Hlídač si ji odtamtud načte (jen tu
+    jednu funkci, zbytek souboru se nespouští) – záloha řízení i model nabíjení v plánu tak počítají totéž co Raspberry."""
+    import ast
+    p_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pi", "chata_pi.py")
+    tree = ast.parse(open(p_, encoding="utf-8").read())
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "rozdel_vykon")
+    ns = {}
+    exec(compile(ast.Module(body=[fn], type_ignores=[]), p_, "exec"), ns)
+    return ns["rozdel_vykon"]
+
+
+rozdel_vykon = _load_rozdel_vykon()
+
+
 def gen_rates(cfg, st, data, rems, small_on=True):
     """6.464 (Petr 20. 12.: „když plán počítá, že to přesně vyjde do 22 h, a já uberu výkon nebo zapojím malou River, nevyjde to“):
     JEDINÉ místo, kolik W plán počítá pro nabíjení každé velké River z generátoru. Rozpočet = strop generátoru podle paliva
@@ -8324,18 +8340,11 @@ def gen_rates(cfg, st, data, rems, small_on=True):
     sm = gen_small(data, cfg) if small_on else None
     if sm:
         bud -= sm["w"]
-    left, out = {k: max(0.0, v) for k, v in rems.items() if v > 0}, {}
-    while left and bud > 1:
-        tot = sum(left.values())
-        cap_hit = {k: PRO_CHG_W[1] for k, v in left.items() if bud * v / tot >= PRO_CHG_W[1]}
-        if not cap_hit:
-            out.update({k: bud * v / tot for k, v in left.items()})
-            break
-        out.update(cap_hit)
-        bud -= sum(cap_hit.values())
-        for k in cap_hit:
-            left.pop(k)
-    return out
+    left = {k: max(0.0, v) for k, v in rems.items() if v > 0}
+    if not left or bud <= 1:
+        return {}
+    # 6.479: stejný výpočet jako Raspberry (rozdel_vykon) – podle toho, kolik které chybí, v mezích River
+    return rozdel_vykon(bud, left, {}, {k: PRO_CHG_W for k in left})
 
 
 def gen_small(data, cfg):
@@ -11850,29 +11859,8 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         # do baterie jí jde jen zbytek, jinak doběhne později než ostatní
         outw = {r["sn"]: max(0.0, float(r.get("out_w") or 0)) for r in con}
         if con and tnow - gs["first"] >= 30:               # 30 s po začátku nabíjení → vypočítané výkony
-            left, todo = avail, dict(need)
-            while todo:
-                tot = sum(todo.values())
-                le_ = max(0.0, left - sum(outw[sn] for sn in todo))
-                cand = {sn: (le_ * n / tot if tot > 0 else le_ / len(todo)) + outw[sn] for sn, n in todo.items()}
-                clamp = {sn: max(rng(byid(sn))[0], min(rng(byid(sn))[1], w)) for sn, w in cand.items()}
-                fixed = [sn for sn in todo if clamp[sn] != cand[sn]]
-                if not fixed:
-                    plan.update(clamp)
-                    break
-                for sn in fixed:
-                    plan[sn] = clamp[sn]
-                    left -= clamp[sn]
-                    del todo[sn]
-                left = max(0.0, left)
-            # 5.138: jen když se opravdu nevejdou ani minima (dřív stačila zaokrouhlovací chyba 1500,0000001 > 1500 →
-            # nejprázdnější dostala všechno, ostatní minimum – 940 W vs. 200 W)
-            if sum(rng(byid(sn))[0] for sn in plan) > avail + 1 and len(plan) > 1:
-                keep = max(plan, key=lambda sn: need[sn])
-                mins = sum(rng(byid(sn))[0] for sn in plan if sn != keep)
-                plan = {sn: (min(rng(byid(sn))[1], max(rng(byid(sn))[0], avail - mins)) if sn == keep
-                             else rng(byid(sn))[0]) for sn in plan}
-            plan = {sn: int(round(w / 10) * 10) for sn, w in plan.items()}
+            # 6.479: stejný výpočet jako Raspberry (rozdel_vykon z pi/chata_pi.py) – jediné místo
+            plan.update(rozdel_vykon(avail, need, outw, {sn: tuple(rng(byid(sn))) for sn in need}))
             # 4.97: nastavit a nechat. Přepočítá se jen při změně: start (30 s po začátku nabíjení), River přibyla,
             # River odešla (plná / odpojená – její výkon dostanou ostatní), změna paliva / rezervy. Žádné průběžné
             # dorovnávání – River bere přesně nastavený výkon, korekce jen zbytečně cukaly a generátor jednou vypadl.

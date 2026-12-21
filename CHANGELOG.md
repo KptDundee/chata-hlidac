@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.479 – 21. 12. 2026
+- **Rozdělení výkonu generátoru z jednoho místa** (Petr: „má se to rozdělovat tak, aby bylo nabíjení co nejhospodárnější – platí
+  i pro malou River“; „ano“). Byly tři výpočty: Raspberry, záloha v hlídači (řádek po řádku kopie) a zjednodušený model v plánu
+  (`gen_rates`, bez minima a zaokrouhlení). Teď jediná funkce `rozdel_vykon` v kódu Raspberry (Raspberry 0.57); hlídač si ji
+  načte z pi/chata_pi.py (jen tu funkci). Ověřeno: Raspberry počítá stejně jako dřív (0 rozdílů z 20 000 náhodných případů),
+  plán se v 144 situacích nezměnil. 20. 12. rozdíl 800 vs. 830 W byl ze vstupů (Raspberry čerstvá data, hlídač až 10 min stará),
+  ne z pravidla. Test `d_rozdeleni_vykonu_jedno_misto`.
+
 ## 6.478 – 21. 12. 2026
 - **Výhled: „pod 50 # od 16:08 (po skončení výroby)“** (Petr: „jasně, ať to odpovídá realitě“). Baterie měla 49 # a výhled psal
   „na 50 # v 16:08“ – do konce výroby platí 35 #, pak hranice 50 # a baterie už pod ní je. Hlídač pozná, že se hranice zvedla

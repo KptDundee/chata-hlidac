@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.57: rozdělení výkonu mezi River jako samostatná funkce rozdel_vykon – stejnou používá i hlídač (záloha, plán); chování beze změny
   - 0.56: zásuvka 7 se zapne až po zahřátí motoru podle nastavení „Zahřátí motoru“ (hlídač, výchozí 30 s; dřív pevně 15 s)
   - 0.55 (Petr: „přijíždím, ale terasa nesvítí“ – 16. 12. 19:42 běželo zdání (90 s) a vítání ho po 90 s zhasnulo):
           zdání nezhasne světlo, které drží vítání
@@ -103,7 +104,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.56"
+VER = "0.57"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1627,6 +1628,35 @@ def ef_pick(q, names):
     return None
 
 
+def rozdel_vykon(avail, need, outw, rng):
+    """0.57 / hlídač 6.479 (Petr 21. 12.: „má se to rozdělovat tak, aby bylo nabíjení co nejhospodárnější – platí i pro malou
+    River“): JEDINÉ místo výpočtu rozdělení výkonu generátoru mezi River – používá ho Raspberry (řízení), záloha v hlídači
+    i model nabíjení v plánu (hlídač si funkci načte z tohoto souboru). Bez importů a bez stavu.
+    avail = W pro River celkem, need = {River: chybějící Wh} (podle toho skončí spolu → generátor běží nejkratší dobu),
+    outw = {River: W, které teď dodává chatě} (dostane je navíc), rng = {River: (min W, max W)}. Vrací {River: W} po 10 W."""
+    plan, left, todo = {}, avail, dict(need)
+    while todo:
+        tot = sum(todo.values())
+        le_ = max(0.0, left - sum(outw.get(sn, 0.0) for sn in todo))
+        cand = {sn: (le_ * n / tot if tot > 0 else le_ / len(todo)) + outw.get(sn, 0.0) for sn, n in todo.items()}
+        clamp = {sn: max(rng[sn][0], min(rng[sn][1], w)) for sn, w in cand.items()}
+        fixed = [sn for sn in todo if clamp[sn] != cand[sn]]
+        if not fixed:
+            plan.update(clamp)
+            break
+        for sn in fixed:
+            plan[sn] = clamp[sn]
+            left -= clamp[sn]
+            del todo[sn]
+        left = max(0.0, left)
+    # 5.138: jen když se opravdu nevejdou ani minima – nejvíc chybějící dostane zbytek, ostatní minimum
+    if sum(rng[sn][0] for sn in plan) > avail + 1 and len(plan) > 1:
+        keep = max(plan, key=lambda sn: need[sn])
+        mins = sum(rng[sn][0] for sn in plan if sn != keep)
+        plan = {sn: (min(rng[sn][1], max(rng[sn][0], avail - mins)) if sn == keep else rng[sn][0]) for sn in plan}
+    return {sn: int(round(w / 10) * 10) for sn, w in plan.items()}
+
+
 class Pwr:
     """0.11 (krok 3B, Petr: „Raspberry ať dělá co nejvíc“): během nabíjení z generátoru Raspberry samo čte River a generátor
     z EcoFlow (MQTT aplikace, trvalé spojení – jen během nabíjení) a každých 10 s rozděluje výkon mezi River stejnými
@@ -1972,26 +2002,7 @@ class Pwr:
             return sum(max(0.0, min(b_ + 20, 100) - max(b_, s0)) * float(b[i] or d) for i, b_ in enumerate(range(0, 100, 20)))
         nd_ = {sn: need(sn) for sn in con}
         outw = {sn: V[sn]["out"] for sn in con}
-        plan, left, todo = {}, avail, dict(nd_)
-        while todo:
-            tot = sum(todo.values())
-            le_ = max(0.0, left - sum(outw[sn] for sn in todo))
-            cand = {sn: (le_ * n / tot if tot > 0 else le_ / len(todo)) + outw[sn] for sn, n in todo.items()}
-            clamp = {sn: max(R[sn]["mn"], min(R[sn]["mx"], w)) for sn, w in cand.items()}
-            fixed = [sn for sn in todo if clamp[sn] != cand[sn]]
-            if not fixed:
-                plan.update(clamp)
-                break
-            for sn in fixed:
-                plan[sn] = clamp[sn]
-                left -= clamp[sn]
-                del todo[sn]
-            left = max(0.0, left)
-        if sum(R[sn]["mn"] for sn in plan) > avail + 1 and len(plan) > 1:
-            keep = max(plan, key=lambda sn: nd_[sn])
-            mins = sum(R[sn]["mn"] for sn in plan if sn != keep)
-            plan = {sn: (min(R[sn]["mx"], max(R[sn]["mn"], avail - mins)) if sn == keep else R[sn]["mn"]) for sn in plan}
-        plan = {sn: int(round(w / 10) * 10) for sn, w in plan.items()}
+        plan = rozdel_vykon(avail, nd_, outw, {sn: (R[sn]["mn"], R[sn]["mx"]) for sn in con})   # 0.57: jediné místo
         self.plan = plan
         sig = [sorted(plan), round(bud), round(off_w)]
         top = max((V[sn]["soc"] for sn in con), default=0)
