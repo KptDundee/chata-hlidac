@@ -12271,6 +12271,29 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
                                                               else "přepni chatu na solár" if sol_ else "pusť generátor a nabij River")
         msg = (f"{io}.\nRiver přestala dodávat – pokud z ní jela chata, je teď bez 230 V (lednice, Wi‑Fi, Flip)." if died
                else f"{io}.{rest}\n{what}")
+        # 6.473 (Petr 21. 12.: „když to dochází, hrozí průšvih – na 15 % info a 30 min už varování“; „ano“ – varování ne, když plán
+        # už radí přepnout): ≤ 15 % → jedna tichá informace; varování (opakuje se) až 30 min před tím, než River dojde (výdrž
+        # z hlídače – river_sup), a jen když plán do té doby nepřepíná jinam (řetěz kroků); bez výdrže záloha ≤ 5 %. Stupeň „≤ 5 %“ zrušen.
+        if not died:
+            k6_ = str(r["sn"])[-6:]
+            sup_ = (data or {}).get("river_sup") or {}
+            u_ = sup_.get("until") if sup_.get("sn") == k6_ else None
+            low_ = bool(cfg["river_vymenit"]) and in_w <= 20 and supplying
+            act_ = (f"přepoj chatu na River {oth['name']}" if oth else "přepni chatu na solár" if sol_ else "pusť generátor a nabij River")
+            if low_ and soc <= lim and not st.get(k + "_i15"):
+                ntfy(topic, f"ℹ️ River {name} má {fmt(soc)} %" + (f" – vydrží do ~{datetime.fromtimestamp(u_, TZ):%H:%M}" if u_ else ""),
+                     f"{io}.{rest}\nZatím jen pro informaci – rada přijde podle plánu. {what}", 2, "battery")
+                st[k + "_i15"] = True
+                print(f"River {name}: {fmt(soc)} % – informace")
+            if soc > lim + 5 or in_w > 20:
+                st.pop(k + "_i15", None)
+            ch_ = ((data or {}).get("wplan") or {}).get("chain") or []
+            cov_ = bool(u_) and any(c.get("d") and c.get("to") != k6_ and c["d"] <= u_ + 600 for c in ch_)
+            active = low_ and soc <= lim and (u_ - time.time() <= 1800 if u_ else soc <= 5) and not cov_
+            if low_ and soc <= lim and cov_:
+                print(f"River {name}: plán přepne jinam dřív, než dojde – varování ne")
+            title = (f"🚨 River {name} má jen {fmt(soc)} % – dojde ~{datetime.fromtimestamp(u_, TZ):%H:%M} – " if u_
+                     else f"🚨 River {name} má jen {fmt(soc)} % – za chvíli dojde proud – ") + act_
         # 5.251: generátor právě startuje na nabíjení (povel do 15 min) → nehlásit, nabíjení se řeší
         # 6.35 (Petr: „píše, že se River vypnula, a já to už vyřešil“): vypnutá River, ale chata už jede z jiné River
         # nebo ze soláru → vyřešeno, upozornění se zruší (nabití hlídá plán nabíjení)
@@ -12285,7 +12308,7 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
         gp_ = str(cfg.get("gen_povel") or "").split(":")
         if not died and len(gp_) >= 2 and gp_[0] == "start" and gp_[-1].isdigit() and time.time() - int(gp_[-1]) < 900:
             active = active and was
-    alarm(st, topic, k, active, title, msg, 5, "rotating_light,battery", lvl=(3 if died else 2 if soc <= 5 else 1) if not small else 0,
+    alarm(st, topic, k, active, title, msg, 5, "rotating_light,battery", lvl=(3 if died else 2) if not small else 0,   # 6.473: varování = stupeň 2
           ok_title=f"✓ {name}: {'nabíjí se' if in_w > 20 else 'už nedodává'} ({fmt(soc)} %)")
     # Nabitá při nabíjení → jen do souhrnu (konec nabíjení z generátoru hlásí řízení generátoru)
     charging = in_w > 20

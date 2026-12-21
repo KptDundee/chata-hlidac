@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.473 – 21. 12. 2026
+- **Upozornění na River: 15 % jen informace, varování 30 min před vybitím** (Petr: „když to dochází, hrozí průšvih – na 15 % info
+  a 30 min už varování“; „ano“ – varování ne, když plán už radí přepnout). ≤ 15 %: jedna tichá zpráva (prio 2) s výdrží. Varování
+  (stupeň 2, opakuje se) až 30 min před tím, než River dojde podle výdrže hlídače (`river_sup`), a jen když řetěz kroků plánu do té
+  doby nepřepíná jinam; bez výdrže záloha ≤ 5 %. Dřívější stupeň „≤ 5 % – za chvíli dojde proud“ zrušen. „Chata je bez proudu“ beze
+  změny. Testy `u_river_stupne` (přepsán), `u_river_varovani_ne_kdyz_plan_radi`.
+
 ## 6.472 – 21. 12. 2026
 - **Zrušena výjimka „večer část, příště obě“ (6.464)** (Petr: „co se vyrovnává? vždyť mají a) stejně, b) ještě se nabíjet může,
   tak proč ne do plna?“ – „dobře“). „Další nabíjení“, které vyrovnávala, existovalo jen kvůli tomu, že se večer nenabilo do plna

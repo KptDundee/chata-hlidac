@@ -284,18 +284,25 @@ def z_dobiti_nezmizi_v_9():
 
 
 # ================================================================ upozornění
-def _river_alarmy(seq, pi_mlci=False):
+def _river_alarmy(seq, pi_mlci=False, prio=None):
     _reset()
     sent = []
-    H.ntfy = lambda topic, title, *a, **k: sent.append(title)
+    H.ntfy = lambda topic, title, msg="", pr=3, *a, **k: (sent.append(title), prio is not None and prio.append(pr))
     H.in_quiet = lambda *a, **k: False
     H.digest = lambda *a, **k: None
     cfg = {"river_vymenit_pod": 15, "river_vymenit": True, "river_nabita": False}
     st = {}
     oth = {"sn": "BBB222", "name": "ŽLUT", "wh": 1024, "soc": 75, "online": True, "out_w": 0, "in_w": 0}
-    for soc, out, on in seq:
+    for it in seq:
+        soc, out, on = it[:3]
+        u_min = it[3] if len(it) > 3 else None                  # za kolik min River dojde (výdrž z hlídače)
+        ch = it[4] if len(it) > 4 else []                        # řetěz kroků plánu (min od teď, na co)
         r = {"sn": "AAA111", "name": "ČERV", "wh": 1024, "soc": soc, "online": on, "out_w": out, "in_w": 0}
         dd = {"inverter": {"t": time.time() - 3600}, "rl_st": {"pi": not pi_mlci, "t": time.time()}}   # měnič při River mlčí vždy
+        if u_min is not None:
+            dd["river_sup"] = {"sn": "AAA111", "name": "ČERV", "until": time.time() + u_min * 60}
+        if ch:
+            dd["wplan"] = {"chain": [{"a": time.time() + m * 60, "d": time.time() + m * 60, "to": to} for m, to in ch]}
         with contextlib.redirect_stdout(io.StringIO()):
             H.check_river(r, st, "t", cfg, dd, [r, oth])
     return sent
@@ -303,10 +310,24 @@ def _river_alarmy(seq, pi_mlci=False):
 
 @pravidlo
 def u_river_stupne():
-    """Upozornění (Petr 19. 12.): ≤ 15 % → ≤ 5 % „za chvíli dojde proud“ → vybitá „chata je bez proudu“, každé zhoršení nová zpráva."""
-    s = _river_alarmy([(12, 40, True), (5, 40, True), (5, 0, False)], pi_mlci=True)
+    """Upozornění (Petr 21. 12.: „na 15 % info a 30 min už varování“; „ano“ – varování ne, když plán už radí přepnout): ≤ 15 % →
+    jedna tichá informace; 30 min před tím, než River dojde → varování (opakuje se); vybitá → „chata je bez proudu“. Stupeň ≤ 5 % zrušen."""
+    pr = []
+    s = _river_alarmy([(12, 40, True, 180), (11, 40, True, 150), (6, 40, True, 25), (5, 0, False)], pi_mlci=True, prio=pr)
     assert len(s) == 3, s
-    assert "má jen" in s[0] and "dojde proud" in s[1] and "bez proudu" in s[2], s
+    assert "12 %" in s[0] and pr[0] <= 2, (s, pr)
+    assert "dojde" in s[1] and pr[1] >= 4, (s, pr)
+    assert "bez proudu" in s[2], s
+    s = _river_alarmy([(5, 40, True, 120)])                  # 5 %, ale vydrží 2 h → jen informace, žádné varování
+    assert len(s) == 1 and "dojde" not in s[0], s
+
+
+@pravidlo
+def u_river_varovani_ne_kdyz_plan_radi():
+    """Upozornění (Petr 21. 12.: „ano“): varování „River dojde“ neodejde, když plán už radí přepnout z té River dřív, než dojde
+    (jeho rada přijde 30 min předem)."""
+    s = _river_alarmy([(12, 40, True, 180, [(20, "BBB222")]), (6, 40, True, 25, [(15, "BBB222")])])
+    assert len(s) == 1 and "dojde" not in s[0], s
 
 
 @pravidlo
