@@ -323,6 +323,25 @@ def u_river_stupne():
 
 
 @pravidlo
+def a_dlazdice_river_z_hlidace():
+    """Aplikace (Petr 21. 12.: „všechna rozhodování mají jít z jednoho místa“; barvy „sedí“): barvu napájecí River a „vydrží do rána“
+    počítá hlídač – 🔴 běží varování „dojde“ / bez proudu, 🟠 ≤ 15 % nebo do rána nevydrží, 🟢 jinak. Aplikace nic nedopočítává
+    a vlastní rady („Přepoj chatu na druhou River…“, „Vyměň / nabij River“) nemá."""
+    cfg = {"river_vymenit_pod": 15}
+    rs = {"sn": "AAA111", "soc": 40, "until": 2000, "t_m": 1000}
+    assert H.rv_lvl(rs, {}, cfg) == ("ok", True)
+    assert H.rv_lvl(dict(rs, soc=14), {}, cfg) == ("warn", True)
+    assert H.rv_lvl(dict(rs, until=900), {}, cfg) == ("warn", False)
+    assert H.rv_lvl(dict(rs, t_m=None), {}, cfg) == ("ok", None)
+    assert H.rv_lvl(rs, {"al": {"rv_AAA111": {"lvl": 2}}}, cfg)[0] == "bad"
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    rm = web[web.index("function riverMorning"):web.index("function rvNight")]
+    assert "pph" not in rm and "86400" not in rm, "aplikace si „do rána“ dopočítává sama"
+    tr = web[web.index("function tileRiver"):web.index("function genSummary")]
+    assert "Přepoj chatu na druhou River" not in tr and "Vyměň / nabij River" not in tr and "river_vymenit_pod" not in tr, "vlastní rada / práh v dlaždici"
+
+
+@pravidlo
 def u_river_varovani_ne_kdyz_plan_radi():
     """Upozornění (Petr 21. 12.: „ano“): varování „River dojde“ neodejde, když plán už radí přepnout z té River dřív, než dojde
     (jeho rada přijde 30 min předem)."""

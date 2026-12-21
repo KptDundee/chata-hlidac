@@ -10865,6 +10865,18 @@ def river_capacity(data, st, now, cfg):
                    "drop_sum": sum(x["s0"] - x["s1"] for x in last8), "live": lv}
     data["rv_cap"] = out
 
+def rv_lvl(rs, st, cfg):
+    """6.474 (Petr 21. 12.: „všechna rozhodování mají jít z jednoho místa“; barvy „sedí“): stav napájecí River pro aplikaci –
+    (barva, vydrží do rána). 🔴 bad = běží varování „River dojde“ / bez proudu (alarm stupeň ≥ 2), 🟠 warn = ≤ 15 % nebo do rána
+    nevydrží, 🟢 ok = jinak. Do rána: True / False / None (hlídač ráno nespočítal – aplikace nic nedopočítává)."""
+    lim = cfg.get("river_vymenit_pod") if cfg.get("river_vymenit_pod") is not None else 15
+    ok_m = (rs["until"] >= rs["t_m"]) if rs.get("t_m") and rs.get("until") else None
+    al_ = ((st or {}).get("al") or {}).get("rv_" + str(rs.get("sn") or ""))
+    if al_ and (al_.get("lvl") or 0) >= 2:
+        return "bad", ok_m
+    return ("warn" if (rs.get("soc") is not None and rs["soc"] <= lim) or ok_m is False else "ok"), ok_m
+
+
 def river_supply(data, st, now, topic, cfg, rise, set_):
     """Která River teď napájí chatu, kolik má a na jak dlouho vydrží při průměrném odběru (poslední 3 h).
     data["river_sup"] = {name, soc, w, h, until}; 5.95: st["_rvn"] = River do rána nevydrží (upozorní urgent_river ve 22:00)."""
@@ -10949,6 +10961,12 @@ def river_supply(data, st, now, topic, cfg, rise, set_):
                          "capm": round(use_wh), "typ_w": round(M_["load_w"](now.timestamp())), "cap_est": not (rc_.get("cap") and (rc_.get("n") or 0) >= 2),
                          "soc_m": soc_m, "t_m": int(r_m.timestamp() + 3600) if r_m else None,
                          "cap": cap, "res": res, "sn": str(r.get("sn", ""))[-6:], **plug_extra}
+    data["river_sup"]["lvl"], data["river_sup"]["ok_m"] = rv_lvl(data["river_sup"], st, cfg)   # 6.474: aplikace jen převezme
+    print(f"River – stav pro aplikaci: {data['river_sup']['lvl']}, do rána {'?' if data['river_sup']['ok_m'] is None else 'vydrží' if data['river_sup']['ok_m'] else 'nevydrží'}")
+    for r_l in data.get("rivers") or []:                 # 6.474: barva v seznamu River – napájecí podle stavu, ostatní ≤ 15 % 🟠
+        if r_l.get("soc") is not None:
+            r_l["lvl"] = data["river_sup"]["lvl"] if str(r_l.get("sn", ""))[-6:] == data["river_sup"]["sn"] else \
+                rv_lvl({"sn": str(r_l.get("sn", ""))[-6:], "soc": r_l["soc"]}, {}, cfg)[0]
     print(f"River napájí chatu: {r['name']} {round(r['soc'])} %, ~{round(avg)} W, vydrží do {rel_day(until, now)} "
           f"{datetime.fromtimestamp(until, TZ).strftime('%H:%M')}")
     # 5.95: vydrží do rána? – upozornění až ve 22:00 spolu se solárem (urgent_river)

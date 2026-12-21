@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.473", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.474", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -846,12 +846,12 @@ function render(){
   if(rv.length){
     const old = d.rivers_t && Date.now()/1000 - d.rivers_t > 3600;
     rvEl.innerHTML = rv.map(r=>{
-      const soc = r.soc, low = soc!=null && soc <= (d.cfg?.river_vymenit_pod ?? 15);
+      const soc = r.soc, low = r.lvl === "bad" || r.lvl === "warn", lc = r.lvl === "bad" ? "var(--crit)" : "var(--warn)";   /* 6.474: barva od hlídače */
       const chg = (r.in_w||0) > 20, mins = chg ? r.chg_min : r.dsg_min;
       const t = mins && mins < 6000 ? ` · ${chg?"plná za":"vydrží"} ${hmH(mins/60)}` : "";
       const st = !r.online ? "vypnutá / offline" : chg ? `⚡ nabíjí ${nf(r.in_w)} W` : (r.out_w||0) > 1 ? `odběr ${nf(r.out_w)} W` : "v klidu";
-      return `<div class="card tile"><div class="l">🔋 ${r.name}</div><div class="v" ${low?'style="color:var(--crit)"':""}>${nf(soc)}<small>%</small></div>
-        <div class="socbar" style="margin-top:8px;height:6px"><div style="width:${Math.max(0,Math.min(100,soc||0))}%;background:${low?"var(--crit)":"var(--s3)"}"></div></div>
+      return `<div class="card tile"><div class="l">🔋 ${r.name}</div><div class="v" ${low?`style="color:${lc}"`:""}>${nf(soc)}<small>%</small></div>
+        <div class="socbar" style="margin-top:8px;height:6px"><div style="width:${Math.max(0,Math.min(100,soc||0))}%;background:${low?lc:"var(--s3)"}"></div></div>
         <div class="n">${st}${r.online?t:""}${old?" · data jsou stará":""}</div></div>`;}).join("");
     rvEl.classList.remove("hide");
   } else rvEl.classList.add("hide");
@@ -2271,13 +2271,11 @@ function tileTomorrow(d, h){
   return {...t, cls:"warn", v, st:`${txt} – nedobije`, a:"Šetři, případně přepni na River"};
 }
 /* River jako zdroj chaty: stav ráno (příští ráno = dnes/zítra po východu + 1 h) */
+/* 6.474 (Petr 21. 12.: „všechna rozhodování z jednoho místa“): „vydrží do rána“ jen od hlídače (soc_m, t_m, ok_m) – když ho
+   hlídač nespočítal, aplikace nic nedopočítává (null) */
 function riverMorning(d){
-  const rs = d.river_sup; if(!rs || rs.soc==null) return null;
-  const P = dayPhase(d), now = Date.now()/1000;
-  const mor = (P.ph==="predawn" ? P.rise : (P.rise ? P.rise + 86400 : now + 12*3600)) + 3600;
-  if(rs.soc_m!=null && rs.t_m) return {mor: rs.t_m, socM: rs.soc_m, ok: rs.until >= rs.t_m};   // 5.123: spočítal hlídač
-  const socM = rs.soc - (mor - now)/3600 * (rs.pph ?? rs.w / ((rs.cap||768)*0.9) * 100);
-  return {mor, socM, ok: rs.until >= mor};
+  const rs = d.river_sup; if(!rs || rs.soc==null || rs.soc_m==null || !rs.t_m) return null;
+  return {mor: rs.t_m, socM: rs.soc_m, ok: rs.ok_m !== false};
 }
 /* 6.369 (Petr: „červené ‚nevydrží – připrav druhou River‘ – chci normální klidnou radu: před spaním přepni na druhou,
    vždyť je nabitá“): na noc – rada z plánu (s časem), jinak druhá River, která do rána vystačí; jen když žádná, je to problém.
@@ -2302,16 +2300,15 @@ function tileRiver(d, h){
   const ra = d.river_auto, rv = d.rivers || [];
   const rs = d.river_sup;
   if(rs && h.now - (d.rivers_t||0) < 3600){
-    const lim = h.cfg.river_vymenit_pod ?? 15, M = riverMorning(d);
+    const M = riverMorning(d), NV_ = rvNight(d, rivModel(d, h).R);
     const dur = rs.h >= 1.5 ? `~${hmH(rs.h)}` : `~${nf(rs.h*60,0)} min`;
-    const cls = rs.soc <= lim ? "bad" : M && !M.ok ? "warn" : "ok";
+    const cls = rs.lvl || "ok";                     /* 6.474: barvu určuje hlídač (rv_lvl) */
     return {...t, label:`${rs.name||"River"} – napájí chatu`, wide:true, cls, v:`${nf(rs.soc)}<small>%</small> <span class="ar" style="color:var(--text2)">${dur}</span>`,
       st: M ? (M.ok ? `${cap1(doRana(M.mor))} vydrží – ${rano(M.mor)} ~${nf(Math.max(0,M.socM))} %` : `Vybije se ${relDay(rs.until)} ~${hmT(rs.until)} – ${doRana(M.mor)} nevydrží`) : `Vybije se ${relDay(rs.until)} ~${hmT(rs.until)}`,
-      a: rs.soc <= lim ? "Přepoj chatu na druhou River a tuhle nabij" : M && !M.ok ? ((NV_ => NV_ && NV_.sw ? `${NV_.now ? "" : "Později: "}${todoTxt(NV_.txt)}` : "Do rána nevydrží")(rvNight(d, rivModel(d, h).R))) : `Chata bere průměrně ${nf(rs.w)} W (za poslední 3 h) · rezerva ${rs.res ?? 5} %`};
+      /* 6.474: rada jen z rad hlídače (vlastní rada při 15 % zrušena) */
+      a: NV_ && NV_.sw ? `${NV_.now ? "" : "Později: "}${todoTxt(NV_.txt)}` : M && !M.ok ? "Do rána nevydrží" : `Chata bere průměrně ${nf(rs.w)} W (za poslední 3 h) · rezerva ${rs.res ?? 5} %`};
   }
-  const low = rv.find(r=>r.soc!=null && r.soc <= (h.cfg.river_vymenit_pod ?? 15));
-  const zima = d.wxo && d.wxo.ol && d.wxo.ol.mode === "zima";
-  if(low && zima) return {...t, cls:"warn", v:`${nf(low.soc)}<small>%</small>`, st:`${low.name||"River"} je skoro vybitá`, a:"Vyměň / nabij River"};
+  /* 6.474: vlastní zimní rada při 15 % zrušena – rady dává hlídač */
   if(!ra) return {...t, cls:"na", v: rv.length ? `${nf(rv[0].soc)}<small>%</small>` : "–", st:"Automatika vypnutá", a:""};
   if(ra.on) return {...t, cls:"ok", v:"Nabíjí", st:"Z přebytku slunce", a:"Vypne se, když se baterie začne vybíjet"};
   const wait = ra.wait && ra.wait > h.now ? `Zkusí znovu po ${hmT(ra.wait)}` : h.day ? "Zapne se, až bude přebytek" : `Zapne se ${dayPhase(d).ph==="predawn" ? "dnes" : "zítra"} při slunci`;

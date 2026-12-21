@@ -14,6 +14,8 @@ Mimo hlídač smí rozhodovat jen:
 3. **rychlé řízení v Raspberry** (výkon River každých 10 s, světla, zásuvky) – pravidla a parametry dostává od hlídače.
 Všechno ostatní počítá hlídač na jednom místě, ostatní jen převezmou.
 
+Napájecí River – barva a „vydrží do rána“ počítá hlídač (`rv_lvl` → `river_sup.lvl`, `ok_m`; seznam River `rivers[].lvl`): 🔴 běží varování „River dojde“ / bez proudu, 🟠 ≤ 15 % nebo do rána nevydrží, 🟢 jinak (Petr 21. 12.). Aplikace nic nedopočítává; rada na dlaždici jen z rad hlídače.
+
 ## A. Přítomnost – doma / pryč / spím
 | Pravidlo | Zdroj |
 |---|---|

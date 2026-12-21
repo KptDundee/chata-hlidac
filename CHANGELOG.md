@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.474 – 21. 12. 2026
+- **Dlaždice River – barva, „do rána“ a rada jen od hlídače** (Petr: „všechna rozhodování mají jít z jednoho místa, pokud to
+  neohrožuje bezpečnost nebo možnost informaci předat“; barvy „sedí“). Hlídač počítá stav napájecí River (`rv_lvl`):
+  🔴 běží varování „River dojde“ / bez proudu, 🟠 ≤ 15 % nebo do rána nevydrží, 🟢 jinak; „vydrží do rána“ (`ok_m`) a barvu
+  každé River v seznamu. Aplikace zrušila: vlastní radu „Přepoj chatu na druhou River a tuhle nabij“ (≤ 15 %, červeně),
+  vlastní dopočet „do rána“, když ho hlídač nespočítal, zimní radu „Vyměň / nabij River“ a vlastní práh 15 % v seznamu River.
+  Šest míst (dlaždice, seznam River, přehled, animace, karta spaní, detail River) bere totéž. Test `a_dlazdice_river_z_hlidace`.
+
 ## 6.473 – 21. 12. 2026
 - **Upozornění na River: 15 % jen informace, varování 30 min před vybitím** (Petr: „když to dochází, hrozí průšvih – na 15 % info
   a 30 min už varování“; „ano“ – varování ne, když plán už radí přepnout). ≤ 15 %: jedna tichá zpráva (prio 2) s výdrží. Varování
