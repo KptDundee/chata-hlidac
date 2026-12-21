@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.472 – 21. 12. 2026
+- **Zrušena výjimka „večer část, příště obě“ (6.464)** (Petr: „co se vyrovnává? vždyť mají a) stejně, b) ještě se nabíjet může,
+  tak proč ne do plna?“ – „dobře“). „Další nabíjení“, které vyrovnávala, existovalo jen kvůli tomu, že se večer nenabilo do plna
+  (generátor dvakrát místo jednou); rozdíl River řeší plán přepínáním. Navíc se překlápěla (11:23 ano, 11:43 ne). Když generátor
+  běží, nabíjí se do plna v jednom běhu. Test `d_vecer_cast_rano_dobiti` nahrazen `d_do_plna_v_jednom_behu`.
+
 ## 6.471 – 21. 12. 2026
 - **Upozornění na rady s vlastním textem: 30 min před termínem a jen jednou** (Petr: „Co to je???? … já tohle nechci dopředu!“).
   „⛽ Vypni generátor“ (termín 21:40) chodilo od rána při každém běhu (každých 10 min). Rady s vlastním textem upozornění

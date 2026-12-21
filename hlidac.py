@@ -9718,7 +9718,7 @@ def window_plan(data, st, now, topic, cfg):
             n0_ = len(T_)
             snap_ = (L_, dict(s_), c_, lsw_, set(chd_), set(chg_))
 
-            def run_est_(gate_, verb_, stop_=None):
+            def run_est_(gate_, verb_):
                 nonlocal L_, c_, lsw_, chd_, chg_, est_chg_, est_fin_
                 est_chg_ = None
                 est_fin_ = None
@@ -9785,8 +9785,6 @@ def window_plan(data, st, now, topic, cfg):
                                 if verb_: print("Odhad – nevydrží nic, nejdéle: " + ", ".join(f"{'solár' if k == 's' else RV[k]['name'][:4]} {v * 100:.0f} %" for k, v in fr_.items()) + f" → {'solár' if want == 's' else RV[want]['name']}")
                         if want != c_ and (last_ or t_ - lsw_ >= 3600):
                             c_, lsw_ = want, t_
-                    if stop_ and est_chg_ is not None and est_fin_ is None and t_ >= stop_:
-                        chg_.clear()                                     # 6.464: varianta „večer část“ – první nabíjení končí v stop_
                     charge(t_, chg_, lambda t: stv(t) == "h" and gen_ok(t))
                     if est_chg_ is not None and est_fin_ is None and not chg_:
                         est_fin_ = {k: s_[k] for k in est_chg_[1] if k in s_}   # 6.459: stav River na konci PRVNÍHO nabíjení
@@ -9848,59 +9846,11 @@ def window_plan(data, st, now, topic, cfg):
                     else:
                         hi_ = mid_ - 1
                 gate_best_ = lo_
-            # 6.464 (Petr 20. 12.: „večer část a ráno obojí VÝHRADNĚ tehdy, když se tím River vyrovnají tak, aby se při dalším
-            # nabíjení nabily současně, a zároveň chatě nikdy nedojde energie + rezerva 20 %“; ráno = až budu doma a vzhůru,
-            # podle kalendáře): s nabíjením do plna (výše) se při dalším nabíjení River liší o víc než 15 % → zkusí se ukončit
-            # večerní nabíjení dřív; vybere se konec, s nímž jsou při dalším nabíjení nejvyrovnanější (do 15 %), všechny pořád
-            # pod 95 % (nabíjí se obě) a žádná River do té doby neklesne pod 20 %.
-            part_ = None
-            try:
-                def next_ses_(t_end):
-                    d0_ = datetime.fromtimestamp(t_end, TZ).date()
-                    return next((k_ for k_ in range(n0_, len(T_)) if T_[k_] > t_end and datetime.fromtimestamp(T_[k_], TZ).date() != d0_
-                                 and ST_[k_] == "h" and gen_ok(T_[k_])), None)
-
-                def eval_(ok_low):
-                    if est_chg_ is None or est_fin_ is None:
-                        return None
-                    i_end = next((k_ for k_ in range(n0_, len(T_)) if T_[k_] >= est_chg_[0] and not G_[k_]), None)
-                    i_nx = next_ses_(T_[i_end]) if i_end is not None else None
-                    if i_nx is None or len(RV) < 2:
-                        return None
-                    lv_ = {k: RVS_[k][i_nx - 1] for k in RV}          # těsně před dalším nabíjením
-                    low_ = min(min(RVS_[k][i_end:i_nx + 1] or [100]) for k in RV)
-                    return {"i_end": i_end, "i_nx": i_nx, "t_end": T_[i_end], "t_nx": T_[i_nx], "diff": max(lv_.values()) - min(lv_.values()), "lv": lv_,
-                            "low": low_, "ok": low_ >= ok_low and all(v < 95 for v in lv_.values()), "fin": dict(est_fin_)}
-                if ec0_ and len(RV) >= 2:
-                    run_est_(gate_best_, False)
-                    full_ = eval_(0)
-                    st0_ = est_chg_[0] if est_chg_ else None
-                    undo_est_()
-                    if full_ and full_["diff"] > 15 and st0_:
-                        for stp_ in range(int(st0_) + 1800, int(full_["t_end"]), 600):
-                            run_est_(gate_best_, False, stop_=stp_)
-                            e_ = eval_(20)
-                            undo_est_()
-                            if e_ and e_["ok"] and e_["diff"] <= 15 and (part_ is None or e_["diff"] < part_["diff"] - 0.5):
-                                part_ = dict(e_, stop=stp_)
-                        if part_:
-                            lvt_ = ", ".join(rv_short(RV[k]["name"]) + f" {v:.0f} %" for k, v in part_["lv"].items())
-                            print(f"Plán – večer část, ráno dobití: ano – večerní nabíjení do {hm(part_['stop'])}, při dalším nabíjení {lvt_}, nejníž {part_['low']:.0f} %")
-                        else:
-                            print(f"Plán – večer část, ráno dobití: ne – bezpečně (rezerva 20 %) je nevyrovná – do plna (rozdíl při dalším {full_['diff']:.0f} %)")
-            except Exception as e_p:
-                print("Plán – večer část:", type(e_p).__name__, e_p)
-                part_ = None
-            run_est_(gate_best_, True, stop_=part_["stop"] if part_ else None)
+            # 6.472 (Petr 21. 12.: „co se vyrovnává? … ještě se nabíjet může, tak proč ne do plna?“ – „dobře“): výjimka 6.464
+            # „večer část, příště obě“ zrušena – „příště“ existovalo jen kvůli nenabití do plna (generátor dvakrát místo jednou),
+            # rozdíl River řeší plán přepínáním; když generátor běží, nabíjí se do plna v jednom běhu
+            run_est_(gate_best_, True)
             est_late_ = bool(ec0_ and gate_best_ > ec0_[0])
-            if part_ and est_chg_:
-                t_nx = part_["t_nx"]
-                fin_t = ", ".join(f"{rv_short(RV[k]['name'])} ~{v:.0f} %" for k, v in part_["fin"].items() if k in RV)
-                why_p = (f"na noc i s rezervou 20 % stačí; {rd(t_nx)} v {hm(t_nx)} nabij obě najednou do plna (vyrovnání – "
-                         f"generátor pak nabíjí obě současně)")
-                todo_add(data, 7, f"v {hm(part_['stop'])} vypni generátor – {fin_t}, {why_p}", "warn", "gen", at=part_["stop"], cat=1,
-                         nt={"title": f"⛽ Vypni generátor – {fin_t}", "msg": f"Večerní nabíjení končí schválně dřív: {why_p}.", "prio": 4,
-                             "tags": "fuelpump"})
             # 6.384 (Petr 16. 12.: „radí přepnout na ŽLUTOU, ale neradí nabít“): odhad za plánem nabíjí z generátoru
             # (River pod 50 %), takže ta rada musí být vidět taky – jako „Později“ s časem začátku; v okně ji dává plán (wp_chg)
             if est_chg_ and not (need and not found and in_win) and not charging_now_:

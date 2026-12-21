@@ -50,7 +50,7 @@ Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi ji
 
 ## Otevřené body (nic z toho bez Petrova „ano“)
 
-- Varianta „večer část, příště obě“ (6.464) zatím jen v odhadu plánu, ne v nabíjení, které plán radí v právě běžícím okně generátoru.
+- ~~Varianta „večer část, příště obě“~~ – zrušena 6.472 (Petr 21. 12.).
 - Testy zatím nepokrývají: světla a zdání přítomnosti, topení/mráz, palivo, síť a Raspberry, „odjezd přepisuje spaní“, texty superstránky.
 - Hodinky 1.17 – Petr je má; spojení s telefonem občas padá (19. 12.).
 - Starší: plán B pro River < 15 %, offline funkce Raspberry, hystereze přepínání ŽLUT ↔ solár, zrušení záložky Flip v aplikaci,
