@@ -829,6 +829,31 @@ def g_topi_se_jedno_pravidlo():
 
 # ================================================================ A. přítomnost
 @pravidlo
+def a_poloha_jinak_kalendar():
+    """A (Petr 21. 12.: „chci, aby byla poloha určená – pokud není, platí kalendář“; telefon „b“ = každých 15 min): poloha z telefonu
+    mladší 25 min rozhoduje (příjezd / v okruhu = doma, odjezd / mimo okruh = pryč), jinak kalendář. Žádné posouvání odjezdu.
+    21. 12. telefon neohlásil odjezd → hlídač posouval odjezd o 10 min a radil „přepni teď“, i když jsem byl pryč."""
+    t = d(16).timestamp()
+    assert H.geo_known({"ev": "prijezd", "t": t - 600}, t) is True
+    assert H.geo_known({"ev": "prijezd", "t": t - 600, "pos": {"in": 0, "t": t - 120}}, t) is False
+    assert H.geo_known({"ev": "odjezd", "t": t - 600}, t) is False
+    assert H.geo_known({"ev": "prijezd", "t": t - 30 * 60}, t) is None
+    assert H.geo_known({"ev": "prijezd", "t": t - 86400, "pos": {"in": 1, "t": t - 300}}, t) is True
+    now = d(16)
+    kal = [(d(15), d(21), False)]
+    assert H.geo_apply(kal, None, now) == kal                                       # poloha neznámá → kalendář
+    assert not any(a <= now < b for a, b, f in H.geo_apply(kal, True, now))          # poloha doma → doma
+    assert H.geo_apply(kal, False, now) == kal                                       # pryč podle obou
+    g = H.geo_apply([(d(22), d(23), False)], False, now)                              # kalendář doma, poloha pryč → pryč
+    assert any(a <= now < b for a, b, f in g), g
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    assert "def geo_away" not in src and "12 * 3600" not in src[src.index("def presence_sim"):src.index("def presence_sim") + 6000], "vlastní pravidla polohy"
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    assert "d.presence" in web and "h.now - g.t < 12*3600" not in web, "aplikace si přítomnost určuje sama"
+
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

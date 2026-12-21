@@ -28,6 +28,20 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.480 – 21. 12. 2026
+- **Přítomnost: poloha, jinak kalendář – jedno pravidlo** (Petr: „přepni na solár teď – jsem pryč a systém to má vědět, už se
+  nevyrábí“; „animace ale říká, že nejsem doma“; „chci, aby byla poloha určená – pokud není, platí kalendář; myslím, že to jde
+  jednoduše“; „b“). Telefon neohlásil odjezd (Android geofence) → hlídač podle 6.353 posouval odjezd o 10 min (až 12 h) a radil
+  „přepni teď“, zatímco animace (vlastní pravidlo 6.160 – příjezd platí 12 h) ukazovala pryč. Teď: poloha z telefonu mladší 25 min
+  rozhoduje, jinak kalendář (`geo_known`, `geo_apply`). Zrušeno: posouvání odjezdu (6.353), příjezd platí 7 dní (6.355) / 12 h
+  (6.102, 6.160, rozvrh světel), `geo_away` (6.346). Plán, zdání přítomnosti, rozvrh světel pro Raspberry, kamery i aplikace
+  (`data.presence`) berou totéž. Test `a_poloha_jinak_kalendar`.
+- **Chata poloha 1.4** (telefon): každých 15 min zjistí aktuální polohu (úsporně – Wi‑Fi a vysílače, GPS jen když to jinak nejde)
+  a do hlášení přidá „v okruhu 1/0“. Sestavení v Android Studiu (zip). Do instalace nové verze platí poloha jen z událostí příjezd /
+  odjezd (25 min), jinak kalendář.
+- Důvod rady „nejníž ~100 % místo ~13 %“ opraven: když na spaní / odjezd River nejede → „ať na spaní / odjezd jede chata ze soláru –
+  jinak by River klesla až na ~13 %“.
+
 ## 6.479 – 21. 12. 2026
 - **Rozdělení výkonu generátoru z jednoho místa** (Petr: „má se to rozdělovat tak, aby bylo nabíjení co nejhospodárnější – platí
   i pro malou River“; „ano“). Byly tři výpočty: Raspberry, záloha v hlídači (řádek po řádku kopie) a zjednodušený model v plánu

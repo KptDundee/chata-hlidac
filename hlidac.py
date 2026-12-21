@@ -2335,6 +2335,7 @@ def main():
                          ("Kapacita River", lambda: river_capacity_safe(data, st, now, cfg)),
                          # 6.354: poloha před plány (dřív až za nimi – plán bral polohu z minulého běhu: odjezd 5:57 viděl až v 6:13)
                          ("Poloha telefonu", lambda: geo_poll(data, st, now, topic, cfg)),
+                         ("Přítomnost", lambda: presence_now(data, st, now, cfg)),           # 6.480: jediné místo
                          ("Mráz", lambda: frost_check(data, st, now, topic, cfg)),
                          ("Teploměry", lambda: thermo_check(data, st, now, topic, cfg)),
                          ("Data internetu", lambda: net_usage(data, st, now, cfg)),
@@ -2435,25 +2436,11 @@ def send_cmd(topic, ip, on, reason):
 
 def away_bounds(now):
     """Úsek „pryč“, ve kterém teď jsem: (odchod, příchod) – podle plánu / kalendáře (cesta tam i zpět je v úseku), jinak (None, None)."""
-    a_ = b_ = None
-    for i in (-1, 0):
-        for a, b, f in plan_day(PLAN, (now + timedelta(days=i)).date())[0]:
-            if a <= now < b:
-                a_ = a if a_ is None else min(a_, a)
-                b_ = b if b_ is None else max(b_, b)
-    return a_, b_
-
-
-def geo_away(now):
-    """6.346 (Petr: „zdání přítomnosti začíná podle kalendáře, ale když podle polohy zjistí, že jsem pryč, spustit se může“):
-    poslední zpráva polohy je „odjezd“ (ne starší než 7 dní) → úsek pryč od odjezdu, konec neznámý (+24 h, posouvá se
-    s každým během, dokud nepřijde „příjezd“). Jen pro zdání přítomnosti – plán z něj nic nebere (rady před odjezdem
-    by už přišly pozdě)."""
-    g_ = GEO or {}
-    t_ = int(g_.get("t") or 0)
-    if g_.get("ev") == "odjezd" and t_ and now.timestamp() - 7 * 86400 < t_ <= now.timestamp():
-        return datetime.fromtimestamp(t_, TZ), now + timedelta(hours=24)
-    return None
+    # 6.480: i s polohou z telefonu (jediné pravidlo – away_list)
+    for a, b, f in away_list(None, PLAN, now, days=2):
+        if a <= now < b:
+            return a, b
+    return None, None
 
 
 def lights_by(data, names):
@@ -3059,17 +3046,12 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
     vit_ = 0                                           # 6.205: vítání podle příjezdu (poloha), ne podle času
     g_ = st.get("geo") or {}
     win, vit = [], []
-    AL_ = away_list(cfg, PLAN, now, days=2)
-    ga_ = geo_away(now)
-    if ga_ and not any(a <= now < b for a, b, f in AL_):
-        AL_ = sorted(AL_ + [(ga_[0], ga_[1], "geo")])         # 6.346: pryč jen podle polohy → zdání přítomnosti
+    AL_ = away_list(cfg, PLAN, now, days=2)               # 6.480: poloha, jinak kalendář (jediné pravidlo)
     for a, b, f in AL_:
         if b <= now or a > now + timedelta(hours=24):
             continue
         a2, od2 = a, od_
         cur_ = a <= now < b
-        if cur_ and g_.get("ev") == "prijezd" and (g_.get("t") or 0) > a.timestamp() and ts - (g_.get("t") or 0) < 12 * 3600:
-            continue                                   # poloha: už jsi přijel
         if cur_ and g_.get("ev") == "odjezd" and a.timestamp() - 6 * 3600 < (g_.get("t") or 0) < ts:
             a2, od2 = datetime.fromtimestamp(g_["t"], TZ), float(cfg.get("svetla_simulace_po_odjezdu_min") or 15) / 60
         d_ = a2.date()
@@ -3271,8 +3253,12 @@ def geo_poll(data, st, now, topic, cfg):
                 continue
             txt_, t_ = str(m.get("message") or ""), int(m.get("time") or 0)
             if txt_.startswith("zije") and t_ >= int(gh_.get("t") or 0):
-                f_ = (txt_.split("|") + ["", "", "", ""])[1:4]
+                f_ = (txt_.split("|") + ["", "", "", "", ""])[1:5]
                 gh_.update(t=t_, age=int(f_[0]) if f_[0].lstrip("-").isdigit() else None, on=f_[1] == "1", trip=f_[2] == "1")
+                # 6.480 (Chata poloha 1.4): „v okruhu 1/0“ z polohy zjištěné při hlášení → st["geo"]["pos"] (geo_known)
+                if f_[3] in ("0", "1") and gh_.get("age") is not None and gh_["age"] >= 0:
+                    st.setdefault("geo", {})["pos"] = {"in": int(f_[3]), "t": t_ - gh_["age"] * 60}
+                    gh_["in"] = int(f_[3])
             elif txt_.startswith("cesta") and t_ >= int(gh_.get("cesta") or 0):
                 gh_["cesta"] = t_
         if gh_:
@@ -3342,25 +3328,20 @@ def presence_sim(data, st, now, topic, cfg):
     after_set = set_ is not None and now >= set_
     # 6.99 (Petr: „když odcházím, tu dobu simulovat nemusíme – byl jsem tam; až hodinu po odchodu“; cesta = jsem pryč –
     # úseky pryč z kalendáře už hodinu cesty tam i zpět obsahují): první hodinu úseku pryč (od odchodu) nic
-    a_, b_ = away_bounds(now)
-    if a_ is None and geo_away(now):
-        a_, b_ = geo_away(now)                 # 6.346: pryč jen podle polohy (kalendář nic) – zdání se spustit smí
+    a_, b_ = away_bounds(now)                  # 6.480: pryč podle polohy, jinak kalendáře (away_list)
     od_ = float(cfg.get("svetla_simulace_od_h") or 1)
     # 6.101: posledních ~15 min před příchodem nic – svítí vítání (terasa)
     vit_ = 0                                   # 6.205: vítání už není podle času (podle příjezdu) → bez mezery před příchodem
     # 6.102: poloha telefonu potvrzuje nepřítomnost – po „příjezdu“ (do 12 h, dokud nepřijde „odjezd“) nic; odjezd podle
     # polohy (později než podle plánu) posune začátek
     g_ = st.get("geo") or {}
-    geo_home = g_.get("ev") == "prijezd" and now.timestamp() - (g_.get("t") or 0) < 12 * 3600
-    if geo_home and a_ is not None and (g_.get("t") or 0) < a_.timestamp():
-        geo_home = False                       # 6.162: příjezd hlášený dřív, než podle plánu začal tenhle odjezd = starý
     geo_odj = a_ is not None and g_.get("ev") == "odjezd" and a_.timestamp() - 6 * 3600 < (g_.get("t") or 0) < now.timestamp()
     if geo_odj:
         # 6.165 (Petr: „když odjedu – teď to víme reálně – prvních 15 min nic a pak spustit“): skutečný odjezd z telefonu
         # (i o něco dřív, než říká plán) → simulace začne svetla_simulace_po_odjezdu_min po něm (bez polohy dál od_h po plánu)
         a_ = datetime.fromtimestamp(g_["t"], TZ)
         od_ = float(cfg.get("svetla_simulace_po_odjezdu_min") or 15) / 60
-    active = (a_ is not None and after_set and not geo_home and (now - a_).total_seconds() >= od_ * 3600
+    active = (a_ is not None and after_set and (now - a_).total_seconds() >= od_ * 3600
               and (now - b_).total_seconds() < -vit_ * 60)
     if ps.get("on_ip"):                       # pojistka: zhasnout, co jsme rozsvítili (kdyby předchozí běh nedoběhl)
         light_cmd(data, topic, ps.get("on_raw"), ps["on_ip"], False, "zdání přítomnosti – zhasnout")
@@ -7892,6 +7873,52 @@ def sol_cut(st, cfg, now):
         return dep
 
 
+GEO_FRESH = 25 * 60        # 6.480: poloha z telefonu (hlášení každých 15 min, Chata poloha 1.4) je známá 25 min
+
+
+def presence_now(data, st, now, cfg):
+    """6.480: přítomnost teď pro aplikaci, animaci a hodinky – jediné pravidlo (poloha, jinak kalendář). data["presence"]."""
+    k_ = geo_known(st.get("geo") or {}, now.timestamp())
+    home = not any(a <= now < b for a, b, f in away_list(cfg, PLAN, now, days=1))
+    data["presence"] = {"t": int(now.timestamp()), "home": home, "src": "kalendář" if k_ is None else "poloha"}
+    print(f"Přítomnost: {'doma' if home else 'pryč'} (podle {data['presence']['src']})")
+
+
+def geo_known(g, ts):
+    """6.480 (Petr 21. 12.: „chci, aby byla poloha určená – pokud není, platí kalendář“): je teď poloha z telefonu známá?
+    Nejnovější zpráva – událost (příjezd / odjezd) nebo hlášení „v okruhu ano/ne“ (každých 15 min) – mladší než GEO_FRESH:
+    True = doma (v okruhu), False = pryč (mimo okruh). None = poloha neznámá → platí kalendář."""
+    c_ = []
+    if g.get("ev") in ("prijezd", "odjezd") and g.get("t"):
+        c_.append((int(g["t"]), g["ev"] == "prijezd"))
+    p_ = g.get("pos") or {}
+    if p_.get("in") in (0, 1) and p_.get("t"):
+        c_.append((int(p_["t"]), p_["in"] == 1))
+    if not c_:
+        return None
+    t_, home_ = max(c_)
+    return home_ if ts - t_ <= GEO_FRESH else None
+
+
+def geo_apply(out, known, now):
+    """6.480: úseky pryč z kalendáře + známá poloha. Doma → úsek pryč, který teď podle kalendáře běží, neplatí (jsem doma).
+    Pryč a kalendář pryč nic → pryč teď (do platnosti polohy; další běh to s novou polohou prodlouží). Neznámá → kalendář."""
+    if known is None:
+        return out
+    if known:
+        return [(a, b, f) for a, b, f in out if not (a <= now < b)]
+    if any(a <= now < b for a, b, f in out):
+        return out
+    out = sorted(out + [(now, now + timedelta(seconds=GEO_FRESH), "geo")])
+    m_ = []
+    for a, b, f in out:
+        if m_ and a <= m_[-1][1]:
+            m_[-1] = (m_[-1][0], max(m_[-1][1], b), m_[-1][2] or f)
+        else:
+            m_.append((a, b, f))
+    return m_
+
+
 def away_list(cfg, plan, t0, days=3, geo=True):
     """Úseky nepřítomnosti [(od, do, tlačítko)] od dne t0 na `days` dní – z plánu (plan_day: den v plan.txt přesně,
     jinak jako minulý týden). Seřazené, překryvy sloučené."""
@@ -7906,41 +7933,10 @@ def away_list(cfg, plan, t0, days=3, geo=True):
             out[-1] = (out[-1][0], max(out[-1][1], b), out[-1][2] or f)
         else:
             out.append((a, b, f))
-    # 6.345 (Petr: „hlídání polohy by mělo vidět, že doma už jsem – a mít větší váhu než kalendář“): příjezd podle polohy
-    # telefonu ukončí úsek „pryč“, ve kterém nastal (od příjezdu jsem doma, i když kalendář říká pryč déle)
-    g_ = (GEO or {}) if geo else {}
-    if g_.get("ev") == "prijezd" and g_.get("t"):
-        ta = datetime.fromtimestamp(int(g_["t"]), TZ)
-        out2 = []
-        for a, b, f in out:
-            if a <= ta < b:
-                if ta - a >= timedelta(minutes=10):
-                    out2.append((a, ta, f))
-            else:
-                out2.append((a, b, f))
-        out = out2
-        # 6.353 (Petr 12. 12. 5:41: „jsem na chatě, poloha to musí vidět – animace ukazuje, že jsem pryč“): kalendář říká, že
-        # odjezd už začal, ale poslední zpráva polohy je příjezd (před tím odjezdem) a odjezd nepřišel → pořád jsem na chatě;
-        # odjezd se posouvá „za 10 min“, dokud poloha neohlásí odjezd (nejdéle 12 h po kalendáři) – plán dál radí „před odjezdem“
-        # 6.355 (kontrola): jen když příjezd patří k tomuhle pobytu – po začátku předchozího úseku pryč z kalendáře (a nejvýš
-        # 7 dní starý). Starý příjezd (poloha pak odjezd nezachytila) by jinak držel „doma“ při každém odjezdu – kamery by
-        # zůstaly vypnuté a rady by šly, i když jsem pryč.
-        nw_ = datetime.now(TZ)
-        try:
-            prev_ = [a0 for a0, b0, f0 in away_list(cfg, plan, nw_ - timedelta(days=7), days=8, geo=False) if b0 <= nw_]
-        except Exception:
-            prev_ = []
-        # příjezd až po začátku posledního předchozího úseku pryč = návrat z něj (i dřív, než kalendář čekal)
-        ok_ta = nw_ - ta < timedelta(days=7) and (not prev_ or ta >= max(prev_))
-        out2 = []
-        for a, b, f in out:
-            if ok_ta and ta <= a <= nw_ < b and nw_ - a < timedelta(hours=12):
-                a2 = nw_ + timedelta(minutes=10)
-                if b - a2 >= timedelta(minutes=10):
-                    out2.append((a2, b, f))
-            else:
-                out2.append((a, b, f))
-        out = out2
+    # 6.480 (Petr 21. 12.: „chci, aby byla poloha určená – pokud není, platí kalendář“): jediné pravidlo (geo_known / geo_apply);
+    # dřívější 6.345 / 6.353 (posouvání odjezdu o 10 min až 12 h, příjezd platí 7 dní) zrušeny
+    if geo:
+        out = geo_apply(out, geo_known(GEO or {}, datetime.now(TZ).timestamp()), datetime.now(TZ))
     return out
 
 
@@ -9459,7 +9455,9 @@ def window_plan(data, st, now, topic, cfg):
                 if k_ in (0, 1):
                     # 6.468: plán porovnává nejnižší stav River během spaní / odjezdu (mg), ne stav na konci plánu
                     fx_ = sorted({p_[i] for i in range(len(p_)) if fixed[i] and p_[i] != "s"})
-                    wy_[j] = (f"ať {nm_(fx_[0]) if len(fx_) == 1 else 'River'} na spaní / odjezd neklesne tak nízko "
+                    # 6.480 (Petr 21. 12.: „nejníž ~100 % místo ~13 %“ – nesmysl): na spaní / odjezd River vůbec nejede (mg = 100)
+                    wy_[j] = (f"ať na spaní / odjezd jede chata ze soláru – jinak by River klesla až na ~{a_[5]:.0f} %" if not fx_
+                              else f"ať {nm_(fx_[0]) if len(fx_) == 1 else 'River'} na spaní / odjezd neklesne tak nízko "
                               f"(nejníž ~{mgb_:.0f} % místo ~{a_[5]:.0f} %)")
                 elif k_ == "dr":
                     wy_[j] = f"víc výroby panelů jde rovnou do spotřeby, bez ztrát v baterii (o ~{dr_b - a_[6]:.0f} Wh)"

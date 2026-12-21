@@ -15,3 +15,6 @@ Malá aplikace do telefonu: hlídá okruh kolem chaty (systémové hlídání po
 
 ## 1.3
 - Režim cesty jde zapnout a vypnout přímo z webu hlídače (tlačítko 🚗 v obrázku chaty): web otevře odkaz `chatapoloha://trip` / `chatapoloha://stop`, aplikace se na okamžik ukáže, režim zapne / vypne a vrátí tě zpátky.
+
+## 1.4
+- **Poloha každých 15 minut** (Petr 21. 12.: Android neohlásil odjezd, hlídač si myslel, že jsem na chatě – „chci, aby byla poloha určená; pokud není, platí kalendář“). Hlášení do `<topic>-geohb` má navíc „v okruhu 1/0/-1“: aplikace každých 15 min zjistí aktuální polohu (úsporně – Wi‑Fi a vysílače, GPS jen když to jinak nejde; když se nepodaří, poslední známou) a řekne, jestli je telefon v okruhu kolem chaty. Hlídač bere polohu mladší 25 min jako známou – pak rozhoduje ona, jinak kalendář. Oprávnění stejná jako dosud.

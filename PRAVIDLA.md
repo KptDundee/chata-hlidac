@@ -24,7 +24,7 @@ Napájecí River – barva a „vydrží do rána“ počítá hlídač (`rv_lvl
 | Pravidlo | Zdroj |
 |---|---|
 | Pryč = kalendář (plán týdne), cesta se počítá k „pryč“ | Petr |
-| Poloha telefonu (příjezd) ruší „pryč“ podle kalendáře, plán se ale z polohy nestaví | Petr |
+| **Přítomnost – jediné pravidlo (6.480):** poloha z telefonu mladší 25 min rozhoduje (příjezd / v okruhu = doma, odjezd / mimo okruh = pryč), jinak kalendář. Žádné posouvání odjezdu. Telefon (Chata poloha 1.4) hlásí „v okruhu ano/ne“ každých 15 min. Plán, rady, zdání přítomnosti, rozvrh světel, kamery i aplikace (`data.presence`) berou totéž (`geo_known` / `geo_apply` v `away_list`) | Petr 21. 12. |
 | Odjezd přepisuje spaní (při odjezdu jsem vzhůru, spaní končí 30 min před odjezdem) | Petr 12. 12. |
 | Spaní ~od půlnoci; 0:00–5:45 jen opravdu nutná upozornění | Petr |
 
