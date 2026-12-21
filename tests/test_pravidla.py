@@ -592,6 +592,19 @@ def d_plan_pocita_s_bezicim_nabijenim():
 
 
 @pravidlo
+def c_solar_doma_pri_vyrobe_35():
+    """C (Petr 21. 12.: „kdykoli to jde, máme solár využívat (při výrobě)“; „co kdybychom doma dali limit třeba 35 %“): hranice
+    soláru – pryč 25 #, doma když panely vyrábějí 35 # (solar_doma_vyroba_pct), doma bez výroby 50 # (šetrná). 21. 12. 13:53:
+    52 #, panely ~30 W, odjezd za 67 min → plán radil ŽLUT na hodinu kvůli 50 # a v 15:00 zpět solár."""
+    assert H.sol_floor_pct({}, True, True) == 25 and H.sol_floor_pct({}, False, True) == 35 and H.sol_floor_pct({}, False, False) == 50
+    assert H.sol_floor_pct({"solar_doma_vyroba_pct": 40}, False, True) == 40
+    data, out, w = plan(karta=True, cas=d(13, 53, den=21), sol=52, rv=(29, 49), cur="s", zdroj="BBB222", slunce=0.8, zatez_w=60,
+                        pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 22), d(5, 30, 22))])
+    sw = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch" and x.get("to") != "s" and "teď" in x["txt"]]
+    assert w["src"][0] == "s" and not sw, f"{kroky_txt(w)} {sw}"
+
+
+@pravidlo
 def c_rovnocenne_varianty_solar():
     """C (Petr 21. 12.: „když jsou varianty rovnocenné, je lepší jet ze soláru – omezíme ztráty ukládáním; i když spotřeba je
     o něco větší než výroba, pokud není důvod baterii šetřit“): varianty, které se liší o méně než ~50 Wh (z River i výroba rovnou

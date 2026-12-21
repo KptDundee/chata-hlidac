@@ -42,6 +42,7 @@ zasuvka_prace = 9                # 6.263: zásuvka „Práce“ (PC a nabíjení
 prace_od = 2026-12-05 17:15      # 6.263: od kdy se Práce počítá (dřív na zásuvce nabíjel Flip)
 solar_den_od_pct = 70           # 6.131: přes den doma, panely vyrábějí → od tohoto # rada z River na solár (zpátky při baterie_setrna_pct)
 baterie_setrna_pct = 50         # šetrná hranice v # – pod ní rada přepnout na River (doma, chata na soláru); plán ji drží
+solar_doma_vyroba_pct = 35      # 6.476: doma, když panely vyrábějí, smí solár až sem (výroba jde rovnou do chaty); bez výroby platí šetrná hranice
 baterie_kriticka_reset_V = 12.2
 # vypnutí měniče Victron (Vypnutí vybité baterie 11,60) = i LOAD regulátoru (11,60 / 12,80)
 odpojeni_V = 11.6

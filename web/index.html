@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.475", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.476", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -515,7 +515,7 @@ document.addEventListener("click", e => { const c = e.target.closest(".cfgv"); i
 /* nastavení, která ovlivňují jednotlivé detaily (řádek „⚙ Nastavení k této kartě“) */
 const DETCFG = {
   svetla: ["svetla_simulace","svetla_simulace_svetla","svetla_simulace_s","svetla_simulace_od_h","svetla_simulace_po_odjezdu_min","svetla_vitani","svetla_vitani_svetlo","svetla_vitani_pred_min","svetla_vitani_po_min","kamery","kamery_noc"],
-  bat: ["baterie_slabne_V","baterie_kriticka_V","solar_den_od_pct","baterie_setrna_pct","odpojeni_V","noc_spotreba_W","menic_vlastni_W","kapacita_Ah","nutne_river_v","plne_nabiti_od_dni","plne_nabiti_dni","odber_hlidat","odber_z_baterie_A"],
+  bat: ["baterie_slabne_V","baterie_kriticka_V","solar_den_od_pct","baterie_setrna_pct","solar_doma_vyroba_pct","odpojeni_V","noc_spotreba_W","menic_vlastni_W","kapacita_Ah","nutne_river_v","plne_nabiti_od_dni","plne_nabiti_dni","odber_hlidat","odber_z_baterie_A"],
   night: ["nutne_river_v","baterie_kriticka_V","noc_spotreba_W","menic_vlastni_W","ticho"],
   wx: ["pocasi","rezim","panely_pocet","sezona_upozornit"],
   gen: ["gen_rizeni","gen_rizeni_pi","gen_palivo","gen_max_lpg_W","gen_max_benzin_W","gen_nadrz_l","gen_rezerva_W","gen_zahrati_s","gen_po_behu_W","gen_mala_po_behu_W"],
@@ -8122,6 +8122,7 @@ const SETTINGS = [
     ["baterie_kriticka_V","Přepni na River","Jediné upozornění na solární baterii","V",0.05,"num"],
     ["solar_den_od_pct","Přes den na solár od","Přes den doma, když panely vyrábějí: od tohoto # přijde rada přepnout z River na solár (šetří River, výroba jde rovnou do chaty). Zpátky na River při spodní hranici – rozdíl, ať se za chvíli nepřepíná zpátky","#",5,"num"],
     ["baterie_setrna_pct","Spodní hranice baterie","Níž se ze soláru nejezdí: při ní upozornění přepnout na River, o 5 # níž důrazně; plán ji drží (rezerva a ochrana baterie)","#",5,"num"],
+    ["solar_doma_vyroba_pct","Hranice doma při výrobě","Když jsi doma a panely vyrábějí, smí solár až sem – výroba jde rovnou do chaty (bez ztrát v baterii). Bez výroby platí spodní hranice výše, pryč „Solár, když jsem pryč“.","#",5,"num"],
     ["odpojeni_V","Měnič se vypíná","Ochrana baterie v měniči Victron","V",0.05,"num"],
   ]],
   ["Panely", [
@@ -8273,6 +8274,7 @@ const SET_HELP = {
   nutne_river_v: "Od tohoto času do rána: když zdroj, ze kterého chata jede (solární baterie nebo River), do rána nevydrží, přijde „🌙 Před spaním přepni chatu na River“ s tlačítky Řeším / Za 30 min / Za 1 h a opakuje se po 10 min, dokud nepřepneš. Vypnuto = nikdy.",
   vecerni_souhrn_hodina: "V tuto hodinu přijde každý večer přehled dneška (výroba, spotřeba, baterie, River, chyby). Vypínačem se souhrn vypne úplně.",
   baterie_slabne_V: "Když solární baterie klesne pod tuto hranici, objeví se to v souhrnu ve 22:00 (žádná zvláštní zpráva).",
+  solar_doma_vyroba_pct: "Když jsi doma a panely vyrábějí, plán smí jet ze soláru až na tuto hranici – výroba jde rovnou do chaty bez ztrát nabíjení a vybíjení baterie, a šetří se River. Kompromis mezi využitím soláru a hloubkou vybíjení AGM baterie. Bez výroby (večer, noc) platí šetrná hranice, když jsi pryč, „Solár, když jsem pryč“. Výchozí 35 #.",
   baterie_setrna_pct: "Šetrná hranice v # (naše nabití: 100 = plná). AGM baterie vydrží výrazně víc cyklů, když se nevybíjí pod polovinu. Když chata jede ze soláru, jsi doma a baterie klesne pod tuto hranici (a panely nekryjí odběr), přijde rada přepnout na River. Plán podle okna generátoru se snaží baterii držet nad ní, pod ni jde až když to jinak nevyjde. Alarm (12,0 V) zůstává.",
   baterie_kriticka_V: "Jediné upozornění na solární baterii: pod touto hranicí přijde „🛑 přepni chatu na River“ a opakuje se po 10 min, dokud nepřepneš, neťukneš Řeším / Za 30 min / Za 1 h nebo napětí nevystoupí nad „reset“.",
   odpojeni_V: "Napětí, při kterém měnič Victron sám vypne 230 V (ochrana baterie). Musí odpovídat nastavení v měniči – hlídač podle toho jen hlásí a počítá předpověď „vydrží do“. Změna tady nic v měniči nepřenastaví.",

@@ -28,6 +28,15 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.476 – 21. 12. 2026
+- **Solár doma při výrobě až na 35 #** (Petr: „proč teď přepnout na ŽLUT? odjíždím za hodinu, máme 52 #, celé dopoledne jedeme
+  zadarmo … kdykoli to jde, máme solár využívat (při výrobě)“; „co kdybychom doma dali limit třeba 35 % – kompromis“; „posouváme
+  tu hranici, abychom šetřili výrobu, už benzínu – všechno nasaď“). Jedna funkce `sol_floor_pct`: pryč 25 #, doma když panely
+  vyrábějí 35 # (nové nastavení „Hranice doma při výrobě“), doma bez výroby 50 #. Používá ji hledání plánu, výpis „celý plán ze
+  soláru“, okamžik dojetí soláru na hranici, odhad za plánem, výhled dne („na 35 / 50 #“) a upozornění River (solár jako náhrada).
+  21. 12. 13:53 (52 #, ~30 W, odjezd za 67 min) plán radil ŽLUT na hodinu a v 15:00 zpět solár; teď solár. Porovnání 144 situací:
+  14 změn, vše dopoledne doma při slabé výrobě (solár déle) nebo jen delší konec plánu. Test `c_solar_doma_pri_vyrobe_35`.
+
 ## 6.475 – 21. 12. 2026
 - **Stav solární baterie podle napětí z jednoho místa** (Petr: „ano“). Dřív čtyři místa – upozornění hlídače (s „drží do“
   a s ohledem na chatu na River), aplikace (stav baterie, hlavní stránka, dlaždice, přehled) a hodinky bez „drží do“ a s vlastními
