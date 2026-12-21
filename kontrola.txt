@@ -243,3 +243,13 @@ Našel jsem 8 věcí – pro tebe: 2.
 6. 🔧 Oprava v hlídači: **Jména na Wi‑Fi** – kamera VCHOD (.104) se v datech routeru jmenuje „(3) ČERV“ a hlídač se na .104/.120 hlásí jako na Tapo (401). Domněnka: staré IP v seznamu. Vliv: jen statistika dat a log.
 7. ℹ Jen info: Ranní výpadek ~10:23–10:50 (ČERV došla, „přepni na solár“ 6× po 10 min bez reakce), planá „bez proudu“ 10:43–12:32 a „nechodí data“ 15:33/16:03 už řeší 6.456–6.463.
 8. ℹ Jen info: Regulátor zamrzl 10:33–12:03 (trvá). Kotva 09:23 vznikla při Boost (trvá), ranní kontrola # opravila 81→69. 178 běhů: 174 OK, 4 zrušené, bez tracebacku.
+
+=== 2026-12-21 19:39 ===
+Našel jsem 7 věcí – pro tebe: 1.
+1. 🔴 Udělej ty: **Dnes před nabíjením (plán nejpozději 20:53) dolij ~2–3 l benzínu** – nádrž hlásí 15 % (~0,6 l, údaj z 20. 12.), ČERV 30 % + ŽLUT 19 % chtějí ~1,8 kWh ≈ 1,3 l. 1) Dolij do vypnutého, vychladlého generátoru (kanystry 7,5 l). 2) Zapoj ČERV, ŽLUT, malou, spusť, po ~1 min ověř v EcoFlow vstup ~700–870 W (ČERV je teď offline – ověř %). 3) Chatu přepni na ČERV. ŽLUT dojde ~21:33 – když nestihneš, aspoň do 21:30 přepni na ČERV.
+2. 🔧 Oprava v hlídači: **Chybí rada „dolij“ před nabíjením** (trvá) – „nabij … nejpozději 20:53“ neříká, že 0,6 l nestačí. Návrh: porovnat nádrž s potřebou (0,69 l/kWh), přidat „nejdřív dolij ~X l“. Vliv: jen rady k nabíjení.
+3. 🔧 Oprava v hlídači: **Falešné „uvolni místo na Wi‑Fi“** (9:23) – „router 7 + přibude 4“, zásuvka 7 a generátor jsou v naučeném seznamu dvakrát; správně 7 + 2 = 9 ✓. Domněnka: stejné zařízení pod dvěma klíči. Návrh: sloučit podle MAC/jména. Vliv: rada Wi‑Fi, „vejde se“ u Startu.
+4. 🔧 Oprava v hlídači: **Regulátor mlčel 9:29–11:40** – hned po přepnutí na solár, jako 18. 12. (trvá); „📡 neposílá data“ přišlo 10×. Návrh: po přepnutí regulátor znovu připojit, zprávu poslat jednou. Vliv: data regulátoru, upozornění.
+5. 🔧 Oprava v hlídači: **„Přepni na solár teď“ 8× (15:13–16:23)**, když jsi byl pryč. Návrh: stejná rada max. 1× za 30 min (varování River dle 6.473 beze změny). Vliv: upozornění na přepnutí.
+6. ℹ Jen info: Kotva 9:23 (12,73 V = 100 %) zase při nabíjení ze slunce (trvá), # ji nepřevzalo. 10 dní bez Float – dobít do 25. 12.
+7. ℹ Jen info: 9:43 „přepni na ŽLUT“ a „⛽ Vypni generátor“ od 11:03 řeší 6.470/6.471. Výpadek dat 13:33–13:43. 174 běhů: 173 OK, 1 zrušený, bez tracebacku.
