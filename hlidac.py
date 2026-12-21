@@ -7447,6 +7447,7 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     # 6.63 (Petr: „u solární baterie chybí, do kdy vydrží na 50 #“): kdy klesne na spodní hranici (baterie_setrna_pct)
     fl_pct = round(sol_floor_pct(cfg, False, (((data.get("last") or {}).get("pv_w")) or 0) > 3))   # 6.476: hranice teď
     t50 = int(ts) if hq["pct"] <= fl_pct else None
+    t50_pod = False
     # 6.92 (Petr: dlaždice „kdyby jela ze soláru – na 50 # ~07:39, do návratu by nevydržela“, zpráva „🚗 Odjezd … vydrží“ –
     # rozpor): když jsem pryč, platí pro solár hranice solar_pryc_pct (25 #, 6.75), ne 50 # – „do návratu“ se měří k ní
     fa_pct = round(cfg.get("solar_pryc_pct") or 25)
@@ -7467,12 +7468,16 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
             n_aw_ += 1
         else:
             la_t = load_a if t < set_ts else load_n
+        lvl_p = lvl
         lvl = min(lvl + prod_a_h, ah + room) - la_t * 600 / 3600
         # 6.476 (Petr 21. 12.: „dávalo by mi smysl nechat tam těch 35, když jsem doma“): hranice v tu chvíli (sol_floor_pct) –
         # při výrobě 35 #, bez výroby 50 #
         fl_t = sol_floor_pct(cfg, False, prod_a_h > 0)
         if t50 is None and lvl <= (fl_t - alarm_soc) / 100 * cap:
             t50, fl_pct = int(t), round(fl_t)
+            # 6.478 (Petr 21. 12.: „ať to odpovídá realitě“): baterie pod hranici neklesla, ale hranice se zvedla (skončila výroba,
+            # 35 → 50 #) a baterie už pod ní je → web „pod 50 # od 16:08 (po skončení výroby)“, ne „na 50 # v 16:08“
+            t50_pod = lvl_p <= (fl_t - alarm_soc) / 100 * cap
         if taw is None and lvl <= fa_ah:
             taw = int(t)
         if lvl <= 0:
@@ -7492,13 +7497,13 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
            "lvl_end": round(lvl, 1) if t_empty_n is None else None, "nf": nf_, "cf": round(cf, 2),
            # 5.271 (Petr: „proč do 18:30, odjíždím v 16“): konec výhledu = návrat z nepřítomnosti → web píše „do návratu“
            "dep": int(AW[0].timestamp()) if AW else None, "ret": 1 if AW else 0,
-           "t50": t50, "fl": fl_pct, "end2": int(end2), "ret_t": int(AW[1].timestamp()) if AW else None,
+           "t50": t50, "t50_pod": bool(t50_pod and t50 and t50 > ts + 60), "fl": fl_pct, "end2": int(end2), "ret_t": int(AW[1].timestamp()) if AW else None,
            "taw": taw, "fl_aw": fa_pct}
     data["day_fc"] = res
     # 5.201 (Petr): chata jede ze soláru a solární baterie je už pod alarmem (v #) → akutně, kdykoli (i doma, i když
     # napětí při nabíjení vypadá dobře). Konec, až chata jede z River nebo # stoupne aspoň 5 # nad alarm.
     print(f"Výhled dne: zdroj {cs_}, {hq['pct']} # (alarm {round(alarm_soc)} #), do {hh}:{mm:02d} {'vydrží' if res['ok'] else 'nevydrží'}"
-          f", na {fl_pct} # {datetime.fromtimestamp(t50, TZ).strftime('%d.%m. %H:%M') if t50 else 'do rána ne'}")
+          f", {'pod' if res['t50_pod'] else 'na'} {fl_pct} # {('od ' if res['t50_pod'] else '') + datetime.fromtimestamp(t50, TZ).strftime('%d.%m. %H:%M') if t50 else 'do rána ne'}")
     k_low = "sol_low"
     was_low = k_low in (st.get("al") or {})
     low = on_solar and hq["pct"] < alarm_soc + (5 if was_low else 0)

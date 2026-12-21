@@ -351,6 +351,7 @@ def a_vyhled_solaru_z_hlidace():
     df = web[web.index("function dayFcRow"):web.index("const fcEmptyT")]
     assert "f.ok && f.night_ok" not in df and "WPl.segs" not in df, "aplikace si „přepnout na solár?“ skládá sama"
     assert "function planCovers" not in web and "function batOutlook" not in web, "aplikace si výhled vyhodnocuje sama"
+    assert "F.t50_pod" in web and "po skončení výroby" in web, "„pod 50 # od … (po skončení výroby)“ (Petr 21. 12.: ať to odpovídá realitě)"
 
 
 @pravidlo

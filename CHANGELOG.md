@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.478 – 21. 12. 2026
+- **Výhled: „pod 50 # od 16:08 (po skončení výroby)“** (Petr: „jasně, ať to odpovídá realitě“). Baterie měla 49 # a výhled psal
+  „na 50 # v 16:08“ – do konce výroby platí 35 #, pak hranice 50 # a baterie už pod ní je. Hlídač pozná, že se hranice zvedla
+  (`day_fc.t50_pod`), aplikace napíše „pod 50 # od … (po skončení výroby)“.
+
 ## 6.477 – 21. 12. 2026
 - **Výhled solární baterie z jednoho místa** (Petr: „ano – ať dál radí, včetně řádku na superstránce, pokud je to aktuální“).
   Aplikace si dřív sama skládala odpověď „přepnout na solár?“ (z úseků plánu – mohla se lišit od rady řetězu, a bez plánu podle
