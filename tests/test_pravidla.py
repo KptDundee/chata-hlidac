@@ -395,6 +395,30 @@ def u_ticho_jen_kdyz_opravdu_nic():
 
 
 @pravidlo
+def u_upozorneni_30_min_a_jednou():
+    """Upozornění (Petr 16. 12. a 21. 12.: „já tohle nechci dopředu!“): i rada s vlastním textem upozornění – přijde 30 min před
+    termínem (bez termínu hned) a jen jednou, ne při každém běhu. 21. 12. „⛽ Vypni generátor“ (termín 21:40) chodilo od 11:00 každých 10 min."""
+    _reset()
+    sent = []
+    H.ntfy = lambda topic, title, *a, **k: sent.append(title)
+    H.in_quiet = lambda *a, **k: False
+    st = {}
+
+    def beh(cas):
+        data = {"wplan": {}, "todo_x": []}
+        H.todo_add(data, 7, "v 21:40 vypni generátor – ČERV ~80 %, ŽLUT ~77 %", "warn", "gen", at=int(d(21, 40).timestamp()), cat=1,
+                   nt={"title": "⛽ Vypni generátor – ČERV ~80 %, ŽLUT ~77 %", "msg": "Večerní nabíjení končí schválně dřív.", "prio": 4})
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.build_todo(data, st, cas, {}, "t")
+    beh(d(11, 24))
+    beh(d(11, 34))
+    assert not sent, f"poslané dopředu: {sent}"
+    beh(d(21, 10))
+    beh(d(21, 20))
+    assert len(sent) == 1, f"čekám 1 upozornění ve 21:10, poslané: {sent}"
+
+
+@pravidlo
 def u_ticho_je_v_aplikaci():
     """Aplikace (Petr 20. 12.: „tohle info vůbec není v app“): upozornění „z chaty nechodí data / bez proudu“ je i v radách aplikace."""
     _reset()

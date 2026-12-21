@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.471 – 21. 12. 2026
+- **Upozornění na rady s vlastním textem: 30 min před termínem a jen jednou** (Petr: „Co to je???? … já tohle nechci dopředu!“).
+  „⛽ Vypni generátor“ (termín 21:40) chodilo od rána při každém běhu (každých 10 min). Rady s vlastním textem upozornění
+  (10 míst) obcházely pravidlo 6.383 – posílaly se hned a pokaždé. Teď stejné pravidlo jako ostatní: 30 min před termínem,
+  bez termínu hned, jednou, dokud rada trvá (`nt_sent`). Test `u_upozorneni_30_min_a_jednou`.
+
 ## 6.470 – 21. 12. 2026
 - **Rovnocenné varianty → solár** (Petr: v 9:43 přišlo „přepni na ŽLUT teď“, 10 min po splněné radě „přepni na solár“; „když jsou
   varianty rovnocenné, je lepší jet ze soláru – omezíme ztráty ukládáním; i když spotřeba je o něco větší než výroba“; „jen když

@@ -8921,14 +8921,29 @@ def build_todo(data, st, now, cfg, topic):
     # 6.383 (Petr 16. 12.): upozornění z výsledné rady – jedno pravidlo: 30 min před termínem, naléhavé (bez termínu) hned
     tsn, want_ = now.timestamp(), {}
     nt_ids = {id(x) for x, _ in NT_}
+    # 6.471 (Petr 21. 12.: „já tohle nechci dopředu!“ – „⛽ Vypni generátor“ s termínem 21:40 chodilo od 11:00 každých 10 min):
+    # i rada s vlastním textem upozornění má stejné pravidlo – 30 min před termínem (bez termínu hned) a jen jednou, dokud rada
+    # trvá. Vlastní text mění jen znění, ne čas. Klíč = text rady bez čísel (procenta a časy se mezi běhy mění)
+    sent_ = st.setdefault("nt_sent", {})
+    nt_keys_ = set()
     for x, nt in NT_:                                     # 6.392 (Petr 16. 12.: „přišla notifikace přepnout na solár, v aplikaci rada není“)
         if any(x is y for y in now_ + later_) and x["lvl"] in ("warn", "crit"):
+            k_n = re.sub(r"[\d~%:,.]+", "", x["txt"])[:60]
+            nt_keys_.add(k_n)
+            if x.get("at") and tsn < x["at"] - 1800:
+                print(f"Upozornění později ({datetime.fromtimestamp(x['at'] - 1800, TZ):%H:%M}): {nt['title']}")
+                continue
+            if k_n in sent_:
+                continue
             ntfy(topic, nt["title"], nt["msg"] + adv_supersede(st, x, now.timestamp()), nt.get("prio", 3), nt.get("tags", ""), **nt.get("kw", {}))
+            sent_[k_n] = int(tsn)
             if nt.get("done"):
                 nt["done"]()
             print(f"Upozornění z rady: {nt['title']}")
         else:
             print(f"Upozornění potlačeno (rada není v seznamu): {nt['title']}")
+    for k_n in [k for k in sent_ if k not in nt_keys_]:   # rada zmizela → příště se může poslat znovu
+        sent_.pop(k_n, None)
     for x in now_ + later_:
         if id(x) in nt_ids:
             continue
