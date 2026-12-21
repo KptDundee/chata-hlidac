@@ -85,6 +85,7 @@ Kde se rozhoduje – **stav 20. 12. (6.468): rady na přepnutí z plánu jen ře
 | Výjimka z „do plna v jednom běhu“: večer jen část a příště obě najednou VÝHRADNĚ když se tím River vyrovnají (při dalším nabíjení obě < 95 %, rozdíl ≤ 15 %) a žádná River nikdy pod 20 %; „příště“ = první čas, kdy jsem doma vzhůru v okně generátoru (kalendář). Rada „v HH:MM vypni generátor – … (důvod)“ s upozorněním; generátor vypínám já | Petr 20. 12. |
 | Nabíjet River pokud možno do plna v jednom běhu generátoru; „začni nejpozději v …“ jen tak pozdě, aby se do 22:00 stihlo totéž, co při začátku hned (žádné dobíjení zbytku zítra) | Petr 20. 12. |
 | Výkon dělit podle toho, kolik které River chybí (ať skončí spolu, generátor běží co nejkratší dobu) | Petr |
+| Výběr plánu po stupních: 1. bezpečnost (rezervy na spaní / odjezd, šetrná hranice soláru), 2. víc výroby panelů rovnou do spotřeby, 3. méně Wh z River – u 2. a 3. je rozdíl pod 50 Wh rovnocenný; 4. při rovnosti chata teď ze soláru, když panely teď vyrábějí (bez ztrát ukládáním, i když bere o něco víc, než vyrábějí); 5. vyrovnání River, méně přepínání (`_pick_`) | Petr 21. 12. |
 | Nabíjení, které už běží, počítá plán všude stejně (hledání plánu i průběh na 24 h): od teď se nabíjejí všechny velké River pod 95 % do plna (6.430) | Petr 20. 12. |
 | Start bez zátěže, zásuvka (7) až když je na Wi‑Fi | Petr |
 | Zátěž (zásuvka 7) až po zahřátí motoru: „Zahřátí motoru před zátěží“ (`gen_zahrati_s`, výchozí 30 s, mění se na stránce nabíjení) od naskočení motoru; pak klidový výkon a po 30 s plný. Stejná hodnota pro Raspberry i zálohu hlídače (`gen_warm_s`) | Petr 20. 12. |
@@ -154,6 +155,7 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
   (termín = čas změny; spadá-li do spaní / odjezdu, začátek úseku; hned po návratu / probuzení „po návratu (HH:MM) přepni …“).
 - Rada na přepnutí s termínem, která se s řetězem neshoduje (jiný zdroj / čas), se **nahradí** (log „Rada nahrazena řetězem plánu“).
   Upozornění 30 min před každým krokem platí beze změny.
+- Animace ▶: víc rad ve stejné chvíli → všechny v jednom okně, čas stojí tolikrát déle, kolik je rad; nic se neposouvá (Petr 21. 12.).
 - **Jediné místo pro rady na přepnutí z plánu = řetěz kroků (`plan_card`)** (Petr 20. 12., 6.468): teď / v HH:MM / do (před spaním,
   před odjezdem) / po návratu, probuzení; navíc „kdykoli do HH:MM“ (6.274 – plán chce teď jinou River, ale ta současná vydrží do
   spaní / odjezdu) a „přepni na X – mělo být před spaním“ (6.194 – plán na začátku spaní chce jiný zdroj; platí do přepnutí / vstávání).

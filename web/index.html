@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.469", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.470", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3325,22 +3325,24 @@ function planFrames(d){
     sm: W_.sm ? {k: W_.sm.k, soc: W_.sm.soc[i], w: W_.sm.w[i]} : null}));   /* 6.245: malá River (12V světla) – obvyklý odběr */   /* 6.194: g = nabíjené River, est = odhad po okně generátoru */
   /* 6.469 (Petr 21. 12.: „animaci udělej“ – rady jen z jednoho místa): kroky „přepni“ převezme z řetězu kroků hlídače
      (data.wplan.chain – stejný text i čas jako rada); dřív si je animace skládala sama z průběhu plánu */
+  /* 6.470 (Petr 21. 12.: „čas se zastaví na svůj násobek a ukážou se obě rady – nedojde k posunu“): víc rad ve stejné chvíli
+     → všechny v tomtéž kroku (F[j].more), přehrávání tam stojí tolikrát déle; dřív se další rada odsunula, i o hodiny */
+  const addAct = (j, a) => { if(!F[j].act) F[j].act = a; else (F[j].more = F[j].more || []).push(a); };
   for(const c of ((d.wplan||{}).chain||[])){ if(!c.txt) continue;
     let j = F.findIndex(f=>f.t >= (c.d || c.a) - 300); if(j < 0) continue;
-    if(F[j].st !== "h"){ while(j > 0 && (F[j].st !== "h" || F[j].act)) j--; }      /* před spaním / odjezdem → poslední chvíle doma */
-    else while(j < F.length && F[j].act) j++;
-    if(j < F.length && !F[j].act) F[j].act = {src:c.to, txt:`⇄ ${escH(c.txt)}`}; }
+    if(F[j].st !== "h"){ while(j > 0 && F[j].st !== "h") j--; }      /* před spaním / odjezdem → poslední chvíle doma */
+    if(F[j].st === "h") addAct(j, {src:c.to, txt:`⇄ ${escH(c.txt)}`}); }
   /* 6.202: plán nevychází → celý průběh je odhad; řekni to hned na začátku */
-  if(W_.nok && !F[0].act) F[0].act = {src:null, kind:"warn", txt:"⚠ plán nevychází – ukazuju, co se stane"};
+  if(W_.nok) addAct(0, {src:null, kind:"warn", txt:"⚠ plán nevychází – ukazuju, co se stane"});
   const nd = d.wplan && d.wplan.need;
   /* 6.194: nabíjení z průběhu (g) – akce v prvním kroku, kdy se začne nabíjet */
   if(W_.g) for(let i = 0; i < F.length; i++){ if(!F[i].g.length || (i > 0 && F[i-1].g.length) || F[i].st !== "h") continue;
     const nn = F[i].g.map(k=>nm(k)).join(" + "); const a = {src:null, gen:true, txt:`⛽ ${i === 0 && !F[i].est ? "teď " : hmT(F[i].t) + " "}nabij ${escH(nn)}${nd && !F[i].est && i === 0 ? ` (aspoň ${nd.target} %, když to jde do plna)` : " do plna"}`};
-    if(F[i].act){ let j = i + 1; while(j < F.length && (F[j].act || F[j].st !== "h")) j++; if(j < F.length) F[j].act = a; } else F[i].act = a; }
+    addAct(i, a); }
   else if(nd && nd.latest){ let j = F.findIndex(f=>f.t >= nd.latest); if(j < 0) j = F.length - 1; while(j > 0 && F[j].st !== "h") j--;
-    F[j].act = {src:null, gen:true, txt:`⛽ nabij ${escH(String(nd.name||"River").split(/[\s.]+/)[0])} na ${nd.target} %`}; }
+    if(F[j].st === "h") addAct(j, {src:null, gen:true, txt:`⛽ nabij ${escH(String(nd.name||"River").split(/[\s.]+/)[0])} na ${nd.target} %`}); }
   /* 6.187: zatopení a večerní „ve 0:00 mít X °C“ (jen doma a vzhůru; když je v tu chvíli jiná akce, o krok později) */
-  const put = (t, a) => { let j = F.findIndex(f=>f.t >= t); if(j < 0) return; while(j < F.length && (F[j].act || F[j].st !== "h")) j++; if(j < F.length) F[j].act = a; };
+  const put = (t, a) => { let j = F.findIndex(f=>f.t >= t); if(j < 0) return; while(j < F.length && F[j].st !== "h") j++; if(j < F.length) addAct(j, a); };   /* 6.470: doma, bez posunu kvůli jiné radě */
   const H = d.heat || {}, c = d.cool || {};
   /* 6.197 (Petr: „v dnešním plánu nevidím zatopit“): i když se teď topí (stav „heat“) – křivka říká, kdy by bylo pod hranicí,
      kdyby se od teď netopilo; rada jen když to padne před spaní */
@@ -3362,7 +3364,7 @@ function planFrames(d){
   }
   return F;
 }
-function frameState(d, h, f){
+function frameState(d, h, f, k){
   const s = sceneState(d, h), S = d.sun;
   s.now = f.t;
   if(S && S[0]){ const k = Math.round((f.t - S[0]) / 86400 - 0.3), r = S[0] + k*86400, z = S[1] + k*86400; s.day = f.t >= r && f.t < z; s.sf = s.day ? (f.t - r)/(z - r) : null; s.dusk = Math.abs(f.t - r) < 2400 || Math.abs(f.t - z) < 2400; }
@@ -3378,8 +3380,9 @@ function frameState(d, h, f){
       if(s.gen && f.sm.soc < 99.5 && !s.flows.some(x=>x.k==="gr" && x.i===i)){ s.R[i] = {...s.R[i], inw: 1}; s.flows.push({k:"gr", i, w:null}); } } }
   s.home = f.st !== "a"; s.sleep = f.st === "s"; s.play = true;
   s.task = null;
-  if(f.act && s.home){ const r = f.act.src && f.act.src !== "s" ? s.R.find(x=>x.sn === f.act.src) : null;
-    s.task = {now:{kind: f.act.kind || (f.act.gen ? "gen" : f.act.src === "s" ? "sol" : "rv"), rid: r ? r.id : null, lvl:"warn", short:f.act.txt, det:""}}; }
+  const A_ = f.act ? [f.act].concat(f.more || []) : [], a_ = A_[Math.min(k || 0, A_.length - 1)];   /* 6.470: k-tá rada kroku */
+  if(a_ && s.home){ const r = a_.src && a_.src !== "s" ? s.R.find(x=>x.sn === a_.src) : null;
+    s.task = {now:{kind: a_.kind || (a_.gen ? "gen" : a_.src === "s" ? "sol" : "rv"), rid: r ? r.id : null, lvl:"warn", short:a_.txt, det:""}}; }
   return s;
 }
 function scPlayStop(){ if(!SCP) return; clearTimeout(SCP.tm); const c = SCP.card; SCP = null;
@@ -3396,12 +3399,18 @@ function scPlay(card){
   const pb = card.querySelector("[data-scplay]"); if(pb) pb.textContent = "■ stop";
   const step = () => {
     if(!SCP || !card.isConnected){ SCP = null; return; }
-    const f = F[SCP.i], h = homeData(DATA);
+    const f = F[SCP.i], h = homeData(DATA), kk = SCP.k || 0, A_ = f.act ? [f.act].concat(f.more || []) : [];
     const fs = card.id === "scfull", svg = card.querySelector("svg.sc");
-    if(svg){ svg.outerHTML = sceneSvg(frameState(DATA, h, f), fs ? innerWidth > innerHeight : false);
+    if(svg){ svg.outerHTML = sceneSvg(frameState(DATA, h, f, kk), fs ? innerWidth > innerHeight : false);
       if(fs){ const v = card.querySelector("svg.sc"); if(v){ v.style.width = "100%"; v.style.height = "100%"; v.style.maxHeight = "100vh"; v.style.borderRadius = "0"; } } }
     const pct = Math.round(SCP.i / (F.length - 1) * 100);
-    ov.innerHTML = `<span style="background:rgba(0,0,0,.62);color:#fff;border-radius:10px;padding:4px 10px;font-weight:800;font-size:15px;white-space:nowrap">▶ ${relDay(f.t)} ${hmT(f.t)}${f.st === "a" ? " · pryč" : f.st === "s" ? " · spíš" : ""}</span><span style="flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:#fff"></span></span>`;
+    ov.innerHTML = `<span style="background:rgba(0,0,0,.62);color:#fff;border-radius:10px;padding:4px 10px;font-weight:800;font-size:15px;white-space:nowrap">▶ ${relDay(f.t)} ${hmT(f.t)}${f.st === "a" ? " · pryč" : f.st === "s" ? " · spíš" : ""}</span><span style="flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:#fff"></span></span>`
+      /* 6.470: víc rad ve stejné chvíli → v okně všechny najednou (aktuální v bublině tučně) */
+      + (A_.length > 1 && f.st !== "a" ? `<div style="flex-basis:100%;background:rgba(0,0,0,.62);color:#fff;border-radius:10px;padding:5px 10px;font-size:13px;line-height:1.35">${A_.map((a, i)=>`<div style="font-weight:${i === kk ? 800 : 500}">${a.txt}</div>`).join("")}</div>` : "");
+    ov.style.flexWrap = "wrap";
+    /* 6.470: čas stojí na tolikanásobek, kolik je v kroku rad – bublina je ukáže postupně */
+    if(kk < A_.length - 1 && f.st !== "a"){ SCP.k = kk + 1; SCP.tm = setTimeout(step, 4500); return; }
+    SCP.k = 0;
     SCP.i++;
     if(SCP.i >= F.length){ SCP.tm = setTimeout(scPlayStop, 2500); return; }
     /* 6.187 (Petr: „u akce zpomalit, ať se to dá přečíst“): akce stojí 4,5 s, tři kroky před ní a po ní zpomalí */

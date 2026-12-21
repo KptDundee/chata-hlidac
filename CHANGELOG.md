@@ -28,6 +28,19 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.470 – 21. 12. 2026
+- **Rovnocenné varianty → solár** (Petr: v 9:43 přišlo „přepni na ŽLUT teď“, 10 min po splněné radě „přepni na solár“; „když jsou
+  varianty rovnocenné, je lepší jet ze soláru – omezíme ztráty ukládáním; i když spotřeba je o něco větší než výroba“; „jen když
+  vyrábějí – pokud ne, mizí důvod“). Plán dřív porovnával výrobu rovnou do spotřeby po 0,5 Ah (~6 Wh) a Wh z River zaokrouhleně –
+  i ~3 Wh rozdílu přeskočily hranici zaokrouhlení a plán se otočil. Teď výběr po stupních s tolerancí (`_pick_`): bezpečnost →
+  výroba rovnou do spotřeby → Wh z River (rozdíl pod 50 Wh = rovnocenné) → při rovnosti solár teď, když panely vyrábějí →
+  vyrovnání, přepínání. Porovnání 144 situací: rozhodnutí stejná, jinak jen důvody v textu; dnešní případ opraven.
+  Test `c_rovnocenne_varianty_solar`.
+- Důvod rady u výroby panelů říká, o kolik Wh / že jsou varianty rovnocenné (dřív „solár jede, když panely vyrábějí“ i pro
+  přepnutí ze soláru).
+- **Animace ▶: víc rad ve stejné chvíli** (Petr: „čas se zastaví na svůj násobek a ukážou se obě rady – nedojde k posunu“) – dřív
+  se další rada odsunula na další volnou chvíli doma, i o hodiny (např. „⛽ 12:50 nabij“ až ve 23:10).
+
 ## 6.469 – 21. 12. 2026
 - **Animace ▶ (přehrání plánu) převezme kroky „přepni“ z řetězu kroků hlídače** (Petr: „animaci udělej“). Dřív si je
   `planFrames` skládala sama z průběhu plánu (vlastní texty „před spaním / před odjezdem / kdykoli do“). Teď hlídač ke každému

@@ -9286,12 +9286,15 @@ def window_plan(data, st, now, topic, cfg):
                 # 6.452 (Petr 20. 12.: „proč dnes nepřepojuju na solár? když to jde, tak solár – šetří to peníze“): méně Wh z River
                 # (po 50 Wh) má přednost před vyrovnáním River (hi_ = nejvyšší stav River – nižší znamená víc vybité River, takže
                 # vyrovnání dřív vybíralo River místo soláru, až o 100 Wh). Vyrovnání mezi River (stejně Wh) platí dál.
-                rest = (short, -round(mg / 5) if short else 0, -round(dr / 0.5), round(wh_ / 50), round(hi_ / 20), sw, round(hi_ / 5), bal, wh_)
+                # 6.470 (Petr 21. 12.: „když jsou varianty rovnocenné, je lepší jet ze soláru – omezíme ztráty ukládáním“; v 9:43 se
+                # plán kvůli ~3 Wh otočil ze soláru na ŽLUT): výroba rovnou do spotřeby a Wh z River se neporovnávají zaokrouhlené
+                # (i malý rozdíl přeskočil hranici zaokrouhlení), ale s tolerancí 50 Wh v _pick_; rest = bezpečnost + zbytek pořadí
+                rest = (short, -round(mg / 5) if short else 0, round(hi_ / 20), sw, round(hi_ / 5), bal, wh_)
                 for j_a, c_a in enumerate(plan):
                     if wh_ < amin_.get((j_a, c_a), float("inf")):
                         amin_[(j_a, c_a)] = wh_
                 if wh_ <= cmin[0] + 100:                 # tolerance 100 Wh (ne zaokrouhlení – to dělilo skoro stejné varianty)
-                    cands.append((wh_, rest, list(plan), L, dict(soc), mg))      # 6.468: mg = nejníž River na spaní / odjezd (důvod rady)
+                    cands.append((wh_, rest, list(plan), L, dict(soc), mg, dr * 12.8))   # mg = nejníž River na spaní / odjezd; dr ve Wh
                     if wh_ < cmin[0]:
                         cmin[0] = wh_
                         cands[:] = [c_ for c_ in cands if c_[0] <= wh_ + 100]
@@ -9370,7 +9373,26 @@ def window_plan(data, st, now, topic, cfg):
         if not cands:
             return None
         cc_ = [c_ for c_ in cands if c_[0] <= cmin[0] + 100]
-        w_, r_, p_, l_, s_, mgb_ = min(cc_, key=lambda c_: c_[1])
+
+        def _pick_(cc):
+            """6.470 (Petr 21. 12.): výběr plánu po stupních – 1. bezpečnost (rezervy na spaní / odjezd), 2. víc výroby panelů
+            rovnou do spotřeby, 3. méně Wh z River – u 2. a 3. je rozdíl pod 50 Wh rovnocenný; 4. při rovnosti chata teď ze
+            soláru, když panely teď vyrábějí (bez ztrát ukládáním, i když bere o něco víc, než vyrábějí); 5. pak vyrovnání
+            River, méně přepínání …
+            Vrací (vybraný, stupeň → hranice) – hranice potřebuje i důvod rady."""
+            b0_ = min(c_[1][:2] for c_ in cc)
+            s1_ = [c_ for c_ in cc if c_[1][:2] == b0_]
+            dmax_ = max(c_[6] for c_ in s1_)
+            s2_ = [c_ for c_ in s1_ if c_[6] >= dmax_ - 50]
+            wmin_ = min(c_[0] for c_ in s2_)
+            s3_ = [c_ for c_ in s2_ if c_[0] <= wmin_ + 50]
+            # přednost soláru jen když panely teď vyrábějí (Petr 21. 12.: „pokud ne, mizí důvod“) – stejný model výroby jako plán
+            s4_ = ([c_ for c_ in s3_ if c_[2] and c_[2][0] == "s"] if pv_now_ else []) or s3_
+            return min(s4_, key=lambda c_: c_[1][2:]), {"b0": b0_, "dmax": dmax_, "wmin": wmin_, "sol": s4_ is not s3_}
+
+        pv_now_ = M["prod_ah"](ts, 600) > 0
+        best_, lim_ = _pick_(cc_)
+        w_, r_, p_, l_, s_, mgb_, dr_b = best_
         # 6.466 (Petr 20. 12.: „přepoj na ČERV – proč se to radí?“; rada říkala jen „plán s tím počítá“): důvod každé změny
         # zdroje = v čem je vybraný plán lepší než nejlepší plán, který v tom úseku zůstane na předchozím zdroji (pořadí
         # stejné jako při výběru plánu – rest). Rozhodnutí plánu se tím nemění, jen se zapíše, proč.
@@ -9393,23 +9415,32 @@ def window_plan(data, st, now, topic, cfg):
                         wy_[j] = (f"méně energie z River (jinak o ~{amin_[(j, prev_)] - w_:.0f} Wh víc)" if (j, prev_) in amin_
                                   else f"na {nm_(prev_)} by plán nevyšel (něco by došlo / solár pod hranicí)")
                     continue
-                a_ = min(alt_, key=lambda c_: c_[1])
-                k_ = next((i for i, (x, y) in enumerate(zip(r_, a_[1])) if x != y), None)
+                a_, _l = _pick_(alt_)                          # nejlepší plán bez toho přepnutí (stejné stupně)
+                k_ = None if a_[1][:2] != lim_["b0"] else ("dr" if a_[6] < lim_["dmax"] - 50 else "wh" if a_[0] > lim_["wmin"] + 50
+                     else "sol" if lim_["sol"] and a_[2][0] != "s" else
+                     next((i + 2 for i, (x, y) in enumerate(zip(r_[2:], a_[1][2:])) if x != y), None))
+                if k_ is None and a_[1][:2] != lim_["b0"]:
+                    k_ = 0
                 if k_ in (0, 1):
                     # 6.468: plán porovnává nejnižší stav River během spaní / odjezdu (mg), ne stav na konci plánu
                     fx_ = sorted({p_[i] for i in range(len(p_)) if fixed[i] and p_[i] != "s"})
                     wy_[j] = (f"ať {nm_(fx_[0]) if len(fx_) == 1 else 'River'} na spaní / odjezd neklesne tak nízko "
                               f"(nejníž ~{mgb_:.0f} % místo ~{a_[5]:.0f} %)")
-                elif k_ == 2:
-                    wy_[j] = "solár jede, když panely vyrábějí (spotřeba rovnou z panelů)"
-                elif k_ in (3, 8):
+                elif k_ == "dr":
+                    wy_[j] = f"víc výroby panelů jde rovnou do spotřeby, bez ztrát v baterii (o ~{dr_b - a_[6]:.0f} Wh)"
+                elif k_ == "wh":
                     wy_[j] = f"méně energie z River (o ~{a_[0] - w_:.0f} Wh)"
-                elif k_ in (4, 6):
+                elif k_ == "sol":
+                    wy_[j] = ("varianty jsou rovnocenné – solár jede teď, výroba panelů jde rovnou do spotřeby" if j == 0 else
+                              f"varianty jsou rovnocenné – přednost má solár hned teď (do {datetime.fromtimestamp(segs[j][0], TZ):%H:%M})")
+                elif k_ in (2, 4):
                     wy_[j] = "vyrovnání River před nabíjením"
+                elif k_ == 3:
+                    wy_[j] = f"celkem méně přepínání ({r_[3]} místo {a_[1][3]})"
                 elif k_ == 5:
-                    wy_[j] = f"celkem méně přepínání ({r_[5]} místo {a_[1][5]})"
-                elif k_ == 7:
                     wy_[j] = "rovnoměrnější využití obou River"
+                elif k_ == 6:
+                    wy_[j] = "varianty jsou rovnocenné – nepatrně méně z River"
             WHY_[tuple(p_)] = wy_
         except Exception as e_:
             print("Plán – důvod přepnutí:", type(e_).__name__, e_)

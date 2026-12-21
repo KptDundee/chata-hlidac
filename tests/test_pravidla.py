@@ -505,6 +505,29 @@ def d_plan_pocita_s_bezicim_nabijenim():
 
 
 @pravidlo
+def c_rovnocenne_varianty_solar():
+    """C (Petr 21. 12.: „když jsou varianty rovnocenné, je lepší jet ze soláru – omezíme ztráty ukládáním; i když spotřeba je
+    o něco větší než výroba, pokud není důvod baterii šetřit“): varianty, které se liší o méně než ~50 Wh (z River i výroba rovnou
+    do spotřeby), jsou rovnocenné → vyhraje ta, kde chata jede teď ze soláru. 21. 12. 9:43 se plán kvůli ~3 Wh otočil ze soláru na ŽLUT."""
+    data, out, w = plan(karta=True, cas=d(9, 43, den=21), sol=55, rv=(30, 50), cur="s", zdroj="BBB222", slunce=0.5, zatez_w=40,
+                        spani=[(d(0, 0, 22), d(9, 0, 22))])
+    teď = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch" and "teď" in x["txt"]]
+    assert w["src"][0] == "s" and not teď, f"{kroky_txt(w)} {teď}"
+    for sl, z in ((0.5, 40), (2.0, 60), (5.0, 60), (1.0, 40)):
+        data, out, w = plan(karta=True, cas=d(9, 43, den=21), sol=55, rv=(30, 50), cur="s", zdroj="BBB222", slunce=sl, zatez_w=z,
+                            spani=[(d(0, 0, 22), d(9, 0, 22))])
+        for x in data["todo_x"]:
+            assert "solár jede, když panely vyrábějí" not in x["txt"], x["txt"]        # důvod musí říct, o kolik / kdy
+            m = re.search(r"o ~(\d+) Wh", x["txt"])
+            assert not m or int(m.group(1)) >= 50, f"malicherný důvod: {x['txt']}"
+    # přednost soláru jen když panely teď vyrábějí (Petr 21. 12.: „pokud ne, mizí důvod“) – v 15:00 už v testu nevyrábějí
+    for cur, zd in (("r", "AAA111"), ("s", "BBB222")):
+        data, out, w = plan(karta=True, cas=d(15, 0, den=21), sol=60, rv=(60, 60), cur=cur, zdroj=zd, slunce=1.0,
+                            spani=[(d(0, 0, 22), d(9, 0, 22))])
+        assert not any("rovnocenné" in x["txt"] and "solár" in x["txt"] for x in data["todo_x"]), [x["txt"] for x in data["todo_x"]]
+
+
+@pravidlo
 def r_rada_rika_duvod_z_vypoctu():
     """Rady (Petr 20. 12., A): rada na přepnutí říká skutečný důvod z výpočtu plánu, ne „plán s tím počítá“.
     Večer bez nabíjení (ČERV 30 %, ŽLUT 51 %, chata na ŽLUT, noc na ŽLUT): plán chce ČERV – aby ŽLUT šla do noci co nejplnější."""
@@ -546,6 +569,8 @@ def r_rady_prepnuti_jedno_misto():
     web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
     pf = web[web.index("function planFrames"):web.index("function planFrames") + 4000]
     assert "wplan||{}).chain" in pf and "přepni na ${nm(" not in pf, "animace ▶ si kroky „přepni“ skládá sama"
+    pf2 = web[web.index("function planFrames"):web.index("function frameState")]
+    assert "addAct" in pf2 and "(F[j].act ||" not in pf2, "animace ▶ odsouvá radu kvůli jiné (Petr 21. 12.: obě v jednom okně)"
 
 
 @pravidlo
