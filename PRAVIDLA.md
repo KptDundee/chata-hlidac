@@ -66,7 +66,7 @@ Kde se počítá: `hash_soc` ✅. Průběh dopředu: ⚠ `day_outlook` (`day_fc`
 | Pryč: solár smí pod 50 #, nikdy pod ~20 #; na odjezd neplatí „solár až od 90 #“ – **jen když panely vyrábějí**; bez výroby i pryč jako doma (šetrná 50 #, bez slunce plná − zítřejší přebytek) | Petr, 22. 12. (6.482) |
 | Poslední hodinu před odjezdem smí solár doma i pod hranicí, když běží dál do odjezdu (River na méně než hodinu nemá smysl) – **jen když panely vyrábějí** | Petr 17. 12., 22. 12. (6.482) |
 | Dlouhé nepřítomnosti: plán dopředu ušetří / nabije solár do plna | Petr |
-| River dojde, když jsem pryč / spím → přepnout před tím úsekem: rada **„kdykoli do HH:MM (před odjezdem / spaním)“**, upozornění 30 min předem; přepnutí dřív = splněno, když držený plán s ním dál vychází (jinak se přepočítá) (6.489) | Petr, 22. 12. |
+| River dojde, když jsem pryč / spím → přepnout před tím úsekem: rada **„kdykoli do HH:MM (před odjezdem / spaním)“** – i krok méně než 30 min před nimi (6.490), upozornění 30 min předem; přepnutí dřív = splněno, když držený plán s ním dál vychází (jinak se přepočítá) (6.489) | Petr, 22. 12. |
 | Když River do rána nevydrží a druhá je nabitá → klidná rada „před spaním přepni na …“, červeně jen když nic nestačí | Petr 13. 12. |
 | Obě River vybíjet rovnoměrně k dalšímu oknu generátoru (spaní / pryč pokryté) | Petr |
 | Když jsem přepnutí neudělal, plán vždy přepočítat ze skutečnosti | Petr |

@@ -976,6 +976,15 @@ def c_zaloha_podle_tabulky():
 
 
 @pravidlo
+def a_krok_tesne_pred_odjezdem():
+    """Odjezd / spaní (Petr 22. 12.: „v 23:57 přepni na ŽLUT“ 3 min před spaním; „ano“): krok méně než 30 min před odjezdem / spaním
+    → „kdykoli do HH:MM (před odjezdem / spaním)“."""
+    data, out, w = plan(cas=d(12, 0, den=22), sol=45, rv=(72, 56), cur="s", slunce=0.5, pryc=[(d(15, 0, 22), d(23, 0, 22))], spani=[], karta=True)
+    r = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch"]
+    assert r and r[0].startswith("kdykoli do 15:00 (před odjezdem)"), r
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

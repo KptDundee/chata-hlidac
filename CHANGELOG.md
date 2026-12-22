@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.490 – 22. 12. 2026
+- **Krok těsně před odjezdem / spaním patří k nim** (Petr: „v 23:57 přepni na ŽLUT – vyrovnání River“ 3 min před spaním; „ano“):
+  krok méně než 30 min před odjezdem / spaním → „kdykoli do 00:00 (před spaním)“, upozornění 30 min předem. Test.
+
 ## 6.489 – 22. 12. 2026
 - **„Kdykoli do odjezdu / spaní“** (Petr: „v 14:00 přepni“ přesně v čas odjezdu – „v poslední minutě nemám čas“; „ano“): každé
   přepnutí na začátek odjezdu / spaní = „kdykoli do 14:00 (před odjezdem) přepni na …“, upozornění 30 min předem.

@@ -8883,6 +8883,12 @@ def plan_card(data, st, now, cfg, topic):
             aft_ = next((b for b in BLK_ if 0 <= c["d"] - b[1] <= 600), None)           # změna hned po návratu / probuzení
             # 6.489 (Petr 22. 12.: „v 14:00 přepni“ = přesně v čas odjezdu – „v poslední minutě nemám čas přepojovat“; „ano“):
             # přepnutí na odjezd / spaní = „kdykoli do HH:MM (před odjezdem / spaním)“; upozornění 30 min předem (at = d)
+            # 6.490 (Petr 22. 12.: „v 23:57 přepni na ŽLUT – vyrovnání River“ 3 min před spaním; „ano“): krok méně než 30 min před
+            # odjezdem / spaním patří k němu → „kdykoli do 00:00 (před spaním)“, upozornění 30 min předem
+            if not aft_ and c["d"] == c["a"]:
+                nb_ = next((a2 for a2, b2 in sorted(AWl + SLl) if 0 < a2 - c["a"] <= 1800), None)
+                if nb_:
+                    c["d"] = nb_
             dep_ = any(abs(c["d"] - a2) < 60 for a2, b2 in AWl)
             slp_ = any(abs(c["d"] - a2) < 60 for a2, b2 in SLl)
             lead_ = f"po {'probuzení' if aft_ and any(abs(aft_[1] - b2) < 60 for a2, b2 in SLl) else 'návratu'} ({hmd(c['d'], now)}) přepni" if aft_ else (
