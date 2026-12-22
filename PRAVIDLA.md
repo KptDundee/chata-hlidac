@@ -63,8 +63,8 @@ Kde se počítá: `hash_soc` ✅. Průběh dopředu: ⚠ `day_outlook` (`day_fc`
 | Solár ≥ 90 # přes den a chata na River → výrazná rada „přepni na solár“ | Petr |
 | Dny dobití do plna (zdraví baterie) platí. Od 7. dne bez Float se vybere **nejpozdější** začátek, při kterém se podle předpovědi baterie dobije do 14. dne; do té doby solár normálně. Den dobití, který začal, trvá do Float. V den dobití plán (výpočet i odhad) solár doma nebere a hlavní rada je „nech chatu na River“ | Petr 19. 12. |
 | Zima: nevybíjet solár, když ho zítra nebude čím dobít | Petr |
-| Pryč: solár smí pod 50 #, nikdy pod ~20 #; na odjezd neplatí „solár až od 90 #“ | Petr |
-| Poslední hodinu před odjezdem smí solár doma i pod 50 #, když běží dál do odjezdu (River na méně než hodinu nemá smysl) | Petr 17. 12. |
+| Pryč: solár smí pod 50 #, nikdy pod ~20 #; na odjezd neplatí „solár až od 90 #“ – **jen když panely vyrábějí**; bez výroby i pryč jako doma (šetrná 50 #, bez slunce plná − zítřejší přebytek) | Petr, 22. 12. (6.482) |
+| Poslední hodinu před odjezdem smí solár doma i pod hranicí, když běží dál do odjezdu (River na méně než hodinu nemá smysl) – **jen když panely vyrábějí** | Petr 17. 12., 22. 12. (6.482) |
 | Dlouhé nepřítomnosti: plán dopředu ušetří / nabije solár do plna | Petr |
 | River dojde, když jsem pryč / spím → přepnout před tím úsekem (rada s časem, upozornění 30 min předem) | Petr |
 | Když River do rána nevydrží a druhá je nabitá → klidná rada „před spaním přepni na …“, červeně jen když nic nestačí | Petr 13. 12. |
@@ -93,6 +93,7 @@ Kde se rozhoduje – **stav 20. 12. (6.468): rady na přepnutí z plánu jen ře
 | Nabíjet River pokud možno do plna v jednom běhu generátoru; „začni nejpozději v …“ jen tak pozdě, aby se do 22:00 stihlo totéž, co při začátku hned (žádné dobíjení zbytku zítra) | Petr 20. 12. |
 | Výkon dělit podle toho, kolik které River chybí (ať skončí spolu, generátor běží co nejkratší dobu) | Petr |
 | Spodní hranice soláru – jedno místo (`sol_floor_pct`): pryč 25 #, doma když panely vyrábějí 35 # (`solar_doma_vyroba_pct`), doma bez výroby 50 # (šetrná). Platí v plánu, odhadu, výhledu dne („na 35 / 50 #“) i v upozornění River (solár jako náhrada) – posouvá se hranice, aby se víc využila výroba a šetřil benzín | Petr 21. 12. |
+| 6.482 (Petr 22. 12.: „v 6–9 h solár nemá slunce – nepřepojil se panel, ale čistá baterie“): hranice pryč 25 # jen při výrobě; bez výroby `sol_floor_pct` vrací šetrnou 50 # i pryč. Hlavní plán, odhad za plánem a plán nepřítomnosti (`sol_run_ok`) i výhled dne („do návratu“) počítají stejně | Petr 22. 12. |
 | Výběr plánu po stupních: 1. bezpečnost (rezervy na spaní / odjezd, šetrná hranice soláru), 2. víc výroby panelů rovnou do spotřeby, 3. méně Wh z River – u 2. a 3. je rozdíl pod 50 Wh rovnocenný; 4. při rovnosti chata teď ze soláru, když panely teď vyrábějí (bez ztrát ukládáním, i když bere o něco víc, než vyrábějí); 5. vyrovnání River, méně přepínání (`_pick_`) | Petr 21. 12. |
 | Rozdělení výkonu generátoru mezi River – jediný výpočet `rozdel_vykon` (pi/chata_pi.py): rozpočet (strop − rezerva − jiný spotřebič − malá River) podle toho, kolik které chybí (skončí spolu → generátor běží nejkratší dobu), + co River dodává chatě, v mezích River (velká 200–870 W, malá 100–360 W), po 10 W. Používá ho Raspberry, záloha v hlídači i model nabíjení v plánu | Petr 21. 12. |
 | Nabíjení, které už běží, počítá plán všude stejně (hledání plánu i průběh na 24 h): od teď se nabíjejí všechny velké River pod 95 % do plna (6.430) | Petr 20. 12. |

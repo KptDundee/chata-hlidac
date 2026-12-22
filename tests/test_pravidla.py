@@ -159,9 +159,12 @@ def c_den_dobiti_bez_solaru():
 
 @pravidlo
 def c_posledni_hodina_pred_odjezdem():
-    """C: poslední hodinu před odjezdem smí solár doma i pod 50 #, když běží dál do odjezdu (Petr 17. 12.)."""
-    _, _, w = plan(cas=d(6, 13), sol=49, rv=(34, 51), cur="s", slunce=6.0, pryc=[(d(6, 24), d(14))], spani=[])
-    assert w["src"][0] == "s", f"v 6:13 před odjezdem 6:24 má zůstat solár, plán: {kroky_txt(w)}"
+    """C: poslední hodinu před odjezdem smí solár doma i pod hranicí, když běží dál do odjezdu (Petr 17. 12.) – jen při výrobě (6.482)."""
+    # 6.482 (Petr 22. 12.): bez výroby (dřív test v 6:13 bez slunce) to neplatí – proto v poledne, doma při výrobě hranice 35 #
+    _, _, w = plan(cas=d(12, 13), sol=33, rv=(34, 51), cur="s", slunce=1.0, pryc=[(d(12, 24), d(14))], spani=[])
+    assert w["src"][0] == "s", f"ve 12:13 před odjezdem 12:24 má zůstat solár, plán: {kroky_txt(w)}"
+    _, _, w = plan(cas=d(12, 13), sol=33, rv=(34, 51), cur="s", slunce=1.0, spani=[])
+    assert w["src"][0] != "s", f"bez odjezdu pod 35 # solár nemá jet, plán: {kroky_txt(w)}"
 
 
 @pravidlo
@@ -216,7 +219,8 @@ def d_nabit_do_plna_v_jednom_behu():
     rad = [x["txt"] for x in data["todo_x"] if x["txt"].startswith("nabij")]
     assert rad, "žádná rada nabij"
     m = re.search(r"(\d{1,2}):(\d{2})", rad[0])
-    assert m and int(m.group(1)) * 60 + int(m.group(2)) <= 20 * 60 + 50, rad[0]
+    # 6.482: pryč 17–20 bez výroby jede z River (dřív ze soláru) → nabíjí se víc; začátek ve 21:00 do 22:00 ještě stihne do plna
+    assert m and int(m.group(1)) * 60 + int(m.group(2)) <= 21 * 60, rad[0]
     g, T = w.get("g") or [], w["t"]
     i = [k for k, x in enumerate(g) if x and datetime.fromtimestamp(T[k], TZ).day == 17]
     assert i and w["rv"]["AAA111"][i[-1]] >= 90, f"ČERV po nabíjení {w['rv']['AAA111'][i[-1]] if i else None} %"
@@ -879,6 +883,18 @@ def b_omez_spotrebu_jen_kdyz_solar_nevydrzi():
     d3 = {"bat": {"lvl": "crit", "a": "přepni chatu na River"}, "sol_out": {"lvl": "ok"}}
     H.bat_advice(d3)
     assert d3["bat"]["a"], "kritický stav beze změny"
+
+
+@pravidlo
+def c_pryc_bez_vyroby_jako_doma():
+    """C (Petr 22. 12.: „v 6 až 9 h solár nemá žádné slunce – nepřepojil se solární panel, ale čistá baterie; proti zdravému rozumu“;
+    „souhlasím“): hranice pryč (25 #) i „poslední hodina před odjezdem“ jen když panely vyrábějí; bez výroby i pryč jako doma."""
+    assert H.sol_floor_pct({}, True, True) == 25 and H.sol_floor_pct({}, True, False) == 50
+    assert H.sol_floor_pct({}, False, True) == 35 and H.sol_floor_pct({}, False, False) == 50
+    # 22. 12. ráno: doma do 6:00, pryč 6:00–11:00, solár 47 #, bez slunce → chata z River, ne „přepni na solár teď“
+    data, out, w = plan(cas=d(5, 33, den=22), sol=47, rv=(57, 75), cur="r", zdroj="AAA111", slunce=0.0, pryc=[(d(6, 0, 22), d(11, 0, 22))])
+    sw = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch" and "solár" in x["txt"]]
+    assert not sw, sw
 
 
 @pravidlo

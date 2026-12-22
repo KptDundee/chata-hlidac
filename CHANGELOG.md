@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.482 – 22. 12. 2026
+- **Solár pryč a před odjezdem jen když panely vyrábějí** (Petr: „v 6 až 9 h solár nemá žádné slunce – nepřepojil se solární
+  panel, ale čistá baterie, a to je proti pravidlům, nebo aspoň zdravému rozumu“; „souhlasím“). 22. 12. v 05:30 plán radil
+  „přepni na solár teď“ (pryč 06:00–11:00, baterie 47 #), protože hranice pryč 25 # a „poslední hodina před odjezdem“ platily i bez
+  výroby. Teď bez výroby platí i pryč totéž co doma (šetrná 50 #, bez slunce plná − zítřejší přebytek). Hlavní plán, odhad za
+  plánem, plán nepřítomnosti (`sol_run_ok`) i výhled dne „do návratu“. Solár jako záloha, když River nevydrží, zůstává.
+- Mřížka 144 situací doma: beze změny; 108 situací pryč: 25 rozdílů – vždy River místo baterie bez výroby.
+
 ## 6.481 – 22. 12. 2026 (Raspberry 0.58)
 - **Nezapojená River se nepočítá, ani když zbyla sama** (Petr: „River byly plné“ – 21. 12. 21:15–21:23 zbyla jen malá, k generátoru
   nezapojená, hlídač každou minutu „River nabíjejí jen na ~200 W“ a generátor jel dál na ~145 W). River, která při běžícím generátoru

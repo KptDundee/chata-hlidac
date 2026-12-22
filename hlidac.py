@@ -7460,8 +7460,9 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
             # 6.478 (Petr 21. 12.: „ať to odpovídá realitě“): baterie pod hranici neklesla, ale hranice se zvedla (skončila výroba,
             # 35 → 50 #) a baterie už pod ní je → web „pod 50 # od 16:08 (po skončení výroby)“, ne „na 50 # v 16:08“
             t50_pod = lvl_p <= (fl_t - alarm_soc) / 100 * cap
-        if taw is None and lvl <= fa_ah:
-            taw = int(t)
+        fa_t = sol_floor_pct(cfg, True, prod_a_h > 0)          # 6.482: pryč 25 # jen při výrobě, jinak jako doma
+        if taw is None and lvl <= (fa_t - alarm_soc) / 100 * cap:
+            taw, fa_pct = int(t), round(fa_t)
         if lvl <= 0:
             t_empty_n = t
             if t < end.timestamp():
@@ -9249,7 +9250,7 @@ def window_plan(data, st, now, topic, cfg):
     # propadla; pod ~20 # se ale dostat nesmí“): když jsem pryč, smí solár až na solar_pryc_pct (25 # = alarm + rezerva),
     # bez noční hranice – přepnout stejně nejde a každá Wh ze soláru je Wh, kterou neplatí River
     away_seg = [any(a <= s0 < b for a, b in AW) for s0, s1 in segs]
-    floor_aw = max(0.0, (sol_floor_pct(cfg, True, False) - M["alarm_soc"]) / 100 * M["cap"])
+    floor_aw = max(0.0, (sol_floor_pct(cfg, True, True) - M["alarm_soc"]) / 100 * M["cap"])     # 6.482: pryč jen při výrobě
     floor_dv = max(0.0, (sol_floor_pct(cfg, False, True) - M["alarm_soc"]) / 100 * M["cap"])     # 6.476: doma při výrobě
     # 6.426: do odjezdu zbývá míň než hodina → na River se kvůli tomu přepínat nemá smysl (pravidlo 1 h), solár smí dojet
     aw_after = [any(away_seg[k] and segs[k][0] - segs[i_][0] < 3600 for k in range(i_ + 1, len(segs))) for i_ in range(len(segs))]
@@ -9380,7 +9381,8 @@ def window_plan(data, st, now, topic, cfg):
                         # než polovinu spotřeby – jinak jde většina výroby rovnou do chaty a baterie doplácí málo (šetrná hranice)
                         # 6.75: pryč → až k solar_pryc_pct (bez noční hranice); doma bez slunce → plná − zítřejší přebytek
                         # 6.476: doma, když panely vyrábějí → hranice sol_floor_pct (35 #); bez výroby jako dřív
-                        fl_ = min(floor, floor_aw) if away_seg[i] else min(floor, floor_dv) if pr > 0 else \
+                        # 6.482: hranice pryč jen když panely vyrábějí – bez výroby i pryč jako doma (šetrná / bez slunce)
+                        fl_ = (min(floor, floor_aw) if away_seg[i] else min(floor, floor_dv)) if pr > 0 else \
                             dis if dis is not None and not dayf[i][j_s] else floor   # 6.439
                         if L2 < 0:
                             ok = False
@@ -9388,7 +9390,7 @@ def window_plan(data, st, now, topic, cfg):
                         if L2 < fl_ and L2 < Lp_:
                             # 6.426 (Petr 17. 12.): doma pod hranicí smí solár jet poslední hodinu před odjezdem, když běží dál až do
                             # odjezdu (tam platí hranice „pryč“) – hodnotí se celý běh, ne úsek (River na <1 h nemá smysl)
-                            if aw_after[i] and L2 >= floor_aw:
+                            if aw_after[i] and pr > 0 and L2 >= floor_aw:      # 6.482: jen při výrobě
                                 lv2 = True
                             else:
                                 ok = False
@@ -9647,7 +9649,7 @@ def window_plan(data, st, now, topic, cfg):
             for k_, (pr_, la_, ia_, lw_) in enumerate(steps[i_]):
                 Lp_ = L_
                 L_ = min(L_ + pr_, top) - la_
-                fl_x = min(floor_s, floor_aw) if away_seg[i_] else min(floor_s, floor_dv) if pr_ > 0 else floor_s   # 6.476
+                fl_x = (min(floor_s, floor_aw) if away_seg[i_] else min(floor_s, floor_dv)) if pr_ > 0 else floor_s   # 6.476, 6.482
                 if lo_ is None or L_ < lo_:
                     lo_, lo_t, lo_fl = L_, segs[i_][0] + k_ * 600, fl_x
                 if bad_ is None and (L_ < 0 or (L_ < fl_x and L_ < Lp_)):
@@ -9784,9 +9786,8 @@ def window_plan(data, st, now, topic, cfg):
                             end_ = lambda k: s_[k] - nd_ / max(1.0, RV[k]["cap"]) * 100
                             okr = [k for k in RV if end_(k) >= mgn_] or [k for k in RV if end_(k) >= res]
                             # 6.340: když jsem v tom úseku pryč, smí solár až na solar_pryc_pct (25 #) – stejně jako hlavní plán (6.75)
-                            fl_ = float(cfg.get("solar_pryc_pct") or 25) if any(a < nx2[1] and b > nx2[0] for a, b in AW) else set_
-                            sol_ok = M["alarm_soc"] + (L_ - sum(M["load_a"](x) for x in range(int(nx2[0]), int(nx2[1]), 1800)) / 2
-                                                       + sum(M["prod_ah"](x, 1800) for x in range(int(nx2[0]), int(nx2[1]), 1800))) / M["cap"] * 100 >= fl_
+                            # 6.482: stejné pravidlo jako hlavní plán (hranice pryč jen při výrobě) – sol_run_ok
+                            sol_ok = sol_run_ok(M, cfg, now, L_, nx2[0], nx2[1], lambda x: any(a <= x < b for a, b in AW))
                             if verb_: print(f"Odhad před {datetime.fromtimestamp(nx2[0], TZ):%d. %H:%M}: jede {c_ if c_ == 's' else RV[c_]['name'][:4]}, chce "
                                   f"{want if want == 's' else RV[want]['name'][:4]}, potřeba ~{nd_:.0f} Wh, konec: "
                                   + ", ".join(f"{RV[k]['name'][:4]} {end_(k):.0f} %" for k in RV) + f" → vydrží {[RV[k]['name'][:4] for k in okr]}, solár {'ano' if sol_ok else 'ne'}")
@@ -10278,8 +10279,6 @@ def away_plan(data, st, now, topic, cfg):
         return tot / RV[k]["cap"] * 100
 
     soc = {k: v["soc"] for k, v in RV.items()}
-    # 6.75 (Petr: pryč smí solár i pod 50 #, jen ne pod ~20 #): solár první, když nespadne pod solar_pryc_pct (25 #)
-    fl_strict = max(0.0, ((cfg.get("solar_pryc_pct") or 25) - M["alarm_soc"]) / 100 * M["cap"])
     L, t, plan, fails = M["ah_now"], now, [], []
     for a, b, f in ivs:
         a = max(a, now)
@@ -10311,7 +10310,8 @@ def away_plan(data, st, now, topic, cfg):
         cand = []
         # 5.249 (Petr: v zimě v noci solár nevybíjet): solár první, jen když baterii nevybije pod „zítřejší přebytek“
         # (nebo ji nevybíjí vůbec); jinak River první a solár až jako záloha (nad alarmem)
-        sol_ok_strict = lo_s > 0 and (lo_s >= fl_strict or lo_s >= L - 0.5)
+        # 6.482: stejné pravidlo jako hlavní plán (hranice pryč jen při výrobě)
+        sol_ok_strict = lo_s > 0 and (sol_run_ok(M, cfg, now, L, a.timestamp(), b.timestamp(), lambda x: True) or lo_s >= L - 0.5)
         if sol_ok_strict:
             cand.append(("solar", None))
         use_ = river_usage(data, now)                   # 5.203: po zapojené méně používaná
@@ -12424,11 +12424,38 @@ def sol_floor_pct(cfg, away, producing):
     """6.476 (Petr 21. 12.: „kdykoli to jde, máme solár využívat (při výrobě – žádné nabíjení a vybíjení)“; „co kdybychom doma
     dali limit třeba 35 % – takový kompromis“): jediné místo pro spodní hranici soláru v plánu – pryč solar_pryc_pct (25 #, 6.75),
     doma když panely vyrábějí solar_doma_vyroba_pct (35 #), doma bez výroby baterie_setrna_pct (50 #, 5.209)."""
+    # 6.482 (Petr 22. 12.: „v 6 h až do 9 h solár nemá žádné slunce – nepřepojil se solární panel, ale čistá baterie, a to je proti
+    # pravidlům, nebo aspoň zdravému rozumu“; „souhlasím“): hranice pryč (25 #) jen když panely vyrábějí – bez výroby i pryč jako doma
+    if not producing:
+        return float(cfg.get("baterie_setrna_pct") or 50)
     if away:
         return float(cfg.get("solar_pryc_pct") or 25)
-    if producing:
-        return float(cfg.get("solar_doma_vyroba_pct") or 35)
-    return float(cfg.get("baterie_setrna_pct") or 50)
+    return float(cfg.get("solar_doma_vyroba_pct") or 35)
+
+
+def sol_run_ok(M, cfg, now, L0, t0, t1, away_fn):
+    """6.482: vydrží chata ze soláru t0–t1 (Ah nad alarmem L0)? Po 10 min stejně jako hledání plánu: hranice podle sol_floor_pct
+    (výroba: pryč 25 # / doma 35 #), bez výroby přes den šetrná (50 #), bez slunce plná − zítřejší přebytek (strict_floor).
+    Pod hranicí se jen nesmí dál klesat. Pro odhad za plánem a plán nepřítomnosti – jedno pravidlo s hlavním plánem."""
+    pc_ = lambda pct: max(0.0, (pct - M["alarm_soc"]) / 100 * M["cap"])
+    floor_s = pc_(cfg.get("baterie_setrna_pct") or 50)
+    dis = strict_floor(M, cfg, now, floor_s)[0]
+    top, L, t, sc_ = M["ah_now"] + M["room"], L0, t0, {}
+    while t < t1:
+        pr = M["prod_ah"](t, 600)
+        Lp, L = L, min(L + pr, top) - M["load_a"](t) * 600 / 3600
+        if pr > 0:
+            fl = pc_(sol_floor_pct(cfg, away_fn(t), True))
+        else:
+            d_ = datetime.fromtimestamp(t, TZ).date()
+            if d_ not in sc_:
+                sc_[d_] = sun_times(cfg["sirka"], cfg["delka"], d_)
+            r_, z_ = sc_[d_]
+            fl = floor_s if (r_ and z_ and r_.timestamp() <= t < z_.timestamp()) else dis
+        if L < 0 or (L < fl and L < Lp):
+            return False
+        t += 600
+    return True
 
 
 def bat_state(bv, st, cfg, riv):
