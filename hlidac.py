@@ -771,7 +771,7 @@ def attach_flip(data, st, inv, now, cfg, topic):
             pt["rbc"] = 1 if inv["rt"]["c"] else 0      # 5.42: router se nabíjí (hlásí router)
     if isinstance(inv.get("rc"), dict) and not inv["rc"].get("miss") and inv["rc"].get("on") is not None:
         pt["rcon"] = 1 if inv["rc"]["on"] else 0        # 5.42: zásuvka routeru zapnutá (Flip 1.9)
-    # 6.248 (Petr: „hlídat počet připojení – v kartě i s grafem“): zařízení připojená k routeru M7000 (limit 10)
+    # 6.248 (Petr: „hlídat počet připojení – v kartě i s grafem“): zařízení připojená k routeru (limit router_limit, 6.483)
     rdv = ((inv.get("rt") or {}).get("net") or {}).get("dev")
     pr_ = data.get("pi_rdev") if rdv is None else None
     if rdv is None and pr_ and time.time() - (pr_[0] or 0) < 1800:
@@ -4278,13 +4278,13 @@ def wifi_room(data, st, now, topic, cfg):
     print("Wi‑Fi seznam routeru:", "; ".join(f"{x.get('ip')} {x.get('mac')} „{x.get('n') or ''}“" for x in (D.get("l") or [])))
     print(f"Wi‑Fi diagnostika: poslední kontrola před {int((ts - A.get('lt', 0)) / 60)} min, odpovídá {_alive}/{len(A['d'])}, "
           f"síť z Raspberry u {sum(1 for e in A['d'].values() if e.get('net'))}, MAC od Tapa u {sum(1 for e in A['d'].values() if e.get('tmac'))}")
-    print(f"Wi‑Fi při nabíjení: router {r_now} + {len(add_r)} / 10, opakovač {len(ext)} + {len(add_x)} / {x_lim}"
+    print(f"Wi‑Fi při nabíjení: router {r_now} + {len(add_r)} / {r_lim}, opakovač {len(ext)} + {len(add_x)} / {x_lim}"
           + f" (nastavení {x_cfg}, najednou už bylo {x_seen})"
           + (" ✓" if ok_r and ok_x else " ✗ nevejde se") + (" (nabíjení se blíží)" if soon else "")
           + f" · přibude router: {', '.join(add_r) or '–'} · opakovač: {', '.join(add_x) or '–'} · {data['wroom']['src']}")
     parts = []
     if not ok_r:
-        parts.append(f"router {r_now} z 10 + přibude {len(add_r)} ({', '.join(add_r)})" + (f" – můžeš odpojit: {', '.join(cand_r[:4])}" if cand_r else ""))
+        parts.append(f"router {r_now} z {r_lim} + přibude {len(add_r)} ({', '.join(add_r)})" + (f" – můžeš odpojit: {', '.join(cand_r[:4])}" if cand_r else ""))
     if not ok_x:
         parts.append(f"opakovač {len(ext)} z {x_lim} + přibude {len(add_x)} ({', '.join(add_x)})" + (f" – můžeš odpojit: {', '.join(cand_x[:4])}" if cand_x else ""))
     if parts and soon:                                  # 6.259: rada jen když se nabíjení opravdu blíží (ne pořád)

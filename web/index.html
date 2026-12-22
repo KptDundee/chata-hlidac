@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.483", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.484", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4043,7 +4043,7 @@ function wdDb(d){
   const m = L2.filter(r=>r.net==="m"), x = L2.filter(r=>r.net==="x"), u = L2.filter(r=>!r.net);
   return `<div class="card"><h2 style="margin:0 0 4px">📋 Databáze zařízení Wi‑Fi</h2>
     <div class="cs" style="font-size:12.5px">🟢 odpovídá teď · 🔴 neodpovídá · ⚪ teď ne / nevíme · ✎ = vlastní jméno (pamatuje se podle MAC) · Naposledy = kdy naposledy odpovídalo (7 dní)</div>
-    ${gw.map(r=>`<div class="sub" style="font-size:12.5px;margin-top:8px;padding:6px 8px;border-radius:8px;background:var(--bg)">📡 <b>Router M7000 sám</b> – ${escH(r.ip)}${r.mac ? " · MAC " + escH(r.mac) : ""}. Není to připojené zařízení (v seznamu klientů routeru ho proto nevidíš) a do počtu 10 se nepočítá – Raspberry ho jen hlídá, jestli odpovídá.</div>`).join("")}
+    ${gw.map(r=>`<div class="sub" style="font-size:12.5px;margin-top:8px;padding:6px 8px;border-radius:8px;background:var(--bg)">📡 <b>Router M7000 sám</b> – ${escH(r.ip)}${r.mac ? " · MAC " + escH(r.mac) : ""}. Není to připojené zařízení (v seznamu klientů routeru ho proto nevidíš) a do počtu zařízení se nepočítá – Raspberry ho jen hlídá, jestli odpovídá.</div>`).join("")}
     ${tbl("Hlavní síť (router)", "--s1", m)}${tbl("Opakovač (EXT)", "--s3", x)}${u.length ? tbl("Nevím, ve které síti", "--muted", u) : ""}
     <div class="sub" style="font-size:12px;margin-top:8px">Zařízení za opakovačem mají v síti MAC opakovače – skutečnou MAC ukáže jen mapa opakovače (stránka opakovače 192.168.0.120 → mapa sítě). ${MP.dt ? `Vložená mapa: ${escH(MP.dt)}.` : "Mapa zatím není vložená."}</div>
     <details style="margin-top:8px"><summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px"><button type="button" onclick="event.preventDefault();event.stopPropagation();opMapEdit()" style="font:inherit;font-size:13.5px;padding:6px 12px;border-radius:10px;border:1px solid var(--btnline);background:var(--btn);color:var(--text)">📋 Vložit mapu opakovače</button><span aria-label="Co to je" style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:1px solid var(--btnline);font-weight:700;font-size:13px">?</span></summary>
@@ -5373,7 +5373,7 @@ function detFlip(body){
     else empty($("df_net"), "Zatím žádná data – po nahrání Flipu 1.9.3 se začnou počítat."); }
   lineChart($("df_t"), pts.map(p=>({t:p.t, c:p.pt ?? null})), "c", css("--s8"), {unit:"°C",dec:1,hours:48,refs:[[d.cfg?.flip_teplota_max_C ?? 40,"--crit"]]});
   wdCharts(d);
-  /* 6.248 (Petr: „hlídat počet připojení – v kartě i s grafem“): zařízení na routeru M7000, limit 10 */
+  /* 6.248 (Petr: „hlídat počet připojení – v kartě i s grafem“): zařízení na routeru, limit router_limit (6.483) */
   { const P7 = (d.points||[]).filter(p=>p.t >= Date.now()/1000 - 7*86400 && p.rdev!=null);
     if(P7.length >= 2) lineChart($("df_rdev"), P7.map(p=>({t:p.t, n:p.rdev})), "n", css("--s1"), {unit:"", dec:0, zero:true, hours:168, refs:[[RLIM(),"--crit"]]});
     else empty($("df_rdev"), "Zatím málo dat – počet se zapisuje od teď (každých 10 min)."); }

@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.484 – 22. 12. 2026
+- Doplnění 6.483: limit routeru z nastavení i ve výpisu a v upozornění „router X z 35 + přibude …“ (zůstalo tam napevno 10).
+
 ## 6.483 – 22. 12. 2026
 - **Limit hlavního routeru 35 jako nastavení** (Petr: „limit hlavního routeru je dle výrobce 35 – nastav“): `router_limit`
   (nastavení → Flip / síť). Kontrola „vejde se na Wi‑Fi při nabíjení“, karta Síť, graf a upozornění „router je plný“. Dřív napevno 10.
