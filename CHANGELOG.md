@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.486 – 22. 12. 2026
+- **Odběr malé River z poklesu %** (Petr: „pokles malého River je divný… nabíjím ho každé ~4 dny“; „ano, přepni“): plán bere
+  medián denního poklesu % ve dnech bez nabíjení (14 dní) místo naměřeného výstupu (~14 Wh ≈ 6 % za den, skutečnost ~20 %).
+  Méně než 3 takové dny → zatím výstup. Výpis v logu „obvykle ~… Wh za den z poklesu % (… dní: …)“.
+
 ## 6.485 – 22. 12. 2026
 - **Spotřeba / z River: grafy malé River** (Petr: „chybí graf malého – stačí % nabití; když ho zapojím na 220 V, změří to
   zásuvka 6 – druhý graf, teď v něm data nebudou“): „Malá River – kolik má v baterii“ (%) a „výstup 220 V (zásuvka 6)“

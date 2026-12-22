@@ -8442,10 +8442,18 @@ def small_plan(data, cfg, now, T_, ST_, G_):
     if soc is None:
         return None
     d0 = (now - timedelta(days=14)).strftime("%Y-%m-%d")
+    wh100 = (sm.get("wh") or 256) * 0.9
+    # 6.486 (Petr 22. 12.: „pokles malého River je divný… nabíjím ho každé ~4 dny“; „ano, přepni“): odběr = medián denního poklesu %
+    # (s0 − s) ve dnech bez nabíjení (příjem < 5 Wh) za 14 dní. Naměřený výstup (o) většinu odběru nevidí (~6 % místo ~20 % za den).
+    drops = sorted(e["s0"] - e["s"] for k, day in (data.get("days") or {}).items() if d0 <= k < now.strftime("%Y-%m-%d")
+                   for kk, e in (day.get("rv") or {}).items()
+                   if kk == k6 and e.get("s0") is not None and e.get("s") is not None and (e.get("i") or 0) < 5 and e["s0"] >= e["s"])
     outs = sorted(e["o"] for k, day in (data.get("days") or {}).items() if k >= d0 and k < now.strftime("%Y-%m-%d")
                   for kk, e in (day.get("rv") or {}).items() if kk == k6 and e.get("o") is not None)
-    day_wh = outs[len(outs) // 2] if outs else 0.0
-    wh100 = (sm.get("wh") or 256) * 0.9
+    if len(drops) >= 3:
+        day_wh, src_ = drops[len(drops) // 2] / 100 * wh100, f"z poklesu % ({len(drops)} dní: {', '.join(f'{x:.0f}' for x in drops)} %)"
+    else:
+        day_wh, src_ = (outs[len(outs) // 2] if outs else 0.0), f"z výstupu ({len(outs)} dní) – málo dní bez nabíjení"
     c = (data.get("rv_cap") or {}).get(k6) or {}
     ses = [x for x in (c.get("chg") or {}).get("ses") or [] if x.get("t1", 0) > x.get("t0", 0) and x.get("wh")]
     ws = sorted(x["wh"] / ((x["t1"] - x["t0"]) / 3600) for x in ses)
@@ -8469,7 +8477,7 @@ def small_plan(data, cfg, now, T_, ST_, G_):
         soc = max(0.0, soc)
         S.append(round(soc, 1))
         W.append(round(w))
-    print(f"Malá River v plánu: {sm.get('name')} teď {sm.get('soc')} %, obvykle ~{day_wh:.0f} Wh za den ({len(outs)} dní), "
+    print(f"Malá River v plánu: {sm.get('name')} teď {sm.get('soc')} %, obvykle ~{day_wh:.0f} Wh za den {src_}, "
           f"svítí ~{sum(lit) / days_ / 6:.1f} h za den po ~{per_step * 6:.0f} W, za 24 h ~{S[-1]:.0f} %")
     return {"k": k6, "name": sm.get("name") or "malá", "soc": S, "w": W}
 

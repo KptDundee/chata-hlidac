@@ -922,6 +922,21 @@ def f_wifi_bez_duplicit():
 
 
 @pravidlo
+def g_mala_odber_z_poklesu():
+    """Malá River (Petr 22. 12.: „pokles je divný – nabíjím ji každé ~4 dny“; „ano, přepni“): odběr z poklesu % za den, ne z výstupu."""
+    from datetime import timedelta
+    now = d(12, 0, den=22)
+    days = {}
+    for i in range(1, 6):
+        k = (now - timedelta(days=i)).strftime("%Y-%m-%d")
+        days[k] = {"rv": {"SMALL1": {"s0": 80, "s": 60, "i": 0, "o": 14}}}
+    data = {"rivers": [{"sn": "SMALL1", "name": "malá", "wh": 256, "soc": 60, "online": True}], "days": days}
+    T_ = [now.timestamp() + i * 600 for i in range(144)]
+    sm = H.small_plan(data, {"sirka": 49.9, "delka": 14.5}, now, T_, ["h"] * 144, [""] * 144)
+    assert sm and 38 <= sm["soc"][-1] <= 42, sm and sm["soc"][-1]     # 20 % za den, ne ~6 %
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())
