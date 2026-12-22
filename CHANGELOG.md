@@ -28,6 +28,16 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.483 – 22. 12. 2026
+- **Limit hlavního routeru 35 jako nastavení** (Petr: „limit hlavního routeru je dle výrobce 35 – nastav“): `router_limit`
+  (nastavení → Flip / síť). Kontrola „vejde se na Wi‑Fi při nabíjení“, karta Síť, graf a upozornění „router je plný“. Dřív napevno 10.
+- **Jiný odběr z generátoru jako Raspberry** (Petr: „ano – a řídit to má Raspberry, ne hlídač“): výkon River řídí Raspberry,
+  hlídač jen jako záloha. Hlídač teď počítá jiný odběr stejně (generátor − co berou River); dřív ho neodečítal, když byla malá
+  online (21. 12.: Raspberry 730 W, hlídač by dal 830 W → generátor ~1790 W).
+- **Důvod rady srozumitelně** (Petr: „na ŽLUT by plán nevyšel (něco by došlo / solár pod hranicí)“ – nesrozumitelné): úsek teď,
+  kdy plán podle 5.217 jede ze soláru, protože panely vyrábějí → „panely vyrábějí a solár vydrží – výroba jde rovnou do spotřeby,
+  River zůstanou na později“; jinak konkrétně „solár by klesl pod hranici“ / „ŽLUT by nevydržela“. Mřížka: kroky beze změny, jen texty.
+
 ## 6.482 – 22. 12. 2026
 - **Solár pryč a před odjezdem jen když panely vyrábějí** (Petr: „v 6 až 9 h solár nemá žádné slunce – nepřepojil se solární
   panel, ale čistá baterie, a to je proti pravidlům, nebo aspoň zdravému rozumu“; „souhlasím“). 22. 12. v 05:30 plán radil

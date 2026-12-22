@@ -35,7 +35,7 @@ DEFAULTS = {
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True, "nabijeni_od_vychodu_min": 90,
     "kapacita_Ah": 200, "kapacita_odhad_Ah": 76, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
-    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_ip": "", "zasuvka_rv_solar": "", "rsol_v_zap": 13.4, "rsol_v_vyp": 13.1, "rsol_plna_pct": 98, "data_limit_MB": 5000, "data_upozornit_MB": 500, "data_zbyva": "", "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
+    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_ip": "", "zasuvka_rv_solar": "", "rsol_v_zap": 13.4, "rsol_v_vyp": 13.1, "rsol_plna_pct": 98, "data_limit_MB": 5000, "data_upozornit_MB": 500, "data_zbyva": "", "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "router_limit": 35, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
@@ -4154,7 +4154,7 @@ def inv_on_river(data, st, now, topic, cfg):
 
 def wifi_room(data, st, now, topic, cfg):
     """6.257 (Petr: „při nabíjení přibude zásuvka 7, generátor, River a jejich zásuvky a už jsme přes – potřebuju to vědět
-    předem“): vejde se to při nabíjení na Wi‑Fi? Teď v hlavní síti (router, max 10) a na opakovači (EXT, limit
+    předem“): vejde se to při nabíjení na Wi‑Fi? Teď v hlavní síti (router, max router_limit – 35, 6.483) a na opakovači (EXT, limit
     opakovac_limit – TP-Link pro TL-WA850RE V6 uvádí 8, u V7 neověřeno) + co při nabíjení přibude (nabijeni_wifi:
     „7:ext, generator:ext, river:hlavni“ – jen to, co teď v síti není). Když se nevejde a nabíjení se blíží (plán radí
     nabít, nebo Start a generátor ještě není na Wi‑Fi) → upozornění s tím, co jde odpojit. data["wroom"] pro web."""
@@ -4251,7 +4251,11 @@ def wifi_room(data, st, now, topic, cfg):
     x_cfg = x_lim
     x_lim = max(x_lim, x_seen)
     r_after, x_after = r_now + len(add_r), len(ext) + len(add_x)
-    ok_r, ok_x = r_after <= 10, x_after <= x_lim
+    try:                                              # 6.483 (Petr 22. 12.: „limit hlavního routeru je dle výrobce 35 – nastav“)
+        r_lim = int(float(str(cfg.get("router_limit") or "35").strip()))
+    except ValueError:
+        r_lim = 35
+    ok_r, ok_x = r_after <= r_lim, x_after <= x_lim
     essential = lambda k, e: k.startswith("t:") or re.search(r"chata-pi|raspberry|opakova|flip|router", nm(e) + " " + str(e.get("n") or ""), re.I)
     cand_x = [nm(e) for k, e in ext if not essential(k, e)]
     cand_r = []
@@ -4260,7 +4264,7 @@ def wifi_room(data, st, now, topic, cfg):
         k_ = next((k for k, e in A["d"].items() if e is e_), "")
         if not essential(k_, e_):
             cand_r.append(nm(e_))
-    data["wroom"] = {"t": int(ts), "r": [r_now, len(add_r), 10], "x": [len(ext), len(add_x), x_lim], "ok": ok_r and ok_x,
+    data["wroom"] = {"t": int(ts), "r": [r_now, len(add_r), r_lim], "x": [len(ext), len(add_x), x_lim], "ok": ok_r and ok_x,
                      "xs": [x_seen, int(x_seen_t)], "xc": x_cfg,
                      "src": f"naučeno z {CJ['n']} nabíjení" if learned else "podle nastavení (nabijeni_wifi)",
                      "add_r": add_r, "add_x": add_x, "cand_r": cand_r[:5], "cand_x": cand_x[:5]}
@@ -9450,9 +9454,16 @@ def window_plan(data, st, now, topic, cfg):
                                   else "dnes dobití solární baterie do plna")
                     elif pre_force and segs[j][0] < pre_force[1] and p_[j] == pre_force[0]:
                         wy_[j] = "před nabíjením obou do plna jede chata z plnější River"
+                    elif j == 0 and p_[j] == "s" and sun and (cur == "s" or not st0 or M["ah_now"] >= start_L) \
+                            and not sol_blk(segs[0][0], away_seg[0]):
+                        # 6.483 (Petr 22. 12.: „na ŽLUT by plán nevyšel (něco by došlo / solár pod hranicí)“ – nesrozumitelné, a
+                        # nepravdivé): úsek teď plán vůbec nezkoušel jinak – pravidlo 5.217 „dokud solár stačí, jede solár“
+                        wy_[j] = "panely vyrábějí a solár vydrží – výroba jde rovnou do spotřeby, River zůstanou na později"
                     else:
                         wy_[j] = (f"méně energie z River (jinak o ~{amin_[(j, prev_)] - w_:.0f} Wh víc)" if (j, prev_) in amin_
-                                  else f"na {nm_(prev_)} by plán nevyšel (něco by došlo / solár pod hranicí)")
+                                  # 6.483 (Petr 22. 12.: „nesrozumitelné“): konkrétně, co by nevyšlo
+                                  else "solár by klesl pod hranici – dál ho plán nevybíjí" if prev_ == "s"
+                                  else f"{nm_(prev_)} by nevydržela (došla by nebo klesla pod rezervu)")
                     continue
                 a_, _l = _pick_(alt_)                          # nejlepší plán bez toho přepnutí (stejné stupně)
                 k_ = None if a_[1][:2] != lim_["b0"] else ("dr" if a_[6] < lim_["dmax"] - 50 else "wh" if a_[0] > lim_["wmin"] + 50
@@ -11851,9 +11862,13 @@ def gen_charge_ctl(data, st, now, topic, cfg):
             ntfy(topic, f"✓ {', '.join(gs['off_names'])} – zase spojení s EcoFlow", "Výkon zase nastavuje hlídač.", 3, "white_check_mark")
             gs.pop("off_names", None)
             gs.pop("off_note", None)
-        # 6.225: „neznámý odběr“ (generátor − River) už obsahuje River bez spojení → neodečítat je dvakrát
-        unk_ = small_w if not small else 0.0
-        avail = max(0.0, budget_eff - (small_w - unk_) - max(off_w, unk_))
+        # 6.483 (Petr 22. 12.: „výkon generátoru – ano, a to má řídit Raspberry, ne hlídač“; 21. 12. Raspberry ČERV 730 W, hlídač
+        # by dal 830 W): jiný odběr = generátor − co berou nabíjené River, stejně jako Raspberry (Pi 0.57+). Dřív hlídač rozdíl
+        # neodečítal, když byla malá online (věřil jejím 0 W) – generátor by jel na ~1790 W. Hlídač výkon nastavuje jen jako
+        # záloha, když Raspberry neřídí (pi_ctl); jinak jen vypisuje a kontroluje.
+        con_in_ = sum(acw(r) for r in con)
+        unk_ = max(0.0, gw - con_in_) if gw_ok and gw is not None and gw >= 20 else 0.0
+        avail = max(0.0, budget_eff - max(off_w, unk_))
         print(f"Nabíjení z generátoru: generátor {gw} W, hlásí max {gm} W → rozpočet {round(budget_eff)} W, nabíjí {[byid(r['sn']).get('name') for r in con]}, ručně {bool(gs.get('manual'))}, zadaný výkon {gs.get('man_w')}")
         # 5.169 (Petr): co chybí do plna podle naměřených Wh na 1 % v pásmech (rv_cap.chg.bins; poslední procenta stojí víc)
         # a nikdy méně než 3 % – skoro plná River jinak spadla na 200 W a dobíjela se o 10 min déle než ostatní

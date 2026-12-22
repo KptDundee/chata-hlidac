@@ -898,6 +898,16 @@ def c_pryc_bez_vyroby_jako_doma():
 
 
 @pravidlo
+def d_jiny_odber_jako_raspberry():
+    """Generátor (Petr 22. 12.: „výkon generátoru – ano, řídit to má Raspberry“; 21. 12. Raspberry ČERV 730 W, hlídač by dal 830 W):
+    hlídač počítá jiný odběr z generátoru stejně jako Raspberry (generátor − co berou River), i když je malá online; router 35."""
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    assert "unk_ = small_w if not small else 0.0" not in src, "hlídač nevěří 0 W malé – jako Raspberry"
+    assert "unk_ = max(0.0, gw - con_in_)" in src
+    assert "r_after <= 10" not in src and '"router_limit": 35' in src
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())
