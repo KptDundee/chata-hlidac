@@ -253,3 +253,12 @@ Našel jsem 7 věcí – pro tebe: 1.
 5. 🔧 Oprava v hlídači: **„Přepni na solár teď“ 8× (15:13–16:23)**, když jsi byl pryč. Návrh: stejná rada max. 1× za 30 min (varování River dle 6.473 beze změny). Vliv: upozornění na přepnutí.
 6. ℹ Jen info: Kotva 9:23 (12,73 V = 100 %) zase při nabíjení ze slunce (trvá), # ji nepřevzalo. 10 dní bez Float – dobít do 25. 12.
 7. ℹ Jen info: 9:43 „přepni na ŽLUT“ a „⛽ Vypni generátor“ od 11:03 řeší 6.470/6.471. Výpadek dat 13:33–13:43. 174 běhů: 173 OK, 1 zrušený, bez tracebacku.
+
+=== 2026-12-22 19:39 ===
+Našel jsem 6 věcí – pro tebe: 1.
+1. 🔴 Udělej ty: **Před spaním (nejpozději 23:50) přepoj chatu z ČERV na ŽLUT** – ČERV má 63 % a sama by došla ~5:03, ŽLUT má 100 % a vydrží do rána. Plán to chce kvůli vyrovnání River před zítřejším nabíjením.
+2. 🔧 Oprava v hlídači: **Regulátor mlčí po přepnutí zdroje (trvá z 18. a 21. 12.)** – dnes 3×, pokaždé hned po přepnutí a vždy asi 2 h: 0:17–2:23, 6:15–8:23, 14:00–16:13. Odpoledne 11× „📡 neposílá data“; ráno kvůli tomu chyběla kontrola # (7:53). Domněnka: Wi‑Fi modul regulátoru se po přepnutí odpojí a sám se připojí až po ~2 h. Návrh: zprávu poslat jednou, ranní kontrolu udělat po návratu dat. Vliv: upozornění a #.
+3. 🔧 Oprava v hlídači: **Malá River zítra bez nabíjení** – má 46 % a ubývá ~30 % za den, zítra ve 13:13 se má nabíjet jen ČERV a ŽLUT. Malá klesne pod 10 % až po konci plánu (~24. 12. ráno), takže ji pravidlo 6.481 nezahrne (bere jen 24h plán). Domněnka: pak bude nutný další běh generátoru jen kvůli ní. Návrh: zahrnout malou, když by pod 10 % klesla před dalším předpokládaným nabíjením. Vliv: jen malá a délka nabíjení.
+4. 🔧 Oprava v hlídači: **Klidová kotva pod zátěží** – 6:10 vznikla kotva 12,07 V = 25 % „klid 3,8 h“, přitom chata zrovna jela ze soláru (~52 W). Kód kontroluje proud jen u předchozího bodu, ne u toho s napětím. Návrh: kotvu brát jen když je bez odběru i poslední bod. Vliv: jen test kapacity / zdraví baterie.
+5. ℹ Jen info: Ranní „přepni na solár“ bez výroby (5:33–5:53), skákání rad 11:03–11:53, „přepni na ČERV teď“ během nabíjení a zásuvka 7 až po 2 min (13:03) řeší 6.482 a 6.487–6.489.
+6. ℹ Jen info: **Nabíjení** 13:04–13:53 0,97 kWh při ~1,7 kW, obě velké 100 %, malá (58 %) nebrala. Nádrž 56 % (~2,2 l) + kanystry 4,1 l – na zítřek (~0,75 l) stačí. 11 dní bez Float, dobití naplánováno na 25. 12. 180 běhů: 178 OK, 2 zrušené (fronta), bez tracebacku.
