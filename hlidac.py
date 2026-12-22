@@ -2383,7 +2383,8 @@ def main():
                          ("Plán – karta a řetěz kroků", lambda: plan_card(data, st, now, cfg, topic)),
                          ("Co teď udělat", lambda: build_todo(data, st, now, cfg, topic)),
                          ("Před odjezdem", lambda: dep_confirm(data, st, now, topic, cfg)),
-                         ("Výhled soláru pro aplikaci", lambda: data.__setitem__("sol_out", sol_outlook(data, now.timestamp(), cfg))),   # 6.477
+                         ("Výhled soláru pro aplikaci", lambda: (data.__setitem__("sol_out", sol_outlook(data, now.timestamp(), cfg)),   # 6.477
+                                                                 bat_advice(data))),                                                   # 6.481
                          ("Upozornění pro web", lambda: data.__setitem__("alarms", [{"k": k_, "title": e_.get("title", k_), "t0": e_.get("t0"),
                                                                                      "ack": bool(e_.get("ack")), "snz": e_.get("snz")}
                                                                                     for k_, e_ in (st.get("al") or {}).items()])),
@@ -8353,6 +8354,11 @@ def gen_small(data, cfg):
     soc = sm.get("soc") if sm.get("online") and sm.get("soc") is not None else (((data or {}).get("rv_last") or {}).get(k6) or {}).get("soc")
     if soc is None or soc >= 95:
         return None
+    # 6.481 (Petr 21. 12.: „rada byla nabij malou River, ale ta má cca 77 % a vydrží ještě cca 2 dny – proč nabíjet teď?“; „ano“):
+    # pravidlo „vždy všechny“ (6.244) zrušeno – s generátorem jen když ji plán potřebuje (bez nabíjení by v průběhu plánu klesla
+    # pod 10 %, small_plan → data.sm_need, počítá poslední běh plánu)
+    if not ((data or {}).get("sm_need") or {}).get("need"):
+        return None
     c = ((data or {}).get("rv_cap") or {}).get(k6) or {}
     ses = [x for x in (c.get("chg") or {}).get("ses") or [] if x.get("t1", 0) > x.get("t0", 0) and x.get("wh")]
     ws = sorted(x["wh"] / ((x["t1"] - x["t0"]) / 3600) for x in ses)
@@ -9927,7 +9933,11 @@ def window_plan(data, st, now, topic, cfg):
             # 6.245 (Petr: „malá River napájí světla 12 V a v animaci není vidět; v plánu nějaký průměr“): obvyklý odběr malé
             # River za den (medián 14 dní) rozložený na tmu, kdy jsem doma a vzhůru; nabíjí se, když běží generátor
             try:
-                sm_ = small_plan(data, cfg, now, T_, ST_, G_)
+                # 6.481: potřebuje plán malou? = bez nabíjení by v průběhu plánu klesla pod 10 % → jen pak se nabíjí s velkými
+                sm0_ = small_plan(data, cfg, now, T_, ST_, [""] * len(T_))
+                need_sm_ = bool(sm0_ and any(x < 10 for x in sm0_["soc"]))
+                data["sm_need"] = {"need": need_sm_, "t": int(ts)}
+                sm_ = small_plan(data, cfg, now, T_, ST_, G_) if need_sm_ else sm0_
                 if sm_:
                     data["wtl"]["sm"] = sm_
                     # 6.464 (Petr: „plán ať sám řekne, kdy malou River nabít“): v průběhu plánu klesne pod 10 % a žádné nabíjení
@@ -11551,7 +11561,9 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 else:
                     nd_.setdefault(r["sn"], tnow)
             out_ = [r for r in con if tnow - nd_.get(r["sn"], tnow) >= 120]
-            if out_ and len(out_) < len(con):
+            # 6.481 (Petr 22. 12.: „River byly plné“ – zbyla jen malá, nezapojená, a hlídač 8 min hlásil „nabíjejí jen na ~200 W“,
+            # generátor jel dál): nezapojená se nepočítá, ani když zbyla sama → žádný poplach, nabíjení skončilo
+            if out_:
                 print(f"Nabíjení z generátoru: nebere přes 2 min (nezapojená?) → bez podílu: {[byid(r['sn']).get('name') for r in out_]}")
                 con = [r for r in con if r not in out_]
         con_in = sum(acw(r) for r in con)
@@ -12047,7 +12059,10 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         # konec relace: tlačítko, nebo 10 min nic nenabíjí (po tlačítku bez nabíjení až po 30 min)
         idle_lim = 1800 if gs.get("btn") and not gs.get("ever") else 600
         # 5.28: všechny River plné (≥ 99 %) a nic nenabíjí → konec hned („vypni generátor“), ne až za 10 min
-        if gs.get("ever") and not con and ctl and all((soc_(r) or 0) >= 99 for r in ctl) and sum(acw(r) for r in ctl) < 150:
+        # 6.481: plná, nebo nezapojená (přes 2 min nic nebere při běžícím generátoru)
+        nd2_ = gs.get("nodraw") or {}
+        if gs.get("ever") and not con and ctl and all((soc_(r) or 0) >= 99 or tnow - nd2_.get(r["sn"], tnow) >= 120 for r in ctl) \
+                and sum(acw(r) for r in ctl) < 150:
             idle_lim = 0
             gs["idle"] = gs.get("idle") or tnow
         if charging:
@@ -12393,6 +12408,16 @@ def sol_outlook(data, ts, cfg):
             lvl = "bad" if f.get("ok") is False else "warn" if f.get("night_ok") is False else "ok"
     out["lvl"] = lvl
     return out
+
+
+def bat_advice(data):
+    """6.481 (Petr 22. 12.: přepnul na solár podle rady „a hned mi na dlaždici bliká, ať omezím spotřebu – tak to je bordel“):
+    „omez spotřebu“ u slábnoucí baterie (lvl warn) jen když podle plánu solár nevydrží (výhled soláru warn / bad). Když plán
+    počítá se solárem (nebo přepne na River dřív, než dojde), rada se nedává – stav „Baterie slábne“ zůstává. Kritické stavy beze změny."""
+    B, O = data.get("bat") or {}, data.get("sol_out") or {}
+    if B.get("lvl") == "warn" and B.get("a") and O.get("lvl") not in ("warn", "bad"):
+        B["a"] = ""
+        print("Solární baterie: slábne, ale podle plánu solár vydrží → bez rady „omez spotřebu“")
 
 
 def sol_floor_pct(cfg, away, producing):

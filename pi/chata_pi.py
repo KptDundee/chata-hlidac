@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.58: River, která přes 2 min nic nebere, je nezapojená i když zbyla sama (hlídač 6.481)
   - 0.57: rozdělení výkonu mezi River jako samostatná funkce rozdel_vykon – stejnou používá i hlídač (záloha, plán); chování beze změny
   - 0.56: zásuvka 7 se zapne až po zahřátí motoru podle nastavení „Zahřátí motoru“ (hlídač, výchozí 30 s; dřív pevně 15 s)
   - 0.55 (Petr: „přijíždím, ale terasa nesvítí“ – 16. 12. 19:42 běželo zdání (90 s) a vítání ho po 90 s zhasnulo):
@@ -104,7 +105,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.57"
+VER = "0.58"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1971,7 +1972,7 @@ class Pwr:
                 else:
                     self.nd.setdefault(sn, now)
             out_ = [sn for sn in con if now - self.nd.get(sn, now) >= 120]
-            if out_ and len(out_) < len(con):
+            if out_:                                          # 0.58 / hlídač 6.481: nezapojená se nepočítá, ani když zbyla sama
                 con = [sn for sn in con if sn not in out_]
         idle = {sn: R[sn]["safe"] for sn in ctl if sn not in con and self.cur(sn, V[sn]) not in (None, R[sn]["safe"])}
         if idle and not man:

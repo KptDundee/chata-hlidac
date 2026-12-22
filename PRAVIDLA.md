@@ -16,7 +16,7 @@ Všechno ostatní počítá hlídač na jednom místě, ostatní jen převezmou.
 
 Výhled solární baterie – odpověď „přepnout na solár?“ (z rad hlídače, stejná jako „Co teď udělat“; bez plánu záloha podle výhledu dne), „plán přepne na River včas“ (výhled pak není červený), barva výhledu a „do rána ze soláru“ počítá hlídač (`sol_outlook` → `data.sol_out`); aplikace ukáže na dlaždici, ve výhledu, v řádku „do rána“ i na superstránce („Na noc“) (Petr 21. 12.).
 
-Solární baterie – stav podle napětí (slábne pod 12,2 V do 12,5 V, kritická pod 12,0 V do 12,2 V, měnič odpojuje pod odpojeni_V; chata na River → bez rady „přepni na River“) počítá jen hlídač (`bat_state` → `data.bat`) pro upozornění, aplikaci (stav baterie, hlavní stránka, dlaždice, přehled) i hodinky (Petr 21. 12.). Barvení starých hodnot a předpovědí v grafech a tabulkách jsou jen orientační hranice z nastavení.
+Solární baterie – stav podle napětí (slábne pod 12,2 V do 12,5 V, kritická pod 12,0 V do 12,2 V, měnič odpojuje pod odpojeni_V; chata na River → bez rady „přepni na River“) počítá jen hlídač (`bat_state` → `data.bat`) pro upozornění, aplikaci (stav baterie, hlavní stránka, dlaždice, přehled) i hodinky (Petr 21. 12.). Barvení starých hodnot a předpovědí v grafech a tabulkách jsou jen orientační hranice z nastavení. Rada „omez spotřebu“ u slábnoucí baterie jen když podle plánu solár nevydrží (výhled soláru warn / bad); když plán se solárem počítá, zůstane jen stav „Baterie slábne“ (6.481, Petr 22. 12.).
 
 Napájecí River – barva a „vydrží do rána“ počítá hlídač (`rv_lvl` → `river_sup.lvl`, `ok_m`; seznam River `rivers[].lvl`): 🔴 běží varování „River dojde“ / bez proudu, 🟠 ≤ 15 % nebo do rána nevydrží, 🟢 jinak (Petr 21. 12.). Aplikace nic nedopočítává; rada na dlaždici jen z rad hlídače.
 
@@ -87,7 +87,8 @@ Kde se rozhoduje – **stav 20. 12. (6.468): rady na přepnutí z plánu jen ře
 | Mít nabitou záložní River | Petr |
 | Před dlouhou pauzou bez generátoru nabít obě do plna (když to stihne) | Petr 12. 12. |
 | Plán počítá výkon generátoru pro River: strop podle paliva − rezerva − jiný spotřebič („Ubrat pro jiný spotřebič“ v aplikaci) − malá River; River ≤ 870 W, dělí se tak, ať skončí spolu | Petr 20. 12. |
-| Malou River řídí plán: když není plná, nabíjí se s velkými (rada „… a malou“); když by došla a nabíjení není v plánu, rada „nabij malou River – světla dojdou ~…“ | Petr 20. 12. |
+| Malou River řídí plán: nabíjí se s velkými (rada „… a malou“) **jen když ji plán potřebuje** – bez nabíjení by v průběhu plánu klesla pod 10 % (odběr = medián denního odběru za 14 dní); když by došla a nabíjení není v plánu, rada „nabij malou River – světla dojdou ~…“. „Vždy všechny“ pro malou zrušeno (6.481) | Petr 20. 12., 22. 12. |
+| River, která při běžícím generátoru přes 2 min nic nebere, je nezapojená – nepočítá se (podíl výkonu, poplach „jen na ~200 W“), **i když zbyla sama**; plné + nezapojené = nabíjení skončilo („vypni generátor“). Hlídač 6.481 i Raspberry 0.58 | Petr 22. 12. |
 | ~~Výjimka „večer jen část, příště obě“~~ – **zrušena** (Petr 21. 12.: „co se vyrovnává? … proč ne do plna?“ – „příště“ vznikalo jen kvůli nenabití do plna, generátor dvakrát místo jednou). Když generátor běží, nabíjí se do plna v jednom běhu | Petr 21. 12. |
 | Nabíjet River pokud možno do plna v jednom běhu generátoru; „začni nejpozději v …“ jen tak pozdě, aby se do 22:00 stihlo totéž, co při začátku hned (žádné dobíjení zbytku zítra) | Petr 20. 12. |
 | Výkon dělit podle toho, kolik které River chybí (ať skončí spolu, generátor běží co nejkratší dobu) | Petr |

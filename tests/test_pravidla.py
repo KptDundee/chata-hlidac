@@ -228,7 +228,7 @@ def d_rozpocet_generatoru():
     r = H.gen_rates({"gen_palivo": "benzin", "gen_max_benzin_W": 1800}, {}, {}, {"A": 800, "B": 800})
     assert abs(r["A"] - 870) < 1 and abs(r["B"] - 870) < 1, r
     st = {"gen_ctl": {"jine": 50}}
-    data = {"rivers": [{"sn": "SMALL1", "wh": 256, "soc": 40, "online": True}]}
+    data = {"rivers": [{"sn": "SMALL1", "wh": 256, "soc": 40, "online": True}], "sm_need": {"need": True}}   # 6.481: jen když ji plán potřebuje
     r = H.gen_rates({"gen_palivo": "benzin", "gen_max_benzin_W": 1800}, st, data, {"A": 800, "B": 800})
     assert abs(r["A"] + r["B"] - (1800 - 50 - 200)) <= 10, r          # 6.479: po 10 W jako Raspberry (rozdel_vykon)
 
@@ -851,6 +851,34 @@ def a_poloha_jinak_kalendar():
     web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
     assert "d.presence" in web and "h.now - g.t < 12*3600" not in web, "aplikace si přítomnost určuje sama"
 
+
+
+@pravidlo
+def g_mala_jen_kdyz_ji_plan_potrebuje():
+    """Generátor (Petr 21.–22. 12.: „malá má 77 % a vydrží ještě 2 dny – proč nabíjet teď?“; „River byly plné“ – zbyla nezapojená malá,
+    hlídač 8 min hlásil „jen na ~200 W“ a generátor jel): malá s generátorem jen když ji plán potřebuje; nezapojená se nepočítá ani sama."""
+    sm = {"sn": "SMALL1", "name": "malá", "wh": 256, "soc": 77, "online": True}
+    assert H.gen_small({"rivers": [sm]}, {}) is None, "malá 77 % bez potřeby plánu"
+    assert H.gen_small({"rivers": [sm], "sm_need": {"need": True}}, {}) is not None, "plán ji potřebuje"
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    assert "if out_ and len(out_) < len(con)" not in src, "hlídač: nezapojená zůstala, když zbyla sama"
+    pi = open(os.path.join(ROOT, "pi", "chata_pi.py"), encoding="utf-8").read()
+    assert "if out_ and len(out_) < len(con)" not in pi, "Raspberry: nezapojená zůstala, když zbyla sama"
+
+
+@pravidlo
+def b_omez_spotrebu_jen_kdyz_solar_nevydrzi():
+    """Solární baterie (Petr 22. 12.: přepnul na solár podle rady a dlaždice hned „omez spotřebu“): rada jen když podle plánu solár nevydrží."""
+    a = "omez spotřebu – večer to může dojít"
+    d1 = {"bat": {"lvl": "warn", "a": a}, "sol_out": {"covered": True, "lvl": None}}
+    H.bat_advice(d1)
+    assert d1["bat"]["a"] == "" and d1["bat"]["lvl"] == "warn", d1
+    d2 = {"bat": {"lvl": "warn", "a": a}, "sol_out": {"lvl": "bad"}}
+    H.bat_advice(d2)
+    assert d2["bat"]["a"] == a, d2
+    d3 = {"bat": {"lvl": "crit", "a": "přepni chatu na River"}, "sol_out": {"lvl": "ok"}}
+    H.bat_advice(d3)
+    assert d3["bat"]["a"], "kritický stav beze změny"
 
 
 @pravidlo

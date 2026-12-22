@@ -28,6 +28,16 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.481 – 22. 12. 2026 (Raspberry 0.58)
+- **Nezapojená River se nepočítá, ani když zbyla sama** (Petr: „River byly plné“ – 21. 12. 21:15–21:23 zbyla jen malá, k generátoru
+  nezapojená, hlídač každou minutu „River nabíjejí jen na ~200 W“ a generátor jel dál na ~145 W). River, která při běžícím generátoru
+  přes 2 min nic nebere, nemá podíl ani poplach; plné + nezapojené = nabíjení skončilo („vypni generátor“). Hlídač i Raspberry 0.58.
+- **Malá River s generátorem jen když ji plán potřebuje** (Petr: „má 77 % a vydrží ještě 2 dny – proč nabíjet teď?“; „ano“): „vždy
+  všechny“ pro malou zrušeno. Nabíjí se s velkými, jen když by bez nabíjení v průběhu plánu klesla pod 10 % (`data.sm_need`).
+- **„Omez spotřebu“ u slábnoucí baterie jen když podle plánu solár nevydrží** (Petr: přepnul na solár podle rady a dlaždice hned
+  blikala „omez spotřebu“). `bat_advice` podle výhledu soláru; stav „Baterie slábne“ a kritické stavy beze změny.
+- Mřížka 144 situací: plán beze změny.
+
 ## 6.480 – 21. 12. 2026
 - **Přítomnost: poloha, jinak kalendář – jedno pravidlo** (Petr: „přepni na solár teď – jsem pryč a systém to má vědět, už se
   nevyrábí“; „animace ale říká, že nejsem doma“; „chci, aby byla poloha určená – pokud není, platí kalendář; myslím, že to jde
