@@ -937,6 +937,23 @@ def g_mala_odber_z_poklesu():
 
 
 @pravidlo
+def a_rada_drzi():
+    """Rada drží (Petr 22. 12.: „jak je možné, že dostanu v jednu chvíli dvě různé rady?“; „ano, udělej vše“): ve 12:53 „ve 14:00
+    přepni na ČERV“, ve 13:03 „přepni teď“ – beze změny stavu. Zůstat na současném zdroji není přepnutí (pravidlo „aspoň 1 h“) a plán
+    z minulého běhu platí, dokud se nezmění kalendář / nabíjení / zdroj nebo by nevyšel."""
+    st = {}
+    a = []
+    for h_, m_, sol in ((12, 53, 54), (13, 3, 54), (13, 13, 53)):
+        _, out, w = plan(cas=d(h_, m_, den=22), sol=sol, rv=(72, 56), cur="s", slunce=0.3, pryc=[(d(14, 0, 22), d(23, 0, 22))], spani=[], stav=st)
+        a.append((w["src"][0], [l for l in out.splitlines() if l.startswith("Rada drží")]))
+    assert all(x[0] == "s" for x in a), a
+    assert "ano" in a[1][1][0] and "ano" in a[2][1][0], a
+    # držený plán, který už nevychází, neplatí
+    _, out, w = plan(cas=d(13, 23, den=22), sol=36, rv=(72, 56), cur="s", slunce=0.0, pryc=[(d(14, 0, 22), d(23, 0, 22))], spani=[], stav=st)
+    assert any(l.startswith("Rada drží: ne – držený plán nevychází") for l in out.splitlines()), out[-800:]
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

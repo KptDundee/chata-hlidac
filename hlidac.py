@@ -9254,6 +9254,10 @@ def window_plan(data, st, now, topic, cfg):
                 print(f"Plán – solár na šetrnou hranici: možné přepnutí v {datetime.fromtimestamp(t_f, TZ):%H:%M}")
     except Exception as e_:
         print("Plán – solár na šetrnou hranici:", e_)
+    # 6.487: okamžiky přepnutí z drženého plánu (minulý běh) zůstanou možnými hranicemi úseků – jinak by držený plán nešel zopakovat
+    for a_, _c in ((st.get("plan_hold") or {}).get("tl") or [])[1:]:
+        if ts + 600 < a_ < w1 and not any(abs(a_ - x) < 300 for x in pts_):
+            pts_.add(a_)
     bounds = sorted(pts_) + [w1]
     segs = [(bounds[i], bounds[i + 1]) for i in range(len(bounds) - 1) if bounds[i + 1] - bounds[i] >= 300]
     # 6.439 (Petr 19. 12.: „řekli jsme si, že dnes solár – když to jde, tak solár, šetří to peníze“; pravidlo 6.28: v zimě přes den
@@ -9347,8 +9351,39 @@ def window_plan(data, st, now, topic, cfg):
 
     WHY_ = {}           # 6.466: proč plán v úseku j přepíná – z porovnání s nejlepší variantou bez toho přepnutí (tuple(plán) → {j: text})
 
+    # 6.487 (Petr 22. 12.: „jak je možné, že dostanu v jednu chvíli dvě různé rady? Každý den řeším x nesmyslných rad“; „ano,
+    # udělej vše“): RADA DRŽÍ – plán z minulého běhu (zdroj po čase) platí dál, dokud se nezmění něco skutečného: kalendář /
+    # poloha / spaní (začátky úseků a kde jsem), nabíjení (které River se nabíjejí), zdroj chaty jinak, než plán čekal – nebo
+    # dokud by držený plán nevyšel či byl méně bezpečný (rezervy na spaní / odjezd). Jinak se nepřepočítává od nuly.
+    chg_k_ = sorted(str(r_.get("sn") or "")[-6:] for r_ in rivers_charging(data))
+    # klíč = kde jsem kdy (změny doma / pryč / spím z kalendáře, polohy a spaní) + začátek příštího okna generátoru; pomocné hranice
+    # (šetrná hranice soláru, vyrovnání River) se mění každý běh, proto se do klíče nepočítají
+    key_ = []
+    for i_ in range(1, len(segs)):
+        k_ = [int(segs[i_][0] // 600), int(bool(away_seg[i_])), int(bool(home(segs[i_][0])))]
+        if k_[1:] != [int(bool(away_seg[i_ - 1])), int(bool(home(segs[i_ - 1][0])))]:
+            key_.append(k_)
+    key_.append([int(w1 // 600), -1, -1])
+    H0_ = st.get("plan_hold") or {}
+    HOLD_P, hold_why_ = None, ""
+    if H0_.get("tl"):
+        src_at_ = lambda t: next((c_ for a_, c_ in reversed(H0_["tl"]) if a_ <= t + 1), H0_["tl"][0][1])
+        hk_ = [k_ for k_ in (H0_.get("key") or []) if k_[0] * 600 > ts]
+        if hk_ != [k_ for k_ in key_ if k_[0] * 600 > ts]:
+            hold_why_ = "změnil se kalendář / poloha / spaní"
+        elif (H0_.get("chg") or []) != chg_k_:
+            hold_why_ = "začalo nebo skončilo nabíjení"
+        elif cur and cur != H0_.get("cur") and cur != src_at_(ts):
+            hold_why_ = "chata jede z jiného zdroje, než plán čekal"
+        elif src_at_(ts) not in srcs + ["s"]:
+            hold_why_ = "zdroj z plánu není k dispozici"
+        else:
+            HOLD_P = [src_at_(sg_[0]) for sg_ in segs]
+    HOLD_BY = {}        # 6.487: plán (tuple) → jak dopadl držený plán v hledání, které ho vybralo ("used" / "fail" = (úsek, zdroj, čas, proč))
+
     def _search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True, chg=None, res_=None):
         rs_ = res if res_ is None else res_
+        hold_ = {}      # 6.487: držený plán v tomto hledání
         amin_ = {}      # 6.466: (úsek, zdroj) → nejméně Wh z River ze všech bezpečných plánů s tímhle zdrojem v úseku
         # 6.242 (Petr: „animovaný plán vůbec nesimuluje realitu“ – rada „nabij obě, začni nejpozději ve 20:00“, ale ŽLUT
         # 13 % došla ve 12:57): chg = (River, od kdy, na kolik %) – nabíjení se počítá v čase (doma, 6–22, chg_w), do té
@@ -9358,6 +9393,8 @@ def window_plan(data, st, now, topic, cfg):
         def rec(i, L, soc, plan, used_wh, mg=100.0, dr=0.0, lv=False, pc=None):
             if i == len(segs):
                 if lv:
+                    if HOLD_P and list(plan) == HOLD_P:
+                        hold_.setdefault("fail", (len(plan) - 1, "s", segs[-1][0], "solár pod hranicí nedojel do odjezdu"))
                     return                       # 6.426: solár pod hranicí doma a nedojel do odjezdu
                 sw = sum(1 for j in range(1, len(plan)) if plan[j] != plan[j - 1]) + (1 if cur and plan and plan[0] != cur else 0)
                 # 5.217 (Petr): jedna River ať zůstane co nejplnější (na noc / odjezd, kdy přepnout nejde) – nejdřív se bere ta načatá
@@ -9366,7 +9403,10 @@ def window_plan(data, st, now, topic, cfg):
                     a0_ = segs[0][0]
                     for j in range(1, len(plan) + 1):
                         if j == len(plan) or plan[j] != plan[j - 1]:
-                            if j < len(plan) and segs[j][0] - a0_ < 3600:
+                            # 6.487 (Petr 22. 12.: „v jednu chvíli dvě různé rady“ – ve 12:53 „ve 14:00 přepni na ČERV“, ve 13:03
+                            # „přepni teď“): zůstat na tom, z čeho chata jede, není přepnutí – první úsek na současném zdroji
+                            # smí být kratší než hodina (dřív 57 min do odjezdu = „méně než hodina“ → přepnout hned)
+                            if j < len(plan) and segs[j][0] - a0_ < 3600 and not (a0_ == segs[0][0] and plan[0] == cur):
                                 return
                             if j < len(plan):
                                 a0_ = segs[j][0]
@@ -9400,6 +9440,8 @@ def window_plan(data, st, now, topic, cfg):
                 for j_a, c_a in enumerate(plan):
                     if wh_ < amin_.get((j_a, c_a), float("inf")):
                         amin_[(j_a, c_a)] = wh_
+                if HOLD_P and list(plan) == HOLD_P:      # 6.487: držený plán vychází
+                    hold_["hit"] = (wh_, rest, list(plan), L, dict(soc), mg, dr * 12.8)
                 if wh_ <= cmin[0] + 100:                 # tolerance 100 Wh (ne zaokrouhlení – to dělilo skoro stejné varianty)
                     cands.append((wh_, rest, list(plan), L, dict(soc), mg, dr * 12.8))   # mg = nejníž River na spaní / odjezd; dr ve Wh
                     if wh_ < cmin[0]:
@@ -9430,10 +9472,13 @@ def window_plan(data, st, now, topic, cfg):
                 choices = [c_ for c_ in choices if c_ != "s"] or choices      # 6.7: z River na solár až od solar_start_pct
             if sun and i == 0 and (on_s or not st0 or L >= start_L) and not sol_blk(segs[i][0], away_seg[i]):
                 choices = ["s"]                          # 5.217: dokud solár stačí, jede solár (6.455: ne přes zákaz sol_blk – den dobití / šetření)
+            if HOLD_P and plan == HOLD_P[:i] and HOLD_P[i] not in choices:
+                hold_.setdefault("fail", (i, HOLD_P[i], segs[i][0], "pravidlo plánu ho v tom úseku nepovoluje"))
             for c in choices:
                 if lv and c != "s":
                     continue                         # 6.426: běh soláru pod hranicí musí pokračovat do odjezdu
                 L2, s2, ok, wh, dr2, lv2, pc2 = L, dict(soc), True, 0.0, dr, lv, pc
+                hf_ = ""
                 for j_s, (pr, la, ia, lw) in enumerate(steps[i]):
                     if chg:
                         t_c = segs[i][0] + j_s * 600
@@ -9457,6 +9502,7 @@ def window_plan(data, st, now, topic, cfg):
                             dis if dis is not None and not dayf[i][j_s] else floor   # 6.439
                         if L2 < 0:
                             ok = False
+                            hf_ = "solární baterie by došla"
                             break
                         if L2 < fl_ and L2 < Lp_:
                             # 6.426 (Petr 17. 12.): doma pod hranicí smí solár jet poslední hodinu před odjezdem, když běží dál až do
@@ -9465,6 +9511,7 @@ def window_plan(data, st, now, topic, cfg):
                                 lv2 = True
                             else:
                                 ok = False
+                                hf_ = f"solár pod hranici {M['alarm_soc'] + fl_ / max(1.0, M['cap']) * 100:.0f} #"
                                 break
                     else:
                         L2 = max(-1e9, min(L2 + pr, top) - ia)
@@ -9472,7 +9519,10 @@ def window_plan(data, st, now, topic, cfg):
                         wh += lw
                         if s2[c] < rs_:
                             ok = False
+                            hf_ = f"{rv_short(RV[c]['name'])} pod {rs_:.0f} %"
                             break
+                if not ok and HOLD_P and plan == HOLD_P[:i] and c == HOLD_P[i]:
+                    hold_.setdefault("fail", (i, c, segs[i][0] + j_s * 600, hf_))
                 if ok:
                     uw = dict(used_wh)
                     if c != "s":
@@ -9502,6 +9552,13 @@ def window_plan(data, st, now, topic, cfg):
 
         pv_now_ = M["prod_ah"](ts, 600) > 0
         best_, lim_ = _pick_(cc_)
+        hres_ = {k_: v_ for k_, v_ in hold_.items() if k_ == "fail"}
+        if hold_.get("hit"):
+            if hold_["hit"][1][:2] <= lim_["b0"]:
+                best_ = hold_["hit"]             # 6.487: držený plán vychází a je stejně bezpečný → rada drží
+                hres_ = {"used": True}
+            else:
+                hres_ = {"fail": (0, HOLD_P[0], ts, "méně bezpečný (rezerva na spaní / odjezd)")}
         w_, r_, p_, l_, s_, mgb_, dr_b = best_
         # 6.466 (Petr 20. 12.: „přepoj na ČERV – proč se to radí?“; rada říkala jen „plán s tím počítá“): důvod každé změny
         # zdroje = v čem je vybraný plán lepší než nejlepší plán, který v tom úseku zůstane na předchozím zdroji (pořadí
@@ -9563,6 +9620,7 @@ def window_plan(data, st, now, topic, cfg):
             WHY_[tuple(p_)] = wy_
         except Exception as e_:
             print("Plán – důvod přepnutí:", type(e_).__name__, e_)
+        HOLD_BY[tuple(p_)] = hres_
         return ((round(w_), ) + r_[:-1], p_, l_, s_)
 
     # 6.399 (Petr 16. 12.: „přepnout na druhou River, ať se kapacity dorovnají, nabíjet ideálně při 15–10 %“): PREF_ = plánovací
@@ -9703,6 +9761,30 @@ def window_plan(data, st, now, topic, cfg):
     rd = lambda x: rel_day(x, now)
     nm = lambda c: "solár" if c == "s" else pn_(RV[c]["name"])
     pl = (found or (need or {}).get("plan"))
+    # 6.487: rada drží – výpis a uložení plánu pro příští běh (zdroj po čase + co musí zůstat stejné)
+    try:
+        hn_ = lambda x: datetime.fromtimestamp(x, TZ).strftime("%H:%M")
+        hr_ = HOLD_BY.get(tuple(pl[1])) if pl else None
+        if not H0_.get("tl"):
+            print("Rada drží: – (není předchozí plán)")
+        elif HOLD_P is None:
+            print(f"Rada drží: ne – {hold_why_} → plán znovu od začátku")
+        elif hr_ and hr_.get("used"):
+            print(f"Rada drží: ano – plán z {hn_(H0_.get('t', ts))} platí dál")
+        else:
+            f_ = (hr_ or {}).get("fail")
+            print("Rada drží: ne – " + (f"držený plán nevychází: {'solár' if f_[1] == 's' else rv_short(RV[f_[1]]['name']) if f_[1] in RV else f_[1]} "
+                                        f"{rd(f_[2])} {hn_(f_[2])} – {f_[3]}" if f_ else "držený plán nevychází")
+                  + f" (držený: {' · '.join(hn_(a_) + ' ' + ('solár' if c_ == 's' else rv_short(RV[c_]['name']) if c_ in RV else c_) for a_, c_ in H0_['tl'] if a_ + 600 > ts or a_ == H0_['tl'][0][0])})")
+        if pl and pl[1] and len(pl[1]) == len(segs):
+            tl_ = []
+            for (a_, _b), c_ in zip(segs, pl[1]):
+                if not tl_ or tl_[-1][1] != c_:
+                    tl_.append([int(a_), c_])
+            st["plan_hold"] = {"t": int(H0_["t"]) if hr_ and hr_.get("used") and H0_.get("t") else int(ts), "tl": tl_, "key": key_,
+                               "chg": chg_k_, "cur": cur}
+    except Exception as e_:
+        print("Rada drží:", type(e_).__name__, e_)
     # 6.30 (diagnostika, Petr: „proč ráno ČERV, když by solár vydržel?“): když plán přejde ze soláru na River, zkusit solár dál
     # do konce plánu – kam by baterie klesla, kdy a jestli by plán vyšel (klíč hledání: méně Wh z River = lepší)
     if found:

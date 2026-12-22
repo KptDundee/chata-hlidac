@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.59: zásuvka 7 – když neodpovídá na známé adrese, zkusí adresu z kontroly Wi‑Fi; po 2 min zpráva (hlídač 6.487)
   - 0.58: River, která přes 2 min nic nebere, je nezapojená i když zbyla sama (hlídač 6.481)
   - 0.57: rozdělení výkonu mezi River jako samostatná funkce rozdel_vykon – stejnou používá i hlídač (záloha, plán); chování beze změny
   - 0.56: zásuvka 7 se zapne až po zahřátí motoru podle nastavení „Zahřátí motoru“ (hlídač, výchozí 30 s; dřív pevně 15 s)
@@ -105,7 +106,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.58"
+VER = "0.59"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1449,7 +1450,7 @@ class Gen:
         c = c.split(":")[0]
         if c == "start":
             self.active_until = time.time() + 4 * 3600
-            self.start_t, self.p7_done, self.p7_seen_run = time.time(), False, False
+            self.start_t, self.p7_done, self.p7_seen_run, self.p7_warned = time.time(), False, False, False
             log("Generátor: Start – hlídám zásuvku 7 (naskočí s motorem)")
             ev("gen", True, "start")
         elif c == "stop":
@@ -1576,6 +1577,34 @@ class Gen:
                     up = True
             except OSError:
                 up = False
+        # 0.59 (Petr 22. 12.: „zásuvka 7 nesepnula po 30 s, musel jsem ručně“ – Raspberry se o ni ani nepokusilo, přitom kontrola
+        # Wi‑Fi hlásila „připojilo se (7) Nabíjení“): po výměně routeru má zásuvka novou adresu a hledání nových adres ji
+        # přeskakovalo (adresa patřila podle starého seznamu jinému zařízení). Když na známé adrese neodpovídá, zkusí adresy,
+        # kde ji vidí kontrola Wi‑Fi (WD – podle jména); po 2 min bez zásuvky jedna zpráva, kterou adresu zkoušelo.
+        if not up and WD is not None:
+            with WD.lk:
+                wd_ips = sorted({v.get("ip") for v in WD.names.values() if v.get("ip") and dev_key(v.get("n")) == dev_key(p7)} - {ip7})
+            for ip_ in wd_ips:
+                try:
+                    with socket.create_connection((ip_, 80), timeout=0.8):
+                        pass
+                except OSError:
+                    continue
+                r = self.tapo.probe(ip_)
+                if r and dev_key(r["name"]) == dev_key(p7):
+                    r["t"] = now
+                    self.tapo.dev[dev_key(p7)] = r
+                    with LOCK:
+                        self.st["p7_ip"] = ip_
+                        self.st["tapo"] = dict(self.tapo.dev)
+                    log(f"Generátor: zásuvka {p7} na nové adrese .{ip_.rsplit('.', 1)[-1]} (z kontroly Wi‑Fi)")
+                    ev("gen7", True, f"({p7}) nová adresa .{ip_.rsplit('.', 1)[-1]} (z kontroly Wi‑Fi)")
+                    d, ip7, up = r, ip_, True
+                    break
+        if not up and not getattr(self, "p7_warned", False) and now - (getattr(self, "start_t", 0) or now) > 120:
+            self.p7_warned = True
+            ev("gen7", False, f"({p7}) nenaskočila do 2 min – zkoušel jsem {('.' + ip7.rsplit('.', 1)[-1]) if ip7 else 'žádnou adresu'}"
+                              f"{(', Wi‑Fi ji vidí na ' + ', '.join('.' + x.rsplit('.', 1)[-1] for x in wd_ips)) if WD is not None and wd_ips else ''}")
         if up and not d:                                      # naskočila na staré adrese, ale Raspberry ji nemá → přihlásit jen ji
             r = self.tapo.probe(ip7)
             if r and dev_key(r["name"]) == dev_key(p7):

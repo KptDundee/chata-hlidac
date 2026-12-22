@@ -28,6 +28,18 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.487 – 22. 12. 2026 (Raspberry 0.59)
+- **Rada drží** (Petr: „jak je možné, že dostanu v jednu chvíli dvě různé rady? Každý den řeším x nesmyslných rad“; „ano,
+  udělej vše“): plán z minulého běhu platí, dokud se nezmění kalendář / poloha / spaní, nabíjení nebo zdroj (jinak, než plán čekal),
+  nebo dokud by nevyšel či byl méně bezpečný. Okamžiky přepnutí z drženého plánu zůstávají hranicemi úseků. Log „Rada drží: …“
+  s důvodem (např. „držený plán nevychází: solár 12:13 – solár pod hranici 50 #“).
+- **Příčina dnešních dvou rad**: ve 12:53 „ve 14:00 přepni na ČERV“, ve 13:03 „přepni teď“ – pravidlo „každý zdroj aspoň 1 h“
+  (5.218) bralo 57 min solárem do odjezdu jako „přepnutí na méně než hodinu“. Zůstat na současném zdroji už přepnutí není.
+  Reprodukováno v testu (`a_rada_drzi`).
+- **Zásuvka 7 (Pi 0.59)** (Petr: „nesepnula po 30 s, musel jsem ručně“; Raspberry se nepokusilo, kontrola Wi‑Fi ji viděla):
+  když na známé adrese neodpovídá, zkusí adresu z kontroly Wi‑Fi; po 2 min bez ní zpráva, kterou adresu zkoušelo.
+- Mřížka 144 + 108 situací: beze změny.
+
 ## 6.486 – 22. 12. 2026
 - **Odběr malé River z poklesu %** (Petr: „pokles malého River je divný… nabíjím ho každé ~4 dny“; „ano, přepni“): plán bere
   medián denního poklesu % ve dnech bez nabíjení (14 dní) místo naměřeného výstupu (~14 Wh ≈ 6 % za den, skutečnost ~20 %).
