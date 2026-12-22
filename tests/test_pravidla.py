@@ -954,6 +954,28 @@ def a_rada_drzi():
 
 
 @pravidlo
+def a_kdykoli_do_odjezdu_a_drive():
+    """Odjezd (Petr 22. 12.: „v 14:00 přepni“ = v čas odjezdu, „v poslední minutě nemám čas přepojovat“; „ano“): přepnutí na odjezd =
+    „kdykoli do 14:00 (před odjezdem)“; přepnutí dřív se uzná jako splněné, když držený plán s ním dál vychází."""
+    st = {}
+    data, out, w = plan(cas=d(12, 53, den=22), sol=54, rv=(72, 56), cur="s", slunce=0.3, pryc=[(d(14, 0, 22), d(23, 0, 22))], spani=[], stav=st, karta=True)
+    r = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch"]
+    assert r and r[0].startswith("kdykoli do 14:00 (před odjezdem) přepni na River ČERV"), r
+    data, out, w = plan(cas=d(13, 23, den=22), sol=53, rv=(72, 56), cur="r", zdroj="AAA111", slunce=0.3, pryc=[(d(14, 0, 22), d(23, 0, 22))], spani=[], stav=st, karta=True)
+    assert any("přepnuto dřív – ověřeno" in l for l in out.splitlines()), [l for l in out.splitlines() if l.startswith("Rada drží")]
+
+
+@pravidlo
+def c_zaloha_podle_tabulky():
+    """Záloha (Petr 22. 12.: „záloha by při výpadku plánovače neměla doporučovat něco, co hlavní plán zakazuje“; „ano“): záložní rady
+    i odhad za plánem berou hranice z tabulky (sol_floor_pct), 70 # / 90 # z rozhodování pryč; rezerva River 15 % / tvrdá mez 5 %."""
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    assert 'cfg.get("solar_den_od_pct")' not in src and 'cfg.get("solar_start_pct")' not in src
+    assert 'back_pct = round(sol_floor_pct(cfg, not home_, (pv_ or 0) > 0))' in src
+    assert '"wp_rezerva"' in src and '"wp_fail"' in src
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

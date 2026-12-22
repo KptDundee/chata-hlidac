@@ -59,14 +59,14 @@ Kde se počítá: `hash_soc` ✅. Průběh dopředu: ⚠ `day_outlook` (`day_fc`
 |---|---|
 | Hlavní kritérium: ušetřit (nejméně energie z River / benzínu) při bezpečném vybíjení solární baterie | Petr |
 | Doma: noc z River; výjimka – solár v noci, když by zítřejší výroba jinak propadla | Petr |
-| Doma přes den: solár, když panely vyrábějí – start ~70 #, zpátky na River při 50 # | Petr |
-| Solár ≥ 90 # přes den a chata na River → výrazná rada „přepni na solár“ | Petr |
+| Doma přes den: solár, když panely vyrábějí – hranice jen z tabulky (`sol_floor_pct`: 35 # při výrobě, 50 # bez výroby); dřívější start ~70 # zrušen i v záloze a odhadu (6.489) | Petr, 22. 12. |
+| ~~Solár ≥ 90 # → rada přepni na solár~~ – zrušeno (v plánu od 6.77, v záloze 6.489); záloha bere stejnou tabulku hranic jako plán | Petr 22. 12. |
 | Dny dobití do plna (zdraví baterie) platí. Od 7. dne bez Float se vybere **nejpozdější** začátek, při kterém se podle předpovědi baterie dobije do 14. dne; do té doby solár normálně. Den dobití, který začal, trvá do Float. V den dobití plán (výpočet i odhad) solár doma nebere a hlavní rada je „nech chatu na River“ | Petr 19. 12. |
 | Zima: nevybíjet solár, když ho zítra nebude čím dobít | Petr |
 | Pryč: solár smí pod 50 #, nikdy pod ~20 #; na odjezd neplatí „solár až od 90 #“ – **jen když panely vyrábějí**; bez výroby i pryč jako doma (šetrná 50 #, bez slunce plná − zítřejší přebytek) | Petr, 22. 12. (6.482) |
 | Poslední hodinu před odjezdem smí solár doma i pod hranicí, když běží dál do odjezdu (River na méně než hodinu nemá smysl) – **jen když panely vyrábějí** | Petr 17. 12., 22. 12. (6.482) |
 | Dlouhé nepřítomnosti: plán dopředu ušetří / nabije solár do plna | Petr |
-| River dojde, když jsem pryč / spím → přepnout před tím úsekem (rada s časem, upozornění 30 min předem) | Petr |
+| River dojde, když jsem pryč / spím → přepnout před tím úsekem: rada **„kdykoli do HH:MM (před odjezdem / spaním)“**, upozornění 30 min předem; přepnutí dřív = splněno, když držený plán s ním dál vychází (jinak se přepočítá) (6.489) | Petr, 22. 12. |
 | Když River do rána nevydrží a druhá je nabitá → klidná rada „před spaním přepni na …“, červeně jen když nic nestačí | Petr 13. 12. |
 | Obě River vybíjet rovnoměrně k dalšímu oknu generátoru (spaní / pryč pokryté) | Petr |
 | Když jsem přepnutí neudělal, plán vždy přepočítat ze skutečnosti | Petr |
@@ -88,6 +88,9 @@ Kde se rozhoduje – **stav 20. 12. (6.468): rady na přepnutí z plánu jen ře
 | Před dlouhou pauzou bez generátoru nabít obě do plna (když to stihne) | Petr 12. 12. |
 | Plán počítá výkon generátoru pro River: strop podle paliva − rezerva − jiný spotřebič („Ubrat pro jiný spotřebič“ v aplikaci) − malá River; River ≤ 870 W, dělí se tak, ať skončí spolu | Petr 20. 12. |
 | Malou River řídí plán: nabíjí se s velkými (rada „… a malou“) **jen když ji plán potřebuje** – bez nabíjení by v průběhu plánu klesla pod 10 % (odběr = medián denního poklesu % ve dnech bez nabíjení za 14 dní, 6.486; naměřený výstup většinu nevidí); když by došla a nabíjení není v plánu, rada „nabij malou River – světla dojdou ~…“. „Vždy všechny“ pro malou zrušeno (6.481) | Petr 20. 12., 22. 12. |
+| **Rezerva River:** aspoň 15 % na spaní / odjezd = standardní plán; 5–15 % jen když lepší plán neexistuje → výrazné upozornění „Rezerva River nestačí“; pod 5 % plán nikdy – když nic nevychází, upozornění „Plán nevychází – hrozí vybití, je potřeba zásah“ (6.489) | Petr 22. 12. |
+| Den dobití do plna: solár doma zakázán do plného nabití (Float), nejdéle do západu slunce | Petr 19. 12., 22. 12. |
+| Bez slunce: hranice = plná − zítřejší přebytek (co panely zítra mezi východem a západem vyrobí navíc nad spotřebu chaty, Ah podle předpovědi, převedeno na #), aspoň 50 #; přebytek ~0 → 100 # = v noci solár nevybíjet | Petr 22. 12. |
 | **Rada drží (6.487):** plán z minulého běhu (zdroj po čase) platí dál, dokud se nezmění kalendář / poloha / spaní, nabíjení (které River se nabíjejí) nebo zdroj chaty jinak, než plán čekal – nebo dokud by držený plán nevyšel či byl méně bezpečný (rezervy na spaní / odjezd). Log: „Rada drží: ano / ne – proč“ | Petr 22. 12. |
 | Pravidlo „každý zdroj aspoň 1 h“ (5.218) platí pro přepnutí, ne pro zůstání na tom, z čeho chata jede – první úsek na současném zdroji smí být kratší (6.487) | Petr 22. 12. |
 | River, která při běžícím generátoru přes 2 min nic nebere, je nezapojená – nepočítá se (podíl výkonu, poplach „jen na ~200 W“), **i když zbyla sama**; plné + nezapojené = nabíjení skončilo („vypni generátor“). Hlídač 6.481 i Raspberry 0.58 | Petr 22. 12. |

@@ -41,7 +41,7 @@ nabijeni_wifi = 7:ext, generator:ext, river:hlavni   # 6.257: co se při nabíje
 zdroj_dat = raspberry                 # 6.258: odkud hlídač bere data z chaty: flip / raspberry (krok 7c – přepnutí z Flipu na Raspberry)
 zasuvka_prace = 9                # 6.263: zásuvka „Práce“ (PC a nabíjení) – vlastní statistiky
 prace_od = 2026-12-05 17:15      # 6.263: od kdy se Práce počítá (dřív na zásuvce nabíjel Flip)
-solar_den_od_pct = 70           # 6.131: přes den doma, panely vyrábějí → od tohoto # rada z River na solár (zpátky při baterie_setrna_pct)
+# solar_den_od_pct – zrušeno 6.489 (Petr 22. 12.): hranice soláru jen z tabulky (sol_floor_pct)
 baterie_setrna_pct = 50         # šetrná hranice v # – pod ní rada přepnout na River (doma, chata na soláru); plán ji drží
 solar_doma_vyroba_pct = 35      # 6.476: doma, když panely vyrábějí, smí solár až sem (výroba jde rovnou do chaty); bez výroby platí šetrná hranice
 baterie_kriticka_reset_V = 12.2

@@ -28,6 +28,19 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.489 – 22. 12. 2026
+- **„Kdykoli do odjezdu / spaní“** (Petr: „v 14:00 přepni“ přesně v čas odjezdu – „v poslední minutě nemám čas“; „ano“): každé
+  přepnutí na začátek odjezdu / spaní = „kdykoli do 14:00 (před odjezdem) přepni na …“, upozornění 30 min předem.
+- **Přepnutí dřív = splněno po ověření**: když chata jede ze zdroje dalšího kroku drženého plánu, zkusí se držený plán s přepnutím
+  posunutým na teď – vyjde a je stejně bezpečný → „Rada drží: ano (přepnuto dřív – ověřeno)“, jinak se počítá znovu.
+- **Rezerva River 15 % / 5 %**: plán s rezervou na spaní / odjezd pod 15 % (jen když lepší není) → upozornění „Rezerva River
+  nestačí – jen ~X %“; nic nevychází (ani s nabitím) → „🚨 Plán nevychází – hrozí vybití, je potřeba zásah“.
+- **Záloha a odhad podle tabulky hranic** (Petr: „záloha nesmí doporučit, co plán zakazuje“): 90 # a 70 # (`solar_start_pct`,
+  `solar_den_od_pct`) z rozhodování pryč – záložní rady i odhad za plánem berou `sol_floor_pct` (odhad přepne na solár jen na ≥ 1 h).
+  Nastavení „Přes den na solár od“ z aplikace odstraněno.
+- PRAVIDLA: den dobití do Float, definice „bez slunce“, rezerva 15 / 5 %. Mřížka: doma jen texty a odhad dalšího rána (solár od
+  hranice místo 70 #); pryč 43 změn v odhadu za plánem (solár od hranice místo 70 #).
+
 ## 6.488 – 22. 12. 2026 (Raspberry 0.60)
 - **Zásuvka 7 podle čísla** (Petr: „zásuvky jsou očíslované, Raspberry má hledat podle čísla – vysvětlení neberu“): číslo je ve
   jménu zásuvky a Raspberry ho přečte až po přihlášení na adresu. 22. 12. byla zásuvka 7 na .116, router ji hlásil jen jako
