@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.488 – 22. 12. 2026 (Raspberry 0.60)
+- **Zásuvka 7 podle čísla** (Petr: „zásuvky jsou očíslované, Raspberry má hledat podle čísla – vysvětlení neberu“): číslo je ve
+  jménu zásuvky a Raspberry ho přečte až po přihlášení na adresu. 22. 12. byla zásuvka 7 na .116, router ji hlásil jen jako
+  „P110“ a Raspberry se tam nepřihlásilo (0.59 by ji také nenašlo – hledalo jen jméno „(7)“). Teď se přihlásí i na adresy, které
+  router hlásí jako Tapo bez čísla, a přečte číslo; adresu s jinou zásuvkou si v tom běhu zapamatuje a znovu nezkouší.
+
 ## 6.487 – 22. 12. 2026 (Raspberry 0.59)
 - **Rada drží** (Petr: „jak je možné, že dostanu v jednu chvíli dvě různé rady? Každý den řeším x nesmyslných rad“; „ano,
   udělej vše“): plán z minulého běhu platí, dokud se nezmění kalendář / poloha / spaní, nabíjení nebo zdroj (jinak, než plán čekal),

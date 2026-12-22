@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.60: zásuvka 7 – zkusí i adresy, které router hlásí jako Tapo bez čísla (P110 …), a přečte číslo
   - 0.59: zásuvka 7 – když neodpovídá na známé adrese, zkusí adresu z kontroly Wi‑Fi; po 2 min zpráva (hlídač 6.487)
   - 0.58: River, která přes 2 min nic nebere, je nezapojená i když zbyla sama (hlídač 6.481)
   - 0.57: rozdělení výkonu mezi River jako samostatná funkce rozdel_vykon – stejnou používá i hlídač (záloha, plán); chování beze změny
@@ -106,7 +107,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.59"
+VER = "0.60"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1450,7 +1451,7 @@ class Gen:
         c = c.split(":")[0]
         if c == "start":
             self.active_until = time.time() + 4 * 3600
-            self.start_t, self.p7_done, self.p7_seen_run, self.p7_warned = time.time(), False, False, False
+            self.start_t, self.p7_done, self.p7_seen_run, self.p7_warned, self.p7_no = time.time(), False, False, False, set()
             log("Generátor: Start – hlídám zásuvku 7 (naskočí s motorem)")
             ev("gen", True, "start")
         elif c == "stop":
@@ -1582,15 +1583,24 @@ class Gen:
         # přeskakovalo (adresa patřila podle starého seznamu jinému zařízení). Když na známé adrese neodpovídá, zkusí adresy,
         # kde ji vidí kontrola Wi‑Fi (WD – podle jména); po 2 min bez zásuvky jedna zpráva, kterou adresu zkoušelo.
         if not up and WD is not None:
+            # 0.60 (Petr 22. 12.: „zásuvky jsou očíslované, Raspberry má hledat podle čísla“): číslo je ve jménu zásuvky v Tapo a
+            # Raspberry ho přečte až po přihlášení na její adresu. 22. 12. byla zásuvka 7 na .116, ale router ji hlásil jen jako
+            # „P110“ (bez jména) a Raspberry se tam nepřihlásilo. Teď zkusí i každou adresu, kterou router hlásí jako zařízení
+            # Tapo bez čísla (P1xx, P3xx, S5xx, L5xx–L9xx), a přečte, jaké má číslo.
             with WD.lk:
-                wd_ips = sorted({v.get("ip") for v in WD.names.values() if v.get("ip") and dev_key(v.get("n")) == dev_key(p7)} - {ip7})
-            for ip_ in wd_ips:
+                wd_ips = sorted({v.get("ip") for v in WD.names.values() if v.get("ip") and (
+                    dev_key(v.get("n")) == dev_key(p7) or re.match(r"^(P1\d\d|P3\d\d|S5\d\d|L[5-9]\d\d|Tapo)", str(v.get("n") or "")))} - {ip7})
+            no_ = getattr(self, "p7_no", set())               # adresy, kde v tomto běhu byla jiná zásuvka – znovu se nepřihlašovat
+            for ip_ in [x for x in wd_ips if x not in no_]:
                 try:
                     with socket.create_connection((ip_, 80), timeout=0.8):
                         pass
                 except OSError:
                     continue
                 r = self.tapo.probe(ip_)
+                if r and dev_key(r["name"]) != dev_key(p7):
+                    no_.add(ip_)
+                    self.p7_no = no_
                 if r and dev_key(r["name"]) == dev_key(p7):
                     r["t"] = now
                     self.tapo.dev[dev_key(p7)] = r
