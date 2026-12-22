@@ -1,4 +1,4 @@
-# PŘEDÁNÍ – chata-hlidac (stav 20. 12. 2026, verze 6.464)
+# PŘEDÁNÍ – chata-hlidac (stav 22. 12. 2026, verze 6.482)
 
 Tento soubor je pro **novou konverzaci s Claude**. Přečti ho celý, než cokoli uděláš. Pak `PRAVIDLA.md` (pravidla, katalog rad, testy).
 Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi jistý, jestli něco existuje, **hledej tam a v kódu**, netvrď z hlavy.
@@ -21,8 +21,8 @@ Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi ji
 - Repo **KptDundee/chata-hlidac** (veřejné). Klon: `gh repo clone KptDundee/chata-hlidac /home/claude/chata-hlidac -- -q`
 - `hlidac.py` – hlídač (GitHub Actions, každých ~10 min). **Všechna rozhodnutí** (plán, rady, upozornění, animace) jen tady. ~12 500 řádků.
 - `web/index.html` – aplikace (PWA). Jen zobrazuje, co spočítal hlídač, a posílá povely.
-- `pi/chata_pi.py` – Raspberry Pi (0.55): jen vykonává (řízení nabíjení, Tapo zásuvky/světla, měření). Zásuvku 5 (router + Raspberry) nikdy neřídí.
-- `hodinky/` – Wear OS aplikace 1.17. `relay/` – Cloudflare Worker (prostředník). `tests/test_pravidla.py` – testy pravidel.
+- `pi/chata_pi.py` – Raspberry Pi (0.58, aktualizuje se samo podle `pi/VERSION`): jen vykonává (řízení nabíjení, Tapo zásuvky/světla, měření). Zásuvku 5 (router + Raspberry) nikdy neřídí.
+- `hodinky/` – Wear OS aplikace 1.17. `poloha/` – telefon „Chata poloha“ 1.4 (poloha každých 15 min, zip pro Android Studio). `relay/` – Cloudflare Worker (prostředník). `tests/test_pravidla.py` – testy pravidel.
 - Off‑grid chata: solární baterie (AGM, „#“ = stav), velké River ČERV a ŽLUT (EcoFlow River 2 Pro, nabíjení max 870 W), malá River
   (12 V světla), generátor (benzín 1800 W / plyn 1600 W, jen 6–22 h, vypíná ho Petr), Raspberry na zásuvce 5.
 
@@ -48,7 +48,24 @@ Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi ji
 - Upozornění: `alarm` (stupně `lvl` – zhoršení = nová zpráva), `check_river` (River ≤15 / ≤5 % / bez proudu), `pi_silence`
   („z chaty nechodí data“ = Raspberry není připojené k prostředníkovi – nic víc), `predict_empty` (30 min předem podle úbytku zdroje).
 
+## Jedno místo pro rozhodování (Petr 21. 12., závazné)
+
+Všechna rozhodnutí jen v hlídači; aplikace, animace, hodinky a Raspberry jen zobrazují / vykonávají. Výjimky (schválené):
+okamžitá reakce na stisk tlačítka, záloha při výpadku se stejnými parametry, rychlé řízení v Raspberry s pravidly a parametry
+od hlídače. Hotovo: topí se (`topi_se`), stav River (`rv_lvl`), stav baterie (`bat_state` + `bat_advice`), výhled soláru
+(`sol_outlook`), hranice soláru (`sol_floor_pct`, `sol_run_ok`), přítomnost (`geo_known` / `geo_apply` → `data.presence`),
+rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho načítá), rady přepnutí jen z řetězu kroků (`plan_card`).
+
 ## Otevřené body (nic z toho bez Petrova „ano“)
+
+- **Čeká na ano (22. 12.):** výpis poklesu malé River po dnech (měření ~14 Wh/den ≈ 6 %/den, Petr odhaduje ~25 %/den);
+  limit routeru jako nastavení (napevno 10, nový router až 35 zařízení); výpočet „jiného odběru z generátoru“ v hlídači stejně jako
+  Raspberry (21. 12. ČERV 730 W od Raspberry vs 830 W hlídač).
+- **Neprověřeno:** rada 22. 12. 05:13–06:13 skákala ČERV ↔ solár (možná přechod doma → pryč v 6:00; 6.482 to mohlo vyřešit).
+- Varování „dojde“ v animaci (`sceneTask` čte text rady regexem) – má brát data z hlídače (poslední bod „jedno místo“, schváleno).
+- Telefon: Petr má nainstalovat Chata poloha 1.4 (do té doby poloha jen z událostí příjezd / odjezd ≤ 25 min, jinak kalendář).
+- Zásuvka 7: Petr v Tapo přepne „po zapojení vypnuto“, aby fungovalo zahřátí 30 s (Raspberry ji zapíná samo, opakuje každé 3 s).
+- Hodinky: ovládání jasu světel (L900) – Petr odložil („hodinky necháme být“).
 
 - ~~Varianta „večer část, příště obě“~~ – zrušena 6.472 (Petr 21. 12.).
 - Testy zatím nepokrývají: světla a zdání přítomnosti, topení/mráz, palivo, síť a Raspberry, „odjezd přepisuje spaní“, texty superstránky.
