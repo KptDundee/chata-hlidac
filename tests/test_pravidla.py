@@ -908,6 +908,20 @@ def d_jiny_odber_jako_raspberry():
 
 
 @pravidlo
+def f_wifi_bez_duplicit():
+    """Wi‑Fi (Petr 22. 12.: „spousta duplicit – některé způsobuje opakovač; připrav to na přesun z opakovače na hlavní“):
+    stejná MAC pod víc klíči a duch přes opakovač na stejné adrese se sloučí do jednoho zařízení."""
+    A = {"d": {
+        "t:old": {"n": "(S1) pokoj svetlo (TP)", "ip": "192.168.0.108", "mac": "AA-42", "rep": 0, "tmac": "20-23", "h": "11...."},
+        "t:new": {"n": "(S1) pokoj svetlo (TP)", "ip": "192.168.0.130", "mac": "20-23", "rep": 0, "h": "....11"},
+        "a:IP:192.168.0.130": {"ip": "192.168.0.130", "mac": "AA-42", "rep": 1, "h": "...111"},
+        "a:IP:192.168.0.140": {"ip": "192.168.0.140", "mac": "AA-42", "rep": 1, "h": "....1."}}}
+    H.wd_dedupe(A)
+    assert set(A["d"]) == {"t:new", "a:IP:192.168.0.140"}, sorted(A["d"])
+    assert A["d"]["t:new"]["h"] == "11.111", A["d"]["t:new"]["h"]
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

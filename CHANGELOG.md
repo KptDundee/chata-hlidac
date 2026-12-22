@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.485 – 22. 12. 2026
+- **Spotřeba / z River: grafy malé River** (Petr: „chybí graf malého – stačí % nabití; když ho zapojím na 220 V, změří to
+  zásuvka 6 – druhý graf, teď v něm data nebudou“): „Malá River – kolik má v baterii“ (%) a „výstup 220 V (zásuvka 6)“
+  (prázdný s vysvětlením, dokud není zapojená).
+- **Wi‑Fi bez duplicit** (Petr: „spousta duplicit, některé způsobuje opakovač; připrav to na přesun z opakovače na hlavní“):
+  `wd_dedupe` – stejná skutečná MAC pod víc klíči a záznam „jen adresa přes opakovač“ na adrese známého zařízení se sloučí;
+  „přibude při nabíjení“ jen jednou a ne zařízení, které už v síti je (dřív „(7) Nabíjení, Generátor“ 2×).
+
 ## 6.484 – 22. 12. 2026
 - Doplnění 6.483: limit routeru z nastavení i ve výpisu a v upozornění „router X z 35 + přibude …“ (zůstalo tam napevno 10).
 

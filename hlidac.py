@@ -2856,6 +2856,61 @@ def wd_merge(data, L):
     for k in list(A["d"]):
         if not A["d"][k].get("h", "").strip("."):
             del A["d"][k]
+    wd_dedupe(A)
+
+
+def wd_dedupe(A):
+    """6.485 (Petr 22. 12.: „v připojených zařízeních je spousta duplicit – některé způsobuje opakovač; připrav to na to, že se
+    spotřebiče budou přesouvat z opakovače na hlavní, ať se načtou správně“): jedno zařízení = jeden záznam.
+    1. Stejná skutečná MAC (od Tapa tmac, jinak vlastní MAC mimo opakovač) pod víc klíči (jiná adresa po výměně routeru,
+       přesun z opakovače na hlavní) → sloučit do záznamu, který odpovídal naposledy; historie po 15 min se spojí.
+    2. Záznam jen podle adresy přes opakovač (bez jména a bez skutečné MAC) na adrese, kterou má i zařízení se známou MAC /
+       jménem → je to totéž zařízení viděné přes opakovač → sloučit do něj."""
+    D = A.get("d") or {}
+
+    def last_ok(e):
+        h = e.get("h") or ""
+        i = max(h.rfind("1"), h.rfind("5"))
+        return (i - len(h)) if i >= 0 else -10 ** 6
+
+    def join(a, b):
+        n = max(len(a), len(b))
+        a, b = a.rjust(n, "."), b.rjust(n, ".")
+        return "".join(x if y == "." else y if x == "." else x if x == y else "5" for x, y in zip(a, b))
+
+    def merge(keep, drop):
+        K, X = D[keep], D.pop(drop)
+        K["h"] = join(K.get("h") or "", X.get("h") or "")
+        if "nh" in X or "nh" in K:
+            K["nh"] = join(X.get("nh") or "", K.get("nh") or "")    # síť: novější (keep) přepíše
+        for f_ in ("n", "tmac", "ip"):
+            if not K.get(f_) and X.get(f_):
+                K[f_] = X[f_]
+
+    ident = lambda e: str(e.get("tmac") or (e.get("mac") if not e.get("rep") else "") or "").upper()
+    groups = {}
+    for k, e in D.items():
+        if ident(e):
+            groups.setdefault(ident(e), []).append(k)
+    n_ = 0
+    for ks in groups.values():
+        if len(ks) < 2:
+            continue
+        ks.sort(key=lambda k: (last_ok(D[k]), bool(D[k].get("n"))), reverse=True)
+        for k in ks[1:]:
+            merge(ks[0], k)
+            n_ += 1
+    by_ip = {}
+    for k, e in D.items():
+        if e.get("ip") and (ident(e) or e.get("n")):
+            by_ip.setdefault(e["ip"], []).append(k)
+    for k in [k for k, e in D.items() if e.get("rep") and not e.get("n") and not e.get("tmac")]:
+        o_ = sorted(by_ip.get(D[k].get("ip")) or [], key=lambda x: last_ok(D[x]), reverse=True)
+        if o_ and o_[0] != k and o_[0] in D:
+            merge(o_[0], k)
+            n_ += 1
+    if n_:
+        print(f"Wi‑Fi zařízení: sloučeno {n_} duplicit (stejná MAC / adresa přes opakovač)")
 
 
 def pi_pkt_cmp(data):
@@ -4218,11 +4273,15 @@ def wifi_room(data, st, now, topic, cfg):
     tp_on = {str(x.get("ip")) for x in pk.get("tp") or [] if not x.get("off") and not x.get("err")}
     gen_on = any(g.get("online") for g in data.get("ef_gens") or [])
     add_r, add_x = [], []
+    # 6.485 (Petr 22. 12.: „přibude (7) Nabíjení, Generátor, (7) Nabíjení, Generátor“): totéž zařízení pod víc klíči jen jednou,
+    # a ne vůbec, když už je v síti (pod jiným klíčem – jiná adresa / přesun z opakovače)
+    alive_n = {nm(e) for e in A["d"].values() if now_ok(e)}
     if learned:                                       # 6.261: naučené z nabíjení má přednost před nastavením
         for k, j in learned:
             e = A["d"].get(k) or {}
-            if not now_ok(e):
-                (add_r if j.get("net") == "m" else add_x).append(j.get("n") or k)
+            n_j = j.get("n") or k
+            if not now_ok(e) and n_j not in alive_n and n_j not in add_r + add_x:
+                (add_r if j.get("net") == "m" else add_x).append(n_j)
     for part in ([] if learned else str(cfg.get("nabijeni_wifi") or "7:ext, generator:ext, river:hlavni").split(",")):
         what, _, net = part.strip().partition(":")
         what, tgt = what.strip().lower(), (add_x if net.strip().lower().startswith("e") else add_r)

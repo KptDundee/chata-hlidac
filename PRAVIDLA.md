@@ -91,6 +91,7 @@ Kde se rozhoduje – **stav 20. 12. (6.468): rady na přepnutí z plánu jen ře
 | River, která při běžícím generátoru přes 2 min nic nebere, je nezapojená – nepočítá se (podíl výkonu, poplach „jen na ~200 W“), **i když zbyla sama**; plné + nezapojené = nabíjení skončilo („vypni generátor“). Hlídač 6.481 i Raspberry 0.58 | Petr 22. 12. |
 | Výkon River při nabíjení řídí Raspberry (hlídač jen jako záloha, když Raspberry neřídí). Jiný odběr z generátoru = generátor − co berou nabíjené River – hlídač i Raspberry stejně (6.483) | Petr 22. 12. |
 | Limit hlavního routeru = nastavení `router_limit` (35 podle výrobce) – kontrola „vejde se na Wi‑Fi“ i aplikace (6.483) | Petr 22. 12. |
+| Wi‑Fi zařízení: jedno zařízení = jeden záznam – stejná skutečná MAC pod víc klíči (jiná adresa, přesun z opakovače na hlavní) i záznam „jen adresa přes opakovač“ na adrese známého zařízení se sloučí (`wd_dedupe`); „přibude při nabíjení“ bez duplicit a bez zařízení, které už v síti je (6.485) | Petr 22. 12. |
 | ~~Výjimka „večer jen část, příště obě“~~ – **zrušena** (Petr 21. 12.: „co se vyrovnává? … proč ne do plna?“ – „příště“ vznikalo jen kvůli nenabití do plna, generátor dvakrát místo jednou). Když generátor běží, nabíjí se do plna v jednom běhu | Petr 21. 12. |
 | Nabíjet River pokud možno do plna v jednom běhu generátoru; „začni nejpozději v …“ jen tak pozdě, aby se do 22:00 stihlo totéž, co při začátku hned (žádné dobíjení zbytku zítra) | Petr 20. 12. |
 | Výkon dělit podle toho, kolik které River chybí (ať skončí spolu, generátor běží co nejkratší dobu) | Petr |

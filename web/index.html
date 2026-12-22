@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.484", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.485", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -6639,6 +6639,11 @@ function detUse(body, src="a"){
   const phc = src==="a" && G!=="h" ? chartCard("u_ph", "Kolik hodin chata jela z čeho", `h za ${G==="m" ? "měsíc" : "den"} · <span style="color:var(--s6)">■</span> solár · ${rivModel(d, homeData(d)).R.filter(r=>!rvSmall(r)).map(r=>`<span style="color:${r.color}">■</span> ${escH(r.short)}`).join(" · ")} · <span style="color:var(--muted)">■</span> nezjištěno${G==="d" ? " · ťukni na den" : ""}`) : "";
   let html = UT.html + `<div id="us_tab_g"${UT.cur==="g"?"":' style="display:none"'}>` + segHtml() + pu + (src==="a" ? srcStripHtml(d, homeData(d)) + srcPiesHtml(d, homeData(d)) : "") + phc + ud
     + chartCard("u_sum", `Odběr chaty ${SRCN[src]}`, long ? `kWh za ${detGran()==="m" ? "měsíc" : "den"}${srcCap}` : `W${src==="a" ? " · 220 V + River · šedé pozadí = chata na River" : src==="s" ? " · zásuvka 220 V za měničem" : " · zásuvky na výstupu River"}`);
+  // 6.485 (Petr 22. 12.: „ve Spotřeba / z River chybí graf malého – stačí % nabití; když ho zapojím na 220 V, změří to
+  // zásuvka 6 – to je druhý graf, který chybí; teď v něm data nebudou, to nevadí“)
+  const MR = src==="r" ? { r:(d.rivers||[]).find(r=>!r.gen && (r.wh||768) < 500), p:rivModel(d, homeData(d)).R.find(rvSmall) } : null;
+  if(MR && MR.r) html += chartCard("u_mrs", `${escH(pn(MR.r.name)||"Malá River")} – kolik má v baterii`, "% nabití podle EcoFlow · 12 V světla");
+  if(MR && MR.p) html += chartCard("u_mrp", `${escH(MR.p.short||MR.p.name)} – výstup 220 V (zásuvka ${escH(String(MR.p.id))})`, long ? "kWh za den" : "W · když je malá River zapojená do 220 V");
   html += chartCard("u_o", "Ostatní (běžný provoz)", `${long ? "kWh za " + (detGran()==="m" ? "měsíc" : "den") + srcCap : "W"}${only} · odběr − měřené zásuvky: TV, telefon, PC, kamery…`);   // 6.0: hned za součtem
   if(src!=="r") html += chartCard("u_220", "220 V – zásuvka za měničem", long ? `kWh za den · v bublině i se ztrátami měniče` : `W · <span style="color:var(--s2)">━ změřeno na zásuvce</span> · <span style="color:var(--s1)">╍ vzato z baterie (+12 % ztráty měniče, +${nf(U.idle,1)} W měnič a desulfátor)</span>`);
   // 5.175 (Petr): graf „Ostatní“ před světly
@@ -6682,6 +6687,17 @@ function detUse(body, src="a"){
     const ser = G==="m" ? byMonth(all, detMonths()) : all.map((q,i)=>({...q, m: med(all.slice(Math.max(0,i-14), i).map(r=>r.v))})).slice(-7);
     if($("u_days")) barChart($("u_days"), ser, "v", css("--s3"), {unit:"kWh",dec:2,label:k=>dayLabel(k), line: G==="m" ? undefined : "m",
       tip:q=>`${dTxt(q.k)}<br><b>${nf(q.v,2)} kWh</b>${q.m ? `<br>obvykle ${nf(q.m,2)} kWh (${q.v>=q.m?"+":"−"}${nf(Math.abs(q.v/q.m-1)*100,0)} %)` : ""}`}); }
+  if(MR && MR.r && $("u_mrs")){ const k6 = String(MR.r.sn||"").slice(-6);      // 6.485: % malé (body 14 dní)
+    const sr = (d.points||[]).filter(p=>p.t >= Date.now()/1000 - Math.min(hrs, 14*24)*3600 && p.rv).map(p=>{ const x = p.rv.find(q=>q.k===k6); return {t:p.t, s:x ? x.s : null}; });
+    if(sr.some(q=>q.s!=null)) lineChart($("u_mrs"), sr, "s", css("--s5"), {unit:"%",dec:0,zero:true,hours:Math.min(hrs, 14*24)});
+    else empty($("u_mrs"), "EcoFlow zatím neposlal nabití malé River."); }
+  if(MR && MR.p && $("u_mrp")){ const id = String(MR.p.id), em_ = "Zatím bez dat – naplní se, až bude malá River zapojená do 220 V.";
+    if(long){ const it = Object.keys(d.days||{}).sort().filter(k=>k >= dkey(Date.now()/1000 - hrs*3600)).map(k=>({k, v:(((d.days[k]||{}).tp||{})[id]||0)/1000}));
+      if(it.some(q=>q.v > 0)) barChart($("u_mrp"), it, "v", css("--s5"), {unit:"kWh",dec:2,label:k=>dayLabel(k),tip:q=>`${dTxt(q.k)}<br><b>${nf(q.v,2)} kWh</b>`});
+      else empty($("u_mrp"), em_); }
+    else { const sp = pts.filter(p=>p.tp).map(p=>({t:p.t, w:p.tp[id] ?? null}));
+      if(sp.some(q=>(q.w||0) > 1)) lineChart($("u_mrp"), sp, "w", css("--s5"), {unit:"W",dec:0,zero:true,area:true,hours:hrs});
+      else empty($("u_mrp"), em_); } }
   if(long){
     bars($("u_sum"), "_sum");
     if(src!=="r"){ const M2 = detGran()==="m", it = perItems(dd.map(q=>({k:q.k, v:(q.s._sum||0)/1000, n:1})));
