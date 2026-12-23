@@ -54,6 +54,18 @@ Kde se počítá – **❌ dva různé modely**:
 Kde se počítá: `hash_soc` ✅. Průběh dopředu: ⚠ `day_outlook` (`day_fc`), `forecast` (noc), `battery_sim`, `window_plan` (sim) –
 čtyři simulace téhož.
 
+## Jak plán rozhoduje – dva kroky (Petr 23. 12., rozbor pravidel)
+
+1. **Tvrdé podmínky** – co je nesplní, plán vůbec nezvažuje: River nikdy pod 5 %; solár nikdy pod hranici z tabulky
+   (`sol_floor_pct`, bez slunce plná − zítřejší přebytek); den dobití do Float = solár doma zakázán; pryč a spaní = přepnout
+   nejde (zdroj se nastaví předem, „kdykoli do“); generátor jen 6–22 h a doma.
+2. **Pořadí mezi tím, co projde:** rezerva River 15 % na spaní / odjezd → víc výroby panelů rovnou do spotřeby (rozdíl pod
+   50 Wh rovnocenný) → méně energie z River = benzín (pod 50 Wh rovnocenné) → když panely teď vyrábějí, chata teď ze soláru →
+   vyrovnání River, méně přepínání. Porovnává se vždy proti nejlepší hodnotě, ne postupně.
+
+Bezpečnost generátoru a napětí baterie hlídají samostatná upozornění mimo plán. Všechny části (rady, animace, hodinky,
+notifikace, záloha, odhad) berou výsledek plánu, resp. stejné podmínky.
+
 ## C. Volba zdroje a přepínání (solár ↔ River, River ↔ River)
 | Pravidlo | Zdroj |
 |---|---|
@@ -92,6 +104,7 @@ Kde se rozhoduje – **stav 20. 12. (6.468): rady na přepnutí z plánu jen ře
 | Den dobití do plna: solár doma zakázán do plného nabití (Float), nejdéle do západu slunce | Petr 19. 12., 22. 12. |
 | Bez slunce: hranice = plná − zítřejší přebytek (co panely zítra mezi východem a západem vyrobí navíc nad spotřebu chaty, Ah podle předpovědi, převedeno na #), aspoň 50 #; přebytek ~0 → 100 # = v noci solár nevybíjet | Petr 22. 12. |
 | **Rada drží (6.487):** plán z minulého běhu (zdroj po čase) platí dál, dokud se nezmění kalendář / poloha / spaní, nabíjení (které River se nabíjejí) nebo zdroj chaty jinak, než plán čekal – nebo dokud by držený plán nevyšel či byl méně bezpečný (rezervy na spaní / odjezd). Log: „Rada drží: ano / ne – proč“ | Petr 22. 12. |
+| Varování „… dojde HH:MM“ nese co a kdy (act „dojde“, to, ev) – aplikace ho nečte z textu (6.492) | Petr 23. 12. |
 | Rada drží jen plán, který je mezi rovnocennými variantami (do 100 Wh z River od nejlepšího) a stejně bezpečný; nesplněná rada (6.75) nevyřadí zdroj, bez kterého žádný plán nevychází (6.491, rozbor 23. 12.) | Petr 23. 12. |
 | Pravidlo „každý zdroj aspoň 1 h“ (5.218) platí pro přepnutí, ne pro zůstání na tom, z čeho chata jede – první úsek na současném zdroji smí být kratší (6.487) | Petr 22. 12. |
 | River, která při běžícím generátoru přes 2 min nic nebere, je nezapojená – nepočítá se (podíl výkonu, poplach „jen na ~200 W“), **i když zbyla sama**; plné + nezapojené = nabíjení skončilo („vypni generátor“). Hlídač 6.481 i Raspberry 0.58 | Petr 22. 12. |
@@ -130,8 +143,9 @@ Platí novější údaj (generátor / ruční tankování), ≤ 2 % = prázdná,
 |---|---|
 | „Topí se“ = pokoj aspoň o 4 °C tepleji než venku, venku pod 15 °C a teplota za hodinu neklesla, nebo klesla méně než o čtvrtinu toho, co by bez topení podle modelu chladnutí. Jedno pravidlo pro kouř v animaci, radu „zatop“ i hrnec – počítá jen hlídač (`topi_se` → `data.heat.topi`) | Petr 6.190, 20. 12. |
 
-Hlídač `heat_plan`, `frost_check`, `thermo_check`, `dry_check`, `fridge_check` ✅; aplikace `heatTask` / `dryAdv` přebírají
-data hlídače, ale **rozhodují samy**, kdy radu ukázat (⚠ např. „zatop do“ hodinu předem, hrnec 30 min předem).
+Hlídač `heat_plan`, `frost_check`, `thermo_check`, `dry_check`, `fridge_check` ✅; kdy radu ukázat dává taky hlídač
+(„zatop do“ od `sh` = hodinu předem, hrnec od `at` = 30 min předem); aplikace jen ukáže a hned zohlední tlačítko „Zatopeno“ /
+„Hrnec je na kamnech“ (schválená výjimka – okamžitá reakce na stisk; hlídač totéž ví z nastavení) ✅ (ověřeno 23. 12.).
 
 ## H. Světla, kamery, zdání přítomnosti
 Zdání přítomnosti jen večer (západ – půlnoc), první hodinu po odjezdu ne, terasa + chodba náhodně; terasa při příjezdu podle

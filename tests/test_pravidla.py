@@ -994,6 +994,36 @@ def a_drzet_jen_rovnocenny_a_nevyradit_jediny():
 
 
 @pravidlo
+def a_zadny_plan_a_vypadek_wifi():
+    """Rozbor 23. 12. (Petr „souhlas“): žádný plán nevychází ani s nabitím → upozornění „Plán nevychází – hrozí vybití, je potřeba
+    zásah“; výpadek Wi‑Fi (River offline, Raspberry posílá) není „chata bez proudu“ – to až když mlčí i Raspberry."""
+    st = {}
+    plan(cas=d(22, 30, den=22), sol=12, rv=(4, 4), cur="r", zdroj="AAA111", slunce=0.0, pryc=[(d(23, 0, 22), d(23, 0, 24))], spani=[], stav=st)
+    assert ((st.get("al") or {}).get("wp_fail") or {}).get("title", "").startswith("🚨 Plán nevychází"), st.get("al")
+    q_, n_ = H.in_quiet, H.ntfy
+    try:
+        a = _river_alarmy([(30, 200, True), (30, 0, False)], pi_mlci=False)
+        b = _river_alarmy([(5, 200, True), (4, 0, False)], pi_mlci=True)
+        c = _river_alarmy([(5, 200, True), (4, 0, False)], pi_mlci=False)
+    finally:
+        H.in_quiet, H.ntfy = q_, n_
+    assert not any("bez proudu" in t for t in a), a
+    assert any("bez proudu" in t for t in b), b
+    assert not any("bez proudu" in t for t in c), c
+
+
+@pravidlo
+def a_dojde_z_hlidace():
+    """Jedno místo (Petr 23. 12. „souhlas“): varování „… dojde HH:MM“ nese co a kdy (act „dojde“, to, ev) – aplikace nečte text."""
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    i = web.index("function sceneTask")
+    body = web[i:web.index("\n}\n", i)]
+    assert 'x.act === "dojde"' in body and "/dojde/i.test(x.txt)" not in body
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    assert 'act="dojde", to=risk_[1], ev=risk_[0]' in src
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

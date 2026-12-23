@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.491", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.492", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2516,10 +2516,13 @@ function sceneTask(d, h, R){
     if(!x.act || x.act === "heat" || x.act === "dry" || x.act === "temp") continue;
     const rv = todoRiver(R, x.to), soon = x.at && x.at > h.now + 300;
     let it = null;
-    if(x.act === "info"){                                  /* pojistka „… dojde HH:MM“ (6.348) – varování, ne rada */
-      if(x.lvl !== "crit" || !/dojde/i.test(x.txt)) continue;
-      const lo = norm0(x.txt), r_ = R.find(r=>{ const k = norm0(nm_(r)).slice(0, 4); return k.length >= 3 && lo.includes(k); }), t2 = (String(x.txt).match(/\b(\d{1,2}:\d{2})\b/) || [])[1];
-      out.now = {kind: r_ ? "rv" : "sol", rid: r_ ? r_.id : null, lvl: "crit", short: `⚠ ${r_ ? nm_(r_) : "solár"} dojde${t2 ? " " + t2 : ""}`, det: r_ ? "river:" + r_.id : "bat"};
+    /* 6.492 (Petr 23. 12. „souhlas“ – jedno místo): varování „… dojde HH:MM“ (6.348) – co a kdy dává hlídač (act „dojde“,
+       to, ev); dřív se to četlo z textu rady */
+    if(x.act === "info") continue;
+    if(x.act === "dojde"){
+      if(x.lvl !== "crit") continue;
+      const r_ = x.to && x.to !== "s" ? todoRiver(R, x.to) : null;
+      out.now = {kind: r_ ? "rv" : "sol", rid: r_ ? r_.id : null, lvl: "crit", short: `⚠ ${r_ ? nm_(r_) : "solár"} dojde${x.ev ? " " + hmT(x.ev) : ""}`, det: r_ ? "river:" + r_.id : "bat"};
       return out;
     }
     if(x.act === "switch" && x.to === "s") it = {kind:"sol", rid:null, short:"⇄ zapoj solár", det:"bat"};

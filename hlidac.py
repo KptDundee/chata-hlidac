@@ -8578,7 +8578,7 @@ RULE_CAT = [   # 6.382 (Petr 16. 12., PRAVIDLA.md): kategorie pravidla – 1 bez
 ]
 
 
-def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None, cat=None, sh=None, nt=None):
+def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None, cat=None, sh=None, nt=None, ev=None):
     """tile (5.273): která dlaždice radu ukáže – „sol“ = Solární baterie (přepnout zdroj chaty), „rv“ = EcoFlow (nabít River).
     at (6.231, Petr: „rada ZAPOJ ŽLUTÁ teď, ale plán říká až před spaním – protichůdné“): kdy se má rada udělat (epoch);
     web podle toho ukáže „teď“ nebo „⏰ v kolik“ – nemusí čas hledat v textu.
@@ -8590,6 +8590,8 @@ def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None
         x["_nt"] = nt
     if sh:                                              # 6.390: od kdy radu ukázat v obrázku (bublina); seznamy ji ukazují vždy
         x["sh"] = int(sh)
+    if ev:                                              # 6.492: kdy nastane, před čím varování varuje (např. „dojde“) – aplikace
+        x["ev"] = int(ev)                               # čas ani zdroj nečte z textu
     a_, t_ = todo_act(txt)
     x["act"], x["to"] = act or a_, to if to is not None else t_
     if not at and x["act"] in ("switch", "charge"):     # 6.383: termín z textu („do 17:00“, „nejpozději v 14:00“, „do půlnoci“)
@@ -8612,7 +8614,7 @@ def todo_add(data, prio, txt, lvl="warn", tile="sol", at=None, act=None, to=None
 
 def adv_topic(x):
     """6.394 (Petr 16. 12.): rady o stejné věci se navzájem nahrazují – téma rady (zdroj chaty, nabíjení, topení, hrnec, palivo…)."""
-    return {"switch": "zdroj", "charge": "nabíjení", "refuel": "palivo", "heat": "topení", "dry": "hrnec", "temp": "teplota", "limit": "odběr"}.get(x.get("act"), "jiné")
+    return {"switch": "zdroj", "charge": "nabíjení", "refuel": "palivo", "heat": "topení", "dry": "hrnec", "temp": "teplota", "limit": "odběr", "dojde": "varování"}.get(x.get("act"), "jiné")
 
 
 def adv_supersede(st, x, now_ts):
@@ -10099,8 +10101,9 @@ def window_plan(data, st, now, topic, cfg):
             if risk_:
                 nm_r = "solár" if risk_[1] == "s" else f"River {rv_short(RV[risk_[1]]['name'])}"
                 print(f"⚠ POJISTKA průběhu: {nm_r} dojde {rd(risk_[0])} {hm(risk_[0])}, kdy {'spíš' if risk_[2] == 's' else 'jsi pryč'} – plán to neřeší")
+                # 6.492 (jedno místo, Petr 23. 12. „souhlas“): co a kdy dojde dává hlídač (act / to / ev) – animace to nečte z textu
                 todo_add(data, 7, f"⚠ ani tak to nevydrží: dojde {nm_r} {rd(risk_[0])} {hm(risk_[0])} ({'spíš' if risk_[2] == 's' else 'budeš pryč'})",
-                         "crit", "sol" if risk_[1] == "s" else "rv")
+                         "crit", "sol" if risk_[1] == "s" else "rv", act="dojde", to=risk_[1], ev=risk_[0])
             # 6.407 (Petr 16. 12.: „když hrozí, že River klesne pod 15 %, ať je i plán B“): nejnižší bod celého průběhu pod
             # plánovací rezervou (15 %) → jedna rada s třemi kroky, všechno z téhož průběhu: nabít dřív, kdy přepnout na druhou
             # River, nouzově solár (a s jakým stavem soláru). Bod 15 % je rezerva – další rezerva se nepřidává

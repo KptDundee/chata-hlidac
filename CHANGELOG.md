@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.492 – 23. 12. 2026
+- **Rozbor pravidel – zbytek** (Petr: „souhlas“): PRAVIDLA – „Jak plán rozhoduje – dva kroky“ (tvrdé podmínky, pak pořadí).
+- **Varování „dojde“ z hlídače**: nese co a kdy (act „dojde“, to, ev); animace ho bere z toho, ne z textu (poslední bod
+  „jedno místo“). Rady „zatop / hrnec“: ověřeno, že čas ukázání už dává hlídač (sh / at) – PRAVIDLA opraveno.
+- Testy: žádný plán nevychází → „🚨 Plán nevychází – hrozí vybití“; výpadek Wi‑Fi (River offline, Raspberry posílá) ≠ „chata
+  bez proudu“ (to až když mlčí i Raspberry).
+
 ## 6.491 – 23. 12. 2026
 - **Rozbor pravidel – D a E** (Petr: „D, E schvaluji“): rada drží jen plán, který je mezi rovnocennými variantami (do 100 Wh
   z River od nejlepšího, tolerance, kterou plán už používá) – jinak „Rada drží: ne – o víc než 100 Wh horší“; nesplněná rada
