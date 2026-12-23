@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.499", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.500", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2257,7 +2257,7 @@ function riverMorning(d){
    later = později; každá rada má act = switch / charge / refuel / …, to = "s" / konec SN River, at = do kdy). Aplikace,
    animace i hodinky je jen ukazují – nic nepočítají ani nevyčítají z textu. */
 function todoGet(d){ const T = d.todo, now = Date.now()/1000; if(!T || now - T.t > 1800) return {now: [], later: []};
-  return {now: T.list || [], later: T.later || [], nb: T.nb}; }
+  return {now: T.list || [], later: T.later || [], nb: T.nb, sup: T.sup, bub: T.bub}; }
 function todoTxt(t){ return cap1(ovTx(String(t||"")).replace(/\(\s*(do\s[^)]*)\)/g, "$1").replace(/\s*\([^)]*\)/g, "").replace(/\s{2,}/g, " ").trim()); }
 function todoRiver(R, to){ return to && to !== "s" ? (R||[]).find(r=>r.ef && String(r.ef.sn||"").toUpperCase().endsWith(String(to).toUpperCase())) : null; }
 /* na noc / před odjezdem: přepnutí River z rad hlídače → {sw: jméno, at, soc, now}; {bad} jen jako fakt (nevydrží a rada
@@ -2506,80 +2506,8 @@ function batChk(d, h){
   const r = (d.mchk||[]).filter(x=>x.k==="M" && h.now - x.t < 36*3600).pop();   /* 6.179: ranní kontrola */
   return r ? {t:r.t, v:r.fix && r.n!=null ? r.n : r.soc, p:r.p, diff:r.soc - r.p, fix:r.fix, wait:chkWait(d, r)} : null;   /* 6.220: opraveno na průměr */
 }
-function sceneTask(d, h, R){
-  const T = d.todo; if(!T || h.now - T.t > 1800) return null;
-  const out = {};
-  /* 6.381 (sjednocení rad): rada z hlídače má co (act) a na co (to) – bublina z toho, ne z textu; „Co teď“ (list), a když
-     teď nic, první „Později“ (later) s časem */
-  const Q = todoGet(d), nm_ = r => String(r.name||"").split(/[\s.]+/).find(w => !/^river$/i.test(w)) || r.name;
-  for(const x of [...Q.now.filter(y=>y.lvl === "warn" || y.lvl === "crit"), ...(Q.now.some(y=>y.lvl === "warn" || y.lvl === "crit") ? [] : Q.later.slice(0, 1))]){
-    if(!x.act || x.act === "heat" || x.act === "dry" || x.act === "temp") continue;
-    const rv = todoRiver(R, x.to), soon = x.at && x.at > h.now + 300;
-    let it = null;
-    /* 6.492 (Petr 23. 12. „souhlas“ – jedno místo): varování „… dojde HH:MM“ (6.348) – co a kdy dává hlídač (act „dojde“,
-       to, ev); dřív se to četlo z textu rady */
-    if(x.act === "info" || x.act === "full") continue;   /* 6.497: dobíjení do plna – v animaci nápis u soláru */
-    if(x.act === "dojde"){
-      if(x.lvl !== "crit") continue;
-      const r_ = x.to && x.to !== "s" ? todoRiver(R, x.to) : null;
-      out.now = {kind: r_ ? "rv" : "sol", rid: r_ ? r_.id : null, lvl: "crit", short: `⚠ ${r_ ? nm_(r_) : "solár"} dojde${x.ev ? " " + hmT(x.ev) : ""}`, det: r_ ? "river:" + r_.id : "bat"};
-      return out;
-    }
-    if(x.act === "switch" && x.to === "s") it = {kind:"sol", rid:null, short:"⇄ zapoj solár", det:"bat"};
-    else if(x.act === "switch" && rv) it = {kind:"rv", rid:rv.id, short:`⇄ zapoj ${nm_(rv)}`, det:"river:" + rv.id};
-    else if(x.act === "charge") it = rv ? {kind:"rv", rid:rv.id, short:`🔋 nabij ${nm_(rv)}`, det:"river:" + rv.id} : {kind:"gen", rid:null, short:"⛽ pusť generátor", det:"gen"};
-    else if(x.act === "refuel") it = {kind:"gen", rid:null, short:"⛽ dolij benzín", det:"gen"};
-    else if(x.act === "limit") it = {kind:"sol", rid:null, short:"⚠ omez spotřebu", det:"bat"};
-    if(!it) continue;
-    it.lvl = x.lvl; it.at = x.at || null;
-    if(soon){ it.short = "⏰ do " + hmT(x.at) + " " + it.short.replace(/^\S+ /, ""); out.soon = it; } else out.now = it;
-    return out;
-  }
-  for(const x of (T.list || [])){
-    if(x.act) continue;                                   /* 6.381: strukturované rady vyřešené výš; text jen u starých */
-    if(x.lvl !== "warn" && x.lvl !== "crit") continue;
-    /* 6.169: závorka je jen doplněk („zpátky na River při 50 #“) – úkol a čas se berou z hlavní části */
-    const tx = String(x.txt || "").replace(/\([^)]*\)/g, " "), lo = norm0(tx);
-    /* 6.231 (Petr: „rada ZAPOJ ŽLUTÁ teď, plán až před spaním – protichůdné“): čas z hlídače (at), jinak z textu – i „(do 00:00)“ v závorce */
-    const tm = x.at && x.at > h.now + 300 ? hmT(x.at) : x.at ? null : ((tx.match(/\b(\d{1,2}:\d{2})\b/) || String(x.txt||"").match(/\(do ~?(\d{1,2}:\d{2})\)/) || [])[1]),
-      cond = /\bpri \d+ ?#/.test(lo);
-    /* jméno Riveru se v textu skloňuje (Žlutá / ŽLUT / Žlutou) – stačí shoda prvních 4 písmen; slova River/EcoFlow se přeskakují */
-    const key = r => (norm0(String(r.name || "")).split(/[^a-z0-9]+/).find(w => w.length >= 3 && !/^(river|ecoflow|ecflw|new|pro|max)$/.test(w)) || "").slice(0, 4);
-    const words = lo.split(/[^a-z0-9]+/);
-    /* 6.242 (Petr: „bublina ZAPOJ ŽLUTÁ, když jedeme ze Žluté“ – „ŽLUT má jen 14 % – přepoj chatu na ČERV“): River za slovesem
-       (přepoj / přepni / zapoj / nabij) má přednost před River, o které se jen mluví */
-    const vi = words.findIndex(w => /^(prepoj|prepni|zapoj|nabij)/.test(w));
-    const pos = r => key(r).length >= 3 ? words.findIndex((w, i) => w.slice(0, 4) === key(r) && i > vi) : -1;
-    const rv = R.filter(r => pos(r) >= 0).sort((a, b) => pos(a) - pos(b))[0] || (vi >= 0 ? null : R.find(r => key(r).length >= 3 && words.some(w => w.slice(0, 4) === key(r))));
-    let kind = null, short = "", det = "";
-    /* 6.259 (Petr: „bublina generátor – neříká co a jinde nabíjení není“): rada o místě na Wi‑Fi jen zmiňuje generátor –
-       není to úkol pro generátor, v obrázku se neukazuje (je v „Co teď udělat“) */
-    if(/wi.?fi|uvolni misto/.test(lo)) continue;
-    /* 6.348 (Petr: „co je tohle za info – do 12:13 zapoj ČERV“): varování pojistky „dojde …“ není rada k zapojení –
-       v bublině jako ⚠ „ČERV dojde 12:13“ (bez „zapoj“) */
-    if(/dojde/.test(lo) && /plan to neresi|nevydrzi/.test(lo)){
-      const nm = rv ? (String(rv.name||"").split(/[\s.]+/).find(w => !/^river$/i.test(w)) || rv.name) : /solar/.test(lo) ? "solár" : "zdroj";
-      const t2 = (tx.match(/\b(\d{1,2}:\d{2})\b/) || [])[1];
-      out.now = {kind: rv ? "rv" : "sol", rid: rv ? rv.id : null, lvl: "crit", short: `⚠ ${nm} dojde${t2 ? " " + t2 : ""}`, det: rv ? "river:" + rv.id : "bat"};
-      break;
-    }
-    /* 6.260 (Petr: „slovo generátor není rada“): bublina říká, co udělat – pusť / vypni / dolij */
-    if(/generat|benzin|natank|dolij/.test(lo)){ kind = "gen"; det = "gen";
-      short = /benzin|dolij|natank/.test(lo) ? "⛽ dolij benzín" : /vypni|zastav|ukonci|stop/.test(lo) ? "⏹ vypni generátor" : /zmen|prepni.*plyn|lahev/.test(lo) ? "🔥 vyměň lahev"
-        : /pust|nastartuj|spust|nabij|zapni/.test(lo) ? "⛽ pusť generátor" : "⛽ " + tx.trim().split(/\s+/).slice(0, 3).join(" ").toLowerCase(); }
-    else if(/solar/.test(lo) && /prepni|zapoj|na solar/.test(lo)){ kind = "sol"; short = "⇄ zapoj solár"; det = "bat"; }
-    else if(rv && /river|nabij|prepni|zapoj|zpatky/.test(lo)){ kind = "rv"; const nm = String(rv.name||"").split(/[\s.]+/).find(w => !/^river$/i.test(w)) || rv.name;
-      short = /nabij/.test(lo) ? `🔋 nabij ${nm}` : `⇄ zapoj ${nm}`; det = "river:" + rv.id; }
-    if(!kind) continue;
-    const it = {kind, rid: rv ? rv.id : null, lvl: x.lvl, short, det};
-    /* 6.298 (sjednocení rad): obrázek ukáže tu nejdůležitější radu – stejnou jako dlaždice (seznam je seřazený podle
-       důležitosti); dřív měla rada bez času přednost i před důležitější radou s časem */
-    if(tm || cond) it.short = (tm ? "⏰ do " + tm + " " : "⏰ ") + short.replace(/^\S+ /, "");
-    if(tm || cond) out.soon = it; else out.now = it;
-    break;
-  }
-  return out.now || out.soon ? out : null;
-}
+/* 6.500 (Petr 23. 12., audit A1: „hlídač dá hotové, aplikace jen ukáže“): bublinu (co, kde, jaký text) skládá hlídač – data.todo.bub;
+   dřív to tu dělal sceneTask a u starších rad hádal i z textu */
 /* 6.187 (Petr: „zatopení – nosit dřevo ke vchodu; večer jít k teploměru, bublina kolik °C má být v kolik“): když jsi doma,
    nespíš a žádné zařízení nečeká: blíží se „zatop do“ → postava u dřevníku s náručí dřeva; večer před spaním → u teploměru
    pokoje bublina „ve 0:00 mít 24 °C“ */
@@ -2626,21 +2554,14 @@ function heatTask(d, s){
   s.geo = d.geo_hb || null; s.geoArr = ((d.geo_log||[]).filter(x=>x[1]==="prijezd").pop() || [])[0] || null;   /* 6.192 */
   s.geoLast = (d.geo_log||[]).slice(-1)[0] || null;
   if(!s.home) return s;
-  const now = s.now, lit = heatLitAt(d), pot = potAt(d), items = [];
-  const E = s.task || {};
-  if(E.now) items.push({...E.now, _w: 0});
-  if(E.soon) items.push({...E.soon, _w: 1, _s: 1});
-  for(const x of todoGet(d).now){
-    if(x.sh && now < x.sh) continue;
-    let tk = null;
-    if(x.act === "heat" && !lit) tk = x.lvl === "crit" ? {kind:"heat", lvl:"crit", short:"🔥 zatop teď", det:"heat"} : {kind:"heat", lvl:"warn", short:`🔥 zatop do ${hmT(x.at)}`, det:"heat"};
-    else if(x.act === "dry" && !pot) tk = {kind:"dry", lvl:"warn", short:"💧 hrnec na kamna", det:"heat"};
-    else if(x.act === "temp" && !s.day) tk = {kind:"temp", lvl:"warn", short:`🛏️ ${x.txt}`, det:"temps"};
-    if(tk) items.push({...tk, at: x.at || null, _w: 2});
-  }
+  const now = s.now, lit = heatLitAt(d), pot = potAt(d), T = d.todo;
+  if(!T || now - T.t > 1800) return s;
+  /* 6.500: pořadí i texty od hlídače; tady jen: co zrušilo tlačítko (Zatopeno / Hrnec), co se má ukázat až později (sh), kde na obrázku */
+  const det = x => x.kind === "rv" ? "river:" + x.rid : x.kind === "sol" ? "bat" : x.kind === "gen" ? "gen" : x.kind === "temp" ? "temps" : "heat";
+  const items = (T.bub || []).filter(x => !(x.sh && now < x.sh) && !(x.act === "heat" && lit) && !(x.act === "dry" && pot))
+    .map(x => { const r = x.kind === "rv" ? todoRiver(s.R, x.to) : null; const y = {...x, rid: r ? r.id : null, _s: x.soon ? 1 : 0}; y.det = det(y); return y; })
+    .filter(x => x.kind !== "rv" || x.rid);
   if(!items.length) return s;
-  const elec = k => ["sol", "rv", "gen"].includes(k) ? 0 : 1;
-  items.sort((a, b) => (a.lvl === "crit" ? 0 : 1) - (b.lvl === "crit" ? 0 : 1) || elec(a.kind) - elec(b.kind) || a._w - b._w || (a.at || 0) - (b.at || 0));
   const n = items.length, i = Math.floor(now / SC_ROT) % n, pk = {...items[i]};
   if(n > 1) pk.short += ` ${i + 1}/${n}`;
   s.task = pk._s ? {soon: pk} : {now: pk};
@@ -2704,7 +2625,7 @@ function sceneState(d, h){
     fuel: d.gen_tank_est && d.gen_tank_est.pct!=null ? d.gen_tank_est.pct : d.gen_tank_est && d.gen_tank_est.src === "nevim" ? null : (((d.ef_gens||[]).find(g=>g.gd)||{}).gd||{}).fuel ?? (()=>{   // 6.116: vypnutý generátor nic nehlásí → poslední známý stav nádrže
       if(d.gen_tank && d.gen_tank.pct!=null) return d.gen_tank.pct;
       const r = (d.fuel_runs||[]).filter(r=>r.tk && r.tk[1]!=null).sort((a,b)=>(a.t0||0)-(b.t0||0)).pop(); return r ? r.tk[1] : null; })(), gen:!!GP, genW: GP ? (GP.gw ?? GP.tot_in) : null,
-      genFin: (()=>{ const P = d.gen_plan, n = Date.now()/1000; return GP && P && !P.end && n - P.t < 900 && P.fin && P.fin > n - 300 ? P.fin : null; })(),   /* 6.201: kdy nabíjení skončí (jako pruh ⛽ nahoře) */ flows, task: sceneTask(d, h, R), smoke, chk: batChk(d, h), home: (()=>{ const P = d.presence;           /* 6.480 (Petr 21. 12.): přítomnost určuje hlídač – poloha, jinak kalendář */
+      genFin: (()=>{ const P = d.gen_plan, n = Date.now()/1000; return GP && P && !P.end && n - P.t < 900 && P.fin && P.fin > n - 300 ? P.fin : null; })(),   /* 6.201: kdy nabíjení skončí (jako pruh ⛽ nahoře) */ flows, task: null, smoke, chk: batChk(d, h), home: (()=>{ const P = d.presence;           /* 6.480 (Petr 21. 12.): přítomnost určuje hlídač – poloha, jinak kalendář */
       return P && h.now - (P.t||0) <= 1800 ? !!P.home : null; })(), tInN: tIn ? tIn.n : null, tLozN: tLoz ? tLoz.n : null, tOutN: tOut ? tOut.n : null, tBat: tBat && tBat.t!=null ? tBat.t : ((d.last||{}).bat_t ?? null), tLoz: tLoz && tLoz.t!=null ? tLoz.t : null, lpk: ((d.fuel||{}).benzin||{}).lpk ?? null, tOut: tOut && tOut.t!=null ? tOut.t : null, tIn: tIn && tIn.t!=null ? tIn.t : null});
 }
 const norm0 = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
@@ -4896,8 +4817,7 @@ function chgCard(d, h, C, extra){
 }
 /* 6.496 (Petr 23. 12.: „když bude zdravotní dobíjení baterie, bude to na superstránce napsané“; „2, 3 ano“): stálý řádek v den
    dobíjení do plna – nesoutěží s radami o jedno místo. Den a odhad dní počítá hlídač (fullplan: cur, n – zpřesňuje se každý běh) */
-function fcLine(d){ const F = d.fullplan; if(!F || !F.cur) return "";
-  return `🔋 Dobíjení solární baterie do plna – den ${F.cur}${F.n ? ` z ~${F.n}` : ""}, do nabití · nech chatu na River`; }
+function fcLine(d){ return (todoGet(d).sup || {}).fc || ""; }   /* 6.500: text od hlídače */
 function superHtml(d, h){
   const now = h.now, T = [], pb = [];
   /* 6.325 (Petr vybral): super stránka podle situace – pryč, zatápění, generátor, světla, malá River, večer výdrž na noc */
@@ -4907,18 +4827,10 @@ function superHtml(d, h){
   /* 1 – co teď udělat (todo hlídače) */
   /* 6.443 (Petr 19. 12.: „nahoře je hned několik rad – slouží jen k té nejbližší, nebo když je něco akutního / hrozí problém“):
      naléhavé (crit) všechny, z ostatních jen jedna – ta nejbližší (bez termínu = teď, jinak nejdřívější termín) */
-  const TQ = todoGet(d), TC_ = TQ.now.filter(x=>x.lvl === "crit"),
-        TW_ = TQ.now.filter(x=>x.lvl === "warn" && !(x.act === "full" && fcLine(d))).sort((a,b)=>(a.at||0)-(b.at||0)).slice(0, 1),
-        TD = [...TC_, ...TW_];
-  /* 6.381 (Petr 16. 12.): „Co teď“ = před příštím odjezdem / spaním; pozdější rada jako „Později: …“ */
-  /* 6.446 (Petr 19. 12.: „proč se na superstránce ukazuje, co mám udělat zítra v 9:50?“): nahoře jen nejbližší rada nebo akutní –
-     „Později“ jen tehdy, když teď žádná rada není (pak je to ta nejbližší); bez „– odhad podle plánu“ (nesrozumitelné) */
-  const supTx = t => cap1(ovTx(t).replace(/\s*[–-]\s*(odhad\s+)?podle plánu/g, "").replace(/\(\s*(do\s[^)]*)\)/g, "$1").replace(/\s*\([^)]*\)/g, "").replace(/\s{2,}/g, " ").trim());
-  const LATER = TQ.later[0] && !TQ.now.some(x=>x.lvl === "crit" || x.lvl === "warn") ? `Později: ${supTx(TQ.later[0].txt)}` : "";
-  TD.sort((a,b)=>(a.lvl === "crit" ? 0 : 1) - (b.lvl === "crit" ? 0 : 1));
-  /* 6.343 (Petr: „na superstránce je rada ‚Zítra před odjezdem‘ a nic dál“): závorka se uprostřed rady neusekne i se zbytkem –
-     „(do 05:30)“ zůstane jako „do 05:30“, ostatní závorky (doplňky) pryč */
-  for(const x of TD) pb.push([x.lvl, supTx(x.txt), x.tile === "rv" ? "river" : x.tile === "gen" ? "gen" : "bat"]);
+  /* 6.500 (audit A2): které rady a jakým textem – vybírá hlídač (data.todo.sup), pravidla 6.443 / 6.446 / 6.343 tam */
+  const TQ = todoGet(d), SUP = TQ.sup || {rows: [], later: "", fc: ""};
+  const LATER = SUP.later || "";
+  for(const x of SUP.rows || []) pb.push([x.lvl, x.txt, x.tile]);
   /* Solární baterie */
   { const tb = tileBat(d, h), F = batFlow(h), q = d.hq ? d.hq.pct : null, soc = (d.last||{}).bat_soc, lv = OV_LV[tileColor({...tb, k:"bat"}, d, h).cls] || "";
     T.push(piTile("bat", "Solární baterie", q != null ? `${nf(q)} #` : soc != null ? `${nf(soc)} %` : "?", lv === "none" ? "none" : lv, ovTx(F.t), q != null || soc != null ? ovHLin(q ?? soc, lv) : "")); }

@@ -1015,10 +1015,9 @@ def a_zadny_plan_a_vypadek_wifi():
 @pravidlo
 def a_dojde_z_hlidace():
     """Jedno místo (Petr 23. 12. „souhlas“): varování „… dojde HH:MM“ nese co a kdy (act „dojde“, to, ev) – aplikace nečte text."""
+    # 6.500: bublinu skládá hlídač (todo_view) – aplikace text rad vůbec nečte
     web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
-    i = web.index("function sceneTask")
-    body = web[i:web.index("\n}\n", i)]
-    assert 'x.act === "dojde"' in body and "/dojde/i.test(x.txt)" not in body
+    assert "function sceneTask" not in web and "T.bub" in web
     src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
     assert 'act="dojde", to=risk_[1], ev=risk_[0]' in src
 
@@ -1091,6 +1090,33 @@ def f_dobiti_do_plna_i_v_noci():
     data, out, w = plan(cas=d(15, 0), sol=95, rv=(60, 60), slunce=0.0, data_navic={"fullplan": {"cur": 1}, "last_full": d(9).timestamp() - 8 * 86400})
     assert not any(x.split()[-1] == "s" for x in kroky_txt(w).split("→")), kroky_txt(w)
     assert not any(x.get("act") == "switch" and x.get("to") == "s" for x in data["todo_x"]), [x["txt"] for x in data["todo_x"]]
+
+
+@pravidlo
+def a_bublina_a_superstranka_z_hlidace():
+    """6.500 (Petr 23. 12., audit A1/A2: „hlídač dá hotové, aplikace jen ukáže“): bublinu v animaci a rady na superstránce
+    skládá hlídač (todo_view) – stejná pravidla, jaká dřív měla aplikace."""
+    H.TODO_RVN.clear(); H.TODO_RVN.update({"AAA111": "ČERV", "BBB222": "ŽLUT"})
+    n = d(10, 0, den=23); ts = n.timestamp()
+    cfg = dict(H.DEFAULTS)
+    x = lambda txt, act, to=None, lvl="warn", at=None, **k: dict({"txt": txt, "act": act, "to": to, "lvl": lvl, "at": at, "tile": "rv"}, **k)
+    # nabití obou → generátor; s časem → „⏰ do“
+    b_, s_ = H.todo_view({}, n, cfg, [x("nabij obě do plna – pusť generátor v 11:50", "charge", "all", at=int(ts + 6600))], [])
+    assert b_[0]["short"] == "⏰ do 11:50 pusť generátor" and b_[0].get("soon") and b_[0]["kind"] == "gen", b_
+    # přepnutí na River → jméno; jen jedna rada elektřiny (první)
+    b_, s_ = H.todo_view({}, n, cfg, [x("přepni na ČERV teď", "switch", "AAA111"), x("nabij ŽLUT", "charge", "BBB222")], [])
+    assert [y["short"] for y in b_] == ["⇄ zapoj ČERV"] and b_[0]["to"] == "AAA111", b_
+    # „dojde“ naléhavé = jediná rada elektřiny; zatop teď (crit) se řadí k naléhavým, elektřina první
+    b_, s_ = H.todo_view({}, n, cfg, [x("⚠ ČERV dojde", "dojde", "AAA111", lvl="crit", ev=int(ts + 3600)), x("zatop teď", "heat", lvl="crit")], [])
+    assert [y["short"] for y in b_] == ["⚠ ČERV dojde 11:00", "🔥 zatop teď"], b_
+    # superstránka: naléhavé všechny + jedna nejbližší „pozor“; „Později“ jen bez rady teď; závorky pryč
+    _, s_ = H.todo_view({}, n, cfg, [x("a (x)", "info", lvl="crit"), x("b2", "info", at=int(ts + 600)), x("b1 (do 05:30)", "info")], [x("c", "info")])
+    assert [r["txt"] for r in s_["rows"]] == ["A", "B1 do 05:30"] and s_["later"] == "", s_
+    _, s_ = H.todo_view({}, n, cfg, [], [x("v 22:00 přepni – podle plánu", "switch", "AAA111", at=int(ts + 43200))])
+    assert s_["later"] == "Později: V 22:00 přepni", s_
+    # dobíjení do plna: stálý řádek, rada „dnes dobití…“ se neopakuje
+    _, s_ = H.todo_view({"fullplan": {"cur": 1, "n": 3}}, n, cfg, [x("dnes dobití solární baterie do plna – nech chatu na River", "full")], [])
+    assert s_["rows"] == [] and s_["fc"].startswith("🔋 Dobíjení solární baterie do plna – den 1 z ~3"), s_
 
 
 @pravidlo

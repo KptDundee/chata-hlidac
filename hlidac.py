@@ -8393,6 +8393,7 @@ def river_models(data, cfg, now):
         ses = [x for x in (c.get("chg") or {}).get("ses") or [] if x.get("t1", 0) > x.get("t0", 0)]
         ws = sorted(x["wh"] / ((x["t1"] - x["t0"]) / 3600) for x in ses if x.get("wh"))
         TODO_RV[rv_short(r.get("name") or k6).lower()] = k6       # 6.381: rada „přepni na ŽLUT“ → komu patří
+        TODO_RVN[k6] = rv_short(r.get("name") or k6)               # 6.500: konec SN → krátké jméno (bublina)
         out[k6] = {"name": r.get("name") or k6, "soc": float(soc), "cap": cap, "est": est,
                    "per100": (c.get("chg") or {}).get("per100") or nom / 0.9,
                    "chg_w": ws[len(ws) // 2] if ws else 600}
@@ -8569,6 +8570,102 @@ def rv_short(n):
 
 
 TODO_RV = {}                                          # 6.381: jména River → konec SN (pro „to“ u rad; plní window_plan)
+TODO_RVN = {}                                         # 6.500: konec SN → krátké jméno („ČERV“)
+
+
+def todo_sup_tx(t):
+    """6.500 (dřív supTx v aplikaci): text rady pro superstránku – bez „– podle plánu“, „(do 05:30)“ → „do 05:30“, ostatní závorky pryč."""
+    import re as _re
+    t = _re.sub(r"<br\s*/?>", " · ", str(t or ""))
+    t = _re.sub(r"<[^>]+>", "", t)
+    t = _re.sub(r"\s*[–-]\s*(odhad\s+)?podle plánu", "", t)
+    t = _re.sub(r"\(\s*(do\s[^)]*)\)", r"\1", t)
+    t = _re.sub(r"\s*\([^)]*\)", "", t)
+    t = _re.sub(r"\s{2,}", " ", t).strip()
+    return t[:1].upper() + t[1:]
+
+
+def todo_view(data, now, cfg, now_, later_):
+    """6.500 (Petr 23. 12., audit skupina A: „hlídač dá hotové, aplikace jen ukáže“): co z rad ukáže animace (bublina) a superstránka.
+    Dřív to aplikace skládala sama (sceneTask / heatTask / superHtml) – bublinu hádala i z textu rady. Pravidla jsou stejná jako
+    tam, jen na jednom místě:
+    bub – rady k obrázku seřazené (naléhavé, elektřina před topením, teď před „⏰ do“, podle času); elektřina jen jedna –
+      první ze „Co teď“ (warn / crit), a když tam žádná není, první „Později“; „dojde“ jen naléhavé a pak jediná;
+      topení / hrnec / teplota ze „Co teď“ (teplota jen v noci). Aplikace jen skryje to, co zruší tlačítko (Zatopeno, Hrnec),
+      a co má ukázat až později (sh).
+    sup – superstránka: naléhavé všechny + jedna nejbližší „pozor“ (bez času = teď); „Později“ jen když teď žádná rada;
+      dobíjení do plna jako stálý řádek (fc) – rada „dnes dobití…“ se pak neopakuje."""
+    ts = now.timestamp()
+    hm = lambda t: datetime.fromtimestamp(t, TZ).strftime("%H:%M")
+    nm = lambda k: TODO_RVN.get(str(k)) or next((v for k_, v in TODO_RVN.items() if str(k_).upper().endswith(str(k).upper())), None)
+    elec, bub = None, []
+    act_ = [y for y in now_ if y.get("lvl") in ("warn", "crit")]
+    for x in act_ + ([] if act_ else later_[:1]):
+        a, to = x.get("act"), x.get("to")
+        if a in (None, "heat", "dry", "temp", "info", "full"):
+            continue
+        rn = nm(to) if to and to not in ("s", "all") else None
+        it = None
+        if a == "dojde":
+            if x.get("lvl") != "crit":
+                continue
+            elec = {"kind": "rv" if rn else "sol", "to": to if rn else None, "lvl": "crit", "act": a,
+                    "short": f"⚠ {rn or 'solár'} dojde{' ' + hm(x['ev']) if x.get('ev') else ''}", "_w": 0}
+            break
+        if a == "switch" and to == "s":
+            it = {"kind": "sol", "short": "⇄ zapoj solár"}
+        elif a == "switch" and rn:
+            it = {"kind": "rv", "short": f"⇄ zapoj {rn}"}
+        elif a == "charge":
+            it = {"kind": "rv", "short": f"🔋 nabij {rn}"} if rn else {"kind": "gen", "short": "⛽ pusť generátor"}
+        elif a == "refuel":
+            it = {"kind": "gen", "short": "⛽ dolij benzín"}
+        elif a == "limit":
+            it = {"kind": "sol", "short": "⚠ omez spotřebu"}
+        if not it:
+            continue
+        it.update({"to": to if it["kind"] == "rv" else None, "lvl": x.get("lvl"), "act": a, "at": x.get("at"), "_w": 0})
+        if x.get("at") and x["at"] > ts + 300:
+            it["short"] = f"⏰ do {hm(x['at'])} " + it["short"].split(" ", 1)[-1]
+            it["_w"], it["soon"] = 1, True
+        elec = it
+        break
+    if elec:
+        bub.append(elec)
+    try:
+        r_, z_ = sun_times(cfg["sirka"], cfg["delka"], now.date())
+        day_ = bool(r_ and z_ and r_.timestamp() <= ts < z_.timestamp())
+    except Exception:
+        day_ = False
+    for x in now_:
+        a = x.get("act")
+        if a == "heat":
+            it = {"kind": "heat", "lvl": "crit", "short": "🔥 zatop teď"} if x.get("lvl") == "crit" else \
+                 {"kind": "heat", "lvl": "warn", "short": f"🔥 zatop do {hm(x['at']) if x.get('at') else '?'}"}
+        elif a == "dry":
+            it = {"kind": "dry", "lvl": "warn", "short": "💧 hrnec na kamna"}
+        elif a == "temp" and not day_:
+            it = {"kind": "temp", "lvl": "warn", "short": f"🛏️ {x.get('txt')}"}
+        else:
+            continue
+        it.update({"act": a, "at": x.get("at"), "_w": 2})
+        if x.get("sh"):
+            it["sh"] = x["sh"]
+        bub.append(it)
+    bub.sort(key=lambda y: (0 if y["lvl"] == "crit" else 1, 0 if y["kind"] in ("sol", "rv", "gen") else 1, y["_w"], y.get("at") or 0))
+    for y in bub:
+        y.pop("_w", None)
+    fp_ = data.get("fullplan") or {}
+    fc_ = ""
+    if fp_.get("cur"):
+        n_ = fp_.get("n")
+        fc_ = f"🔋 Dobíjení solární baterie do plna – den {fp_['cur']}{(' z ~' + str(n_)) if n_ else ''}, do nabití · nech chatu na River"
+    crit_ = [y for y in now_ if y.get("lvl") == "crit"]
+    warn_ = sorted([y for y in now_ if y.get("lvl") == "warn" and not (y.get("act") == "full" and fc_)], key=lambda y: y.get("at") or 0)[:1]
+    rows = [{"lvl": y["lvl"], "txt": todo_sup_tx(y["txt"]), "tile": "river" if y.get("tile") == "rv" else "gen" if y.get("tile") == "gen" else "bat"}
+            for y in crit_ + warn_]
+    later_t = ("Později: " + todo_sup_tx(later_[0]["txt"])) if later_ and not any(y.get("lvl") in ("crit", "warn") for y in now_) else ""
+    return bub, {"rows": rows, "later": later_t, "fc": fc_}
 
 
 def todo_act(txt):
@@ -9039,6 +9136,12 @@ def build_todo(data, st, now, cfg, topic):
     for x in L:
         (later_ if x.get("at") and x["at"] > nb + 120 else now_).append(x)
     data["todo"] = {"t": int(now.timestamp()), "list": now_[:6], "later": later_[:4], "nb": nb}
+    try:                                                  # 6.500: bublina a superstránka – hotové od hlídače
+        data["todo"]["bub"], data["todo"]["sup"] = todo_view(data, now, cfg, now_[:6], later_[:4])
+        print("Bublina:", " | ".join(y["short"] for y in data["todo"]["bub"]) or "nic",
+              "· Superstránka:", " | ".join([y["txt"] for y in data["todo"]["sup"]["rows"]] + [data["todo"]["sup"]["later"], data["todo"]["sup"]["fc"]]).strip(" |") or "nic")
+    except Exception as e_:
+        print("Bublina / superstránka – chyba:", e_)
     # 6.405 (Petr 16. 12.: „už se nesmí opakovat, že rada vznikne mimo pravidla / plán“): kontrola výsledného seznamu – jen se zapíše
     # do logu a do data["todo_chk"] (nic se nemění): každé přepnutí zdroje musí být v plánu zdrojů a dvě přepnutí na různé zdroje
     # nesmí být blízko sebe. Když se něco najde, je to chyba v pravidlech k opravě (ne k obejití)

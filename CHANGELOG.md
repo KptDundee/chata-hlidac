@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.500 – 23. 12. 2026
+- **Audit A1 + A2 – bublina a superstránka od hlídače** (Petr: „ano“ – skupina A auditu „kde aplikace rozhoduje sama“). Bublinu
+  v animaci (co, jaký text, k jaké River, pořadí) i rady na superstránce (naléhavé + jedna nejbližší, „Později“, dobíjení do plna)
+  skládá hlídač (`todo_view` → `todo.bub`, `todo.sup`). Aplikace už text rad nečte (zrušen `sceneTask` včetně hádání River
+  z textu). Pravidla stejná jako dřív, jen na jednom místě; v logu řádek „Bublina … · Superstránka …“. Test.
+
 ## 6.499 – 23. 12. 2026
 - **Dobíjení soláru v animaci** (Petr: „vždycky je dobíjení na animaci vidět, i když jsou to jen 3 W – teď ne“; „udělej“): šipka
   panely → baterie od 1 W (dřív nad 3 W – ve 14:53 panely 1 W, šipka nebyla), s W; v přehrávání plánu krok „teď“ z naměřených W
