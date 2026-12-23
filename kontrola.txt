@@ -262,3 +262,14 @@ Našel jsem 6 věcí – pro tebe: 1.
 4. 🔧 Oprava v hlídači: **Klidová kotva pod zátěží** – 6:10 vznikla kotva 12,07 V = 25 % „klid 3,8 h“, přitom chata zrovna jela ze soláru (~52 W). Kód kontroluje proud jen u předchozího bodu, ne u toho s napětím. Návrh: kotvu brát jen když je bez odběru i poslední bod. Vliv: jen test kapacity / zdraví baterie.
 5. ℹ Jen info: Ranní „přepni na solár“ bez výroby (5:33–5:53), skákání rad 11:03–11:53, „přepni na ČERV teď“ během nabíjení a zásuvka 7 až po 2 min (13:03) řeší 6.482 a 6.487–6.489.
 6. ℹ Jen info: **Nabíjení** 13:04–13:53 0,97 kWh při ~1,7 kW, obě velké 100 %, malá (58 %) nebrala. Nádrž 56 % (~2,2 l) + kanystry 4,1 l – na zítřek (~0,75 l) stačí. 11 dní bez Float, dobití naplánováno na 25. 12. 180 běhů: 178 OK, 2 zrušené (fronta), bez tracebacku.
+
+=== 2026-12-23 19:38 ===
+Našel jsem 8 věcí – pro tebe: 2.
+1. 🔴 Udělej ty: **Ve 22:00 (nejpozději před spaním) přepoj chatu ze ŽLUT na ČERV** – ŽLUT má 43 % a dojde ~02:03, ČERV má 99 %. 1) Zapni ČERV (teď je offline). 2) Přepoj chatu do ČERV. 3) Po ~1 min ověř v EcoFlow, že ČERV dává ~50–70 W.
+2. 🔴 Udělej ty: **Zítra před nabíjením (plán nejpozději 12:50) dolij ~3 l benzínu** – v nádrži 28 % (~1,1 l), nabíjení ČERV+ŽLUT (+malá) potřebuje ~1,2 l a na 5 % hlídač hlásí „dolij“. Dolévej do vypnutého, vychladlého generátoru. Zásoba celkem ~5,2 l ≈ 4 nabíjení – přes svátky zvaž dokoupit.
+3. 🔧 Oprava v hlídači: **Zítřejší plán si odporuje** – 10:10 „přepni na ŽLUT“, 12:00 „zpět na ČERV“, 12:50 generátor; hlídač sám hlásí ROZPOR (dvě přepnutí do 2 h). Návrh: když by vyšla dvě přepnutí těsně před nabíjením, raději začít nabíjet dřív (nebo nechat ČERV do nabíjení). Vliv: čas nabíjení a rady k přepnutí (pravidlo 6.494 „obě ~20 %“).
+4. 🔧 Oprava v hlídači: **Chybí rada „dolij“ před nabíjením** (trvá z 21. 12.) – rada „nabij … ⛽ benzín“ neřekne, že nádrž nestačí. Vliv: jen rady k nabíjení.
+5. 🔧 Oprava v hlídači: **Text „minimum je ~100 %“** (10:43 „nejlépe do plna, minimum je ~100 %“) nedává smysl. Návrh: od ~95 % psát jen „do plna“. Vliv: jen tato zpráva.
+6. 🔧 Oprava v hlídači: **Živý balíček** se při nabíjení 5× neodeslal (11:31–12:13), důvod log usekne na 80 znaků. Domněnka: souběh dvou běhů na větvi live. Návrh: vypsat chybu gitu (bez tokenu). Vliv: jen živý pohled na webu.
+7. ℹ Jen info: **Nabíjení** 11:24–12:25 1,39 kWh (~1,4 kW), všechny tři plné; zásuvka 7 naskočila do ~1 min (Pi 0.61 funguje). Dobití do plna běží (den 1).
+8. ℹ Jen info: Data 23. 12. 181 MB (12–14 h ~100 MB mimo známá zařízení – domněnka: telefon), zbývá 3,3 GB, stačí. 165 běhů: 160 OK, 5 zrušených (fronta), bez tracebacku; 15:03 krátký výpadek sítě GitHubu.
