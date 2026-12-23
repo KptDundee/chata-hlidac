@@ -146,6 +146,8 @@ Platí novější údaj (generátor / ruční tankování), ≤ 2 % = prázdná,
 Hlídač `heat_plan`, `frost_check`, `thermo_check`, `dry_check`, `fridge_check` ✅; kdy radu ukázat dává taky hlídač
 („zatop do“ od `sh` = hodinu předem, hrnec od `at` = 30 min předem); aplikace jen ukáže a hned zohlední tlačítko „Zatopeno“ /
 „Hrnec je na kamnech“ (schválená výjimka – okamžitá reakce na stisk; hlídač totéž ví z nastavení) ✅ (ověřeno 23. 12.).
+Kroky zatopení do plánu (karta Plán, animace, hodinky) počítá jen hlídač podle křivky chladnutí (`heat.steps`): „zatop teď“,
+„zatop do HH:MM – podle křivky chladnutí bude v HH:MM v pokoji X °C“ a „po příjezdu zatop – bude ~X °C“ (příjezd odpoledne / večer) – 6.493, Petr 23. 12.
 
 ## H. Světla, kamery, zdání přítomnosti
 Zdání přítomnosti jen večer (západ – půlnoc), první hodinu po odjezdu ne, terasa + chodba náhodně; terasa při příjezdu podle

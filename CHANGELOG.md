@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.493 – 23. 12. 2026
+- **Zatopení v plánu podle křivky chladnutí** (Petr: „v plánu není, kdy je předpoklad zatopení“; „ano – a do plánu dej předpoklad,
+  kdy se bude muset zatopit, podle křivky chladnutí“): hlídač dává kroky „zatop teď“, „zatop do HH:MM – podle křivky chladnutí bude
+  v HH:MM v pokoji X °C“ a „po příjezdu zatop – bude ~X °C“ (`heat.steps`) do karty Plán (🔥) i animace. Animace už si „zatop“ a „po
+  příjezdu zatop“ nepočítá sama z křivky (6.197 / 6.209 ve webu) – jedno místo. Test.
+
 ## 6.492 – 23. 12. 2026
 - **Rozbor pravidel – zbytek** (Petr: „souhlas“): PRAVIDLA – „Jak plán rozhoduje – dva kroky“ (tvrdé podmínky, pak pořadí).
 - **Varování „dojde“ z hlídače**: nese co a kdy (act „dojde“, to, ev); animace ho bere z toho, ne z textu (poslední bod

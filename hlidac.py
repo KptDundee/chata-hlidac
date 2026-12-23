@@ -7160,6 +7160,38 @@ def heat_plan(data, st, now, topic, cfg):
     h["adv"] = ({"sh": int(h["warn"] - 3600), "txt": f"zatop do {hm_(h['warn'])}"}
                 if h["state"] in ("cool", "heat") and not h.get("leave") and not lit_ and h.get("warn") and h.get("hit") and (not h.get("bed") or h["hit"] <= h["bed"]) else None)
     h["bed_adv"] = ({"sh": int(c["bed"] - 5400), "txt": f"ve {hm_(c['bed'])} mít {fmt(c['need_bed'], 0)} °C"} if c.get("need_bed") is not None and c.get("bed") else None)
+    # 6.493 (Petr 23. 12.: „v plánu není, kdy je předpoklad zatopení“; „ano – a do plánu dej předpoklad, kdy se bude muset zatopit,
+    # podle křivky chladnutí“): kroky zatopení pro plán (karta Plán, animace, hodinky) počítá jen hlídač – aplikace už nic
+    # nedopočítává z křivky (dřív 6.197 / 6.209 ve webu). t = kdy krok platí, sh = od kdy ho ukázat v obrázku.
+    steps_ = []
+    try:
+        if h["state"] == "below" and not lit_:
+            steps_.append({"t": int(ts), "sh": int(ts), "txt": f"zatop teď – v pokoji {fmt(c['T_now'], 1)} °C (hranice {fmt(lim, 0)} °C)"})
+        elif h.get("adv"):
+            steps_.append({"t": int(h["warn"]), "sh": int(h["adv"]["sh"]),
+                           "txt": f"zatop do {hm_(h['warn'])} – podle křivky chladnutí bude v {hm_(h['hit'])} v pokoji {fmt(lim, 0)} °C"})
+        cv_ = h.get("curve") or []
+
+        def at_(t):
+            if not cv_ or t < cv_[0][0] or t > cv_[-1][0]:
+                return None
+            for (a_, va_), (b_, vb_) in zip(cv_, cv_[1:]):
+                if a_ <= t <= b_:
+                    return va_ + (vb_ - va_) * (t - a_) / max(1, b_ - a_)
+            return None
+        for a_, b_, f_ in away_list(cfg, PLAN, now - timedelta(hours=1), days=2):
+            tb_ = b_.timestamp()
+            if tb_ <= ts or not (b_.hour >= 12 or b_.hour < 4):   # ráno se netopí (6.209)
+                continue
+            T_b = at_(tb_)
+            if T_b is not None and T_b < lim:
+                steps_.append({"t": int(tb_), "sh": int(tb_),
+                               "txt": f"po příjezdu zatop – podle křivky chladnutí bude v pokoji ~{fmt(T_b, 0)} °C (hranice {fmt(lim, 0)} °C)"})
+    except Exception as e_:
+        print("Topení – kroky do plánu:", type(e_).__name__, e_)
+    h["steps"] = steps_
+    if steps_:
+        print("Topení – do plánu: " + "; ".join(f"{hm_(x['t'])} {x['txt']}" for x in steps_))
     if c.get("need_bed") is not None and c.get("bed") and ts < c["bed"] and c["bed"] - ts < 4 * 3600 and h["state"] not in ("away",):
         todo_add(data, 4, f"ve {hm_(c['bed'])} mít {fmt(c['need_bed'], 0)} °C", "warn", "heat", at=c["bed"], act="temp", cat=4)
 
@@ -8833,6 +8865,9 @@ def plan_card(data, st, now, cfg, topic):
         for a, b in SLl:
             if a < end_:
                 ev.append({"t": int(max(a, ts)), "t1": int(b), "k": "sl", "txt": f"Spím do {hm(b)}" if a <= ts else f"Spaní do {hm(b)}"})
+        for x in ((data.get("heat") or {}).get("steps") or []):     # 6.493: zatopení podle křivky chladnutí (heat_plan)
+            if x["t"] < end_:
+                ev.append({"t": int(max(x["t"], ts)), "k": "heat", "txt": x["txt"][:1].upper() + x["txt"][1:]})
         ev.sort(key=lambda e: (e["t"], {"now": 0, "sw": 1}.get(e["k"], 2)))
         card["h24"] = ev
         rvl = W.get("rv") or {}

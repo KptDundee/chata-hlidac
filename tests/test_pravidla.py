@@ -1024,6 +1024,34 @@ def a_dojde_z_hlidace():
 
 
 @pravidlo
+def g_zatopeni_v_planu():
+    """Topení (Petr 23. 12.: „v plánu není, kdy je předpoklad zatopení“; „ano – a do plánu dej předpoklad, kdy se bude muset zatopit,
+    podle křivky chladnutí“): hlídač dává kroky „zatop do“ i „po příjezdu zatop“ (heat.steps) – aplikace je nedopočítává."""
+    import chladnuti
+    now = d(13, 0, den=22)
+    ts = int(now.timestamp())
+    st = {"wo": {"h": {str(ts + i * 3600 - 7200): -5.0 for i in range(30)}}}
+    cfg = {"chladnuti_min_C": 19, "chladnuti_predstih_min": 60}
+    data = {"cool": {"T_now": 22.0, "k": 0.08, "trend": -0.5}}
+    with contextlib.redirect_stdout(io.StringIO()):
+        H.heat_plan(data, st, now, "t", cfg)
+    s1 = data["heat"].get("steps") or []
+    assert s1 and s1[0]["txt"].startswith("zatop do 13:30 – podle křivky chladnutí"), s1
+    al_ = H.away_list
+    try:
+        H.away_list = lambda *a, **k: [(d(13, 10, den=22), d(18, 0, den=22), False)]
+        data = {"cool": {"T_now": 22.0, "k": 0.08, "trend": -0.5}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.heat_plan(data, st, now, "t", cfg)
+    finally:
+        H.away_list = al_
+    s2 = [x for x in data["heat"].get("steps") or [] if x["txt"].startswith("po příjezdu zatop")]
+    assert s2 and s2[0]["t"] == int(d(18, 0, den=22).timestamp()), data["heat"].get("steps")
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    assert "H.steps" in web and "pAt_" not in web
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())
