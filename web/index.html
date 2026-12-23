@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.493", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.494", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -518,7 +518,7 @@ const DETCFG = {
   bat: ["baterie_slabne_V","baterie_kriticka_V","baterie_setrna_pct","solar_doma_vyroba_pct","odpojeni_V","noc_spotreba_W","menic_vlastni_W","kapacita_Ah","nutne_river_v","plne_nabiti_od_dni","plne_nabiti_dni","odber_hlidat","odber_z_baterie_A"],
   night: ["nutne_river_v","baterie_kriticka_V","noc_spotreba_W","menic_vlastni_W","ticho"],
   wx: ["pocasi","rezim","panely_pocet","sezona_upozornit"],
-  gen: ["gen_rizeni","gen_rizeni_pi","gen_palivo","gen_max_lpg_W","gen_max_benzin_W","gen_nadrz_l","gen_rezerva_W","gen_zahrati_s","gen_po_behu_W","gen_mala_po_behu_W"],
+  gen: ["gen_rizeni","gen_rizeni_pi","gen_palivo","gen_max_lpg_W","gen_max_benzin_W","gen_nadrz_l","gen_rezerva_W","gen_zahrati_s","river_nabit_od_pct","gen_po_behu_W","gen_mala_po_behu_W"],
   temps: ["chladnuti_min_C","chladnuti_predstih_min","chladnuti_spat","chladnuti_cil_C","chladnuti_rano","chladnuti_teplomer","chladnuti_venku_teplomer","chladnuti_vyjimky","teplomery","teplomery_ticho_min","mraz_hlidat","mraz_C","vlhkost_hlidat","vlhkost_min"],
   river: ["river_rezerva_pct","river_vymenit","river_vymenit_pod","river_nabita","river_sn","zasuvky_river","nutne_river_v","zasuvka_rv_solar","rsol_v_zap","rsol_v_vyp","rsol_plna_pct"],
   use: ["zasuvka_prace","prace_od","zasuvka_menic","zasuvky_river","ostatni_hlidat","odber_hlidat","odber_navic_W"],
@@ -8148,6 +8148,7 @@ const SETTINGS = [
     ["gen_nadrz_l","Objem nádrže generátoru","Benzín: spotřeba = ubylé % nádrže × objem. EcoFlow Smart Generator Dual Fuel: 4,0 l","l",0.1,"num"],
     ["gen_max_lpg_W","Max. výkon na plyn","Štítek: 1600 W (špička 1700 W)","W",50,"num"],
     ["gen_rezerva_W","Rezerva","Tolik W nechá hlídač generátoru volných","W",50,"num"],
+    ["river_nabit_od_pct","Nabíjet obě od","Když je potřeba nabít obě River, nabíjení začne, až budou obě kolem této hranice (± 5 %) – do té doby chata jede z plnější, pak z druhé.","%",1,"num"],
     ["gen_zahrati_s","Zahřátí motoru před zátěží","Tolik s po naskočení motoru se zapne zásuvka 7 (nabíjení) – studený motor houpe. Pak klidový výkon a po 30 s plný.","s",5,"num"],
     ["gen_po_behu_W","Klidový výkon velkých River","Mimo nabíjení z generátoru – ať start generátoru nic nepřetíží (200–870 W)","W",10,"num"],
     ["gen_mala_po_behu_W","Klidový výkon malé River","Mimo nabíjení z generátoru (100–360 W)","W",10,"num"],
@@ -8278,6 +8279,7 @@ const SET_HELP = {
   gen_nadrz_l: "Kolik litrů má nádrž generátoru. Generátor hlásí stav nádrže v %; spotřeba benzínu při nabíjení = o kolik % ubylo × tento objem. Z toho cena nabíjení na benzín (litry × cena litru z tankování).",
   gen_max_benzin_W: "Kolik W smí River dohromady brát, když generátor jede na benzín (štítek 1800 W). Hlídač z toho odečte Rezervu. Vyšší = rychlejší nabíjení, ale riziko, že generátor vypadne.",
   gen_max_lpg_W: "Totéž pro plyn (štítek 1600 W). Generátor sám hlásí svůj limit (v eko režimu jen 1100 W) – platí to nižší.",
+  river_nabit_od_pct: "6.494 (Petr 23. 12.): ideální je pustit generátor, když jsou obě River stejně a kolem 20 % (± 5 %) – generátor pak nabíjí obě najednou a žádná se zbytečně nevybíjí k 5 %. Když by to nevyšlo na spaní / odjezd nebo do 22:00, plán začne dřív.",
   gen_zahrati_s: "Kolik sekund po naskočení motoru (zásuvka 7 se objeví na Wi‑Fi) počkat, než se zapne zásuvka 7 a River začnou brát. Studený motor bez zahřátí houpe, někdy zhasne. Teprve po zapnutí běží 30 s klidový výkon a pak plný. Platí pro Raspberry i zálohu v hlídači. Výchozí 30 s.",
   gen_rezerva_W: "Kolik W nechá hlídač generátoru volných pod jeho maximem (River občas na chvíli vezmou víc). Nižší = rychlejší nabíjení, ale při 0 generátor vypadával. Doporučeno 100 W.",
   gen_po_behu_W: "Nabíjecí výkon velkých River mimo nabíjení z generátoru (a hned po startu). Nízký, aby start generátoru nic nepřetížil. Rozsah River Pro 200–870 W.",

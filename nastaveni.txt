@@ -198,6 +198,7 @@ gen_benzin_dolit_pct = 5         # 6.105: benzín v nádrži na tolik % a míň 
 gen_benzin_stop_pct = 2          # 6.105: na tolik % zastavit nabíjení (vypnout zásuvku 7) a naléhavě „vypni generátor“
 gen_max_lpg_W = 1600             # štítek: 1600 W (špička 1700 W)
 gen_rezerva_W = 100              # tolik W nechat generátoru volných (23. 10.: na 0 W generátor jednou vypadl)
+river_nabit_od_pct = 20           # 6.494 (Petr 23. 12.): nabíjení obou začne, když jsou obě kolem 20 % (± 5 %)
 gen_zahrati_s = 30               # 6.466: tolik s po naskočení motoru zapnout zásuvku 7 (studený motor houpe / zhasne); Raspberry i záloha hlídače
 gen_po_behu_W = 200              # výkon velkých River mimo nabíjení z generátoru (start generátoru nic nepřetíží)
 zasuvky_stale = 1, 4, 5               # zásuvky, které musí být vidět pořád (číslo) – jinak upozornění; zásuvka měniče jen když měnič běží

@@ -1052,6 +1052,16 @@ def g_zatopeni_v_planu():
 
 
 @pravidlo
+def d_nabijet_obe_kolem_20():
+    """Generátor (Petr 23. 12.: „ideální je spustit nabíjení na cca 21 % obou – stačí nechat ŽLUTOU dojet na 21 %, pak generátor“;
+    „až budou obě stejně, 20 % ± 5 %“; „ano“): chata zůstane na plnější River, žádné tam a zpátky, generátor až budou obě ~20 %."""
+    data, out, w = plan(cas=d(10, 0, den=23), sol=40, rv=(21, 33), cur="r", zdroj="BBB222", slunce=0.0, karta=True)
+    r = [x["txt"] for x in data["todo_x"]]
+    assert r and r[0].startswith("nabij obě do plna – pusť generátor v 1"), r
+    assert not any(x.get("act") == "switch" for x in data["todo_x"]), r
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

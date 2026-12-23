@@ -35,7 +35,7 @@ DEFAULTS = {
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True, "nabijeni_od_vychodu_min": 90,
     "kapacita_Ah": 200, "kapacita_odhad_Ah": 76, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
-    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_ip": "", "zasuvka_rv_solar": "", "rsol_v_zap": 13.4, "rsol_v_vyp": 13.1, "rsol_plna_pct": 98, "data_limit_MB": 5000, "data_upozornit_MB": 500, "data_zbyva": "", "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "router_limit": 35, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
+    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "river_nabit_od_pct": 20, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_ip": "", "zasuvka_rv_solar": "", "rsol_v_zap": 13.4, "rsol_v_vyp": 13.1, "rsol_plna_pct": 98, "data_limit_MB": 5000, "data_upozornit_MB": 500, "data_zbyva": "", "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "router_limit": 35, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
@@ -9496,7 +9496,9 @@ def window_plan(data, st, now, topic, cfg):
                 # 6.470 (Petr 21. 12.: „když jsou varianty rovnocenné, je lepší jet ze soláru – omezíme ztráty ukládáním“; v 9:43 se
                 # plán kvůli ~3 Wh otočil ze soláru na ŽLUT): výroba rovnou do spotřeby a Wh z River se neporovnávají zaokrouhlené
                 # (i malý rozdíl přeskočil hranici zaokrouhlení), ale s tolerancí 50 Wh v _pick_; rest = bezpečnost + zbytek pořadí
-                rest = (short, -round(mg / 5) if short else 0, round(hi_ / 20), sw, round(hi_ / 5), bal, wh_)
+                # 6.494 (Petr 23. 12.: „ČERV teď, za hodinu zpátky na ŽLUT“ – „souhlasím“): méně přepnutí má přednost před
+                # vyrovnáním River k nabíjení – vyrovnání dělá začátek nabíjení (obě kolem 20 %), ne přepínání tam a zpátky
+                rest = (short, -round(mg / 5) if short else 0, sw, round(hi_ / 20), round(hi_ / 5), bal, wh_)
                 for j_a, c_a in enumerate(plan):
                     if wh_ < amin_.get((j_a, c_a), float("inf")):
                         amin_[(j_a, c_a)] = wh_
@@ -9743,14 +9745,49 @@ def window_plan(data, st, now, topic, cfg):
             f2 = srch(soc0, (set(RV), ts, 100.0))
             if f2:
                 t0_, f2 = latest(set(RV), 100.0, f2)
+                # 6.494 (Petr 23. 12.: „ideální stav je, aby se nabíjení spustilo na cca 21 % obou River – stačí nechat ŽLUTOU dojet
+                # na těch 21 %, pak zapojit generátor“; „až budou obě stejně, ale ne třeba 79 % – 20 % ± 5 %“; „ano“): nabíjení obou
+                # začne, když jsou obě kolem river_nabit_od_pct (20 %, ± 5 %) – do té doby chata z River (plnější, pak druhá). Čas =
+                # kdy spotřeba chaty sebere energii River nad 20 %; obě ≤ 25 % → hned. Jen když s tím začátkem plán vyjde a není
+                # později než nejpozdější možný (6.294) – jinak platí nejpozdější (na spaní / odjezd / do 22:00 to musí vyjít).
+                od_ = float(cfg.get("river_nabit_od_pct") or 20)
+                st20_ = None
+                # kdy budou obě ≤ hranice + 5 % podle průběhu plánu před nabíjením (zdroje z plánu s nejpozdějším začátkem)
+                t20_, sv_ = None, dict(soc0)
+                try:
+                    for i_, (a_, b_) in enumerate(segs):
+                        c_ = f2[1][i_]
+                        for j_, (pr_, la_, ia_, lw_) in enumerate(steps[i_]):
+                            tt_ = a_ + j_ * 600
+                            if all(sv_[k] <= od_ + 5 for k in RV):
+                                t20_ = tt_
+                                break
+                            if tt_ >= t0_:
+                                break
+                            if c_ in RV:
+                                sv_[c_] -= lw_ / max(1.0, RV[c_]["cap"]) * 100
+                        if t20_ is not None or a_ >= t0_:
+                            break
+                except Exception as e2_:
+                    print("Nabíjení – obě kolem 20 %:", type(e2_).__name__, e2_)
+                t20_ = int(max(ts, t20_)) if t20_ is not None else int(t0_)
+                # nejzazší začátek jako v radě: do 20:00, ať se do 22:00 nabije (6.296)
+                t0c_ = min(t0_, now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp()) if w0_end >= t22 else t0_
+                if t20_ < t0c_:
+                    f20_ = srch(soc0, (set(RV), t20_, 100.0))
+                    if f20_:
+                        print(f"Nabíjení – obě kolem {od_:.0f} %: začít ~{datetime.fromtimestamp(t20_, TZ).strftime('%H:%M')} "
+                              f"(nejpozději by šlo {datetime.fromtimestamp(t0_, TZ).strftime('%H:%M')})")
+                        st20_, f2 = t20_, f20_
                 rt_a = gen_rates(cfg, st, data, {k: (100 - RV[k]["soc"]) / 100 * RV[k]["per100"] for k in RV})   # 6.464
                 dur = max((100 - RV[k]["soc"]) / 100 * RV[k]["per100"] / max(100.0, rt_a.get(k, 0)) * 3600 for k in RV)
-                cands.append({"k": "all", "name": "obě River", "target": 100, "dur": int(dur), "latest": t0_, "plan": f2,
+                cands.append({"k": "all", "name": "obě River", "target": 100, "dur": int(dur), "latest": t0_, "plan": f2, "start": st20_,
                               "_e": sum((100 - RV[k]["soc"]) * RV[k]["per100"] for k in RV)})
         if not cands:
             return None
         # nejpozdější začátek (po 30 min se považuje za stejný); pak obě River (levnější – jedno nabíjení), pak menší nabíjení
-        nd = max(cands, key=lambda c: (c["latest"] // 1800, c["k"] == "all", -c["_e"]))
+        nd = next((c for c in cands if c.get("start") is not None), None) or \
+            max(cands, key=lambda c: (c["latest"] // 1800, c["k"] == "all", -c["_e"]))      # 6.494: obě kolem 20 % má přednost
         print("Nabíjení – možnosti: " + "; ".join(f"{pn_(c['name'])} na {c['target']} % od {datetime.fromtimestamp(c['latest'], TZ).strftime('%H:%M')}" for c in cands)
               + f" → {pn_(nd['name'])} na {nd['target']} % nejpozději v {datetime.fromtimestamp(nd['latest'], TZ).strftime('%H:%M')}")
         nd.pop("_e", None)
@@ -9925,8 +9962,9 @@ def window_plan(data, st, now, topic, cfg):
                 nk_ = {k for k in RV if soc0[k] < 95} | (set(RV) if need["k"] == "all" else {need["k"]})
                 if not (nk_ & chg_):
                     # 6.296: stejný čas jako rada („začni nejpozději“ – do 20:00, ať se do 22:00 nabije)
-                    c0_ = min(need["latest"], now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp()) \
-                        if w0_end >= t22 else need["latest"]
+                    c0_ = need["start"] if need.get("start") is not None else \
+                        min(need["latest"], now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp()) \
+                        if w0_end >= t22 else need["latest"]                    # 6.494: obě kolem 20 %
                 chg_ |= nk_
                 s_ = dict(soc0)
             if pre_ and not (chg_ & set(RV)):
@@ -10237,8 +10275,15 @@ def window_plan(data, st, now, topic, cfg):
                 "msg": msg, "prio": 2, "tags": "battery", "done": lambda: st.__setitem__("wp_info", k_)} \
             if st.get("wp_info") != k_ and ts < late - 2 * 3600 and not in_quiet() else None
         # 6.388: rada i upozornění z jednoho místa (build_todo): „nabij“ s termínem; po termínu naléhavě (6.393: i tichá zpráva předem)
-        todo_add(data, 8 if ts >= late_u else 6, f"nabij {rv_short(need['name'])}{sm_and_} (minimum ~{need['target']} %) – začni nejpozději {hmv(late_u, now)}{fzt_}",
-                 "crit" if ts >= late_u else "warn", "rv", at=late_u, act="charge", to=need["k"], cat=1 if ts >= late_u else 2, nt=nt_i)
+        if need.get("start") is not None and ts < late_u:
+            # 6.494: obě kolem 20 % – rada „pusť generátor ~HH:MM, obě budou na ~20 %“, nejzazší čas jen v závorce
+            s20_ = need["start"]
+            todo_add(data, 6, f"nabij {rv_short(need['name'])}{sm_and_} do plna – pusť generátor {'teď' if s20_ <= ts + 300 else hmv(s20_, now)}, "
+                     f"obě budou na ~{float(cfg.get('river_nabit_od_pct') or 20):.0f} % (nejpozději {hmv(late_u, now)}){fzt_}",
+                     "warn", "rv", at=max(int(ts), int(s20_)), act="charge", to=need["k"], cat=2, nt=nt_i)
+        else:
+            todo_add(data, 8 if ts >= late_u else 6, f"nabij {rv_short(need['name'])}{sm_and_} (minimum ~{need['target']} %) – začni nejpozději {hmv(late_u, now)}{fzt_}",
+                     "crit" if ts >= late_u else "warn", "rv", at=late_u, act="charge", to=need["k"], cat=1 if ts >= late_u else 2, nt=nt_i)
         alarm(st, topic, "wp_chg", late - 2 * 3600 <= ts < late_u,
               f"🔋 Nabij {rv_short(need['name'])} (minimum ~{need['target']} %) – začni nejpozději {hmv(late_u, now)}{fzt_}", msg, 3, "battery", ok_title=False, cat=2)
         alarm(st, topic, "wp_chg1", ts >= late_u, f"⛽ Nabij {rv_short(need['name'])} teď – poslední chvíle{fzt_}", msg, 5, "rotating_light,battery",
@@ -10271,7 +10316,7 @@ def window_plan(data, st, now, topic, cfg):
     if wn_ and wn_.get("d") != day_:
         st.pop("wp_need", None)
         wn_ = {}
-    if in_win and need and not found and not charging:
+    if in_win and need and not found and not charging and not (act and need.get("start") is not None and ts < late_u):   # 6.494: rada výš
         todo_add(data, 7, (f"nabij {rv_short(need['name'])}{sm_and_} do plna" if need["target"] >= 100 else
                            f"nabij {rv_short(need['name'])}{sm_and_} aspoň na {need['target']} % (když to jde, do plna)") + f" – začni nejpozději "
                  f"{hmv(late_u, now)}", "warn", "rv")

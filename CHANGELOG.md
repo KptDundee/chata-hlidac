@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.494 – 23. 12. 2026
+- **Nabíjení obou River kolem 20 %** (Petr: „ideální je spustit nabíjení na cca 21 % obou – nechat ŽLUTOU dojet na 21 %, pak generátor“;
+  „až budou obě stejně, 20 % ± 5 %“; „ano“). Příčina dnešních rad „ČERV teď, za hodinu zpátky ŽLUT“: pravidlo 6.294 (nabíjet co
+  nejpozději, 14:25) nutilo vybít obě k 5 % a vyrovnání River se hodnotilo dřív než počet přepnutí. Teď: nabíjení začne, až budou obě
+  podle průběhu plánu ≤ 25 % (nastavení „Nabíjet obě od“ 20 %); rada „nabij obě do plna – pusť generátor v HH:MM, obě budou na ~20 %
+  (nejpozději v HH:MM)“. Nejpozdější začátek (6.294) jen když to jinak nevyjde. Méně přepnutí má přednost před vyrovnáním.
+- Mřížka: doma kroky beze změny (texty důvodů), pryč 1 změna (ČERV vydrží celou nepřítomnost, přepnutí až před spaním). Test.
+
 ## 6.493 – 23. 12. 2026
 - **Zatopení v plánu podle křivky chladnutí** (Petr: „v plánu není, kdy je předpoklad zatopení“; „ano – a do plánu dej předpoklad,
   kdy se bude muset zatopit, podle křivky chladnutí“): hlídač dává kroky „zatop teď“, „zatop do HH:MM – podle křivky chladnutí bude
