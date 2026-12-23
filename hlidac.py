@@ -9577,11 +9577,16 @@ def window_plan(data, st, now, topic, cfg):
         best_, lim_ = _pick_(cc_)
         hres_ = {k_: v_ for k_, v_ in hold_.items() if k_ == "fail"}
         if hold_.get("hit"):
-            if hold_["hit"][1][:2] <= lim_["b0"]:
+            # 6.491 (rozbor 23. 12., Petr „D schvaluji“): držet jen plán, který je mezi rovnocennými variantami (kandidáti do
+            # 100 Wh od nejlepšího – tolerance, kterou plán už používá); jinak by rada držela i výrazně horší plán
+            in_tol_ = any(c_[2] == hold_["hit"][2] for c_ in cc_)
+            if hold_["hit"][1][:2] <= lim_["b0"] and in_tol_:
                 best_ = hold_["hit"]             # 6.487: držený plán vychází a je stejně bezpečný → rada drží
                 hres_ = {"used": True}
-            else:
+            elif hold_["hit"][1][:2] > lim_["b0"]:
                 hres_ = {"fail": (0, HOLD_P[0], ts, "méně bezpečný (rezerva na spaní / odjezd)")}
+            else:
+                hres_ = {"fail": (0, HOLD_P[0], ts, "o víc než 100 Wh z River horší než nejlepší plán")}
         w_, r_, p_, l_, s_, mgb_, dr_b = best_
         # 6.466 (Petr 20. 12.: „přepoj na ČERV – proč se to radí?“; rada říkala jen „plán s tím počítá“): důvod každé změny
         # zdroje = v čem je vybraný plán lepší než nejlepší plán, který v tom úseku zůstane na předchozím zdroji (pořadí
@@ -9725,6 +9730,15 @@ def window_plan(data, st, now, topic, cfg):
     if run_chg:
         print(f"Plán – nabíjení už běží: počítá se s nabíjením {', '.join(rv_short(RV[k]['name']) for k in sorted(run_chg[0]))} do plna")
     found = (sun0 and search(soc0, floor_s, True, dis=floor_x, chg=run_chg)) or search(soc0, floor_s, dis=floor_x, chg=run_chg)
+    # 6.491 (rozbor 23. 12., Petr „E schvaluji“): nesplněná rada (6.75) nesmí vyřadit zdroj, bez kterého nic nevychází –
+    # pak se počítá znovu bez vyřazení a rada ho dá znovu (s důvodem)
+    if not found and excl_:
+        ex0_, excl_ = excl_, None
+        found = (sun0 and search(soc0, floor_s, True, dis=floor_x, chg=run_chg)) or search(soc0, floor_s, dis=floor_x, chg=run_chg)
+        if found:
+            print(f"Plán: bez {'soláru' if ex0_ == 's' else pn_((RV.get(ex0_) or {}).get('name', ex0_))} nic nevychází → nesplněná rada se nevyřazuje")
+        else:
+            excl_ = ex0_
     need = None
     if not found and in_win and RV:
         need = find_need(True)

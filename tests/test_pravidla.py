@@ -985,6 +985,15 @@ def a_krok_tesne_pred_odjezdem():
 
 
 @pravidlo
+def a_drzet_jen_rovnocenny_a_nevyradit_jediny():
+    """Rozbor 23. 12. (Petr: „D, E schvaluji“): D – rada drží jen plán mezi rovnocennými variantami (do 100 Wh od nejlepšího);
+    E – nesplněná rada (6.75) nevyřadí zdroj, bez kterého nic nevychází (počítá se znovu bez vyřazení)."""
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    assert "in_tol_ = any(c_[2] == hold_[\"hit\"][2] for c_ in cc_)" in src
+    assert "if not found and excl_:" in src and "nesplněná rada se nevyřazuje" in src
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())
