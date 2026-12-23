@@ -1120,6 +1120,30 @@ def a_bublina_a_superstranka_z_hlidace():
 
 
 @pravidlo
+def a_na_noc_z_hlidace():
+    """6.501 (audit A3): dlaždici „Na noc“ skládá hlídač – 3 h před spaním: rada přepnout na River / výdrž River / solár do rána."""
+    H.TODO_RVN.clear(); H.TODO_RVN.update({"AAA111": "ČERV", "BBB222": "ŽLUT"})
+    n = d(21, 30, den=23); ts = n.timestamp(); cfg = dict(H.DEFAULTS)
+    base = lambda **k: dict({"heat": {"bed": int(d(0, 0, den=24).timestamp())}, "away": []}, **k)
+    D = base(todo={"list": [{"act": "switch", "to": "AAA111", "at": int(d(22, 0, den=23).timestamp())}], "later": []})
+    H.view_tiles(D, n, cfg); assert D["view"]["na_noc"]["v"] == "→ ČERV" and D["view"]["na_noc"]["lvl"] == "warn", D["view"]
+    D = base(rivers_t=int(ts), river_sup={"name": "(2) ŽLUT. VELKÁ", "soc": 60, "soc_m": 22, "t_m": int(ts + 36000), "ok_m": True})
+    H.view_tiles(D, n, cfg); assert D["view"]["na_noc"] == {"v": "Vydrží", "lvl": "ok", "txt": "ŽLUT. VELKÁ – ráno zbude ~22 %"}, D["view"]
+    D = base(sol_out={"t": int(ts), "night": False, "covered": True})
+    H.view_tiles(D, n, cfg); assert D["view"]["na_noc"]["v"] == "Plán přepne" and D["view"]["na_noc"]["lvl"] == "", D["view"]
+    D = base(); D["heat"]["bed"] = int(ts + 4 * 3600)          # víc než 3 h před spaním → dlaždice není
+    H.view_tiles(D, n, cfg); assert "na_noc" not in D["view"], D["view"]
+    # 6.501 (audit A4): noc – který odhad platí a barva od hlídače
+    D = base(forecast={"until": int(ts + 36000), "t_off": int(ts + 20000)})
+    H.view_tiles(D, n, cfg); assert D["view"]["noc"]["k"] == "off" and D["view"]["noc"]["cls"] == "bad", D["view"]
+    D = base(forecast={"until": int(ts + 36000), "t_off": int(ts + 20000)}, cabin={"riv": True}, river_sup={"name": "x"})
+    H.view_tiles(D, n, cfg); assert D["view"]["noc"]["k"] == "river", D["view"]
+    dk = (n + H.timedelta(hours=-24 + 24)).strftime("%Y-%m-%d")
+    D = base(wxo={"ol": {"days": [{"d": dk, "mv": 12.1}]}})
+    H.view_tiles(D, n, cfg); assert D["view"]["noc"]["k"] == "vf" and D["view"]["noc"]["cls"] == "warn", D["view"]
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

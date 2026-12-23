@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.501 – 23. 12. 2026
+- **Audit A3, A4, A5** (Petr: „ano“). Dlaždici „Na noc“ (3 h před spaním) skládá hlídač (`view_tiles` → `view.na_noc`, stejná
+  pravidla jako dřív v aplikaci). Dlaždice „Noc“: který odhad platí a barva od hlídače (`view.noc`); rada jen z plánu – vlastní
+  rady dlaždice („přepni na River“, „večer připrav River“, „omez odběr“) zrušeny, ukáže se rada z „Co teď“. Zrušen večerní řádek
+  „přepni na River teď / do HH:MM“, který aplikace skládala vedle plánu. Testy.
+
 ## 6.500 – 23. 12. 2026
 - **Audit A1 + A2 – bublina a superstránka od hlídače** (Petr: „ano“ – skupina A auditu „kde aplikace rozhoduje sama“). Bublinu
   v animaci (co, jaký text, k jaké River, pořadí) i rady na superstránce (naléhavé + jedna nejbližší, „Později“, dobíjení do plna)

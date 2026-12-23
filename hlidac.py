@@ -2389,6 +2389,7 @@ def main():
                                                                                      "ack": bool(e_.get("ack")), "snz": e_.get("snz")}
                                                                                     for k_, e_ in (st.get("al") or {}).items()])),
                          ("Z čeho chata jede", lambda: data.__setitem__("cabin", cabin_state(data, st, cfg, now))),
+                         ("Dlaždice pro aplikaci", lambda: view_tiles(data, now, cfg)),                                      # 6.501
                          ("Hodinky", lambda: watch_publish(data, v, st, now, topic, cfg))):
             try:
                 fn()
@@ -8583,6 +8584,95 @@ def todo_sup_tx(t):
     t = _re.sub(r"\s*\([^)]*\)", "", t)
     t = _re.sub(r"\s{2,}", " ", t).strip()
     return t[:1].upper() + t[1:]
+
+
+def view_tiles(data, now, cfg):
+    """6.501 (Petr 23. 12., audit skupina A: „hlídač dá hotové, aplikace jen ukáže“): dlaždice superstránky, které dřív skládala
+    aplikace sama. data["view"][klíč] = {v, lvl, txt} (lvl: ok / warn / crit / "" = bez barvy).
+    na_noc (A3, dřív superHtml): večer – 3 h před spaním, když nejsi pryč – na kterou River jít spát a jestli to do rána vydrží.
+      Pravidla stejná jako v aplikaci: rada přepnout na River (z „Co teď“ / „Později“, do spaní + 10 min) → „→ ŽLUT“ (pozor);
+      chata na River → vydrží do rána podle výdrže River (ok_m); chata na soláru → výhled do rána (sol_out.night), a když
+      by nevydržel, ale plán včas přepne (covered) → „Plán přepne“ bez barvy. Jindy None (aplikace ukáže „Dnes“)."""
+    ts = now.timestamp()
+    V = {}
+    H_ = data.get("heat") or {}
+    bed = H_.get("bed")
+    away_ = any(a[0] <= ts < a[1] for a in (data.get("away") or []))
+    if bed and bed > ts and bed - ts <= 3 * 3600 and not away_:
+        hm = lambda t: datetime.fromtimestamp(t, TZ).strftime("%H:%M")
+        rs = data.get("river_sup") if ts - (data.get("rivers_t") or 0) < 3600 else None
+        M = rs if rs and rs.get("soc") is not None and rs.get("soc_m") is not None and rs.get("t_m") else None
+        T_ = data.get("todo") or {}
+        swx = next((y for y in (T_.get("list") or []) + (T_.get("later") or [])
+                    if y.get("act") == "switch" and y.get("to") and y["to"] != "s"), None)
+        sw = None
+        if swx and (not swx.get("at") or swx["at"] <= bed + 600):
+            sw = TODO_RVN.get(str(swx["to"])) or str(swx["to"])
+        SO = data.get("sol_out") if not rs else None
+        SO = SO if SO and ts - (SO.get("t") or 0) <= 1800 else None
+        sn = SO.get("night") if SO else None
+        nm = lambda n: pn_(n)
+        mor_ok = M and M.get("ok_m") is not False
+        if sw:
+            V["na_noc"] = {"v": f"→ {sw}", "lvl": "warn", "txt": f"před spaním ({hm(bed)}) přepni chatu na tuhle River"}
+        elif M:
+            V["na_noc"] = {"v": "Vydrží" if mor_ok else "Nevydrží", "lvl": "ok" if mor_ok else "crit",
+                           "txt": f"{nm(rs['name'])} – ráno zbude ~{max(0, round(M['soc_m']))} %" if mor_ok else "do rána nevydrží"}
+        elif rs:
+            V["na_noc"] = {"v": nm(rs.get("name")), "lvl": "", "txt": f"spaní {hm(bed)}"}
+        elif sn is True:
+            V["na_noc"] = {"v": "Vydrží", "lvl": "ok", "txt": "solár do rána vydrží"}
+        elif sn is False:
+            cov = bool(SO.get("covered"))
+            V["na_noc"] = {"v": "Plán přepne" if cov else "Nevydrží", "lvl": "" if cov else "crit",
+                           "txt": "solár by nevydržel – plán včas přepne na River" if cov else "solár do rána nevydrží"}
+        else:
+            V["na_noc"] = {"v": "ze soláru", "lvl": "", "txt": f"spaní {hm(bed)}"}
+    # noc (A4, dřív tileNight v aplikaci): vydrží solár do rána – který odhad platí a barva; rada jen z plánu (aplikace ukáže radu
+    # z „Co teď“, sama žádnou nevymýšlí). k: off / crit (noc běží, vypne / pod kritickým napětím) · ok_v (noc běží, vydrží) ·
+    # river (chata na River) · nok_day / ok_day (přes den z výhledu dne) · vf (předpověď počasí na víc dní) · na
+    try:
+        f = data.get("forecast") or {}
+        riv_ = bool((data.get("cabin") or {}).get("riv"))
+        r_, z_ = sun_times(cfg["sirka"], cfg["delka"], now.date())
+        pre_ = bool(r_ and ts < r_.timestamp())
+        mor = f["until"] if f.get("until") and ts < f["until"] else (ts if pre_ else ts + 86400)
+        N = {"mor": int(mor)}
+        if f.get("until") and ts < f["until"] and not (f.get("riv") or riv_):
+            if f.get("t_off"):
+                N.update(k="off", cls="bad", t=f["t_off"])
+            elif f.get("t_crit"):
+                N.update(k="crit", cls="bad", t=f["t_crit"])
+            else:
+                N.update(k="ok_v", cls="ok", mv=f.get("v_until"), corr=f.get("corr"))
+        elif data.get("river_sup"):
+            N.update(k="river", cls="ok")
+        else:
+            F = data.get("day_fc") or {}
+            dk = datetime.fromtimestamp(mor - 86400, TZ).strftime("%Y-%m-%d")
+            ol = ((data.get("wxo") or {}).get("ol") or {}).get("days") or []
+            r0 = next((x for x in ol if x.get("d") == dk), None)
+            if F and ts - (F.get("t") or 0) <= 1800 and F.get("src") != "river" and F.get("night_ok") is not None:
+                if not F["night_ok"]:
+                    N.update(k="nok_day", cls="bad", t=F.get("t_empty_n"))
+                else:
+                    pc = round(F["alarm"] + F["lvl_end"] / F["cap"] * 100) if F.get("cap") and F.get("lvl_end") is not None and F.get("alarm") is not None else None
+                    N.update(k="ok_day", cls="ok", mv=(r0 or {}).get("mv"), pct=pc)
+            elif r0 and r0.get("mv") is not None:
+                mv = r0["mv"]
+                N.update(k="vf", mv=mv, cls="bad" if mv < float(cfg.get("baterie_kriticka_V") or 12.0)
+                         else "warn" if mv < float(cfg.get("baterie_slabne_V") or 12.2) else "ok")
+            else:
+                N.update(k="na", cls="na")
+        V["noc"] = N
+    except Exception as e_:
+        print("Dlaždice noc – chyba:", e_)
+    data["view"] = V
+    for k_, x_ in V.items():
+        if "v" not in x_:
+            print(f"Dlaždice {k_}: {x_.get('k')} ({x_.get('cls')})")
+            continue
+        print(f"Dlaždice {k_}: {x_['v']} ({x_['lvl'] or '–'}) – {x_['txt']}")
 
 
 def todo_view(data, now, cfg, now_, later_):
