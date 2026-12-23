@@ -1085,6 +1085,15 @@ def f_den_dobiti_v_animaci():
 
 
 @pravidlo
+def f_dobiti_do_plna_i_v_noci():
+    """6.497 (Petr 23. 12.: „dobíjí se, dokud se dobíjí – trvá do nabití“; „v noci nezapojujeme solár“): v den dobíjení do plna
+    plán solár doma nevezme ani večer, v noci a další den (dřív jen do západu slunce)."""
+    data, out, w = plan(cas=d(15, 0), sol=95, rv=(60, 60), slunce=0.0, data_navic={"fullplan": {"cur": 1}, "last_full": d(9).timestamp() - 8 * 86400})
+    assert not any(x.split()[-1] == "s" for x in kroky_txt(w).split("→")), kroky_txt(w)
+    assert not any(x.get("act") == "switch" and x.get("to") == "s" for x in data["todo_x"]), [x["txt"] for x in data["todo_x"]]
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

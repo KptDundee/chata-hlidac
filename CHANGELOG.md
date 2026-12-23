@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.497 – 23. 12. 2026
+- **Dobíjení do plna až do nabití** (Petr: „dobíjí se, dokud se dobíjí – trvá do nabití“; „v noci nezapojujeme solár“): plán (výpočet
+  i odhad) solár doma nevezme až do Float – i večer, v noci a další dny. Dřív jen do dnešního západu → „zítra v 08:00 přepni na solár“
+  uprostřed třídenního dobíjení. Test (na 6.496 selže). Situace bez dobíjení beze změny.
+- Superstránka: dobíjení do plna jen jednou (Petr: „stačí mi to jednou“) – rada „dnes dobití … nech chatu na River“ se tam neukáže,
+  když je stálý řádek s dnem a odhadem.
+
 ## 6.496 – 23. 12. 2026
 - **Den dobíjení do plna je vidět** (Petr: „když bude zdravotní dobíjení baterie, bude to na superstránce napsané – a není“; „2, 3 ano“):
   superstránka má stálý řádek „🔋 Dobíjení solární baterie do plna – den X z ~N, do nabití · nech chatu na River“ (nesoutěží s radami);

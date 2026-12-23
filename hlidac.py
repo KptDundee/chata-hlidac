@@ -7668,7 +7668,7 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
         todo_add(data, 4, (f"přepni na solár – plán s tím počítá (zpátky na River při {back_pct} #)" if plan_s_ else
                            f"přepni na solár – panely vyrábějí ~{fmt(pv_)} W, jde to rovnou do chaty a šetří River (zpátky na River při {back_pct} #)"), "warn", nt=nt2_)
     if on_river and home_ and fullchg_:
-        todo_add(data, 2, "dnes dobití solární baterie do plna – nech chatu na River", "warn", "sol")   # 6.437: hlavní rada i na superstránce
+        todo_add(data, 2, "dnes dobití solární baterie do plna – nech chatu na River", "warn", "sol", act="full")   # 6.437; 6.497: act – superstránka ji má jako stálý řádek
     if on_solar and home_ and fullchg_ and day_ok_ and not plan_ok_:   # 6.77: den dobíjení do plna – na soláru se baterie do Float nedostane
         todo_add(data, 5, "dnes dobití solární baterie do plna (zdraví baterie) – přepni chatu na River", "warn", "sol")
     # 6.132 (Petr: pojistka): v den dobíjení do plna přepnuto na solár (přes den, doma) → výrazné upozornění, ať dá zpátky River
@@ -9362,8 +9362,10 @@ def window_plan(data, st, now, topic, cfg):
     # plán doma přes den solár nenabízí, dokud baterie nedojde do Float
     start_L = 0.0
     fullchg_w = bool((data.get("fullplan") or {}).get("cur")) and (data.get("last_full") or 0) < ts - 12 * 3600
-    _r_, _z_ = sun_times(cfg["sirka"], cfg["delka"], now.date())
-    fc_end = _z_.timestamp() if (fullchg_w and _z_) else 0
+    # 6.497 (Petr 23. 12.: „dobíjí se, dokud se dobíjí – trvá do nabití“; „v noci nezapojujeme solár“): dobíjení do plna zakáže
+    # solár doma až do Float – i večer, v noci a další dny (dřív jen do dnešního západu slunce → „zítra v 08:00 přepni na solár“
+    # uprostřed třídenního dobíjení). Konec = Float (fullplan skončí); plán ani odhad ho dopředu neznají → zákaz na celý průběh
+    fc_end = ts + 14 * 86400 if fullchg_w else 0
     # 6.437: kdy plán (výpočet i odhad) solár pro chatu nebere – jedno místo: šetření soláru na odjezd (6.240/6.295) a den dobití
     # do plna, když jsem doma (6.77; dřív ho odhad neznal → „do 10:53 přepni na solár“ v den dobití)
     sol_blk = lambda t_, away_: bool((sv_end and t_ < sv_end) or (fc_end and not away_ and t_ < fc_end))

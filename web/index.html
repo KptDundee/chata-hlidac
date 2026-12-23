@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.496", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.497", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2518,7 +2518,7 @@ function sceneTask(d, h, R){
     let it = null;
     /* 6.492 (Petr 23. 12. „souhlas“ – jedno místo): varování „… dojde HH:MM“ (6.348) – co a kdy dává hlídač (act „dojde“,
        to, ev); dřív se to četlo z textu rady */
-    if(x.act === "info") continue;
+    if(x.act === "info" || x.act === "full") continue;   /* 6.497: dobíjení do plna – v animaci nápis u soláru */
     if(x.act === "dojde"){
       if(x.lvl !== "crit") continue;
       const r_ = x.to && x.to !== "s" ? todoRiver(R, x.to) : null;
@@ -4905,7 +4905,7 @@ function superHtml(d, h){
   /* 6.443 (Petr 19. 12.: „nahoře je hned několik rad – slouží jen k té nejbližší, nebo když je něco akutního / hrozí problém“):
      naléhavé (crit) všechny, z ostatních jen jedna – ta nejbližší (bez termínu = teď, jinak nejdřívější termín) */
   const TQ = todoGet(d), TC_ = TQ.now.filter(x=>x.lvl === "crit"),
-        TW_ = TQ.now.filter(x=>x.lvl === "warn").sort((a,b)=>(a.at||0)-(b.at||0)).slice(0, 1),
+        TW_ = TQ.now.filter(x=>x.lvl === "warn" && !(x.act === "full" && fcLine(d))).sort((a,b)=>(a.at||0)-(b.at||0)).slice(0, 1),
         TD = [...TC_, ...TW_];
   /* 6.381 (Petr 16. 12.): „Co teď“ = před příštím odjezdem / spaním; pozdější rada jako „Později: …“ */
   /* 6.446 (Petr 19. 12.: „proč se na superstránce ukazuje, co mám udělat zítra v 9:50?“): nahoře jen nejbližší rada nebo akutní –
