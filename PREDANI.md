@@ -1,4 +1,4 @@
-# PŘEDÁNÍ – chata-hlidac (stav 22. 12. 2026, verze 6.482)
+# PŘEDÁNÍ – chata-hlidac (stav 23. 12. 2026, verze 6.492)
 
 Tento soubor je pro **novou konverzaci s Claude**. Přečti ho celý, než cokoli uděláš. Pak `PRAVIDLA.md` (pravidla, katalog rad, testy).
 Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi jistý, jestli něco existuje, **hledej tam a v kódu**, netvrď z hlavy.
@@ -58,17 +58,9 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
 
 ## Otevřené body (nic z toho bez Petrova „ano“)
 
-- **Čeká na ano (22. 12.):** výpis poklesu malé River po dnech (měření ~14 Wh/den ≈ 6 %/den, Petr odhaduje ~25 %/den);
-  limit routeru jako nastavení (napevno 10, nový router až 35 zařízení); výpočet „jiného odběru z generátoru“ v hlídači stejně jako
-  Raspberry (21. 12. ČERV 730 W od Raspberry vs 830 W hlídač).
-- **Neprověřeno:** rada 22. 12. 05:13–06:13 skákala ČERV ↔ solár (možná přechod doma → pryč v 6:00; 6.482 to mohlo vyřešit).
-- Varování „dojde“ v animaci (`sceneTask` čte text rady regexem) – má brát data z hlídače (poslední bod „jedno místo“, schváleno).
-- Telefon: Petr má nainstalovat Chata poloha 1.4 (do té doby poloha jen z událostí příjezd / odjezd ≤ 25 min, jinak kalendář).
-- Zásuvka 7: Petr v Tapo přepne „po zapojení vypnuto“, aby fungovalo zahřátí 30 s (Raspberry ji zapíná samo, opakuje každé 3 s).
-- Hodinky: ovládání jasu světel (L900) – Petr odložil („hodinky necháme být“).
-
-- ~~Varianta „večer část, příště obě“~~ – zrušena 6.472 (Petr 21. 12.).
-- Testy zatím nepokrývají: světla a zdání přítomnosti, topení/mráz, palivo, síť a Raspberry, „odjezd přepisuje spaní“, texty superstránky.
-- Hodinky 1.17 – Petr je má; spojení s telefonem občas padá (19. 12.).
-- Starší: plán B pro River < 15 %, offline funkce Raspberry, hystereze přepínání ŽLUT ↔ solár, zrušení záložky Flip v aplikaci,
-  12V plán, servisní intervaly generátoru (motorUseTime existuje, intervaly od Petra chybí).
+- Všechna pravidla (591) jsou v Claude Sheet „Chata – všechna pravidla k projití“ a v PDF – Petr je chce projít po oblastech.
+- Wi‑Fi / zásuvka 7: Raspberry 0.60 hledá zásuvku 7 i na adresách Tapo bez čísla – ověřit při příštím nabíjení. Wi‑Fi Petr řeší později.
+- Terasa při příjezdu: telefon neposílá příjezd (poslední 20. 12.) ani polohu 1.4 – zjistit, jestli má 1.4 nainstalovanou; návrh
+  (čeká): vítání i při změně „mimo okruh → v okruhu“ z hlášení polohy.
+- Hodinky: jas světel (L900) – Petr odložil.
+- Rada drží (6.487–6.491), kdykoli do odjezdu / spaní (6.489–6.490), rezerva 15/5 % (6.489), dva kroky rozhodování – viz PRAVIDLA.
