@@ -703,10 +703,11 @@ def r_rady_prepnuti_jedno_misto():
         for c in ch:                                    # 6.469: animace ▶ převezme text kroku – stejný jako rada
             assert c.get("txt") and any(x["txt"].startswith(c["txt"]) for x in sw), f"{jm}: krok bez textu rady {c}"
     web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
-    pf = web[web.index("function planFrames"):web.index("function planFrames") + 4000]
-    assert "wplan||{}).chain" in pf and "přepni na ${nm(" not in pf, "animace ▶ si kroky „přepni“ skládá sama"
-    pf2 = web[web.index("function planFrames"):web.index("function frameState")]
-    assert "addAct" in pf2 and "(F[j].act ||" not in pf2, "animace ▶ odsouvá radu kvůli jiné (Petr 21. 12.: obě v jednom okně)"
+    # 6.503: kroky do přehrávání dává hlídač (wtl.acts z řetězu kroků); aplikace si nic neskládá ani neodsouvá
+    pf = web[web.index("function planFrames"):web.index("function frameState")]
+    assert "W_.acts" in pf and ".chain" not in pf and "přepni na ${nm(" not in pf, "animace ▶ si kroky „přepni“ skládá sama"
+    src_ = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    assert 'for c in WP_.get("chain") or []' in src_ and "if(!F[j].act) F[j].act = x; else (F[j].more" in web
 
 
 @pravidlo
@@ -1047,7 +1048,8 @@ def g_zatopeni_v_planu():
     s2 = [x for x in data["heat"].get("steps") or [] if x["txt"].startswith("po příjezdu zatop")]
     assert s2 and s2[0]["t"] == int(d(18, 0, den=22).timestamp()), data["heat"].get("steps")
     web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
-    assert "H.steps" in web and "pAt_" not in web
+    src_ = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    assert 'Hh.get("steps")' in src_ and "pAt_" not in web and "H.steps" not in web   # 6.503: kroky zatopení do přehrávání dává hlídač
 
 
 @pravidlo
@@ -1141,6 +1143,29 @@ def a_na_noc_z_hlidace():
     dk = (n + H.timedelta(hours=-24 + 24)).strftime("%Y-%m-%d")
     D = base(wxo={"ol": {"days": [{"d": dk, "mv": 12.1}]}})
     H.view_tiles(D, n, cfg); assert D["view"]["noc"]["k"] == "vf" and D["view"]["noc"]["cls"] == "warn", D["view"]
+
+
+@pravidlo
+def a_plan_dlazdice_a_prehravani_z_hlidace():
+    """6.502 / 6.503 (audit A6, A9): dlaždici „Jsem pryč a spím“ (barva a řádek) a rady v přehrávání plánu (v kterém kroku)
+    dává hlídač – pravidla stejná jako dřív v aplikaci."""
+    n = d(10, 0, den=23); ts = int(n.timestamp()); cfg = dict(H.DEFAULTS)
+    T = [ts + i * 600 for i in range(12)]
+    st = ["h"] * 6 + ["p"] * 6                      # od 11:00 pryč
+    D = {"away": [[ts + 3600, ts + 7200]], "wplan": {"t": ts, "ok": True, "segs": [{"a": ts, "name": "(2) ŽLUT. VELKÁ"}, {"a": ts + 3000, "name": "(3) ČERV. VELKÁ"}],
+         "chain": [{"txt": "v 11:10 přepni na ČERV", "to": "AAA111", "a": ts + 4200}]},
+         "wtl": {"t": T, "st": st, "g": ["", "AAA111", "AAA111"] + [""] * 9, "nm": {"AAA111": "ČERV. VELKÁ"}},
+         "heat": {"steps": [{"t": ts + 1300, "txt": "zatop do 10:25 – podle křivky chladnutí bude…"}]}}
+    H.view_tiles(D, n, cfg)
+    assert D["view"]["plan"] == {"cls": "ok", "a": "teď ŽLUT → 10:50 ČERV"}, D["view"]["plan"]
+    A = D["wtl"]["acts"]
+    # přepnutí v 11:10 je mimo domov → poslední krok doma (5); nabíjení v prvním kroku nabíjení (1); zatopení v kroku 3 (10:30)
+    assert [5, {"src": "AAA111", "txt": "⇄ v 11:10 přepni na ČERV"}] in A, A
+    assert any(j == 1 and a.get("gen") and a["txt"] == "⛽ 10:10 nabij ČERV do plna" for j, a in A), A
+    assert [3, {"kind": "heat", "txt": "🔥 zatop do 10:25"}] in A, A
+    D["wplan"] = {"t": ts, "ok": False, "need": {"name": "ČERV. VELKÁ", "target": 60, "latest": ts + 5400}, "segs": []}
+    H.view_tiles(D, n, cfg)
+    assert D["view"]["plan"] == {"cls": "warn", "a": "nabij ČERV (min. 60 %) do 11:30"}, D["view"]["plan"]
 
 
 @pravidlo

@@ -8667,6 +8667,116 @@ def view_tiles(data, now, cfg):
         V["noc"] = N
     except Exception as e_:
         print("Dlaždice noc – chyba:", e_)
+    # plan (A6, dřív tilePlan v aplikaci): dlaždice „Jsem pryč a spím“ – barva a jeden řádek. Pořadí stejné jako dřív v aplikaci:
+    # rada „před odjezdem zapoj nabíjení River ze soláru“ (z „Co teď“) → plán okna nevychází (nabij / omez) → šetříme solár na
+    # dlouhý odjezd → za 2–7 dní úsek, kterému žádná River nestačí → pořadí zdrojů z plánu → čím pojede odjezd
+    try:
+        hm = lambda t: datetime.fromtimestamp(t, TZ).strftime("%H:%M")
+        WDN_ = ["po", "út", "st", "čt", "pá", "so", "ne"]
+        wd = lambda t: (lambda x: f"{WDN_[x.weekday()]} {x.day}. {x.month}.")(datetime.fromtimestamp(t, TZ))
+        nxt = next((x for x in (data.get("away") or []) if x[1] > ts), None)
+        if not nxt:
+            V["plan"] = {"cls": "na", "a": "Doplň plán na týden"}
+        else:
+            WP = data.get("wplan") if data.get("wplan") and ts - (data["wplan"].get("t") or 0) < 3600 else None
+            A7_ = data.get("away7") or {}
+            A7 = next((e for e in (A7_.get("blk") or []) if not e.get("ok") and e.get("b", 0) > ts), None) if ts - (A7_.get("t") or 0) < 6 * 3600 else None
+            SV = data.get("sol_save") if (data.get("sol_save") or {}).get("dep", 0) > ts else None
+            away_ = nxt[0] <= ts
+            SU = data.get("away_sur") if not away_ and data.get("away_sur") and ts - (data["away_sur"].get("t") or 0) < 3600 \
+                and data["away_sur"].get("dep") == nxt[0] else None
+            su_t = next((y["txt"] for y in ((data.get("todo") or {}).get("list") or []) + ((data.get("todo") or {}).get("later") or [])
+                         if y.get("by") == "away_surplus"), None) if SU else None
+            seq = lambda W: " → ".join(f"{'teď' if i == 0 and g['a'] <= W['t'] + 600 else hm(g['a'])} {rv_short(g.get('name')) or g.get('name')}"
+                                      for i, g in enumerate(W.get("segs") or []))
+            AP = data.get("away_plan") or {}
+            iv = next((x for x in (AP.get("ivs") or []) if x.get("b", 0) > ts), None)
+            src = "" if not iv else "solár" if iv.get("src") == "solar" else \
+                f"River {pn_(((AP.get('rv') or {}).get(iv.get('k')) or {}).get('name') or '')}" if iv.get("src") == "river" else "nic nevydrží"
+            if su_t:
+                a_ = todo_sup_tx(su_t)
+            elif WP and not WP.get("ok"):
+                nd = WP.get("need")
+                a_ = f"nabij {rv_short(nd.get('name'))} (min. {nd.get('target')} %) do {hm(nd['latest'])}" if nd and nd.get("latest") else "nevydrží – omez spotřebu"
+            elif SV:
+                a_ = f"☀️ šetříme solár na {wd(SV['dep'])} {hm(SV['dep'])} – nezapojuj ho"
+            elif A7:
+                a_ = f"⚠ {wd(A7['a'])} {hm(A7['a'])}–{hm(A7['b'])}: žádná River nevydrží"
+            elif WP:
+                a_ = seq(WP)
+            else:
+                a_ = f"Pojede: {src}" if src else ""
+            cls = ("warn" if A7 else "ok") if WP and WP.get("ok") else "warn" if WP and WP.get("need") else "bad" if WP else "warn" if A7 else "ok"
+            V["plan"] = {"cls": cls, "a": a_}
+    except Exception as e_:
+        print("Dlaždice plán – chyba:", e_)
+    # acts (A9, dřív planFrames v aplikaci): rady v přehrávání plánu – v kterém kroku průběhu se ukážou. Pravidla stejná jako dřív:
+    # kroky přepnutí z řetězu (plan chain) – když padnou mimo domov (spaní / pryč), poslední chvíle doma; plán nevychází →
+    # upozornění v prvním kroku; nabíjení z generátoru v prvním kroku nabíjení (jinak „nabij na N %“ nejpozději); zatopení,
+    # „ve 0:00 mít X °C“ a hrnec v nejbližším kroku doma. Aplikace jen skryje to, co zrušilo tlačítko (Zatopeno, Hrnec).
+    try:
+        W_ = data.get("wtl") or {}
+        T_, ST_ = W_.get("t") or [], W_.get("st") or []
+        acts = []
+        if len(T_) >= 2:
+            hm = lambda t: datetime.fromtimestamp(t, TZ).strftime("%H:%M")
+            G_ = [[k for k in (x if isinstance(x, list) else str(x or "").split(",")) if k] for x in (W_.get("g") or [""] * len(T_))]
+            est = W_.get("est")
+            est_i = lambda i: est is not None and i >= est
+            nm = lambda k: "solár" if k == "s" else next((w for w in __import__("re").split(r"[\s.]+", str((W_.get("nm") or {}).get(k) or "River")) if w and w.lower() != "river"), "River")
+            first = lambda t: next((i for i, x in enumerate(T_) if x >= t), None)
+            add = lambda j, a: acts.append([j, a])
+            WP_ = data.get("wplan") or {}
+            for c in WP_.get("chain") or []:
+                if not c.get("txt"):
+                    continue
+                j = first((c.get("d") or c.get("a") or 0) - 300)
+                if j is None:
+                    continue
+                while j > 0 and ST_[j] != "h":
+                    j -= 1
+                if ST_[j] == "h":
+                    add(j, {"src": c.get("to"), "txt": "⇄ " + c["txt"]})
+            if W_.get("nok"):
+                add(0, {"src": None, "kind": "warn", "txt": "⚠ plán nevychází – ukazuju, co se stane"})
+            nd = WP_.get("need")
+            if any(G_):
+                for i in range(len(T_)):
+                    if not G_[i] or (i > 0 and G_[i - 1]) or ST_[i] != "h":
+                        continue
+                    nn = " + ".join(nm(k) for k in G_[i])
+                    tail = f" (aspoň {nd.get('target')} %, když to jde do plna)" if nd and not est_i(i) and i == 0 else " do plna"
+                    add(i, {"src": None, "gen": True, "txt": f"⛽ {'teď ' if i == 0 and not est_i(i) else hm(T_[i]) + ' '}nabij {nn}{tail}"})
+            elif nd and nd.get("latest"):
+                j = first(nd["latest"])
+                j = len(T_) - 1 if j is None else j
+                while j > 0 and ST_[j] != "h":
+                    j -= 1
+                if ST_[j] == "h":
+                    add(j, {"src": None, "gen": True, "txt": f"⛽ nabij {str(nd.get('name') or 'River').replace('.', ' ').split()[0]} na {nd.get('target')} %"})
+
+            def put(t, a):
+                j = first(t)
+                if j is None:
+                    return
+                while j < len(T_) and ST_[j] != "h":
+                    j += 1
+                if j < len(T_):
+                    add(j, a)
+            Hh = data.get("heat") or {}
+            for x in Hh.get("steps") or []:
+                put(max(T_[0], x.get("sh") or x.get("t") or 0), {"kind": "heat", "txt": "🔥 " + __import__("re").sub(r" – podle křivky chladnutí.*$", "", str(x.get("txt") or ""))})
+            if Hh.get("bed_adv"):
+                put(Hh["bed_adv"].get("sh") or 0, {"kind": "temp", "txt": "🛏️ " + str(Hh["bed_adv"].get("txt") or "")})
+            Dr = data.get("dry") or {}
+            if Dr.get("adv"):
+                if Dr.get("now"):
+                    put(max(T_[0], Dr["adv"].get("sh") or 0), {"kind": "dry", "txt": "💧 hrnec na kamna"})
+                elif Dr.get("hit"):
+                    put(max(T_[0], Dr["adv"].get("sh") or 0), {"kind": "dry", "txt": f"💧 hrnec na kamna ({Dr.get('room') or ''} bude pod {round(Dr.get('min') or 0)} %)"})
+            W_["acts"] = acts
+    except Exception as e_:
+        print("Přehrávání plánu – rady – chyba:", e_)
     data["view"] = V
     for k_, x_ in V.items():
         if "v" not in x_:

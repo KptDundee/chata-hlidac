@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.501", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.502", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1936,15 +1936,11 @@ function awayDay(d, k){ return (d.away||[]).filter(x=>dK(new Date(x[0]*1000))===
 function tilePlan(d, h){
   const t = {k:"plan", icon:"🗓", label:"Jsem pryč a spím"}, A = d.away_plan, nxt = (d.away||[]).find(x=>x[1] > h.now);
   if(!nxt) return {...t, cls:"na", v:"–", st:"Žádný odjezd v plánu", a:"Doplň plán na týden"};
-  const iv = A && (A.ivs||[]).find(x=>x.b > h.now), rv = (A && A.rv) || {};
-  const src = !iv ? "" : iv.src==="solar" ? "solár" : iv.src==="river" ? `River ${pn((rv[iv.k]||{}).name||"")}` : "nic nevydrží";
   const away = nxt[0] <= h.now;
-  const WP = d.wplan && h.now - d.wplan.t < 3600 ? d.wplan : null;   // 5.203: plán podle okna generátoru
-  const A7 = a7bad(d, h.now), SV = d.sol_save && d.sol_save.dep > h.now ? d.sol_save : null;   /* 6.240: šetření soláru */                                         /* 6.237: dlouhý odjezd za 2–7 dní, kterému nic nestačí */
-  const SU = !away && d.away_sur && h.now - d.away_sur.t < 3600 && d.away_sur.dep === nxt[0] ? d.away_sur : null;   // 5.228: propadne výroba
-  return {...t, cls: WP ? (WP.ok ? (A7 ? "warn" : "ok") : WP.need ? "warn" : "bad") : A7 ? "warn" : "ok", v: `${hmT(away ? nxt[1] : nxt[0])}<small>${away ? "návrat" : relDay(nxt[0])}</small>`,
-    st: away ? `Pryč do ${relDay(nxt[1])} ${hmT(nxt[1])}` : `Odjezd ${relDay(nxt[0])} ${hmT(nxt[0])}–${hmT(nxt[1])}`,
-    a: SU ? `☀️ před odjezdem zapoj nabíjení River ze soláru` : WP && !WP.ok ? wplanShort(WP) : SV ? `☀️ šetříme solár na ${wdD(SV.dep)} ${hmT(SV.dep)} – nezapojuj ho` : A7 ? `⚠ ${wdD(A7.a)} ${hmT(A7.a)}–${hmT(A7.b)}: žádná River nevydrží` : WP ? wplanShort(WP) : src ? `Pojede: ${src}` : ""};
+  /* 6.502 (audit A6): barvu a řádek dává hlídač (data.view.plan) – pořadí a texty tam */
+  const VP = (d.view || {}).plan || {cls:"na", a:""};
+  return {...t, cls: VP.cls, v: `${hmT(away ? nxt[1] : nxt[0])}<small>${away ? "návrat" : relDay(nxt[0])}</small>`,
+    st: away ? `Pryč do ${relDay(nxt[1])} ${hmT(nxt[1])}` : `Odjezd ${relDay(nxt[0])} ${hmT(nxt[0])}–${hmT(nxt[1])}`, a: escH(VP.a || "")};
 }
 
 /* 6.416 (Petr 16. 12.): karta PLÁN – jedno místo pro plán: 24 h bod po bodu (stejný průběh jako animace), týden, 14 dní.
@@ -2213,12 +2209,12 @@ function tileTomorrow(d, h){
   const ol = w.ol || {}, need = ol.dc_day ? ol.dc_day/1000/0.9 : null;
   const v = `${nf(p.kwh, p.kwh<1?2:1)}<small>kWh</small>`, txt = (p.txt||"").replace(/^./, c=>c.toUpperCase());
   { const o = (ol.days||[]).find(x=>x.d===p.d) || {};     // 5.148: dvě hranice
-    if(o.lvl!=null) return o.lvl===2 ? {...t, cls:"ok", v, st:`${txt} – celý den i noc`, a:"Solár utáhne chatu i přes noc"}
+    if(o.lvl!=null) return o.lvl===2 ? {...t, cls:"ok", v, st:`${txt} – celý den i noc`, a:"solár utáhne chatu i přes noc"}
       : o.lvl===1 ? {...t, cls:"ok", v, st:`${txt} – přes den`, a:`Solár ${hmT(o.M)}–${hmT(o.E)}, pak River`}
-      : {...t, cls:"warn", v, st:`${txt} – solár neutáhne`, a:"Chata na River"}; }
-  if(need && p.kwh >= need) return {...t, cls:"ok", v, st:`${txt} – dobije`, a:"Nic nedělej"};
-  if(need && p.kwh >= need*0.6) return {...t, cls:"ok", v, st:`${txt} – skoro stačí`, a:"Nic zvláštního"};
-  return {...t, cls:"warn", v, st:`${txt} – nedobije`, a:"Šetři, případně přepni na River"};
+      : {...t, cls:"warn", v, st:`${txt} – solár neutáhne`, a:""}; }
+  if(need && p.kwh >= need) return {...t, cls:"ok", v, st:`${txt} – dobije`, a:""};
+  if(need && p.kwh >= need*0.6) return {...t, cls:"ok", v, st:`${txt} – skoro stačí`, a:""};
+  return {...t, cls:"warn", v, st:`${txt} – nedobije`, a:""};   /* 6.502 (audit A7): rady „chata na River / šetři, přepni“ zrušeny – radí jen plán */
 }
 /* River jako zdroj chaty: stav ráno (příští ráno = dnes/zítra po východu + 1 h) */
 /* 6.474 (Petr 21. 12.: „všechna rozhodování z jednoho místa“): „vydrží do rána“ jen od hlídače (soc_m, t_m, ok_m) – když ho
@@ -3193,36 +3189,11 @@ function planFrames(d){
   const F = W_.t.map((t, i)=>({t, src:W_.src[i], sol:W_.sol[i], st:W_.st[i], pv:W_.pv ? W_.pv[i] : 0, rv:Object.fromEntries(Object.entries(W_.rv||{}).map(([k,a])=>[k, a[i]])), act:null,
     g: W_.g && W_.g[i] ? String(W_.g[i]).split(",").filter(Boolean) : [], est: W_.est != null && i >= W_.est,
     sm: W_.sm ? {k: W_.sm.k, soc: W_.sm.soc[i], w: W_.sm.w[i]} : null}));   /* 6.245: malá River (12V světla) – obvyklý odběr */   /* 6.194: g = nabíjené River, est = odhad po okně generátoru */
-  /* 6.469 (Petr 21. 12.: „animaci udělej“ – rady jen z jednoho místa): kroky „přepni“ převezme z řetězu kroků hlídače
-     (data.wplan.chain – stejný text i čas jako rada); dřív si je animace skládala sama z průběhu plánu */
-  /* 6.470 (Petr 21. 12.: „čas se zastaví na svůj násobek a ukážou se obě rady – nedojde k posunu“): víc rad ve stejné chvíli
-     → všechny v tomtéž kroku (F[j].more), přehrávání tam stojí tolikrát déle; dřív se další rada odsunula, i o hodiny */
-  const addAct = (j, a) => { if(!F[j].act) F[j].act = a; else (F[j].more = F[j].more || []).push(a); };
-  for(const c of ((d.wplan||{}).chain||[])){ if(!c.txt) continue;
-    let j = F.findIndex(f=>f.t >= (c.d || c.a) - 300); if(j < 0) continue;
-    if(F[j].st !== "h"){ while(j > 0 && F[j].st !== "h") j--; }      /* před spaním / odjezdem → poslední chvíle doma */
-    if(F[j].st === "h") addAct(j, {src:c.to, txt:`⇄ ${escH(c.txt)}`}); }
-  /* 6.202: plán nevychází → celý průběh je odhad; řekni to hned na začátku */
-  if(W_.nok) addAct(0, {src:null, kind:"warn", txt:"⚠ plán nevychází – ukazuju, co se stane"});
-  const nd = d.wplan && d.wplan.need;
-  /* 6.194: nabíjení z průběhu (g) – akce v prvním kroku, kdy se začne nabíjet */
-  if(W_.g) for(let i = 0; i < F.length; i++){ if(!F[i].g.length || (i > 0 && F[i-1].g.length) || F[i].st !== "h") continue;
-    const nn = F[i].g.map(k=>nm(k)).join(" + "); const a = {src:null, gen:true, txt:`⛽ ${i === 0 && !F[i].est ? "teď " : hmT(F[i].t) + " "}nabij ${escH(nn)}${nd && !F[i].est && i === 0 ? ` (aspoň ${nd.target} %, když to jde do plna)` : " do plna"}`};
-    addAct(i, a); }
-  else if(nd && nd.latest){ let j = F.findIndex(f=>f.t >= nd.latest); if(j < 0) j = F.length - 1; while(j > 0 && F[j].st !== "h") j--;
-    if(F[j].st === "h") addAct(j, {src:null, gen:true, txt:`⛽ nabij ${escH(String(nd.name||"River").split(/[\s.]+/)[0])} na ${nd.target} %`}); }
-  /* 6.187: zatopení a večerní „ve 0:00 mít X °C“ (jen doma a vzhůru; když je v tu chvíli jiná akce, o krok později) */
-  const put = (t, a) => { let j = F.findIndex(f=>f.t >= t); if(j < 0) return; while(j < F.length && F[j].st !== "h") j++; if(j < F.length) addAct(j, a); };   /* 6.470: doma, bez posunu kvůli jiné radě */
-  const H = d.heat || {}, c = d.cool || {};
-  /* 6.197 (Petr: „v dnešním plánu nevidím zatopit“): i když se teď topí (stav „heat“) – křivka říká, kdy by bylo pod hranicí,
-     kdyby se od teď netopilo; rada jen když to padne před spaní */
-  /* 6.493 (Petr 23. 12. – jedno místo): kroky zatopení (teď / zatop do / po příjezdu) počítá jen hlídač (heat.steps) */
-  if(!heatLitAt(d)) for(const x of (H.steps||[])) put(Math.max(F[0].t, x.sh || x.t), {kind:"heat", txt:`🔥 ${escH(x.txt.replace(/ – podle křivky chladnutí.*$/, ""))}`});
-  if(H.bed_adv) put(H.bed_adv.sh, {kind:"temp", txt:`🛏️ ${H.bed_adv.txt}`});
-  /* 6.230: suchý vzduch (jen když se topí): teď → hned, předpověď → půl hodiny před poklesem pod hranici */
-  { const D = d.dry; if(D && D.adv && !potAt(d)){      /* 6.393: kdy ukázat rozhoduje hlídač (dry.adv.sh) */
-      if((D.now||[]).length) put(Math.max(F[0].t, D.adv.sh), {kind:"dry", txt:"💧 hrnec na kamna"});
-      else if(D.hit) put(Math.max(F[0].t, D.adv.sh), {kind:"dry", txt:`💧 hrnec na kamna (${escH(D.room||"")} bude pod ${nf(D.min,0)} %)`}); } }
+  /* 6.503 (Petr 23. 12., audit A9): v kterém kroku se která rada ukáže, dává hlídač (wtl.acts) – pravidla tam (6.469 / 6.470 /
+     6.194 / 6.493 / 6.393); aplikace jen skryje to, co zrušilo tlačítko (Zatopeno, Hrnec) */
+  const lit = heatLitAt(d), pot = potAt(d);
+  for(const [j, a] of (W_.acts || [])){ if(!F[j] || (a.kind === "heat" && lit) || (a.kind === "dry" && pot)) continue;
+    const x = {...a, txt: escH(a.txt)}; if(!F[j].act) F[j].act = x; else (F[j].more = F[j].more || []).push(x); }
   return F;
 }
 function frameState(d, h, f, k, now0){

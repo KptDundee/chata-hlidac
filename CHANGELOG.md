@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.502 – 23. 12. 2026
+- **Audit A6, A7, A9** (Petr: „ano“). Dlaždice „Jsem pryč a spím“: barvu a řádek dává hlídač (`view.plan`, stejné pořadí jako
+  dřív v aplikaci). Dlaždice „Zítra“ jen informuje – rady „chata na River“, „šetři, případně přepni na River“, „nic nedělej“
+  zrušeny (radí jen plán). Přehrávání plánu ▶: v kterém kroku se která rada ukáže (přepnutí z řetězu, nabíjení, zatopení,
+  teplota na noc, hrnec) dává hlídač (`wtl.acts`); aplikace jen skryje, co zrušilo tlačítko. Testy.
+
 ## 6.501 – 23. 12. 2026
 - **Audit A3, A4, A5** (Petr: „ano“). Dlaždici „Na noc“ (3 h před spaním) skládá hlídač (`view_tiles` → `view.na_noc`, stejná
   pravidla jako dřív v aplikaci). Dlaždice „Noc“: který odhad platí a barva od hlídače (`view.noc`); rada jen z plánu – vlastní
