@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.499 – 23. 12. 2026
+- **Dobíjení soláru v animaci** (Petr: „vždycky je dobíjení na animaci vidět, i když jsou to jen 3 W – teď ne“; „udělej“): šipka
+  panely → baterie od 1 W (dřív nad 3 W – ve 14:53 panely 1 W, šipka nebyla), s W; v přehrávání plánu krok „teď“ z naměřených W
+  (dřív i „teď“ z předpovědi), další kroky předpověď. Platí i pro text „panely X W“ pod animací.
+
 ## 6.498 / Pi 0.61 – 23. 12. 2026
 - **Zásuvka 7 podle čísla** (Petr: „zásuvky jsou očíslované – Raspberry má hledat podle čísla“; zásuvka byla připojená a Raspberry ji
   hodinu nenašlo; „ano“). Pi 0.61: když zásuvka na známé adrese neodpovídá, přihlásí se ke všem zařízením v síti (nic nepřeskočí –

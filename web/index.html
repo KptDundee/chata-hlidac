@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.498", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.499", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2687,7 +2687,7 @@ function sceneState(d, h){
   const smoke = !!(d.heat && d.heat.topi);
   const fcNow = !!(d.fullplan && d.fullplan.cur && d.wtl && d.wtl.fc && now < d.wtl.fc);   /* 6.496: den dobíjení do plna (hlídač) */
   const flows = [];
-  if(pv!=null && pv > 3) flows.push({k:"pv", w:pv});
+  if(pv!=null && pv >= 1) flows.push({k:"pv", w:pv});   /* 6.499: od 1 W (dřív nad 3 W) */
   /* 6.457 (Petr 20. 12.: „hlavní animace ukazuje odběr 80 W a spotřeba 65 W ve stejnou chvíli“): šipka baterie → chata nese obojí –
      spotřebu chaty (za měničem) a kolik se bere z baterie (+ ztráty a klidový odběr měniče) */
   if(!h.rvOn && h.loadB!=null && h.loadB > 3) flows.push({k:"bh", w:h.loadB, ac:(h.invF && h.inv && h.inv.mw!=null) ? h.inv.mw : null});
@@ -3283,7 +3283,7 @@ function pracCharts(d){
 function sceneLine(s){
   const rf = s.flows.find(f=>f.k==="rh"), r = rf ? s.R[rf.i] : null;
   const src = s.rvOn ? `chata jede z River${r ? ` (${escH(r.short)}${rf.w!=null ? ` ${nf(rf.w)} W` : ""})` : ""}` : s.cs==="s" || s.flows.some(f=>f.k==="bh") ? "chata jede ze soláru" : "zdroj chaty nevím";
-  const pv = s.stale ? "regulátor bez dat" : s.pv!=null && s.pv > 3 ? `panely ${nf(s.pv)} W` : s.day ? "panely teď nevyrábí" : "";
+  const pv = s.stale ? "regulátor bez dat" : s.pv!=null && s.pv >= 1 ? `panely ${nf(s.pv)} W` : s.day ? "panely teď nevyrábí" : "";
   return [src, pv, s.gen ? `generátor běží${s.genW ? ` ${nf(s.genW)} W` : ""}` : ""].filter(Boolean).join(" · ");
 }
 /* 6.186 (Petr: „přehraj plán do zítřka“): ▶ přehraje plán hlídače (data.wtl, po 10 min do dalšího okna generátoru) –
@@ -3327,14 +3327,17 @@ function planFrames(d){
       else if(D.hit) put(Math.max(F[0].t, D.adv.sh), {kind:"dry", txt:`💧 hrnec na kamna (${escH(D.room||"")} bude pod ${nf(D.min,0)} %)`}); } }
   return F;
 }
-function frameState(d, h, f, k){
-  const s = sceneState(d, h), S = d.sun;
+function frameState(d, h, f, k, now0){
+  const s = sceneState(d, h), S = d.sun, pvM = s.pv;   /* 6.499: naměřené W panelů (null když regulátor mlčí) */
   s.now = f.t;
   if(S && S[0]){ const k = Math.round((f.t - S[0]) / 86400 - 0.3), r = S[0] + k*86400, z = S[1] + k*86400; s.day = f.t >= r && f.t < z; s.sf = s.day ? (f.t - r)/(z - r) : null; s.dusk = Math.abs(f.t - r) < 2400 || Math.abs(f.t - z) < 2400; }
   s.fc = !!(d.wtl && d.wtl.fc && f.t < d.wtl.fc);   /* 6.496 */
   s.pct = f.sol; s.rvOn = f.src !== "s"; s.cs = f.src === "s" ? "s" : "r"; s.stale = false;
   s.R = s.R.map(r=>{ const v = f.rv[r.sn]; return {...r, soc: v!=null ? v : r.soc, sup: r.sn === f.src, inw:0, outw: r.sn === f.src ? (r.outw || 20) : 0, v12:false, v230:false}; });
-  s.pv = f.pv > 3 ? f.pv : null; s.flows = []; if(f.pv > 3) s.flows.push({k:"pv", w:f.pv});
+  /* 6.499 (Petr 23. 12.: „vždycky je dobíjení na animaci vidět, i když jsou to jen 3 W – ale teď ne“; „udělej“): šipka panely → baterie
+     od 1 W (dřív nad 3 W); v kroku „teď“ naměřené W z regulátoru, v dalších předpověď hlídače */
+  const pv_ = now0 && pvM != null ? pvM : f.pv;
+  s.pv = pv_ >= 1 ? pv_ : null; s.flows = []; if(pv_ >= 1) s.flows.push({k:"pv", w:Math.round(pv_)});
   if(f.src === "s") s.flows.push({k:"bh", w:null}); else { const i = s.R.findIndex(r=>r.sup); if(i >= 0) s.flows.push({k:"rh", i, w:null}); }
   s.lit = {pokoj:null, loznice:null, chodba:null, terasa:null}; s.gen = false; s.genW = null; s.genFin = null; s.chk = null;
   if(f.g && f.g.length){ s.gen = true; f.g.forEach(k=>{ const i = s.R.findIndex(r=>r.sn === k); if(i >= 0){ s.R[i] = {...s.R[i], inw: 1}; s.flows.push({k:"gr", i, w:null}); } }); }
@@ -3365,7 +3368,7 @@ function scPlay(card){
     if(!SCP || !card.isConnected){ SCP = null; return; }
     const f = F[SCP.i], h = homeData(DATA), kk = SCP.k || 0, A_ = f.act ? [f.act].concat(f.more || []) : [];
     const fs = card.id === "scfull", svg = card.querySelector("svg.sc");
-    if(svg){ svg.outerHTML = sceneSvg(frameState(DATA, h, f, kk), fs ? innerWidth > innerHeight : false);
+    if(svg){ svg.outerHTML = sceneSvg(frameState(DATA, h, f, kk, SCP.i === 0), fs ? innerWidth > innerHeight : false);
       if(fs){ const v = card.querySelector("svg.sc"); if(v){ v.style.width = "100%"; v.style.height = "100%"; v.style.maxHeight = "100vh"; v.style.borderRadius = "0"; } } }
     const pct = Math.round(SCP.i / (F.length - 1) * 100);
     ov.innerHTML = `<span style="background:rgba(0,0,0,.62);color:#fff;border-radius:10px;padding:4px 10px;font-weight:800;font-size:15px;white-space:nowrap">▶ ${relDay(f.t)} ${hmT(f.t)}${f.st === "a" ? " · pryč" : f.st === "s" ? " · spíš" : ""}</span><span style="flex:1;height:6px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:#fff"></span></span>`
