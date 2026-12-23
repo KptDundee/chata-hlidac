@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.496 – 23. 12. 2026
+- **Den dobíjení do plna je vidět** (Petr: „když bude zdravotní dobíjení baterie, bude to na superstránce napsané – a není“; „2, 3 ano“):
+  superstránka má stálý řádek „🔋 Dobíjení solární baterie do plna – den X z ~N, do nabití · nech chatu na River“ (nesoutěží s radami);
+  animace (teď i přehrávání plánu) ukáže u soláru „🔋 do plna“, dokud podle hlídače dobíjení běží (`wtl.fc` = stejná hranice jako
+  zákaz soláru v plánu). Test.
+
 ## 6.495 – 23. 12. 2026
 - **Plán a průběh počítají nabíjení stejně** (Petr: „udělej to“). Po 6.494 rada „pusť generátor v 11:18“ a zároveň
   „⚠ ani tak to nevydrží: dojde ČERV 03:20“ – hledání plánu nechalo generátor River dobíjet celé okno (do 22:00), průběh nabíjí jednou

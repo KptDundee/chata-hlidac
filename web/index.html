@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.495", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.496", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2685,6 +2685,7 @@ function sceneState(d, h){
   /* 6.465 (Petr 20. 12.: rada „zatop“ a zároveň kouř z komína): „topí se“ počítá jen hlídač (topi_se, pravidlo 6.190) –
      kouř, rada „zatop“ i hrnec z jednoho rozhodnutí; aplikace jen převezme */
   const smoke = !!(d.heat && d.heat.topi);
+  const fcNow = !!(d.fullplan && d.fullplan.cur && d.wtl && d.wtl.fc && now < d.wtl.fc);   /* 6.496: den dobíjení do plna (hlídač) */
   const flows = [];
   if(pv!=null && pv > 3) flows.push({k:"pv", w:pv});
   /* 6.457 (Petr 20. 12.: „hlavní animace ukazuje odběr 80 W a spotřeba 65 W ve stejnou chvíli“): šipka baterie → chata nese obojí –
@@ -2696,7 +2697,7 @@ function sceneState(d, h){
      nejede, do chaty nevede (tok měl stejnou cestu jako River → chata) – zůstane jen štítek „230 V“ u River */
   R.forEach((x,i)=>{ if(x.v12) flows.push({k:"v12", i, w:x.dcw}); });   // 6.110
   if(MM.C.on && MM.C.tgt){ const i = R.findIndex(x=>x.id===MM.C.tgt.id); if(i >= 0) flows.push({k:"br", i, w:h.riverW}); }
-  return heatTask(d, {now, day, dusk, sf, snow, rain, cloud, overcast, cc, hourly: !!hw, code, txt:wf.txt||"", pv, stale:RS.stale, pct: d.hq ? d.hq.pct : null, rvOn:h.rvOn, cs:h.cs,
+  return heatTask(d, {fc: fcNow, now, day, dusk, sf, snow, rain, cloud, overcast, cc, hourly: !!hw, code, txt:wf.txt||"", pv, stale:RS.stale, pct: d.hq ? d.hq.pct : null, rvOn:h.rvOn, cs:h.cs,
     lit, R, pn: d.wxo && d.wxo.pan ? d.wxo.pan.n : null, /* 6.175 (Petr: „generátoru nevěřím – řídit se naučenou spotřebou, kalibrovat při dolití“): platí odhad hlídače z tankování;
        jasné číslo = od tankování do plna, šedé = záloha z generátoru / stav neznámý */
     fuelLive: !!(d.gen_tank_est && d.gen_tank_est.src === "plna" && d.gen_tank_est.pct!=null),
@@ -3126,15 +3127,16 @@ function insideSvg(I){
   const idle = p => `<path d="${p}" fill="none" stroke="${day ? "#c5ccd3" : "#2c3646"}" stroke-width="1.6" stroke-dasharray="3 4"/>`;
   /* ---- zdroje vlevo ---- */
   const SX = 10, SW = 74, SH = 40;
-  const box = (y, fr, col, big, small_, key, dim, ring, chg) => `<g data-sc="${escH(key)}" style="cursor:pointer"><rect x="${SX}" y="${y}" width="${SW}" height="${SH}" rx="7" fill="${day ? "#fff" : "#151d2b"}" stroke="${ring || (day ? "#c9cfd6" : "#334")}" stroke-width="${ring ? 2.4 : 1.2}" filter="${url("sh")}"/>
+  const box = (y, fr, col, big, small_, key, dim, ring, chg, chgCol) => `<g data-sc="${escH(key)}" style="cursor:pointer"><rect x="${SX}" y="${y}" width="${SW}" height="${SH}" rx="7" fill="${day ? "#fff" : "#151d2b"}" stroke="${ring || (day ? "#c9cfd6" : "#334")}" stroke-width="${ring ? 2.4 : 1.2}" filter="${url("sh")}"/>
       ${fr!=null ? `<rect x="${SX+4}" y="${y+SH-7}" width="${((SW-8)*Math.max(0,Math.min(100,fr))/100).toFixed(1)}" height="4" rx="2" fill="${col}"/>` : ""}<rect x="${SX+4}" y="${y+SH-7}" width="${SW-8}" height="4" rx="2" fill="none" stroke="${col}" stroke-opacity=".5" stroke-width=".8"/>
-      ${txt(SX+6, y+12, small_, 9.5, dim ? DIS.txt : sub, "start", 700)}${chg ? txt(SX+SW-5, y+12, chg, 9.5, "#8f7dff", "end", 800) : ""}${txt(SX+SW-6, y+28, big, 15, dim ? DIS.txt : ink, "end", 900)}</g>`;
+      ${txt(SX+6, y+12, small_, 9.5, dim ? DIS.txt : sub, "start", 700)}${chg ? txt(SX+SW-5, y+12, chg, 9.5, chgCol || "#8f7dff", "end", 800) : ""}${txt(SX+SW-6, y+28, big, 15, dim ? DIS.txt : ink, "end", 900)}</g>`;
   const SRC = [];                       // {key, y, col, act}
   let y = 28;                           /* 6.198 (Petr): nad solárem teplota baterie */
   if(s.tBat!=null) o += `<g data-sc="bat" style="cursor:pointer">${txt(SX+2, 20, `🌡 baterie ${nf(s.tBat,1)}°`, 11, "#ff8a80", "start", 800)}</g>`;
   { const pc = s.pct, act = I.cs === "s";
     const SOL = "#43a047";                                   /* 6.184 (Petr): solár značíme zeleně */
-    o += box(y, pc, SOL, pc!=null ? `${Math.round(pc)}#` : "–", "☀ solár", "bat", s.stale, act ? SOL : null);
+    /* 6.496 (Petr 23. 12.: „2, 3 ano“): v den dobíjení do plna u soláru nápis – kdy dobíjení běží, určuje hlídač (wtl.fc = konec, jako plán) */
+    o += box(y, pc, SOL, pc!=null ? `${Math.round(pc)}#` : "–", s.fc ? "🔋 do plna" : "☀ solár", "bat", s.stale, act ? SOL : null);   /* štítek místo „☀ solár“ – vejde se (SW 74) */
     SRC.push({k:"s", y: y + SH/2, col:SOL, act}); y += SH + 8; }
   const BG = I.big.slice(0, 2);
   const supR = I.cs === "r" ? (s.R.find(x=>x.sup) || s.R.filter(x=>!x.small).sort((a,b)=>(b.outw||0)-(a.outw||0))[0]) : null;   /* 6.183: kterou River chata bere */
@@ -3329,6 +3331,7 @@ function frameState(d, h, f, k){
   const s = sceneState(d, h), S = d.sun;
   s.now = f.t;
   if(S && S[0]){ const k = Math.round((f.t - S[0]) / 86400 - 0.3), r = S[0] + k*86400, z = S[1] + k*86400; s.day = f.t >= r && f.t < z; s.sf = s.day ? (f.t - r)/(z - r) : null; s.dusk = Math.abs(f.t - r) < 2400 || Math.abs(f.t - z) < 2400; }
+  s.fc = !!(d.wtl && d.wtl.fc && f.t < d.wtl.fc);   /* 6.496 */
   s.pct = f.sol; s.rvOn = f.src !== "s"; s.cs = f.src === "s" ? "s" : "r"; s.stale = false;
   s.R = s.R.map(r=>{ const v = f.rv[r.sn]; return {...r, soc: v!=null ? v : r.soc, sup: r.sn === f.src, inw:0, outw: r.sn === f.src ? (r.outw || 20) : 0, v12:false, v230:false}; });
   s.pv = f.pv > 3 ? f.pv : null; s.flows = []; if(f.pv > 3) s.flows.push({k:"pv", w:f.pv});
@@ -4888,6 +4891,10 @@ function chgCard(d, h, C, extra){
       <div style="min-width:0"><div style="font-size:20px;font-weight:700">Nabíjí se</div>${src ? `<div class="sub" style="font-size:13px;line-height:1.35">${src}</div>` : ""}</div></div>
     ${rows || `<div class="sub" style="padding:6px 0">River zatím nehlásí příkon</div>`}${extra||""}</div>`;
 }
+/* 6.496 (Petr 23. 12.: „když bude zdravotní dobíjení baterie, bude to na superstránce napsané“; „2, 3 ano“): stálý řádek v den
+   dobíjení do plna – nesoutěží s radami o jedno místo. Den a odhad dní počítá hlídač (fullplan: cur, n – zpřesňuje se každý běh) */
+function fcLine(d){ const F = d.fullplan; if(!F || !F.cur) return "";
+  return `🔋 Dobíjení solární baterie do plna – den ${F.cur}${F.n ? ` z ~${F.n}` : ""}, do nabití · nech chatu na River`; }
 function superHtml(d, h){
   const now = h.now, T = [], pb = [];
   /* 6.325 (Petr vybral): super stránka podle situace – pryč, zatápění, generátor, světla, malá River, večer výdrž na noc */
@@ -5021,6 +5028,7 @@ function superHtml(d, h){
       <div style="width:30px;height:30px;border-radius:50%;background:${col};display:flex;align-items:center;justify-content:center;flex:none">${tc === "ok" ? piIc("ok", 18, 3, "#fff") : piIc("warn", 18, 2.6, "#fff")}</div>
       <div style="min-width:0;flex:1"><div style="font-size:16px;font-weight:700;line-height:1.25">${top ? escH(top[1]) : "Vše v pořádku"}</div>
         ${pb.length > 1 ? `<div style="font-size:16px;font-weight:700;line-height:1.25;margin-top:2px">${escH(pb[1][1])}</div>` : ""}
+        ${fcLine(d) ? `<div style="font-size:15px;font-weight:700;line-height:1.3;margin-top:3px">${escH(fcLine(d))}</div>` : ""}
         ${LATER ? `<div ${TQ.later.length > 1 ? `role="button" tabindex="0" onclick="event.stopPropagation();window.LATER_OPEN=!window.LATER_OPEN;render()" style="cursor:pointer;` : `style="`}font-size:15px;font-weight:700;line-height:1.3;margin-top:3px">⏰ ${escH(LATER)}${TQ.later.length > 1 ? ` <span class="sub" style="font-weight:400;font-size:12px">(+${TQ.later.length - 1} další ${window.LATER_OPEN ? "▴" : "▾"})</span>` : ""}</div>${TQ.later.length > 1 && window.LATER_OPEN ? TQ.later.slice(1).map(x=>`<div style="font-size:14px;font-weight:600;line-height:1.3;margin-top:3px">⏰ ${escH(cap1(ovTx(x.txt).replace(/\(\s*(do\s[^)]*)\)/g, "$1").replace(/\s*\([^)]*\)/g, "").trim()))}</div>`).join("") : ""}` : ""}<div class="sub" style="font-size:12px">${pb.length > 2 ? `a ještě ${pb.length - 2}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}</div></div></div>`;
   const pick = l => TT.find(x=>superLab(x) === l);
   /* 6.328 (Petr: „na obrázku slunce, v dlaždici zataženo“): obrázek je obloha TEĎ, dlaždice předpověď na ZÍTRA – v textu to říct */

@@ -1075,6 +1075,16 @@ def d_nabijeni_jednou_jako_prubeh():
 
 
 @pravidlo
+def f_den_dobiti_v_animaci():
+    """6.496 (Petr 23. 12.: „2, 3 ano“): v den dobíjení do plna dá hlídač animaci, do kdy dobíjení běží (wtl.fc – stejná hranice
+    jako zákaz soláru v plánu); jindy 0."""
+    data, out, w = plan(cas=d(9, 0), sol=80, rv=(70, 70), slunce=4.0, data_navic={"fullplan": {"cur": 1}, "last_full": d(9).timestamp() - 8 * 86400})
+    assert (data.get("wtl") or {}).get("fc", 0) > d(9).timestamp(), (data.get("wtl") or {}).get("fc")
+    data, out, w = plan(cas=d(9, 0), sol=80, rv=(70, 70), slunce=4.0)
+    assert (data.get("wtl") or {}).get("fc") == 0, (data.get("wtl") or {}).get("fc")
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

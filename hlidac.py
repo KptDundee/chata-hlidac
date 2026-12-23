@@ -10209,7 +10209,7 @@ def window_plan(data, st, now, topic, cfg):
                         print(f"Plán B (jen log): {rv_short(RV[lw_[1]]['name'])} nejníž {lw_[0]:.0f} % v {hm(lw_[2])} → " + " · ".join(parts_))
             except Exception as e_pb:
                 print("Plán B:", type(e_pb).__name__, e_pb)
-            data["wtl"] = {"t": T_, "src": C_, "sol": SOL_, "st": ST_, "pv": PV_, "rv": RVS_, "g": G_, "est": est_,
+            data["wtl"] = {"t": T_, "src": C_, "sol": SOL_, "st": ST_, "pv": PV_, "rv": RVS_, "g": G_, "est": est_, "fc": int(fc_end or 0),   # 6.496: do kdy dobíjení do plna (sol_blk)
                            "nok": not ok_, "nm": {k_: RV[k_]["name"] for k_ in RV}, "w1": int(w1)}
             # 6.245 (Petr: „malá River napájí světla 12 V a v animaci není vidět; v plánu nějaký průměr“): obvyklý odběr malé
             # River za den (medián 14 dní) rozložený na tmu, kdy jsem doma a vzhůru; nabíjí se, když běží generátor
