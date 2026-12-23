@@ -107,7 +107,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.60"
+VER = "0.61"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -965,6 +965,7 @@ class Tapo:
                 err = f"{type(e).__name__} {str(e)[:60]}"
                 time.sleep(1.5)
         if r is None:
+            (self.__dict__.setdefault("lerr", {}))[ip] = err       # 0.61: proč přihlášení nešlo (hledání zásuvky 7 to hlásí)
             # 0.24 (5. 12.: zásuvka 7 v síti, ale přihlášení odmítala – nikde to nebylo vidět): zařízení odpovídá, ale
             # přihlásit se nejde → do výpisu (stejná adresa a chyba nejvýš 1× za 30 min)
             pe = getattr(self, "perr", None)
@@ -1547,6 +1548,65 @@ class Gen:
                 pass
         self.cl, self.motor, self.p7_on = None, None, None
 
+    def p7_hunt_start(self, p7):
+        th = getattr(self, "p7_th", None)
+        if th and th.is_alive():
+            return
+        self.p7_th = threading.Thread(target=self.p7_hunt, args=(p7, getattr(self, "start_t", 0)), daemon=True)
+        self.p7_th.start()
+
+    def p7_why_txt(self, p7):
+        """0.61: proč zásuvka 7 nenaskočila – celý důvod (hlídač ho už nezkracuje)."""
+        H = getattr(self, "p7_stat", None) or {}
+        bad = [f".{ip.rsplit('.', 1)[-1]} {w}" for ip, w in sorted((H.get("why") or {}).items())]
+        oth = sorted(set((H.get("other") or {}).values()))
+        return (f"kol hledání {H.get('n', 0)}, v síti odpovídá {H.get('live', 0)} adres; "
+                + (f"nejde přečíst: {'; '.join(bad)}; " if bad else "")
+                + (f"jiná čísla: {', '.join(oth)}" if oth else "žádné zařízení Tapo s číslem nenašel")
+                + f" – s číslem {p7} žádné")
+
+    def p7_hunt(self, p7, run_t):
+        """0.61: hledání zásuvky 7 podle čísla po Startu – port 80 na celé síti (jen spojení, bez přihlášení), pak přihlášení ke všem,
+        které odpovídají (kromě těch, kde už v tomto běhu bylo jiné číslo), a přečtení čísla. Po 5 s znovu, dokud ji nenajde,
+        motor neběží nebo nepřišel nový Start."""
+        pre = self.tapo.subnet()
+        H = self.p7_stat = {"n": 0, "live": 0, "why": {}, "other": {}}
+
+        def op(ip):
+            try:
+                with socket.create_connection((ip, 80), timeout=0.6):
+                    return ip
+            except OSError:
+                return None
+        go = lambda: time.time() < self.active_until and getattr(self, "start_t", 0) == run_t and not self.p7_seen_run
+        while go():
+            H["n"] += 1
+            with ThreadPoolExecutor(16) as ex:
+                live = [x for x in ex.map(op, [pre + str(i) for i in range(2, 255)]) if x]
+            H["live"] = len(live)
+            for ip_ in live:
+                if not go():
+                    return
+                if ip_ in H["other"]:
+                    continue
+                r = self.tapo.probe(ip_)
+                if not r:
+                    H["why"][ip_] = "přihlášení nejde (" + str((getattr(self.tapo, "lerr", {}) or {}).get(ip_) or "bez jména")[:50] + ")"
+                    continue
+                H["why"].pop(ip_, None)
+                if dev_key(r["name"]) != dev_key(p7):
+                    H["other"][ip_] = r["name"].split(")")[0] + ")" if r["name"].startswith("(") else r["name"][:12]
+                    continue
+                r["t"] = time.time()
+                self.tapo.dev[dev_key(p7)] = r
+                with LOCK:
+                    self.st["p7_ip"] = ip_
+                    self.st["tapo"] = dict(self.tapo.dev)
+                log(f"Generátor: zásuvka {p7} nalezena podle čísla na .{ip_.rsplit('.', 1)[-1]} (kolo {H['n']})")
+                ev("gen7", True, f"({p7}) nalezena podle čísla na .{ip_.rsplit('.', 1)[-1]} (kolo {H['n']})")
+                return
+            time.sleep(5)
+
     def tick(self):
         now = time.time()
         sn, p7 = self.cfg()
@@ -1582,52 +1642,27 @@ class Gen:
         # Wi‑Fi hlásila „připojilo se (7) Nabíjení“): po výměně routeru má zásuvka novou adresu a hledání nových adres ji
         # přeskakovalo (adresa patřila podle starého seznamu jinému zařízení). Když na známé adrese neodpovídá, zkusí adresy,
         # kde ji vidí kontrola Wi‑Fi (WD – podle jména); po 2 min bez zásuvky jedna zpráva, kterou adresu zkoušelo.
-        if not up and WD is not None:
-            # 0.60 (Petr 22. 12.: „zásuvky jsou očíslované, Raspberry má hledat podle čísla“): číslo je ve jménu zásuvky v Tapo a
-            # Raspberry ho přečte až po přihlášení na její adresu. 22. 12. byla zásuvka 7 na .116, ale router ji hlásil jen jako
-            # „P110“ (bez jména) a Raspberry se tam nepřihlásilo. Teď zkusí i každou adresu, kterou router hlásí jako zařízení
-            # Tapo bez čísla (P1xx, P3xx, S5xx, L5xx–L9xx), a přečte, jaké má číslo.
-            with WD.lk:
-                wd_ips = sorted({v.get("ip") for v in WD.names.values() if v.get("ip") and (
-                    dev_key(v.get("n")) == dev_key(p7) or re.match(r"^(P1\d\d|P3\d\d|S5\d\d|L[5-9]\d\d|Tapo)", str(v.get("n") or "")))} - {ip7})
-            no_ = getattr(self, "p7_no", set())               # adresy, kde v tomto běhu byla jiná zásuvka – znovu se nepřihlašovat
-            for ip_ in [x for x in wd_ips if x not in no_]:
-                try:
-                    with socket.create_connection((ip_, 80), timeout=0.8):
-                        pass
-                except OSError:
-                    continue
-                r = self.tapo.probe(ip_)
-                if r and dev_key(r["name"]) != dev_key(p7):
-                    no_.add(ip_)
-                    self.p7_no = no_
-                if r and dev_key(r["name"]) == dev_key(p7):
-                    r["t"] = now
-                    self.tapo.dev[dev_key(p7)] = r
-                    with LOCK:
-                        self.st["p7_ip"] = ip_
-                        self.st["tapo"] = dict(self.tapo.dev)
-                    log(f"Generátor: zásuvka {p7} na nové adrese .{ip_.rsplit('.', 1)[-1]} (z kontroly Wi‑Fi)")
-                    ev("gen7", True, f"({p7}) nová adresa .{ip_.rsplit('.', 1)[-1]} (z kontroly Wi‑Fi)")
-                    d, ip7, up = r, ip_, True
-                    break
-        if not up and not getattr(self, "p7_warned", False) and now - (getattr(self, "start_t", 0) or now) > 120:
-            self.p7_warned = True
-            ev("gen7", False, f"({p7}) nenaskočila do 2 min – zkoušel jsem {('.' + ip7.rsplit('.', 1)[-1]) if ip7 else 'žádnou adresu'}"
-                              f"{(', Wi‑Fi ji vidí na ' + ', '.join('.' + x.rsplit('.', 1)[-1] for x in wd_ips)) if WD is not None and wd_ips else ''}")
-        if up and not d:                                      # naskočila na staré adrese, ale Raspberry ji nemá → přihlásit jen ji
+        # 0.61 (Petr 23. 12.: „zásuvky jsou očíslované – Raspberry má hledat podle čísla“; zásuvka 7 byla připojená a Raspberry ji
+        # hodinu nenašlo): na známé adrese neodpovídá → hledání podle čísla – přihlásí se ke každému zařízení v síti (nic nepřeskočí,
+        # ani adresy, které tabulka přiřazuje jinému zařízení) a čte číslo; každých 5 s znovu, dokud ji nenajde. Dřív zkoušelo jen
+        # adresy mimo tabulku a jména z kontroly Wi‑Fi.
+        # 0.61: na známé adrese něco odpovídá → ověřit číslo (jednou za běh) – na staré adrese může být jiné zařízení
+        if up and (not d or (d.get("t") or 0) < (getattr(self, "start_t", 0) or 0)):
             r = self.tapo.probe(ip7)
             if r and dev_key(r["name"]) == dev_key(p7):
                 r["t"] = now
                 self.tapo.dev[dev_key(p7)] = r
                 d = r
             else:
-                up = False
-        # 0.23 (Petr 5. 12.: „generátor nejde připojit na Wi‑Fi“; Raspberry prohledávalo celou síť každých 20 s): dokud zásuvka
-        # po Startu nenaskočila, každou minutu jen nové adresy (známá zařízení se nepřihlašují); po naskočení už jen její adresa
-        if not up and not getattr(self, "p7_seen_run", False) and now - getattr(self, "last_scan", 0) > 60:
-            self.last_scan = now
-            threading.Thread(target=self.tapo.find_new, args=("hledám zásuvku generátoru",), daemon=True).start()
+                up = False                                    # jiné zařízení / přihlášení nejde → starou adresu zapomenout, hledá se podle čísla
+                self.tapo.dev.pop(dev_key(p7), None)
+                with LOCK:
+                    self.st.pop("p7_ip", None)
+        if not up:
+            self.p7_hunt_start(p7)
+        if not up and not getattr(self, "p7_warned", False) and now - (getattr(self, "start_t", 0) or now) > 120:
+            self.p7_warned = True
+            ev("gen7", False, f"({p7}) nenaskočila do 2 min – " + self.p7_why_txt(p7))
         if up:
             self.down_t = 0
             self.p7_seen = now                                # 0.17: pro upozornění „generátor se zastavil“
@@ -3932,7 +3967,7 @@ def main():
             hb_conn = relay.nconn if relay.open else hb_conn
             heartbeat(c, st, now, tapo, relay)
         relay.pub_lights()                           # 0.44: stav světel pro hodinky – po startu hned, pak při změně / po 30 min
-        if ts - last_upd > 3600:
+        if ts - last_upd > 3600 and not (GEN and getattr(GEN, "watch", False)):   # 0.61: neaktualizovat při nabíjení z generátoru (restart)
             last_upd = ts
             if update(st):
                 save(st)
