@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.495 – 23. 12. 2026
+- **Plán a průběh počítají nabíjení stejně** (Petr: „udělej to“). Po 6.494 rada „pusť generátor v 11:18“ a zároveň
+  „⚠ ani tak to nevydrží: dojde ČERV 03:20“ – hledání plánu nechalo generátor River dobíjet celé okno (do 22:00), průběh nabíjí jednou
+  do plna. Teď i hledání: nabitá River (cíl, nejvýš 99 %) se znovu nedobíjí, výkon generátoru se dělí jen mezi nenabité.
+  Mřížka 252 situací beze změny kroků. Test (na 6.494 selže).
+
 ## 6.494 – 23. 12. 2026
 - **Nabíjení obou River kolem 20 %** (Petr: „ideální je spustit nabíjení na cca 21 % obou – nechat ŽLUTOU dojet na 21 %, pak generátor“;
   „až budou obě stejně, 20 % ± 5 %“; „ano“). Příčina dnešních rad „ČERV teď, za hodinu zpátky ŽLUT“: pravidlo 6.294 (nabíjet co

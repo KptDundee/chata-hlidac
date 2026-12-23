@@ -1058,7 +1058,20 @@ def d_nabijet_obe_kolem_20():
     data, out, w = plan(cas=d(10, 0, den=23), sol=40, rv=(21, 33), cur="r", zdroj="BBB222", slunce=0.0, karta=True)
     r = [x["txt"] for x in data["todo_x"]]
     assert r and r[0].startswith("nabij obě do plna – pusť generátor v 1"), r
-    assert not any(x.get("act") == "switch" for x in data["todo_x"]), r
+    # žádné tam a zpátky: před nabíjením se nepřepíná (rada přepnout až po nabití, nejvýš jedna)
+    sw_ = [x for x in data["todo_x"] if x.get("act") == "switch"]
+    assert len(sw_) <= 1 and all((x.get("at") or 0) > d(11, 50, den=23).timestamp() for x in sw_), r
+    assert "POJISTKA" not in out, r
+
+
+@pravidlo
+def d_nabijeni_jednou_jako_prubeh():
+    """6.495 (kontrola 23. 12. po 6.494 – „⚠ ani tak to nevydrží: dojde ČERV 03:20“): hledání plánu počítá nabíjení jako průběh –
+    nabitá River se znovu nedobíjí. Plán, který vybere, pak podle průběhu nedojde."""
+    data, out, w = plan(cas=d(10, 30, den=23), sol=65, rv=(21, 30), cur="r", zdroj="BBB222", slunce=0.0, karta=True)
+    assert "POJISTKA" not in out, [l for l in out.splitlines() if "POJISTKA" in l]
+    data, out, w = plan(cas=d(9, 0, den=23), sol=40, rv=(22, 24), cur="r", zdroj="BBB222", slunce=0.0, karta=True)
+    assert "POJISTKA" not in out, [l for l in out.splitlines() if "POJISTKA" in l]
 
 
 @pravidlo

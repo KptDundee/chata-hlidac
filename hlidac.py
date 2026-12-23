@@ -9450,7 +9450,7 @@ def window_plan(data, st, now, topic, cfg):
         # doby chata River vybíjí. Dřív se River „nabila“ hned na začátku plánu a nejpozdější začátek byl jen konec okna − doba.
         cands, cmin = [], [float("inf")]
 
-        def rec(i, L, soc, plan, used_wh, mg=100.0, dr=0.0, lv=False, pc=None):
+        def rec(i, L, soc, plan, used_wh, mg=100.0, dr=0.0, lv=False, pc=None, cd=frozenset()):
             if i == len(segs):
                 if lv:
                     if HOLD_P and list(plan) == HOLD_P:
@@ -9539,7 +9539,7 @@ def window_plan(data, st, now, topic, cfg):
             for c in choices:
                 if lv and c != "s":
                     continue                         # 6.426: běh soláru pod hranicí musí pokračovat do odjezdu
-                L2, s2, ok, wh, dr2, lv2, pc2 = L, dict(soc), True, 0.0, dr, lv, pc
+                L2, s2, ok, wh, dr2, lv2, pc2, cd2 = L, dict(soc), True, 0.0, dr, lv, pc, cd
                 hf_ = ""
                 for j_s, (pr, la, ia, lw) in enumerate(steps[i]):
                     if chg:
@@ -9547,10 +9547,16 @@ def window_plan(data, st, now, topic, cfg):
                         if t_c >= chg[1] and home(t_c) and gen_ok(t_c):
                             if pc2 is None:
                                 pc2 = {k_c: s2[k_c] for k_c in chg[0]}        # 6.450: stav River při začátku nabíjení
-                            rt_c = gen_rates(cfg, st, data, {k_c: (chg[2] - s2[k_c]) / 100 * RV[k_c]["per100"] for k_c in chg[0]})   # 6.464
+                            rt_c = gen_rates(cfg, st, data, {k_c: (chg[2] - s2[k_c]) / 100 * RV[k_c]["per100"] for k_c in chg[0] if k_c not in cd2})   # 6.464
                             for k_c in chg[0]:
+                                # 6.495: jedno nabíjení jako průběh (6.244) – nabitá River (cíl, nejvýš 99 %) se už znovu nedobíjí;
+                                # dřív ji hledání dobíjelo celé okno a plán „vyšel“, i když podle průběhu River v noci došla
+                                if k_c in cd2:
+                                    continue
                                 if s2[k_c] < chg[2]:
                                     s2[k_c] = min(chg[2], s2[k_c] + rt_c.get(k_c, 0) / 6 / max(1.0, RV[k_c]["per100"]) * 100)
+                                if s2[k_c] >= min(chg[2], 99.0):
+                                    cd2 = cd2 | {k_c}
                     if c == "s":
                         dr2 += min(pr, la)
                         Lp_ = L2
@@ -9590,7 +9596,7 @@ def window_plan(data, st, now, topic, cfg):
                     if c != "s":
                         uw[c] = uw.get(c, 0.0) + wh
                     rec(i + 1, L2, s2, plan + [c], uw, min(mg, s2[c]) if c != "s" and fixed[i] else mg, dr2,
-                        lv2 if (c == "s" and not away_seg[i]) else False, pc2)
+                        lv2 if (c == "s" and not away_seg[i]) else False, pc2, cd2)
         rec(0, M["ah_now"], dict(soc0), [], {})
         if not cands:
             return None
