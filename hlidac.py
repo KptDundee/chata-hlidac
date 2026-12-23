@@ -2678,15 +2678,15 @@ def pie_apply(data, msgs):
     for e in E:                                            # 6.296: staré zkrácené „camsca“ → „camscan“
         if e[1] == "camsca":
             e[1] = "camscan"
-    he = {(e[0], e[1], e[3]) for e in E}
+    he = {(e[0], e[1], str(e[3])[:40]) for e in E}      # 6.498: shoda podle prvních 40 znaků (starší záznamy jsou zkrácené)
     for msg in msgs:                                       # 6.210 (Petr: „graficky pro každou činnost – udělal / neudělal“)
         f = str(msg or "").split("|")
         if len(f) < 5 or not f[1].isdigit():
             continue
-        k_ = (int(f[1]), f[0][:10], f[2][:40])          # 6.296: dřív [:6] → „camscan“ se zkrátilo na „camsca“
-        if k_ in he:
+        k_ = (int(f[1]), f[0][:10], f[2][:300])         # 6.296: dřív [:6]; 6.498: dřív [:40] – důvod „zásuvka 7 nenaskočila“ se uřízl
+        if (k_[0], k_[1], k_[2][:40]) in he:
             continue
-        he.add(k_)
+        he.add((k_[0], k_[1], k_[2][:40]))
         E.append([k_[0], k_[1], None if f[3] == "" else (1 if f[3] == "1" else 0), k_[2]])
     lim_ = time.time() - 7 * 86400
     data["pi_ev"] = sorted((e for e in E if e[0] >= lim_), key=lambda e: e[0])[-3000:]

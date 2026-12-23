@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.498 / Pi 0.61 – 23. 12. 2026
+- **Zásuvka 7 podle čísla** (Petr: „zásuvky jsou očíslované – Raspberry má hledat podle čísla“; zásuvka byla připojená a Raspberry ji
+  hodinu nenašlo; „ano“). Pi 0.61: když zásuvka na známé adrese neodpovídá, přihlásí se ke všem zařízením v síti (nic nepřeskočí –
+  dřív vynechalo adresy, které jeho tabulka přiřazovala jinému zařízení) a čte číslo; každých 5 s znovu, dokud ji nenajde a nezapne.
+  Na známé adrese ověří číslo (může tam být jiné zařízení). Po 2 min bez zásuvky zpráva s důvodem (kolik adres, které nejdou přečíst
+  a proč, jaká čísla našel). Raspberry se neaktualizuje, když běží nabíjení z generátoru.
+- Hlídač ukládá celý text záznamů Raspberry (dřív 40 znaků – důvod „nenaskočila“ se vždy uřízl).
+
 ## 6.497 – 23. 12. 2026
 - **Dobíjení do plna až do nabití** (Petr: „dobíjí se, dokud se dobíjí – trvá do nabití“; „v noci nezapojujeme solár“): plán (výpočet
   i odhad) solár doma nevezme až do Float – i večer, v noci a další dny. Dřív jen do dnešního západu → „zítra v 08:00 přepni na solár“
