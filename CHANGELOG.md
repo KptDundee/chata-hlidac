@@ -28,6 +28,16 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.509 – 24. 12. 2026
+- **Všechno z hlavního plánu** (Petr: „jak je možné, že se cokoli liší, když všechno bere informace z centrálního rozhodnutí? –
+  neposlouchá to hlavní plán, to je třeba změnit“; „ano, udělej“):
+  - Dlaždice „Na noc“ brala první radu na přepnutí (22:00 ČERV), plán přitom na spaní chtěl ŽLUT (00:00). Teď River z průběhu
+    plánu v okamžiku spaní.
+  - Rada „nabíjej obě, dokud se nabíjejí obě“ počítala čas a procenta zvlášť (ČERV asi 76 %, průběh 71 %). Teď z průběhu plánu.
+  - Důvod přepnutí: od 6.494 byly popisky prohozené („vyrovnání River před nabíjením“ tam, kde rozhodoval počet přepnutí, a naopak).
+    Opraveno. Nový řádek v logu „Plán – důvody přepnutí“: v čem se plán liší od nejlepší varianty bez přepnutí.
+- Mřížka: doma beze změny kroků, 26 situací jiný text důvodu (oprava popisků). Testy.
+
 ## Raspberry 0.63 – 24. 12. 2026
 - **Zásuvka 7** (Petr: „u 7 je někde chyba, dřív se to nedělo“): 24. 12. byla zásuvka 7 v síti na .104 (MAC 40-AE-30-83-56-51,
   router ji hlásí jako „P110“), na ping odpovídala, ale rychlou kontrolou portu (0,6 s) při hledání neprošla a Raspberry se k ní

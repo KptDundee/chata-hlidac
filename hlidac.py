@@ -8632,7 +8632,13 @@ def view_tiles(data, now, cfg):
                     if y.get("act") == "switch" and y.get("to") and y["to"] != "s"), None)
         sw = None
         if swx and (not swx.get("at") or swx["at"] <= bed + 600):
-            sw = TODO_RVN.get(str(swx["to"])) or str(swx["to"])
+            # 6.509 (Petr 24. 12.: dlaždice „na ČERV“, plán přitom chtěl ve 22:00 ČERV a o půlnoci ŽLUT; „jak se cokoli může lišit,
+            # když všechno bere informace z centrálního rozhodnutí – musí to poslouchat hlavní plán“): River na spaní z průběhu
+            # plánu (wtl) v okamžiku spaní, ne první rada na přepnutí
+            W_ = data.get("wtl") or {}
+            k_ = next((i for i, t_ in enumerate(W_.get("t") or []) if t_ >= bed), None)
+            sb_ = (W_.get("src") or [])[k_] if k_ is not None and k_ < len(W_.get("src") or []) else None
+            sw = (TODO_RVN.get(str(sb_)) or str(sb_)) if sb_ and sb_ != "s" else None
         SO = data.get("sol_out") if not rs else None
         SO = SO if SO and ts - (SO.get("t") or 0) <= 1800 else None
         sn = SO.get("night") if SO else None
@@ -9781,6 +9787,7 @@ def window_plan(data, st, now, topic, cfg):
 
     pre_force = None       # 6.344: (River, do kdy) – před nabíjením obou do plna na dlouhou pauzu jede chata z plnější River
 
+    WHYD_ = {}          # 6.509: v čem se plán liší od nejlepší varianty bez přepnutí (do logu – důvod jde ověřit)
     WHY_ = {}           # 6.466: proč plán v úseku j přepíná – z porovnání s nejlepší variantou bez toho přepnutí (tuple(plán) → {j: text})
 
     # 6.487 (Petr 22. 12.: „jak je možné, že dostanu v jednu chvíli dvě různé rady? Každý den řeším x nesmyslných rad“; „ano,
@@ -10033,7 +10040,7 @@ def window_plan(data, st, now, topic, cfg):
         # zdroje = v čem je vybraný plán lepší než nejlepší plán, který v tom úseku zůstane na předchozím zdroji (pořadí
         # stejné jako při výběru plánu – rest). Rozhodnutí plánu se tím nemění, jen se zapíše, proč.
         try:
-            wy_ = {}
+            wy_, wyd_ = {}, {}
             nm_ = lambda c: "solár" if c == "s" else rv_short(RV[c]["name"])
             for j in range(len(p_)):
                 prev_ = p_[j - 1] if j else cur
@@ -10064,6 +10071,11 @@ def window_plan(data, st, now, topic, cfg):
                      next((i + 2 for i, (x, y) in enumerate(zip(r_[2:], a_[1][2:])) if x != y), None))
                 if k_ is None and a_[1][:2] != lim_["b0"]:
                     k_ = 0
+                RN_ = ("rezerva", "nejnižší stav", "počet přepnutí", "vyrovnání River (hrubě)", "vyrovnání River (jemně)",
+                       "rovnoměrnost", "Wh z River")
+                wyd_[j] = (f"{datetime.fromtimestamp(segs[j][0], TZ):%H:%M} {p_[j]}: rozhoduje "
+                           + (RN_[k_] if isinstance(k_, int) and k_ < len(RN_) else str(k_))
+                           + f" | zvolený {tuple(r_[:6])} {round(w_)} Wh, bez přepnutí {tuple(a_[1][:6])} {round(a_[0])} Wh")
                 if k_ in (0, 1):
                     # 6.468: plán porovnává nejnižší stav River během spaní / odjezdu (mg), ne stav na konci plánu
                     fx_ = sorted({p_[i] for i in range(len(p_)) if fixed[i] and p_[i] != "s"})
@@ -10078,15 +10090,16 @@ def window_plan(data, st, now, topic, cfg):
                 elif k_ == "sol":
                     wy_[j] = ("varianty jsou rovnocenné – solár jede teď, výroba panelů jde rovnou do spotřeby" if j == 0 else
                               f"varianty jsou rovnocenné – přednost má solár hned teď (do {datetime.fromtimestamp(segs[j][0], TZ):%H:%M})")
-                elif k_ in (2, 4):
+                elif k_ in (3, 4):                             # 6.509: pořadí od 6.494 (short, mg, sw, hi/20, hi/5, bal, wh)
                     wy_[j] = "vyrovnání River před nabíjením"
-                elif k_ == 3:
-                    wy_[j] = f"celkem méně přepínání ({r_[3]} místo {a_[1][3]})"
+                elif k_ == 2:
+                    wy_[j] = f"celkem méně přepínání ({r_[2]} místo {a_[1][2]})"
                 elif k_ == 5:
                     wy_[j] = "rovnoměrnější využití obou River"
                 elif k_ == 6:
                     wy_[j] = "varianty jsou rovnocenné – nepatrně méně z River"
             WHY_[tuple(p_)] = wy_
+            WHYD_[tuple(p_)] = wyd_
         except Exception as e_:
             print("Plán – důvod přepnutí:", type(e_).__name__, e_)
         HOLD_BY[tuple(p_)] = hres_
@@ -10446,6 +10459,8 @@ def window_plan(data, st, now, topic, cfg):
                      "segs": wp_merge(segs, pl[1], home, nm, WHY_.get(tuple(pl[1]))) if pl else [],
                      "need": {k_: v_ for k_, v_ in (need or {}).items() if k_ != "plan"} or None,
                      "sur": round(sur_, 1)}   # 6.27: zítřejší přebytek Ah – web z něj říká, proč plán solár nebere
+    if pl and WHYD_.get(tuple(pl[1])):
+        print("Plán – důvody přepnutí: " + " · ".join(WHYD_[tuple(pl[1])].values()))   # 6.509
     if DECIDE_:
         data["wplan"]["decide"] = DECIDE_                 # 6.505: plán sám nerozhodne – karta „Rozhodni“ (plan_card)
     # 6.186 (Petr: „přehraj plán do zítřka“): průběh plánu po 10 min do dalšího okna generátoru – zdroj, # solární baterie,
@@ -10795,17 +10810,22 @@ def window_plan(data, st, now, topic, cfg):
         if need.get("first"):
             # 6.508: nabíjet obě, dokud se nabíjejí obě – kdy bude první plná a kolik bude mít druhá
             st["chg_first"] = int(ts)
-            rtf_ = gen_rates(cfg, st, data, {k: (99 - soc0[k]) / 100 * RV[k]["per100"] for k in RV})
-            dfs_ = {k: (99 - soc0[k]) / 100 * RV[k]["per100"] / max(100.0, rtf_.get(k, 0)) * 3600 for k in RV}
-            k1_ = min(dfs_, key=dfs_.get)
             sF_ = need["start"] if need.get("start") is not None else late_u
-            t1_ = max(ts, sF_) + dfs_[k1_]
-            oth_ = [f"{rv_short(RV[k]['name'])} bude mít asi {min(99, soc0[k] + rtf_.get(k, 0) * dfs_[k1_] / 3600 / RV[k]['per100'] * 100):.0f} %"
-                    for k in RV if k != k1_]
+            # 6.509 (Petr 24. 12.: rada „ČERV bude mít asi 76 %“, průběh plánu přitom 71 % – „musí to poslouchat hlavní plán“): čas první
+            # plné River a stav druhé z průběhu plánu (wtl – stejné nabíjení, které plán počítá), ne z vlastního výpočtu
+            W_ = data.get("wtl") or {}
+            T9_, R9_ = W_.get("t") or [], W_.get("rv") or {}
+            j9_ = next((i for i in range(len(T9_)) if T9_[i] >= sF_ - 600 and any((R9_.get(k) or [None] * len(T9_))[i] is not None
+                        and R9_[k][i] >= 98.5 for k in RV)), None)
+            fin_ = ""
+            if j9_ is not None:
+                k1_ = max(RV, key=lambda k: (R9_.get(k) or [0] * len(T9_))[j9_] or 0)
+                oth_ = [f"{rv_short(RV[k]['name'])} bude mít asi {R9_[k][j9_]:.0f} %" for k in RV
+                        if k != k1_ and (R9_.get(k) or [None] * len(T9_))[j9_] is not None]
+                fin_ = f" – asi v {hm(T9_[j9_])} bude {rv_short(RV[k1_]['name'])} plná{', ' + ', '.join(oth_) if oth_ else ''}; pak"
             s0w_ = "teď" if sF_ <= ts + 300 else ("" if need.get("start") is not None else "nejpozději ") + hmv(sF_, now)
-            todo_add(data, 6, f"{s0w_} pusť generátor {fzw_} a nabíjej obě River, dokud se nabíjejí obě – asi v {hm(t1_)} bude "
-                     f"{rv_short(RV[k1_]['name'])} plná{', ' + ', '.join(oth_) if oth_ else ''}; pak nabíjení skončí (zásuvku vypne Raspberry) "
-                     f"a generátor vypni, dál by se nabíjela jen jedna", "warn", "rv", at=max(int(ts), int(sF_)), act="charge",
+            todo_add(data, 6, f"{s0w_} pusť generátor {fzw_} a nabíjej obě River, dokud se nabíjejí obě{fin_ or ' –'} nabíjení skončí "
+                     f"(zásuvku vypne Raspberry) a generátor vypni, dál by se nabíjela jen jedna", "warn", "rv", at=max(int(ts), int(sF_)), act="charge",
                      to="all", cat=2, nt=nt_i)
         elif need.get("start") is not None and ts < late_u:
             # 6.494: obě kolem 20 % – rada „pusť generátor ~HH:MM, obě budou na ~20 %“, nejzazší čas jen v závorce

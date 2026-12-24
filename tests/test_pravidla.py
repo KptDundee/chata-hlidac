@@ -1143,8 +1143,15 @@ def a_na_noc_z_hlidace():
     H.TODO_RVN.clear(); H.TODO_RVN.update({"AAA111": "ČERV", "BBB222": "ŽLUT"})
     n = d(21, 30, den=23); ts = n.timestamp(); cfg = dict(H.DEFAULTS)
     base = lambda **k: dict({"heat": {"bed": int(d(0, 0, den=24).timestamp())}, "away": []}, **k)
-    D = base(todo={"list": [{"act": "switch", "to": "AAA111", "at": int(d(22, 0, den=23).timestamp())}], "later": []})
+    t_ = lambda h, m=0, den=23: int(d(h, m, den=den).timestamp())
+    D = base(todo={"list": [{"act": "switch", "to": "AAA111", "at": t_(22)}], "later": []},
+             wtl={"t": [t_(21, 30), t_(22), t_(0, 0, 24), t_(1, 0, 24)], "src": ["BBB222", "AAA111", "AAA111", "AAA111"]})
     H.view_tiles(D, n, cfg); assert D["view"]["na_noc"]["v"] == "na ČERV" and D["view"]["na_noc"]["lvl"] == "warn", D["view"]
+    # 6.509 (Petr 24. 12.: dlaždice „na ČERV“, plán přitom chtěl ve 22:00 ČERV a o půlnoci ŽLUT – „musí to poslouchat hlavní plán“):
+    # River na spaní z průběhu plánu v okamžiku spaní, ne první rada na přepnutí
+    D = base(todo={"list": [{"act": "switch", "to": "AAA111", "at": t_(22)}], "later": [{"act": "switch", "to": "BBB222", "at": t_(0, 0, 24)}]},
+             wtl={"t": [t_(21, 30), t_(22), t_(0, 0, 24), t_(1, 0, 24)], "src": ["BBB222", "AAA111", "BBB222", "BBB222"]})
+    H.view_tiles(D, n, cfg); assert D["view"]["na_noc"]["v"] == "na ŽLUT", D["view"]
     D = base(rivers_t=int(ts), river_sup={"name": "(2) ŽLUT. VELKÁ", "soc": 60, "soc_m": 22, "t_m": int(ts + 36000), "ok_m": True})
     H.view_tiles(D, n, cfg); assert D["view"]["na_noc"] == {"v": "Vydrží", "lvl": "ok", "txt": "ŽLUT. VELKÁ – ráno zbude asi 22 %"}, D["view"]
     D = base(sol_out={"t": int(ts), "night": False, "covered": True})
@@ -1256,6 +1263,12 @@ def d_nabijet_dokud_se_nabiji_obe():
     assert len(r) == 1 and r[0].startswith("teď pusť generátor") and "dokud se nabíjejí obě" in r[0], [x["txt"] for x in data["todo_x"]]
     g, rv = w.get("g") or [], w["rv"]
     ch = [k for k, x in enumerate(g) if x]
+    # 6.509 (Petr 24. 12.: rada 76 %, průběh 71 % – „musí to poslouchat hlavní plán“): čas a stav druhé River v radě = průběh plánu
+    T9 = w["t"]; j9 = next(i for i in range(len(T9)) if max(rv["AAA111"][i], rv["BBB222"][i]) >= 98.5)
+    k2 = "AAA111" if rv["AAA111"][j9] < rv["BBB222"][j9] else "BBB222"
+    exp_ = f"asi v {datetime.fromtimestamp(T9[j9], H.TZ):%H:%M} bude {'ŽLUT' if k2 == 'AAA111' else 'ČERV'} plná, " \
+           f"{'ČERV' if k2 == 'AAA111' else 'ŽLUT'} bude mít asi {rv[k2][j9]:.0f} %"
+    assert exp_ in r[0], (exp_, r[0])
     j = ch[-1] + 1                                            # krok, ve kterém je první plná a nabíjení skončilo
     assert ch and max(rv["AAA111"][j], rv["BBB222"][j]) >= 98.5 and min(rv["AAA111"][j], rv["BBB222"][j]) < 98.5 \
         and not any(g[j:]), (rv["AAA111"][j], rv["BBB222"][j])
