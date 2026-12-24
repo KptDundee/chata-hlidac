@@ -31,6 +31,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.63: zásuvka 7 – adresy, které router hlásí jako Tapo bez čísla (P110 …), zkouší přímo (port 80 až 3 s, bez rychlé kontroly),
+          i mimo nabíjení každých 5 min; test adresy (ping, port 0,6 / 3 s, přihlášení) do událostí
   - 0.60: zásuvka 7 – zkusí i adresy, které router hlásí jako Tapo bez čísla (P110 …), a přečte číslo
   - 0.59: zásuvka 7 – když neodpovídá na známé adrese, zkusí adresu z kontroly Wi‑Fi; po 2 min zpráva (hlídač 6.487)
   - 0.58: River, která přes 2 min nic nebere, je nezapojená i když zbyla sama (hlídač 6.481)
@@ -107,7 +109,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.62"
+VER = "0.63"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -949,11 +951,12 @@ class Tapo:
         except OSError:
             return "192.168.0."
 
-    def probe(self, ip):
+    def probe(self, ip, to=1.2):
         try:
-            with socket.create_connection((ip, 80), timeout=1.2):
+            with socket.create_connection((ip, 80), timeout=to):
                 pass
-        except OSError:
+        except OSError as e:
+            (self.__dict__.setdefault("lerr", {}))[ip] = f"port 80 neodpovídá ({type(e).__name__})"   # 0.63
             return None
         r = None
         for a_ in (0, 1):                                   # 0.20: druhý pokus (zařízení zrovna obsluhuje Flip / pomalé světlo)
@@ -1556,12 +1559,66 @@ class Gen:
         self.p7_th = threading.Thread(target=self.p7_hunt, args=(p7, getattr(self, "start_t", 0)), daemon=True)
         self.p7_th.start()
 
+    def p110_ips(self, p7):
+        """0.63 (Petr 24. 12.: zásuvka 7 byla na .104, router ji hlásil jako „P110“, na ping odpovídala, ale rychlou kontrolou portu
+        (0,6 s) neprošla a Raspberry se k ní vůbec nepřihlásilo): adresy, které router hlásí jako Tapo bez čísla (nebo s číslem 7)
+        a nejsou adresou jiné známé očíslované zásuvky."""
+        try:
+            nm_ = dict(WD.names) if WD is not None else {}
+        except Exception:
+            nm_ = {}
+        known = {d.get("ip") for k, d in (self.tapo.dev or {}).items() if k.split("@")[0] != dev_key(p7)}
+        return sorted({v.get("ip") for v in nm_.values() if v.get("ip") and v.get("ip") not in known and (
+            dev_key(v.get("n")) == dev_key(p7) or re.match(r"^(P1\d\d|P3\d\d|Tapo)", str(v.get("n") or "")))})
+
+    def p7_test(self, ip, p7):
+        """0.63: test adresy – ping, port 80 za 0,6 s a za 3 s, přihlášení (až 3 s) a číslo. Když je to zásuvka 7, zapamatuje ji."""
+        def tc(t):
+            try:
+                with socket.create_connection((ip, 80), timeout=t):
+                    return True
+            except OSError:
+                return False
+        try:
+            pg = WD.ping(ip)[0] > 0 if WD is not None else None
+        except Exception:
+            pg = None
+        a_, b_ = tc(0.6), tc(3)
+        r = self.tapo.probe(ip, to=3)
+        er = str((getattr(self.tapo, "lerr", {}) or {}).get(ip) or "")[:60]
+        nm_ = (r["name"].split(")")[0] + ")" if r["name"].startswith("(") else r["name"][:12]) if r else ""
+        txt = (f".{ip.rsplit('.', 1)[-1]}: ping {'ano' if pg else 'ne' if pg is False else '?'}, port 80 za 0,6 s {'ano' if a_ else 'ne'}, "
+               f"za 3 s {'ano' if b_ else 'ne'}, přihlášení " + (f"ano – {nm_}" if r else f"ne ({er})"))
+        ok = bool(r and dev_key(r["name"]) == dev_key(p7))
+        if ok:
+            r["t"] = time.time()
+            self.tapo.dev[dev_key(p7)] = r
+            with LOCK:
+                self.st["p7_ip"] = ip
+                self.st["tapo"] = dict(self.tapo.dev)
+        return ok, txt
+
+    def p7_bg(self, p7):
+        """0.63: mimo nabíjení každých 5 min – adresy z p110_ips otestovat; výsledek do událostí, když se změnil."""
+        try:
+            for ip in self.p110_ips(p7):
+                ok, txt = self.p7_test(ip, p7)
+                last = self.__dict__.setdefault("p7_bgl", {})
+                if last.get(ip) != txt:
+                    last[ip] = txt
+                    log("Zásuvka 7 – test adresy " + txt)
+                    ev("gen7", True if ok else None, f"test {txt}")
+        except Exception as e:
+            log("Zásuvka 7 – test:", type(e).__name__, str(e)[:100])
+
     def p7_why_txt(self, p7):
         """0.61: proč zásuvka 7 nenaskočila – celý důvod (hlídač ho už nezkracuje)."""
         H = getattr(self, "p7_stat", None) or {}
         bad = [f".{ip.rsplit('.', 1)[-1]} {w}" for ip, w in sorted((H.get("why") or {}).items())]
         oth = sorted(set((H.get("other") or {}).values()))
+        tst = "; ".join((H.get("test") or {}).values())
         return (f"kol hledání {H.get('n', 0)}, v síti odpovídá {H.get('live', 0)} adres; "
+                + (f"test adres z routeru: {tst}; " if tst else "")
                 + (f"nejde přečíst: {'; '.join(bad)}; " if bad else "")
                 + (f"jiná čísla: {', '.join(oth)}" if oth else "žádné zařízení Tapo s číslem nenašel")
                 + f" – s číslem {p7} žádné")
@@ -1585,6 +1642,16 @@ class Gen:
             with ThreadPoolExecutor(16) as ex:
                 live = [x for x in ex.map(op, [pre + str(i) for i in range(2, 255)]) if x]
             H["live"] = len(live)
+            # 0.63: adresy, které router hlásí jako Tapo bez čísla, zkusit přímo (i když rychlou kontrolou portu neprošly)
+            for ip_ in [x for x in self.p110_ips(p7) if x not in live and x not in H["other"]]:
+                if not go():
+                    return
+                ok_, tx_ = self.p7_test(ip_, p7)
+                H.setdefault("test", {})[ip_] = tx_
+                if ok_:
+                    log(f"Generátor: zásuvka {p7} nalezena (adresa z routeru) – {tx_}")
+                    ev("gen7", True, f"({p7}) nalezena podle routeru – {tx_}")
+                    return
             for ip_ in live:
                 if not go():
                     return
@@ -1618,6 +1685,11 @@ class Gen:
             if now > self.active_until:
                 self.cmd("start")
         if now > self.active_until:
+            th_ = getattr(self, "bg_th", None)
+            if now - getattr(self, "bg_t", 0) >= 300 and not (th_ and th_.is_alive()):
+                self.bg_t = now                               # 0.63: test adres zásuvky 7 i mimo nabíjení
+                self.bg_th = threading.Thread(target=self.p7_bg, args=(p7,), daemon=True)
+                self.bg_th.start()
             if getattr(self, "watch", False):
                 log("Generátor: konec sledování zásuvky")
                 self.watch = False

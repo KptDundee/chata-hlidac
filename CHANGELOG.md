@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## Raspberry 0.63 – 24. 12. 2026
+- **Zásuvka 7** (Petr: „u 7 je někde chyba, dřív se to nedělo“): 24. 12. byla zásuvka 7 v síti na .104 (MAC 40-AE-30-83-56-51,
+  router ji hlásí jako „P110“), na ping odpovídala, ale rychlou kontrolou portu (0,6 s) při hledání neprošla a Raspberry se k ní
+  vůbec nepřihlásilo. Do 21. 12. se zapínala sama (nastavení „po zapojení zapnuto“), Raspberry ji nezapínalo. Teď adresy, které
+  router hlásí jako Tapo bez čísla, Raspberry zkouší přímo (port 80 až 3 s, přihlášení) – při hledání po Startu i každých 5 min
+  mimo nabíjení; zásuvku 7 si tak zapamatuje dopředu. Test adresy (ping, port za 0,6 s a za 3 s, přihlášení a číslo) jde do
+  událostí („Raspberry – generátor“), když se výsledek změní.
+
 ## 6.508 / Pi 0.62 – 24. 12. 2026
 - **Nabíjet obě, dokud se nabíjejí obě** (Petr: „teď nabít obě River, ale jen dokud se nabíjejí obě; až se jedna nabije na
   100 %, přepojit, před spaním zpět – ráno bude větší rezerva; nebude se nabíjet nehospodárně jen jedna“; „vždy ne… když to
