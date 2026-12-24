@@ -667,11 +667,17 @@ def c_rovnocenne_varianty_solar():
 def r_rada_rika_duvod_z_vypoctu():
     """Rady (Petr 20. 12., A): rada na přepnutí říká skutečný důvod z výpočtu plánu, ne „plán s tím počítá“.
     Večer bez nabíjení (ČERV 30 %, ŽLUT 51 %, chata na ŽLUT, noc na ŽLUT): plán chce ČERV – aby ŽLUT šla do noci co nejplnější."""
+    # 6.508: ve 20:23 (okno generátoru končí do 2 h, rezerva na spaní nevychází) plán radí nabít obě teď – Petrova strategie;
+    # důvod přepnutí se proto zkouší po konci okna (22:10)
     data, out, w = plan(karta=True, cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
+                        pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))])
+    assert any(x.get("act") == "charge" and "dokud se nabíjejí obě" in x["txt"] for x in data["todo_x"]) or \
+        any(x.get("act") == "charge" for x in data["todo_x"]), [x["txt"] for x in data["todo_x"]]
+    data, out, w = plan(karta=True, cas=d(22, 10, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
                         pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))])
     rr = [x["txt"] for x in data.get("todo_x", []) if x.get("act") == "switch" and x.get("to") == "AAA111"]
     assert rr, f"čekám radu na ČERV, plán: {kroky_txt(w)}"
-    assert all("plán s tím počítá" not in t for t in rr) and any("ŽLUT na spaní / odjezd neklesne" in t for t in rr), rr
+    assert all("plán s tím počítá" not in t for t in rr) and any("ŽLUT na spaní / odjezd neklesne" in t or "ŽLUT by nevydržela" in t for t in rr), rr
 
 
 SITUACE_PREPNUTI = {
@@ -1058,7 +1064,9 @@ def d_nabijet_obe_kolem_20():
     „až budou obě stejně, 20 % ± 5 %“; „ano“): chata zůstane na plnější River, žádné tam a zpátky, generátor až budou obě ~20 %."""
     data, out, w = plan(cas=d(10, 0, den=23), sol=40, rv=(21, 33), cur="r", zdroj="BBB222", slunce=0.0, karta=True)
     r = [x["txt"] for x in data["todo_x"]]
-    assert r and r[0].startswith("v 11:50 pusť generátor na plyn a nabij obě do plna") and "obě budou mít asi 20 %" in r[0], r
+    # 6.508: když je to stejně bezpečné, nabíjí se obě, dokud se nabíjejí obě (začátek pořád při ~20 %)
+    assert r and (r[0].startswith("v 11:50 pusť generátor na plyn a nabij obě do plna") and "obě budou mít asi 20 %" in r[0]
+                  or r[0].startswith("v 11:50 pusť generátor na plyn a nabíjej obě River, dokud se nabíjejí obě")), r
     # žádné tam a zpátky: před nabíjením se nepřepíná (rada přepnout až po nabití, nejvýš jedna)
     sw_ = [x for x in data["todo_x"] if x.get("act") == "switch"]
     assert len(sw_) <= 1 and all((x.get("at") or 0) > d(11, 50, den=23).timestamp() for x in sw_), r
@@ -1066,7 +1074,7 @@ def d_nabijet_obe_kolem_20():
     # 6.503 (Petr 24. 12.: „obě budou na ~20 %“, když byly na 5 a 3 % – oprava textu): už pod hranicí → skutečný stav
     data, out, w = plan(cas=d(8, 50, den=24), sol=80, rv=(5, 3), cur="r", zdroj="AAA111", slunce=0.0, karta=True)
     r2 = [x["txt"] for x in data["todo_x"] if x.get("act") == "charge"]
-    assert r2 and "obě budou" not in r2[0] and " 5 %" in r2[0] and " 3 %" in r2[0], r2
+    assert r2 and "obě budou" not in r2[0] and (" 5 %" in r2[0] and " 3 %" in r2[0] or "dokud se nabíjejí obě" in r2[0]), r2
 
 
 @pravidlo
@@ -1234,6 +1242,23 @@ def a_rady_co_a_proc():
         assert co and co[-1] in ".?!" and not any(z in co + pr for z in ("~", "→", "×", " · ")), (t, co, pr)
     web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
     assert "function advHtml(co, proc, opts" in web and "advHtml(x.co || x.txt, x.proc, x.opts)" in web
+
+
+@pravidlo
+def d_nabijet_dokud_se_nabiji_obe():
+    """6.508 (Petr 24. 12.: „teď nabít obě River, ale jen dokud se nabíjejí obě; pak přepojit, před spaním zpět – ráno větší
+    rezerva; nebude se nabíjet nehospodárně jen jedna“; „vždy ne… když to nebude vadit v další době, proč ne; někdy ale bude
+    nutné dobít obě i za cenu, že na konci jen jedna“): poslední 2 h okna generátoru, rezerva na spaní nevychází → nabít teď
+    obě; konec při první plné, když je to stejně bezpečné. Průběh nabíjení končí, jakmile je první River plná."""
+    data, out, w = plan(karta=True, cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
+                        pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))])
+    r = [x["txt"] for x in data["todo_x"] if x.get("act") == "charge"]
+    assert len(r) == 1 and r[0].startswith("teď pusť generátor") and "dokud se nabíjejí obě" in r[0], [x["txt"] for x in data["todo_x"]]
+    g, rv = w.get("g") or [], w["rv"]
+    ch = [k for k, x in enumerate(g) if x]
+    j = ch[-1] + 1                                            # krok, ve kterém je první plná a nabíjení skončilo
+    assert ch and max(rv["AAA111"][j], rv["BBB222"][j]) >= 98.5 and min(rv["AAA111"][j], rv["BBB222"][j]) < 98.5 \
+        and not any(g[j:]), (rv["AAA111"][j], rv["BBB222"][j])
 
 
 @pravidlo

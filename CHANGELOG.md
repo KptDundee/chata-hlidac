@@ -28,6 +28,18 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.508 / Pi 0.62 – 24. 12. 2026
+- **Nabíjet obě, dokud se nabíjejí obě** (Petr: „teď nabít obě River, ale jen dokud se nabíjejí obě; až se jedna nabije na
+  100 %, přepojit, před spaním zpět – ráno bude větší rezerva; nebude se nabíjet nehospodárně jen jedna“; „vždy ne… když to
+  nebude vadit v další době, proč ne; někdy ale bude nutné dobít obě i za cenu, že na konci jen jedna“; „udělej to“).
+  Plán zná nový způsob nabíjení – konec při první plné River (hledání plánu i průběh); vybere ho, když je stejně bezpečný jako
+  obě do plna. V posledních 2 h okna generátoru (nebo před odjezdem), když rezerva na spaní nevychází a nic se nenabíjí, radí
+  nabít obě hned. Rada: „teď pusť generátor na plyn a nabíjej obě River, dokud se nabíjejí obě – asi v HH:MM bude X plná,
+  Y bude mít asi N %; pak nabíjení skončí (zásuvku vypne Raspberry) a generátor vypni“. Upozornění „za 5 min vypni generátor“
+  podle první plné. Raspberry 0.62: když plán tenhle způsob zvolil, při první plné River vypne zásuvku 7 (jednou za běh).
+- Mřížka: doma beze změny; pryč 6 situací (odjezd v 9:00, ráno v 8:00) – teď „nabij obě hned, dokud se nabíjejí obě“, chata pak
+  jede z ČERV do večera (dřív přepnutí na ŽLUT při odjezdu bez nabíjení). Testy.
+
 ## 6.507 – 24. 12. 2026
 - Bublina v animaci u teploty na noc ukáže jen „co udělat“ (dřív celý text rady i s důvodem).
 

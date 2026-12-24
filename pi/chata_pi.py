@@ -107,7 +107,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.61"
+VER = "0.62"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1453,6 +1453,7 @@ class Gen:
         if c == "start":
             self.active_until = time.time() + 4 * 3600
             self.start_t, self.p7_done, self.p7_seen_run, self.p7_warned, self.p7_no = time.time(), False, False, False, set()
+            self.p7_first_off = False                          # 0.62
             log("Generátor: Start – hlídám zásuvku 7 (naskočí s motorem)")
             ev("gen", True, "start")
         elif c == "stop":
@@ -1667,6 +1668,20 @@ class Gen:
             self.down_t = 0
             self.p7_seen = now                                # 0.17: pro upozornění „generátor se zastavil“
             self.p7_seen_run = True
+            # 0.62 (hlídač 6.508, Petr 24. 12.: „nabíjet obě, jen dokud se nabíjejí obě – až se jedna nabije, konec“): plán zvolil
+            # tenhle způsob (sched gen.first) → jakmile je první River plná, zásuvku 7 vypnout (jednou za běh)
+            with LOCK:
+                fst_ = int(((self.st.get("sched") or {}).get("gen") or {}).get("first") or 0)
+            sc_ = getattr(PWR, "socs", None) or {} if PWR else {}
+            if fst_ and getattr(self, "p7_done", False) and not getattr(self, "p7_first_off", False) and len(sc_) >= 2 \
+                    and any(v >= 99 for v in sc_.values()):
+                r = self.tapo.set(p7, False, "první River plná – nabíjení podle plánu končí")
+                self.p7_first_off = r == 0
+                ev("gen7", r == 0, f"({p7}) vyp – první River plná, dál by se nabíjela jen jedna")
+                log("Generátor: první River plná – vypínám zásuvku 7 (dokud se nabíjejí obě)")
+                return
+            if getattr(self, "p7_first_off", False):
+                return
             if not getattr(self, "p7_done", False):
                 # 0.40 (Petr 9. 12.: „motor chvíli kolísá – prodlužme o 15 s, ať se promaže“): zapnout až P7_WARM s po naskočení
                 self.up_t = getattr(self, "up_t", 0) or now
@@ -2025,6 +2040,7 @@ class Pwr:
         if charging:
             self.chg_t = now                                  # 0.17: kdy naposledy nabíjel (upozornění „generátor se zastavil“)
         self.full = bool(ctl) and all(V[sn]["soc"] >= 99 for sn in ctl)
+        self.socs = {sn: V[sn]["soc"] for sn in ctl}             # 0.62: % River pro „dokud se nabíjejí obě“
         if not charging:
             if self.first and G["fresh"] and G["motor"] and now - (self.dip or now) < 90:
                 self.dip = self.dip or now                 # krátký výpadek – výkony ponechat
