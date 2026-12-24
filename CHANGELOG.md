@@ -28,6 +28,15 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.506 – 24. 12. 2026
+- **Rady jako návod** (Petr: „zkratky, šipky, vlnovky – co znamená co? má to být návod: vždy 1. co udělat v tu dobu, 2. důvod
+  nebo důsledky – vždy tahle struktura“). Hlídač každou radu rozloží na „co udělat“ a „proč“ (jedno místo, `adv_split`), bez
+  značek: ~ = asi, → = potom, × = krát, · = nová věta, / = nebo. Superstránka, dlaždice, „Co teď“ a zprávy ukazují dva řádky:
+  tučně co, pod tím proč. „Rozhodni“: kdy rozhodnout, situace a u každé možnosti co udělat a co to způsobí.
+- Texty rad přepsané tak, aby začínaly tím, co udělat („přepni chatu na River – šetříme solár…“, „teď pusť generátor na plyn a
+  nabij obě do plna – …“, „zkontroluj, že ŽLUT svítí… – od … nemá spojení“ …), palivo slovy místo „· 🔥 plyn“.
+- Mřížka 252 situací – kroky beze změny. Testy.
+
 ## 6.505 – 24. 12. 2026
 - **„🤔 Rozhodni“** (Petr: „první zákon je, že energie nedojde; šetřit solár až pod tím; plán nemůže znát, co budu dělat – ať mi
   dá na výběr: co navrhuje a jaké to má riziko“; „ano, udělej to všechno“). Plán sám nerozhodne, když (t1) rezerva na spaní /

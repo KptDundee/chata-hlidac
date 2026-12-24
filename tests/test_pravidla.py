@@ -216,7 +216,7 @@ def d_nabit_do_plna_v_jednom_behu():
     """D (Petr 20. 12.): River se nabíjí pokud možno do plna v jednom běhu – „nejpozději v …“ musí stihnout totéž co začátek hned
     (dřív „nejpozději 21:40“ při ČERV 7 % → do 22:00 jen 35 %, zbytek až zítra)."""
     data, _, w = plan(cas=d(15, 33), sol=66, rv=(7, 62), slunce=0.0, zatez_w=55.0, pryc=[(d(17), d(20))])
-    rad = [x["txt"] for x in data["todo_x"] if x["txt"].startswith("nabij")]
+    rad = [x["txt"] for x in data["todo_x"] if x.get("act") == "charge"]   # 6.506: „nejpozději v … pusť generátor a nabij …“
     assert rad, "žádná rada nabij"
     m = re.search(r"(\d{1,2}):(\d{2})", rad[0])
     # 6.482: pryč 17–20 bez výroby jede z River (dřív ze soláru) → nabíjí se víc; začátek ve 21:00 do 22:00 ještě stihne do plna
@@ -549,7 +549,7 @@ def r_zalozni_rady_mlci_s_planem():
     """Rady (Petr 20. 12.): staré rady o přepnutí jsou jen záloha – když plán běží, mlčí (katalog rad v PRAVIDLA.md)."""
     src = open(os.path.join(ROOT, "hlidac.py")).read()
     assert "if on_solar and home_ and fullchg_ and rise and set_ and rise <= now < set_ and not plan_ok_:" in src
-    for t in ("přepni na solár – vyrábí víc, než chata bere\", \"ok\")", "můžeš přepnout na solár – vydrží do"):
+    for t in ("přepni na solár – panely vyrábějí víc, než chata bere\", \"ok\")", "můžeš přepnout na solár – vydrží do"):
         i = src.index(t)
         ln = src.rfind("\n    if ", 0, i)
         blk = src[ln:i]
@@ -1058,14 +1058,14 @@ def d_nabijet_obe_kolem_20():
     „až budou obě stejně, 20 % ± 5 %“; „ano“): chata zůstane na plnější River, žádné tam a zpátky, generátor až budou obě ~20 %."""
     data, out, w = plan(cas=d(10, 0, den=23), sol=40, rv=(21, 33), cur="r", zdroj="BBB222", slunce=0.0, karta=True)
     r = [x["txt"] for x in data["todo_x"]]
-    assert r and r[0].startswith("nabij obě do plna – pusť generátor v 1") and "obě budou na ~20 %" in r[0], r
+    assert r and r[0].startswith("v 11:50 pusť generátor na plyn a nabij obě do plna") and "obě budou mít asi 20 %" in r[0], r
     # žádné tam a zpátky: před nabíjením se nepřepíná (rada přepnout až po nabití, nejvýš jedna)
     sw_ = [x for x in data["todo_x"] if x.get("act") == "switch"]
     assert len(sw_) <= 1 and all((x.get("at") or 0) > d(11, 50, den=23).timestamp() for x in sw_), r
     assert "POJISTKA" not in out, r
     # 6.503 (Petr 24. 12.: „obě budou na ~20 %“, když byly na 5 a 3 % – oprava textu): už pod hranicí → skutečný stav
     data, out, w = plan(cas=d(8, 50, den=24), sol=80, rv=(5, 3), cur="r", zdroj="AAA111", slunce=0.0, karta=True)
-    r2 = [x["txt"] for x in data["todo_x"] if x["txt"].startswith("nabij")]
+    r2 = [x["txt"] for x in data["todo_x"] if x.get("act") == "charge"]
     assert r2 and "obě budou" not in r2[0] and " 5 %" in r2[0] and " 3 %" in r2[0], r2
 
 
@@ -1117,16 +1117,16 @@ def a_bublina_a_superstranka_z_hlidace():
     assert [y["short"] for y in b_] == ["⚠ ČERV dojde 11:00", "🔥 zatop teď"], b_
     # superstránka: naléhavé všechny + jedna nejbližší „pozor“; „Později“ jen bez rady teď; závorky pryč
     _, s_ = H.todo_view({}, n, cfg, [x("a (x)", "info", lvl="crit"), x("b2", "info", at=int(ts + 600)), x("b1 (do 05:30)", "info")], [x("c", "info")])
-    assert [r["txt"] for r in s_["rows"]] == ["A", "B1 do 05:30"] and s_["later"] == "", s_
+    assert [r["txt"] for r in s_["rows"]] == ["A (x).", "B1 (do 05:30)."] and s_["later"] == "", s_   # 6.506: co / proč
     _, s_ = H.todo_view({}, n, cfg, [], [x("v 22:00 přepni – podle plánu", "switch", "AAA111", at=int(ts + 43200))])
-    assert s_["later"] == "Později: V 22:00 přepni", s_
+    assert s_["later"] == "Později: V 22:00 přepni.", s_
     # dobíjení do plna: stálý řádek, rada „dnes dobití…“ se neopakuje
     _, s_ = H.todo_view({"fullplan": {"cur": 1, "n": 3}}, n, cfg, [x("dnes dobití solární baterie do plna – nech chatu na River", "full")], [])
-    assert s_["rows"] == [] and s_["fc"].startswith("🔋 Dobíjení solární baterie do plna – den 1 z ~3"), s_
+    assert s_["rows"] == [] and s_["fc"]["co"] == "🔋 Nech chatu na River." and s_["fc"]["proc"].startswith("Solární baterie se dobíjí do plna – 1. den z asi 3"), s_
     # 6.503 (Petr 24. 12.: „ŽLUT pod 5 % – info má být na superstránce“): vybitá velká River, která se nenabíjí → řádek
     _, s_ = H.todo_view({"rivers": [{"name": "ŽLUT VELKÁ ECFLW new", "soc": 3, "in_w": 0, "wh": 768},
                                     {"name": "ČERV. VELKÁ", "soc": 4, "in_w": 700, "wh": 768}, {"name": "malá", "soc": 2, "wh": 256}]}, n, cfg, [], [])
-    assert [r["txt"] for r in s_["rows"]] == ["🔋 ŽLUT 3 % – vybitá (pod 5 %)"], s_
+    assert [(r["txt"], r["proc"]) for r in s_["rows"]] == [("🔋 ŽLUT je vybitá – má 3 %.", "Je pod tvrdou mezí 5 % a nenabíjí se.")], s_
 
 
 @pravidlo
@@ -1136,9 +1136,9 @@ def a_na_noc_z_hlidace():
     n = d(21, 30, den=23); ts = n.timestamp(); cfg = dict(H.DEFAULTS)
     base = lambda **k: dict({"heat": {"bed": int(d(0, 0, den=24).timestamp())}, "away": []}, **k)
     D = base(todo={"list": [{"act": "switch", "to": "AAA111", "at": int(d(22, 0, den=23).timestamp())}], "later": []})
-    H.view_tiles(D, n, cfg); assert D["view"]["na_noc"]["v"] == "→ ČERV" and D["view"]["na_noc"]["lvl"] == "warn", D["view"]
+    H.view_tiles(D, n, cfg); assert D["view"]["na_noc"]["v"] == "na ČERV" and D["view"]["na_noc"]["lvl"] == "warn", D["view"]
     D = base(rivers_t=int(ts), river_sup={"name": "(2) ŽLUT. VELKÁ", "soc": 60, "soc_m": 22, "t_m": int(ts + 36000), "ok_m": True})
-    H.view_tiles(D, n, cfg); assert D["view"]["na_noc"] == {"v": "Vydrží", "lvl": "ok", "txt": "ŽLUT. VELKÁ – ráno zbude ~22 %"}, D["view"]
+    H.view_tiles(D, n, cfg); assert D["view"]["na_noc"] == {"v": "Vydrží", "lvl": "ok", "txt": "ŽLUT. VELKÁ – ráno zbude asi 22 %"}, D["view"]
     D = base(sol_out={"t": int(ts), "night": False, "covered": True})
     H.view_tiles(D, n, cfg); assert D["view"]["na_noc"]["v"] == "Plán přepne" and D["view"]["na_noc"]["lvl"] == "", D["view"]
     D = base(); D["heat"]["bed"] = int(ts + 4 * 3600)          # víc než 3 h před spaním → dlaždice není
@@ -1165,7 +1165,7 @@ def a_plan_dlazdice_a_prehravani_z_hlidace():
          "wtl": {"t": T, "st": st, "g": ["", "AAA111", "AAA111"] + [""] * 9, "nm": {"AAA111": "ČERV. VELKÁ"}},
          "heat": {"steps": [{"t": ts + 1300, "txt": "zatop do 10:25 – podle křivky chladnutí bude…"}]}}
     H.view_tiles(D, n, cfg)
-    assert D["view"]["plan"] == {"cls": "ok", "a": "teď ŽLUT → 10:50 ČERV"}, D["view"]["plan"]
+    assert D["view"]["plan"] == {"cls": "ok", "a": "teď ŽLUT, od 10:50 ČERV"}, D["view"]["plan"]
     A = D["wtl"]["acts"]
     # přepnutí v 11:10 je mimo domov → poslední krok doma (5); nabíjení v prvním kroku nabíjení (1); zatopení v kroku 3 (10:30)
     assert [5, {"src": "AAA111", "txt": "⇄ v 11:10 přepni na ČERV"}] in A, A
@@ -1197,12 +1197,14 @@ def d_rozhodni_sam():
     s možnostmi a riziky; rady řetězu (přepni) se pak nedávají. Když jde nabíjet z generátoru, dilema není (radí nabít)."""
     data, out, w = plan(cas=d(22, 10, den=24), sol=52, rv=(46, 50), cur="r", zdroj="BBB222", slunce=0.0, karta=True)   # po okně generátoru
     r = [x for x in data["todo_x"] if x.get("act") == "decide"]
-    assert r and "a) v 00:00 na ČERV" in r[0]["txt"] and "b) teď na ČERV → v 00:00 na ŽLUT" in r[0]["txt"] and "nejníž" in r[0]["txt"], [x["txt"] for x in data["todo_x"]]
+    o_ = r[0].get("opts") if r else None
+    assert o_ and o_[0]["co"] == "V 00:00 přepni na ČERV." and o_[1]["co"] == "Teď přepni na ČERV, potom v 00:00 přepni na ŽLUT." \
+        and "nejníž" in o_[0]["proc"] and r[0]["co"].startswith("Rozhodni"), [x["txt"] for x in data["todo_x"]]
     assert not any(x.get("act") == "switch" for x in data["todo_x"]), [x["txt"] for x in data["todo_x"]]
     data, out, w = plan(cas=d(22, 0, den=24), sol=95, rv=(10, 32), cur="r", zdroj="BBB222", slunce=0.0, karta=True,
                         data_navic={"fullplan": {"cur": 1}, "last_full": d(9).timestamp() - 8 * 86400})
     r = [x["txt"] for x in data["todo_x"] if x.get("act") == "decide"]
-    assert r and "klesne na 5 %" in r[0] and "na solár" in r[0] and "dobíjení solární baterie do plna se protáhne" in r[0], r
+    assert r and "klesne na 5 %" in r[0] and "přepni na solár" in r[0] and "dobíjení solární baterie do plna se protáhne" in r[0], r
 
 
 @pravidlo
@@ -1213,6 +1215,25 @@ def d_kdykoli_nepresahne_dalsi_krok():
                         spani=[(d(0, 0, 25), d(9, 0, 25))], data_navic={"river_sup": {"sn": "BBB222", "until": d(8, 13, 25).timestamp()}})
     r = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch"]
     assert not any(t.startswith("kdykoli do zítra 00:00 přepni na River ČERV") for t in r), r
+
+
+@pravidlo
+def a_rady_co_a_proc():
+    """6.506 (Petr 24. 12.: „rady mají být návod – vždy 1. co udělat v tu dobu, 2. důvod nebo důsledky; zkratky, šipky, vlnovky
+    – co znamená co?“): každá rada se rozloží na „co“ a „proč“, bez značek ~ → × ·; aplikace text rady skládá jen z co / proc."""
+    T_ = []
+    for kw in (dict(cas=d(10, 0, den=23), sol=40, rv=(21, 33), cur="r", zdroj="BBB222", slunce=0.0),
+               dict(cas=d(22, 10, den=24), sol=52, rv=(46, 50), cur="r", zdroj="BBB222", slunce=0.0),
+               dict(cas=d(8, 50, den=24), sol=80, rv=(5, 3), cur="r", zdroj="AAA111", slunce=0.0),
+               dict(cas=d(12, 0, den=23), sol=70, rv=(60, 60), cur="s", zdroj="BBB222", slunce=4.0)):
+        data, out, w = plan(karta=True, **kw)
+        T_ += [x["txt"] for x in data["todo_x"]]
+    assert T_
+    for t in T_:
+        co, pr = H.adv_split(t)
+        assert co and co[-1] in ".?!" and not any(z in co + pr for z in ("~", "→", "×", " · ")), (t, co, pr)
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    assert "function advHtml(co, proc, opts" in web and "advHtml(x.co || x.txt, x.proc, x.opts)" in web
 
 
 @pravidlo
