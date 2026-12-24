@@ -11,3 +11,4 @@
 2026-12-02 11:46 | benzin | 40 | plna | 4
 2026-12-06 16:11 | benzin | 0 | prazdna
 2026-12-09 15:27 | benzin | 37 | plna | 
+2026-12-24 21:19 | benzin | 37 | plna | 
