@@ -1058,11 +1058,15 @@ def d_nabijet_obe_kolem_20():
     „až budou obě stejně, 20 % ± 5 %“; „ano“): chata zůstane na plnější River, žádné tam a zpátky, generátor až budou obě ~20 %."""
     data, out, w = plan(cas=d(10, 0, den=23), sol=40, rv=(21, 33), cur="r", zdroj="BBB222", slunce=0.0, karta=True)
     r = [x["txt"] for x in data["todo_x"]]
-    assert r and r[0].startswith("nabij obě do plna – pusť generátor v 1"), r
+    assert r and r[0].startswith("nabij obě do plna – pusť generátor v 1") and "obě budou na ~20 %" in r[0], r
     # žádné tam a zpátky: před nabíjením se nepřepíná (rada přepnout až po nabití, nejvýš jedna)
     sw_ = [x for x in data["todo_x"] if x.get("act") == "switch"]
     assert len(sw_) <= 1 and all((x.get("at") or 0) > d(11, 50, den=23).timestamp() for x in sw_), r
     assert "POJISTKA" not in out, r
+    # 6.503 (Petr 24. 12.: „obě budou na ~20 %“, když byly na 5 a 3 % – oprava textu): už pod hranicí → skutečný stav
+    data, out, w = plan(cas=d(8, 50, den=24), sol=80, rv=(5, 3), cur="r", zdroj="AAA111", slunce=0.0, karta=True)
+    r2 = [x["txt"] for x in data["todo_x"] if x["txt"].startswith("nabij")]
+    assert r2 and "obě budou" not in r2[0] and " 5 %" in r2[0] and " 3 %" in r2[0], r2
 
 
 @pravidlo
@@ -1119,6 +1123,10 @@ def a_bublina_a_superstranka_z_hlidace():
     # dobíjení do plna: stálý řádek, rada „dnes dobití…“ se neopakuje
     _, s_ = H.todo_view({"fullplan": {"cur": 1, "n": 3}}, n, cfg, [x("dnes dobití solární baterie do plna – nech chatu na River", "full")], [])
     assert s_["rows"] == [] and s_["fc"].startswith("🔋 Dobíjení solární baterie do plna – den 1 z ~3"), s_
+    # 6.503 (Petr 24. 12.: „ŽLUT pod 5 % – info má být na superstránce“): vybitá velká River, která se nenabíjí → řádek
+    _, s_ = H.todo_view({"rivers": [{"name": "ŽLUT VELKÁ ECFLW new", "soc": 3, "in_w": 0, "wh": 768},
+                                    {"name": "ČERV. VELKÁ", "soc": 4, "in_w": 700, "wh": 768}, {"name": "malá", "soc": 2, "wh": 256}]}, n, cfg, [], [])
+    assert [r["txt"] for r in s_["rows"]] == ["🔋 ŽLUT 3 % – vybitá (pod 5 %)"], s_
 
 
 @pravidlo

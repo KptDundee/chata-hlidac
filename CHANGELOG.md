@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.503 – 24. 12. 2026
+- **Vybitá River na superstránce** (Petr: „ŽLUT je pod 5 % – tohle info má být na superstránce“; „2 ano“): velká River pod
+  tvrdou mezí (5 %), která se nenabíjí → stálý řádek „🔋 ŽLUT 3 % – vybitá (pod 5 %)“.
+- **Text rady „nabij obě“** (Petr: „oprava textu ano“): když už jsou obě pod hranicí (20 % + 5), píše skutečný stav
+  („pusť generátor teď, ČERV 5 %, ŽLUT 3 %“) místo „obě budou na ~20 %“. Testy.
+
 ## 6.502 – 23. 12. 2026
 - **Audit A6, A7, A9** (Petr: „ano“). Dlaždice „Jsem pryč a spím“: barvu a řádek dává hlídač (`view.plan`, stejné pořadí jako
   dřív v aplikaci). Dlaždice „Zítra“ jen informuje – rady „chata na River“, „šetři, případně přepni na River“, „nic nedělej“

@@ -8780,7 +8780,7 @@ def view_tiles(data, now, cfg):
     data["view"] = V
     for k_, x_ in V.items():
         if "v" not in x_:
-            print(f"Dlaždice {k_}: {x_.get('k')} ({x_.get('cls')})")
+            print(f"Dlaždice {k_}: {x_.get('k') or x_.get('a')} ({x_.get('cls')})")
             continue
         print(f"Dlaždice {k_}: {x_['v']} ({x_['lvl'] or '–'}) – {x_['txt']}")
 
@@ -8864,6 +8864,12 @@ def todo_view(data, now, cfg, now_, later_):
     warn_ = sorted([y for y in now_ if y.get("lvl") == "warn" and not (y.get("act") == "full" and fc_)], key=lambda y: y.get("at") or 0)[:1]
     rows = [{"lvl": y["lvl"], "txt": todo_sup_tx(y["txt"]), "tile": "river" if y.get("tile") == "rv" else "gen" if y.get("tile") == "gen" else "bat"}
             for y in crit_ + warn_]
+    # 6.503 (Petr 24. 12.: „ŽLUT je pod 5 % – tohle info má být na superstránce“; „2 ano“): velká River pod tvrdou mezí
+    # (river_rezerva_pct, 5 %), která se nenabíjí → stálý řádek
+    mez_ = float(cfg.get("river_rezerva_pct") or 5)
+    for r in data.get("rivers") or []:
+        if r.get("soc") is not None and r["soc"] < mez_ and (r.get("wh") or 768) >= 500 and (r.get("in_w") or 0) < 20 and r.get("online") is not False:
+            rows.append({"lvl": "crit", "txt": f"🔋 {rv_short(r.get('name'))} {r['soc']:.0f} % – vybitá (pod {mez_:.0f} %)", "tile": "river"})
     later_t = ("Později: " + todo_sup_tx(later_[0]["txt"])) if later_ and not any(y.get("lvl") in ("crit", "warn") for y in now_) else ""
     return bub, {"rows": rows, "later": later_t, "fc": fc_}
 
@@ -10589,8 +10595,14 @@ def window_plan(data, st, now, topic, cfg):
         if need.get("start") is not None and ts < late_u:
             # 6.494: obě kolem 20 % – rada „pusť generátor ~HH:MM, obě budou na ~20 %“, nejzazší čas jen v závorce
             s20_ = need["start"]
+            # 6.503 (Petr 24. 12.: text „obě budou na ~20 %“, když byly na 5 a 3 % – „oprava textu ano“): když už teď jsou obě
+            # pod hranicí (od + 5 %), skutečný stav; jinak jako dřív „obě budou na ~20 %“
+            od_t = float(cfg.get('river_nabit_od_pct') or 20)
+            soc_now = [(rv_short(m_.get("name")), m_.get("soc")) for m_ in RV.values() if m_.get("soc") is not None]
+            stav_ = ", ".join(f"{n_} {s_:.0f} %" for n_, s_ in soc_now) if soc_now and all(s_ <= od_t + 5 for _, s_ in soc_now) \
+                else f"obě budou na ~{od_t:.0f} %"
             todo_add(data, 6, f"nabij {rv_short(need['name'])}{sm_and_} do plna – pusť generátor {'teď' if s20_ <= ts + 300 else hmv(s20_, now)}, "
-                     f"obě budou na ~{float(cfg.get('river_nabit_od_pct') or 20):.0f} % (nejpozději {hmv(late_u, now)}){fzt_}",
+                     f"{stav_} (nejpozději {hmv(late_u, now)}){fzt_}",
                      "warn", "rv", at=max(int(ts), int(s20_)), act="charge", to=need["k"], cat=2, nt=nt_i)
         else:
             todo_add(data, 8 if ts >= late_u else 6, f"nabij {rv_short(need['name'])}{sm_and_} (minimum ~{need['target']} %) – začni nejpozději {hmv(late_u, now)}{fzt_}",
