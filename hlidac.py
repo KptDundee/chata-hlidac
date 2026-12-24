@@ -8698,6 +8698,7 @@ def view_tiles(data, now, cfg):
             elif WP and not WP.get("ok"):
                 nd = WP.get("need")
                 a_ = f"nabij {rv_short(nd.get('name'))} (min. {nd.get('target')} %) do {hm(nd['latest'])}" if nd and nd.get("latest") else "nevydrží – omez spotřebu"
+                act_p = "charge" if nd and nd.get("latest") else None
             elif SV:
                 a_ = f"☀️ šetříme solár na {wd(SV['dep'])} {hm(SV['dep'])} – nezapojuj ho"
             elif A7:
@@ -8708,6 +8709,8 @@ def view_tiles(data, now, cfg):
                 a_ = f"Pojede: {src}" if src else ""
             cls = ("warn" if A7 else "ok") if WP and WP.get("ok") else "warn" if WP and WP.get("need") else "bad" if WP else "warn" if A7 else "ok"
             V["plan"] = {"cls": cls, "a": a_}
+            if WP and not WP.get("ok") and not su_t and act_p:
+                V["plan"]["act"] = act_p
     except Exception as e_:
         print("Dlaždice plán – chyba:", e_)
     # acts (A9, dřív planFrames v aplikaci): rady v přehrávání plánu – v kterém kroku průběhu se ukážou. Pravidla stejná jako dřív:
@@ -8862,8 +8865,8 @@ def todo_view(data, now, cfg, now_, later_):
         fc_ = f"🔋 Dobíjení solární baterie do plna – den {fp_['cur']}{(' z ~' + str(n_)) if n_ else ''}, do nabití · nech chatu na River"
     crit_ = [y for y in now_ if y.get("lvl") == "crit"]
     warn_ = sorted([y for y in now_ if y.get("lvl") == "warn" and not (y.get("act") == "full" and fc_)], key=lambda y: y.get("at") or 0)[:1]
-    rows = [{"lvl": y["lvl"], "txt": todo_sup_tx(y["txt"]), "tile": "river" if y.get("tile") == "rv" else "gen" if y.get("tile") == "gen" else "bat"}
-            for y in crit_ + warn_]
+    rows = [{"lvl": y["lvl"], "txt": todo_sup_tx(y["txt"]), "tile": "river" if y.get("tile") == "rv" else "gen" if y.get("tile") == "gen" else "bat",
+             "act": y.get("act")} for y in crit_ + warn_]                 # 6.504: act – aplikace skryje „nabij“, když generátor už běží
     # 6.503 (Petr 24. 12.: „ŽLUT je pod 5 % – tohle info má být na superstránce“; „2 ano“): velká River pod tvrdou mezí
     # (river_rezerva_pct, 5 %), která se nenabíjí → stálý řádek
     mez_ = float(cfg.get("river_rezerva_pct") or 5)

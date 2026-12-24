@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.504 – 24. 12. 2026
+- **Neaktuální „pusť generátor“** (Petr: „v animaci je rada pusť generátor a zároveň ukazuje, že už je zapnutý – má vědět, že ta
+  rada už je neaktuální“): aplikace čte rady jen přes `todoGet` a ta skryje radu nabít z generátoru (act charge), jakmile živá
+  data ukazují běžící generátor (stejný údaj, podle kterého animace kreslí tok do River). Platí pro superstránku, bublinu,
+  přehrávání plánu (krok „teď“), dlaždice i „Co teď“. Test.
+
 ## 6.503 – 24. 12. 2026
 - **Vybitá River na superstránce** (Petr: „ŽLUT je pod 5 % – tohle info má být na superstránce“; „2 ano“): velká River pod
   tvrdou mezí (5 %), která se nenabíjí → stálý řádek „🔋 ŽLUT 3 % – vybitá (pod 5 %)“.

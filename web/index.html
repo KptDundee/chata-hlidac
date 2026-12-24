@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.503", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.504", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1727,8 +1727,7 @@ function nightRows2(d, h){ const r = nightRow(d, h); return !r ? [] : Array.isAr
    upozornění a rad; dlaždice ukazuje to nejdůležitější, stejnými slovy */
 // 5.273 (Petr: „u soláru kdy přepnout na River, u River kdy nabít“): každá rada patří své dlaždici (x.tile: sol / rv)
 function todoRow(d, h, tile = "sol"){
-  const T = d.todo, fresh = T && h.now - T.t <= 1800;
-  const x = fresh ? (T.list||[]).find(y => (y.tile || "sol") === tile) : null;
+  const x = todoGet(d).now.find(y => (y.tile || "sol") === tile);   /* 6.504: přes todoGet */
   if(!x){ if(tile !== "sol") return null;   // solár bez rady: kdy šetrně / večer přepnout (plán)
     const r = planRow(d, h); return r ? [r[0], r[1], 0, "w"] : null; }   /* 6.501 (audit A5): vlastní večerní rada „přepni na River“ zrušena – radí jen plán */
   const c = x.lvl==="crit" ? "--crit" : x.lvl==="ok" ? "--good" : "--warn";
@@ -1848,7 +1847,7 @@ function tileNight(d, h){
   const label = nightName(morT) + (P.ph==="predawn" ? " (běží)" : "");
   const unit = `<small>V ${rano(morT)}</small>`;
   const t = {k:"night", icon:"🌙", label};
-  const T = d.todo, adv = T && h.now - T.t <= 1800 ? (T.list||[]).find(y => (y.tile || "sol") === "sol") : null, A = adv ? todoTxt(adv.txt) : "";
+  const adv = todoGet(d).now.find(y => (y.tile || "sol") === "sol"), A = adv ? todoTxt(adv.txt) : "";
   if(!N || N.k === "na") return {...t, cls:"na", v:"–", st:"Předpověď dnes večer", a:""};
   if(N.k === "off") return {...t, cls:N.cls, v:`${hmT(N.t)}<small>${relDay(N.t)}</small>`, st:cap1(`${doRana(morT)} nevydrží – ~${hmT(N.t)} vypne`), a:A};
   if(N.k === "crit") return {...t, cls:N.cls, v:`${hmT(N.t)}<small>${relDay(N.t)}</small>`, st:cap1(`${doRana(morT)} nevydrží – pod ${nf(CRIT_V,1)} V`), a:A};
@@ -1938,7 +1937,7 @@ function tilePlan(d, h){
   if(!nxt) return {...t, cls:"na", v:"–", st:"Žádný odjezd v plánu", a:"Doplň plán na týden"};
   const away = nxt[0] <= h.now;
   /* 6.502 (audit A6): barvu a řádek dává hlídač (data.view.plan) – pořadí a texty tam */
-  const VP = (d.view || {}).plan || {cls:"na", a:""};
+  const VP0 = (d.view || {}).plan || {cls:"na", a:""}, VP = VP0.act === "charge" && genLive(d) ? {...VP0, a:""} : VP0;   /* 6.504 */
   return {...t, cls: VP.cls, v: `${hmT(away ? nxt[1] : nxt[0])}<small>${away ? "návrat" : relDay(nxt[0])}</small>`,
     st: away ? `Pryč do ${relDay(nxt[1])} ${hmT(nxt[1])}` : `Odjezd ${relDay(nxt[0])} ${hmT(nxt[0])}–${hmT(nxt[1])}`, a: escH(VP.a || "")};
 }
@@ -2229,8 +2228,13 @@ function riverMorning(d){
 /* 6.381 (sjednocení rad, PRAVIDLA.md): rady počítá jen hlídač (data.todo: list = co teď – před příštím odjezdem / spaním,
    later = později; každá rada má act = switch / charge / refuel / …, to = "s" / konec SN River, at = do kdy). Aplikace,
    animace i hodinky je jen ukazují – nic nepočítají ani nevyčítají z textu. */
+/* 6.504 (Petr 24. 12.: „v animaci je rada pusť generátor a zároveň ukazuje, že už je zapnutý – má vědět, že ta rada už je
+   neaktuální“): rada nabít z generátoru (act charge) zmizí všude, jakmile živá data ukazují, že generátor nabíjí (genLive –
+   stejný údaj, podle kterého animace kreslí tok do River). Hlídač ji v dalším běhu sám nedá. */
 function todoGet(d){ const T = d.todo, now = Date.now()/1000; if(!T || now - T.t > 1800) return {now: [], later: []};
-  return {now: T.list || [], later: T.later || [], nb: T.nb, sup: T.sup, bub: T.bub}; }
+  const g = genLive(d), ok = x => !(g && x.act === "charge");
+  const S = T.sup ? {...T.sup, rows: (T.sup.rows || []).filter(ok)} : T.sup;
+  return {now: (T.list || []).filter(ok), later: (T.later || []).filter(ok), nb: T.nb, sup: S, bub: (T.bub || []).filter(ok)}; }
 function todoTxt(t){ return cap1(ovTx(String(t||"")).replace(/\(\s*(do\s[^)]*)\)/g, "$1").replace(/\s*\([^)]*\)/g, "").replace(/\s{2,}/g, " ").trim()); }
 function todoRiver(R, to){ return to && to !== "s" ? (R||[]).find(r=>r.ef && String(r.ef.sn||"").toUpperCase().endsWith(String(to).toUpperCase())) : null; }
 /* na noc / před odjezdem: přepnutí River z rad hlídače → {sw: jméno, at, soc, now}; {bad} jen jako fakt (nevydrží a rada
@@ -2527,8 +2531,7 @@ function heatTask(d, s){
   s.geo = d.geo_hb || null; s.geoArr = ((d.geo_log||[]).filter(x=>x[1]==="prijezd").pop() || [])[0] || null;   /* 6.192 */
   s.geoLast = (d.geo_log||[]).slice(-1)[0] || null;
   if(!s.home) return s;
-  const now = s.now, lit = heatLitAt(d), pot = potAt(d), T = d.todo;
-  if(!T || now - T.t > 1800) return s;
+  const now = s.now, lit = heatLitAt(d), pot = potAt(d), T = todoGet(d);   /* 6.504: přes todoGet – bez neaktuální „nabij“ */
   /* 6.500: pořadí i texty od hlídače; tady jen: co zrušilo tlačítko (Zatopeno / Hrnec), co se má ukázat až později (sh), kde na obrázku */
   const det = x => x.kind === "rv" ? "river:" + x.rid : x.kind === "sol" ? "bat" : x.kind === "gen" ? "gen" : x.kind === "temp" ? "temps" : "heat";
   const items = (T.bub || []).filter(x => !(x.sh && now < x.sh) && !(x.act === "heat" && lit) && !(x.act === "dry" && pot))
@@ -3191,8 +3194,8 @@ function planFrames(d){
     sm: W_.sm ? {k: W_.sm.k, soc: W_.sm.soc[i], w: W_.sm.w[i]} : null}));   /* 6.245: malá River (12V světla) – obvyklý odběr */   /* 6.194: g = nabíjené River, est = odhad po okně generátoru */
   /* 6.503 (Petr 23. 12., audit A9): v kterém kroku se která rada ukáže, dává hlídač (wtl.acts) – pravidla tam (6.469 / 6.470 /
      6.194 / 6.493 / 6.393); aplikace jen skryje to, co zrušilo tlačítko (Zatopeno, Hrnec) */
-  const lit = heatLitAt(d), pot = potAt(d);
-  for(const [j, a] of (W_.acts || [])){ if(!F[j] || (a.kind === "heat" && lit) || (a.kind === "dry" && pot)) continue;
+  const lit = heatLitAt(d), pot = potAt(d), gOn = !!genLive(d);
+  for(const [j, a] of (W_.acts || [])){ if(!F[j] || (a.kind === "heat" && lit) || (a.kind === "dry" && pot) || (a.gen && gOn && j === 0)) continue;   /* 6.504: „teď nabij“, když generátor už nabíjí */
     const x = {...a, txt: escH(a.txt)}; if(!F[j].act) F[j].act = x; else (F[j].more = F[j].more || []).push(x); }
   return F;
 }
@@ -7047,8 +7050,8 @@ function tileColor(t, d, h){
   if(t.k === "night" || t.k === "wx") return t.cls === "bad" ? {...t, cls:"warn"} : t;
   if(t.k === "plan") return t.cls === "warn" || t.cls === "bad" ? {...t, cls:"ok"} : t;
   if(t.k === "bat" || t.k === "river"){
-    const T = d.todo, fresh = T && h.now - T.t <= 1800, tl = t.k === "bat" ? "sol" : "rv";
-    const L = fresh ? (T.list||[]).filter(y => (y.tile || "sol") === tl) : [];
+    const tl = t.k === "bat" ? "sol" : "rv";
+    const L = todoGet(d).now.filter(y => (y.tile || "sol") === tl);   /* 6.504: přes todoGet */
     const c = L.some(y => y.lvl === "crit") ? "bad" : L.some(y => y.lvl === "warn") ? "warn" : null;
     if(c && CLS_R[c] > (CLS_R[t.cls] ?? 0)) return {...t, cls:c};
   }

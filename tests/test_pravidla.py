@@ -1173,7 +1173,20 @@ def a_plan_dlazdice_a_prehravani_z_hlidace():
     assert [3, {"kind": "heat", "txt": "🔥 zatop do 10:25"}] in A, A
     D["wplan"] = {"t": ts, "ok": False, "need": {"name": "ČERV. VELKÁ", "target": 60, "latest": ts + 5400}, "segs": []}
     H.view_tiles(D, n, cfg)
-    assert D["view"]["plan"] == {"cls": "warn", "a": "nabij ČERV (min. 60 %) do 11:30"}, D["view"]["plan"]
+    assert D["view"]["plan"] == {"cls": "warn", "a": "nabij ČERV (min. 60 %) do 11:30", "act": "charge"}, D["view"]["plan"]
+
+
+@pravidlo
+def a_rada_nabij_zmizi_kdyz_generator_bezi():
+    """6.504 (Petr 24. 12.: „rada pusť generátor a zároveň ukazuje, že už je zapnutý – má vědět, že je neaktuální“): aplikace čte
+    rady jen přes todoGet, které „nabij“ (act charge) skryje, když živá data ukazují běžící generátor; superstránka má u řádků act."""
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    i = web.index("function todoGet(d)"); tg = web[i:i + 700]
+    assert "genLive(d)" in tg and 'x.act === "charge"' in tg, tg
+    assert web.count("d.todo") == 1, "rady se čtou i mimo todoGet"
+    H.TODO_RVN.clear(); n = d(10, 0, den=23); cfg = dict(H.DEFAULTS)
+    _, s_ = H.todo_view({}, n, cfg, [{"txt": "nabij obě – pusť generátor teď", "act": "charge", "to": "all", "lvl": "warn", "tile": "rv"}], [])
+    assert s_["rows"] and s_["rows"][0]["act"] == "charge", s_
 
 
 @pravidlo
