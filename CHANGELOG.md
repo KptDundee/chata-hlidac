@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.507 – 24. 12. 2026
+- Bublina v animaci u teploty na noc ukáže jen „co udělat“ (dřív celý text rady i s důvodem).
+
 ## 6.506 – 24. 12. 2026
 - **Rady jako návod** (Petr: „zkratky, šipky, vlnovky – co znamená co? má to být návod: vždy 1. co udělat v tu dobu, 2. důvod
   nebo důsledky – vždy tahle struktura“). Hlídač každou radu rozloží na „co udělat“ a „proč“ (jedno místo, `adv_split`), bez

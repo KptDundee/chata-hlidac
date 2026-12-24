@@ -8877,7 +8877,7 @@ def todo_view(data, now, cfg, now_, later_):
         elif a == "dry":
             it = {"kind": "dry", "lvl": "warn", "short": "💧 hrnec na kamna"}
         elif a == "temp" and not day_:
-            it = {"kind": "temp", "lvl": "warn", "short": f"🛏️ {x.get('txt')}"}
+            it = {"kind": "temp", "lvl": "warn", "short": f"🛏️ {(x.get('co') or adv_split(x.get('txt'))[0]).rstrip('.')}"}   # 6.506: jen co udělat
         else:
             continue
         it.update({"act": a, "at": x.get("at"), "_w": 2})
