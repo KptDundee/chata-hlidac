@@ -8825,6 +8825,8 @@ def todo_view(data, now, cfg, now_, later_):
             it = {"kind": "gen", "short": "⛽ dolij benzín"}
         elif a == "limit":
             it = {"kind": "sol", "short": "⚠ omez spotřebu"}
+        elif a == "decide":                                   # 6.505: plán sám nerozhodl – volba je na superstránce
+            it = {"kind": "sol", "short": "🤔 rozhodni"}
         if not it:
             continue
         it.update({"to": to if it["kind"] == "rv" else None, "lvl": x.get("lvl"), "act": a, "at": x.get("at"), "_w": 0})
@@ -9124,6 +9126,10 @@ def plan_card(data, st, now, cfg, topic):
             if chain and chain[0]["a"] == int(ts) and chain[0]["d"] and real_ and real_ != "s" and chain[0]["to"] != "s" \
                     and U0_ and real_ not in chg0_:
                 cut0_ = next((b for b in BLK_ if b[0] > ts and b[0] <= U0_ < b[1]), None)
+                # 6.505 (Petr 24. 12.: „kdykoli do 00:00 přepni na ČERV“ a zároveň „ve 22:00 přepni na ŽLUT“ – „ano“): „kdykoli do“
+                # nikdy nepřesáhne čas dalšího kroku – když je další krok dřív, zůstane krok obyčejný
+                if cut0_ and len(chain) > 1 and chain[1]["a"] <= cut0_[0]:
+                    cut0_ = None
                 if cut0_:
                     chain[0].update(d=int(cut0_[0]), kd=int(U0_))
                     data.setdefault("wplan", {})["sw_at"] = int(cut0_[0])
@@ -9201,8 +9207,19 @@ def plan_card(data, st, now, cfg, topic):
             data.setdefault("wplan", {})["sw_to"] = sa1_["to"]
             todo_add(data, 8, f"přepni na {sa1_['name']} – mělo být před spaním ({hm(sa1_['a'])})", "warn",
                      "sol" if "s" in (sa1_["to"], cur_source(data, cfg, ts)) else "rv", to=sa1_["to"], cat=3)
+        DEC5_ = (data.get("wplan") or {}).get("decide")
+        if DEC5_:
+            # 6.505 (Petr 24. 12.: „ať mi dá na výběr – co navrhuje a jaké to má riziko“): místo rad řetězu jedna rada „Rozhodni“;
+            # upozornění jednou na situaci (klíč = možnosti)
+            def _dn5():
+                st["decide_nt"] = DEC5_["key"]
+            todo_add(data, 7, f"rozhodni: {DEC5_['why']} – a) {DEC5_['opts'][0]} · b) {DEC5_['opts'][1]}", "warn",
+                     "rv", act="decide", cat=3,
+                     nt=None if st.get("decide_nt") == DEC5_["key"] else
+                     {"title": "🤔 Rozhodni – " + DEC5_["why"], "msg": f"a) {DEC5_['opts'][0]}\nb) {DEC5_['opts'][1]}", "prio": 3,
+                      "tags": "thinking", "done": _dn5})
         for c in chain:
-            if not c["d"] or c["d"] > end_:
+            if not c["d"] or c["d"] > end_ or DEC5_:
                 continue
             # 6.453: stejná rada už je jen v okně ±30 min (dřív 6 h před → „v 14:18 přepni na ŽLUT“ zmizela kvůli „v 20:50 na ŽLUT“)
             dup_ = next((x for x in keep if x.get("act") == "switch" and x.get("to") == c["to"] and x.get("at") and abs(x["at"] - c["d"]) <= 1800), None)
@@ -9680,7 +9697,15 @@ def window_plan(data, st, now, topic, cfg):
     fc_end = ts + 14 * 86400 if fullchg_w else 0
     # 6.437: kdy plán (výpočet i odhad) solár pro chatu nebere – jedno místo: šetření soláru na odjezd (6.240/6.295) a den dobití
     # do plna, když jsem doma (6.77; dřív ho odhad neznal → „do 10:53 přepni na solár“ v den dobití)
-    sol_blk = lambda t_, away_: bool((sv_end and t_ < sv_end) or (fc_end and not away_ and t_ < fc_end))
+    # 6.505 (Petr 24. 12.: „první zákon je, že energie nedojde; šetřit solár až pod tím – ale plán nemůže znát, co budu dělat,
+    # ať mi dá na výběr“): SOLX_ = výjimka ze šetření soláru – jen pro výpočet možnosti „vzít solár“ a když ji Petr zvolil
+    SOLX_ = [False]
+    sol_blk = lambda t_, away_: (not SOLX_[0]) and bool((sv_end and t_ < sv_end) or (fc_end and not away_ and t_ < fc_end))
+    if (st.get("decide_sol") or 0) > ts and cur == "s":
+        SOLX_[0] = True                                                  # Petr zvolil „vzít solár“ (přepnul na něj) – plán ho nevrací
+        print("Rozhodni: zvolen solár – šetření soláru do " + datetime.fromtimestamp(st["decide_sol"], TZ).strftime("%H:%M") + " neplatí")
+    elif (st.get("decide_sol") or 0) and (st["decide_sol"] <= ts or cur != "s"):
+        st.pop("decide_sol", None)
     sv_dep = (st.get("sol_save") or {}).get("dep") or 0                    # 6.240: šetření soláru do odjezdu
     sv_end = sol_cut(st, cfg, now) if sv_dep else 0                       # 6.339: … jen do začátku úseku pryč + spaní
     if sv_end and sv_end != sv_dep:
@@ -9753,6 +9778,8 @@ def window_plan(data, st, now, topic, cfg):
             hold_why_ = "zdroj z plánu není k dispozici"
         else:
             HOLD_P = [src_at_(sg_[0]) for sg_ in segs]
+    DEC_ = {}           # 6.505: plán (tuple) → stejně (ne)bezpečný plán s méně přepnutími (plán, nejníž %, přepnutí)
+    MG_ = {}            # 6.505: plán (tuple) → (nejníž % River na spaní / odjezd, přepnutí)
     HOLD_BY = {}        # 6.487: plán (tuple) → jak dopadl držený plán v hledání, které ho vybralo ("used" / "fail" = (úsek, zdroj, čas, proč))
 
     def _search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True, chg=None, res_=None):
@@ -9947,6 +9974,15 @@ def window_plan(data, st, now, topic, cfg):
             else:
                 hres_ = {"fail": (0, HOLD_P[0], ts, "o víc než 100 Wh z River horší než nejlepší plán")}
         w_, r_, p_, l_, s_, mgb_, dr_b = best_
+        # 6.505 (Petr 24. 12.: „ať mi dá na výběr“): rezerva na spaní / odjezd nevyjde (short > 0) a stejně (ne)bezpečný plán má
+        # méně přepnutí → plán sám nevybere, nabídne obě (plán s méně přepnutími = možnost a)
+        MG_[tuple(p_)] = (mgb_, r_[2])
+        if r_[0] > 0:
+            # i horší rezerva – nad tvrdou mezí jsou všichni kandidáti; jednoduchá volba: možnost a) nejvýš jedno přepnutí
+            alts_ = [c_ for c_ in cands if c_[1][2] < r_[2] and c_[1][2] <= 1]
+            if alts_:
+                a5_ = min(alts_, key=lambda c_: (c_[1][2], -c_[5]))
+                DEC_[tuple(p_)] = (list(a5_[2]), a5_[5], a5_[1][2])
         # 6.466 (Petr 20. 12.: „přepoj na ČERV – proč se to radí?“; rada říkala jen „plán s tím počítá“): důvod každé změny
         # zdroje = v čem je vybraný plán lepší než nejlepší plán, který v tom úseku zůstane na předchozím zdroji (pořadí
         # stejné jako při výběru plánu – rest). Rozhodnutí plánu se tím nemění, jen se zapíše, proč.
@@ -10192,6 +10228,66 @@ def window_plan(data, st, now, topic, cfg):
     rd = lambda x: rel_day(x, now)
     nm = lambda c: "solár" if c == "s" else pn_(RV[c]["name"])
     pl = (found or (need or {}).get("plan"))
+    # 6.505 (Petr 24. 12.: „první zákon je, že energie nedojde; šetřit solár až pod tím; plán nemůže znát, co budu dělat – ať mi
+    # dá na výběr: jaká je situace, co navrhuje a jaké to má riziko“; „ano, udělej to všechno“): kdy plán sám nerozhodne
+    #  t1 – rezerva na spaní / odjezd (river_rezerva_noc_pct) nevyjde a stejně (ne)bezpečný plán má méně přepnutí → obě možnosti
+    #  t2 – plán nevychází nebo rezerva nevyjde, a se solárem (bez šetření / dobíjení do plna, hranice bez výroby) by vyšlo líp
+    DECIDE_ = None
+    try:
+        nm5 = lambda c: "solár" if c == "s" else rv_short(RV[c]["name"]) if c in RV else str(c)
+        hm5 = lambda t: datetime.fromtimestamp(t, TZ).strftime("%H:%M")
+
+        def steps5(p):
+            out, prev = [], cur
+            for j, c in enumerate(p):
+                if c != prev:
+                    out.append(("teď" if segs[j][0] <= ts + 300 else "v " + hm5(segs[j][0])) + " na " + nm5(c))
+                    prev = c
+            return out
+        mgr_ = float(cfg.get("river_rezerva_noc_pct") or 15)
+
+        def out5():
+            """riziko možnosti „nech to být“: kdy River, ze které chata jede, klesne na tvrdou mez (stejný odběr jako plán)"""
+            if cur not in RV:
+                return "nech to být – energie může dojít"
+            sc_, t_ = float(RV[cur]["soc"]), ts
+            while t_ < ts + 24 * 3600 and sc_ > float(res):
+                sc_ -= (M["load_w"](t_) or 0) / 6 / max(1.0, RV[cur]["cap"]) * 100
+                t_ += 600
+            return f"nech {nm5(cur)} – v ~{hm5(t_)} klesne na {float(res):.0f} %" if sc_ <= float(res) else f"nech {nm5(cur)}"
+
+        def opt5(p, mg, sw):
+            st_ = steps5(p)
+            return (f"nech {nm5(cur)}" if not st_ and cur else " → ".join(st_) or "beze změny") + \
+                (f" – River nejníž ~{mg:.0f} %" if mg is not None and mg < 100 else "") + \
+                (", bez přepínání" if not sw else f", {sw}× přepnout")
+        # když plán radí nabít z generátoru (need), dilema nevzniká – řešením je nabíjení
+        if pl and pl[1] and not need and DEC_.get(tuple(pl[1])):
+            ap_, amg_, asw_ = DEC_[tuple(pl[1])]
+            pmg_, psw_ = MG_.get(tuple(pl[1]), (None, pl[0][3]))
+            DECIDE_ = {"k": "t1", "why": f"rezerva {mgr_:.0f} % na spaní / odjezd nevyjde",
+                       "opts": [opt5(ap_, amg_, asw_), opt5(pl[1], pmg_, psw_)]}
+        if (fullchg_w or sv_end) and not SOLX_[0] and not need and (not pl or pl[0][1] > 0):
+            floor_dn = max(0.0, (sol_floor_pct(cfg, False, False) - M["alarm_soc"]) / 100 * M["cap"])
+            SOLX_[0] = True
+            try:
+                alt2_ = search(soc0, floor_dn, chg=run_chg) or search(soc0, chg=run_chg)
+            finally:
+                SOLX_[0] = False
+            if alt2_ and "s" in alt2_[1] and (not pl or alt2_[0][1] < pl[0][1]):
+                pmg_, psw_ = MG_.get(tuple(pl[1]), (None, pl[0][3])) if pl else (None, 0)
+                amg_, asw_ = MG_.get(tuple(alt2_[1]), (None, alt2_[0][3]))
+                rule_ = "dobíjení solární baterie do plna se protáhne" if fullchg_w else "šetření soláru na odjezd nevyjde"
+                DECIDE_ = {"k": "t2", "why": "plán nevychází" if not pl else f"rezerva {mgr_:.0f} % na spaní / odjezd nevyjde",
+                           "opts": [(opt5(pl[1], pmg_, psw_) + " (šetří solár)") if pl else out5(),
+                                    opt5(alt2_[1], amg_, asw_) + f" – {rule_}"]}
+                st["decide_sol"] = int(segs[-1][1] if segs else ts + 12 * 3600)
+        if DECIDE_:
+            DECIDE_["key"] = DECIDE_["k"] + "|" + "|".join(DECIDE_["opts"])
+            print(f"Rozhodni ({DECIDE_['k']}): {DECIDE_['why']} – a) {DECIDE_['opts'][0]} · b) {DECIDE_['opts'][1]}")
+    except Exception as e_:
+        DECIDE_ = None
+        print("Rozhodni – chyba:", type(e_).__name__, e_)
     # 6.487: rada drží – výpis a uložení plánu pro příští běh (zdroj po čase + co musí zůstat stejné)
     try:
         hn_ = lambda x: datetime.fromtimestamp(x, TZ).strftime("%H:%M")
@@ -10256,6 +10352,8 @@ def window_plan(data, st, now, topic, cfg):
                      "segs": wp_merge(segs, pl[1], home, nm, WHY_.get(tuple(pl[1]))) if pl else [],
                      "need": {k_: v_ for k_, v_ in (need or {}).items() if k_ != "plan"} or None,
                      "sur": round(sur_, 1)}   # 6.27: zítřejší přebytek Ah – web z něj říká, proč plán solár nebere
+    if DECIDE_:
+        data["wplan"]["decide"] = DECIDE_                 # 6.505: plán sám nerozhodne – karta „Rozhodni“ (plan_card)
     # 6.186 (Petr: „přehraj plán do zítřka“): průběh plánu po 10 min do dalšího okna generátoru – zdroj, # solární baterie,
     # % každé River, kde jsem (h doma / s spím / a pryč), výroba panelů W. Stejný výpočet jako hledání plánu (steps).
     # 6.194 (Petr: „ukazuj příštích 24 h; co závisí na mně, ber jako udělané“): plán do okna generátoru, pak odhad stejnými

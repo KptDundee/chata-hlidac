@@ -28,6 +28,17 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.505 – 24. 12. 2026
+- **„🤔 Rozhodni“** (Petr: „první zákon je, že energie nedojde; šetřit solár až pod tím; plán nemůže znát, co budu dělat – ať mi
+  dá na výběr: co navrhuje a jaké to má riziko“; „ano, udělej to všechno“). Plán sám nerozhodne, když (t1) rezerva na spaní /
+  odjezd nevyjde a jde to i s nejvýš jedním přepnutím, nebo (t2) vyjde jen se solárem přes šetření / dobíjení do plna. Místo rad
+  řetězu jedna rada „rozhodni: … – a) … · b) …“ s nejnižším % River / kdy River klesne na 5 % / co se poruší; superstránka,
+  bublina „🤔 rozhodni“, jedna zpráva na situaci. Když jde nabíjet z generátoru, karta není. Zvolený solár (přepneš na něj)
+  plán do konce plánu nevrací.
+- **„Kdykoli do“ nepřesáhne další krok** (Petr: „kdykoli do 00:00 přepni na ČERV“ a zároveň „ve 22:00 na ŽLUT“): když je další
+  krok dřív nebo ve stejný čas, zůstane krok obyčejný („přepni teď“).
+- Mřížka 252 situací beze změny. Testy.
+
 ## 6.504 – 24. 12. 2026
 - **Neaktuální „pusť generátor“** (Petr: „v animaci je rada pusť generátor a zároveň ukazuje, že už je zapnutý – má vědět, že ta
   rada už je neaktuální“): aplikace čte rady jen přes `todoGet` a ta skryje radu nabít z generátoru (act charge), jakmile živá

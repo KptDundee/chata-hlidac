@@ -1190,6 +1190,32 @@ def a_rada_nabij_zmizi_kdyz_generator_bezi():
 
 
 @pravidlo
+def d_rozhodni_sam():
+    """6.505 (Petr 24. 12.: „první zákon je, že energie nedojde; šetřit solár až pod tím; plán nemůže znát, co budu dělat – ať mi
+    dá na výběr: co navrhuje a jaké to má riziko“; „ano, udělej to všechno“): plán sám nerozhodne, když (t1) rezerva na spaní
+    nevyjde a jde to s méně přepnutími, nebo (t2) vyjde jen se solárem přes šetření / dobíjení do plna. Jedna rada „rozhodni“
+    s možnostmi a riziky; rady řetězu (přepni) se pak nedávají. Když jde nabíjet z generátoru, dilema není (radí nabít)."""
+    data, out, w = plan(cas=d(22, 10, den=24), sol=52, rv=(46, 50), cur="r", zdroj="BBB222", slunce=0.0, karta=True)   # po okně generátoru
+    r = [x for x in data["todo_x"] if x.get("act") == "decide"]
+    assert r and "a) v 00:00 na ČERV" in r[0]["txt"] and "b) teď na ČERV → v 00:00 na ŽLUT" in r[0]["txt"] and "nejníž" in r[0]["txt"], [x["txt"] for x in data["todo_x"]]
+    assert not any(x.get("act") == "switch" for x in data["todo_x"]), [x["txt"] for x in data["todo_x"]]
+    data, out, w = plan(cas=d(22, 0, den=24), sol=95, rv=(10, 32), cur="r", zdroj="BBB222", slunce=0.0, karta=True,
+                        data_navic={"fullplan": {"cur": 1}, "last_full": d(9).timestamp() - 8 * 86400})
+    r = [x["txt"] for x in data["todo_x"] if x.get("act") == "decide"]
+    assert r and "klesne na 5 %" in r[0] and "na solár" in r[0] and "dobíjení solární baterie do plna se protáhne" in r[0], r
+
+
+@pravidlo
+def d_kdykoli_nepresahne_dalsi_krok():
+    """6.505 (Petr 24. 12.: „kdykoli do 00:00 přepni na ČERV“ a zároveň „ve 22:00 přepni na ŽLUT“ – „ano“): „kdykoli do“ nikdy
+    nepřesáhne čas dalšího kroku."""
+    data, out, w = plan(cas=d(19, 23, den=24), sol=52, rv=(34, 38), cur="r", zdroj="BBB222", slunce=0.0, karta=True,
+                        spani=[(d(0, 0, 25), d(9, 0, 25))], data_navic={"river_sup": {"sn": "BBB222", "until": d(8, 13, 25).timestamp()}})
+    r = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch"]
+    assert not any(t.startswith("kdykoli do zítra 00:00 přepni na River ČERV") for t in r), r
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())
