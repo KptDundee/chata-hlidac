@@ -28,6 +28,22 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.514 / Pi 0.64 – 25. 12. 2026
+- **Karta Plán = text rady** (Petr: „jak si může cokoli v aplikaci odporovat, když se vše má brát z jednoho zdroje?“). Karta
+  skládala vlastní text („V 07:40 přepni na ČERV – odhad podle plánu“), rada říkala „kdykoli do 07:45 … – ŽLUT by klesla …“. Teď
+  řádek kroku = text rady; aplikace text neupravuje.
+- **Každá rada má důvod** (Petr: „jak je možné, že vždy má být důvod a on tam není?“): mřížka měla 49 rad s „podle plánu“ /
+  „odhad podle plánu“, teď 0 – odhad zapíše důvod (solár přes den nad hranicí, solár klesne na hranici, River klesne na rezervu),
+  rovnocenné varianty říkají „obě možnosti vycházejí stejně“, nabíjení v odhadu říká stav River a pravidlo (pod 50 %).
+- **Pojistka**: Kontrola rad v každém běhu hlásí radu bez důvodu a rozdíl karty Plán od rad.
+- **Audit B a C** (Petr: „udělej B a C, hned a najednou“; „kde je to potřeba, může být rozhodovací místo v Raspberry“):
+  jediná tabulka pravidel `lv_rules` v hlídači; verdikty `levels` (teploty, mráz, lednice, Flip, router, data, River, solární
+  baterie, benzín, spotřeba, dny bez plného nabití, den) do data.lv i do živého balíčku; Raspberry 0.64 rozhoduje živě paměť,
+  teplotu a signál podle téže tabulky; aplikace jen zobrazí. Hranice pro „běží / nabíjí / dodává“ (3 W, 20 W …) a stáří dat
+  („mlčí“) z tabulky. Hodnoty beze změny; dvojí hranice zatím obě (Flip 15 / 20 %, router 25–40 / 30 %, data 500 / 200 MB,
+  spotřeba 1,3× / 1,5×) – rozhodne Petr.
+- Mřížka: kroky beze změny, 70 rad s důvodem místo „podle plánu“. Testy `r_karta_planu_je_rada`, `b_verdikty_z_hlidace`.
+
 ## 6.513 – 25. 12. 2026
 - **Spaní z jednoho místa** (Petr: „ano“). Kamery v Raspberry měly spaní 26. 12. do 09:00, plán a topení do 07:15 (odjezd v 07:45
   spaní ukončí, 6.340) – kamery počítaly spaní samy jen z nastavení. Teď kamery i topení (noc, spaní, vstávání) ze `sleep_ivs`

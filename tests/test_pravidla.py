@@ -1361,6 +1361,60 @@ def g_topeni_spani_z_planu():
 
 
 @pravidlo
+def r_karta_planu_je_rada():
+    """6.514 (Petr 25. 12.: karta „V 07:40 přepni na ČERV – odhad podle plánu“, rada „kdykoli do 07:45 … – ŽLUT by klesla …“; „jak si
+    může cokoli v aplikaci odporovat? jak je možné, že vždy má být důvod a on tam není?“): řádek kroku na kartě Plán = text rady,
+    každá rada má skutečný důvod a pojistka v Kontrole rad hlásí rozpor."""
+    P = [(d(17, 0, 20), d(20, 0, 20)), (d(7, 45, 21), d(19, 45, 21))]
+    data, _, _ = plan(karta=True, cas=d(14, 0, den=20), sol=50, rv=(95, 60), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))])
+    rad = {H.plain_cz(x["txt"]).lower() for x in data["todo_x"]}
+    rows = [e["txt"] for e in data["plan_card"]["h24"] if e["k"] == "sw"]
+    assert rows and all(r.lower() in rad for r in rows), (rows, rad)
+    assert all("odhad podle plánu" not in r for r in rows), rows
+    st = {}
+    with contextlib.redirect_stdout(io.StringIO()) as b_:
+        H.build_todo(data, st, d(14, 0, den=20), {"sirka": 50.0, "delka": 14.4}, "t")
+    assert "Kontrola rad: OK" in b_.getvalue(), [l for l in b_.getvalue().splitlines() if "Kontrola" in l]
+    data, _, _ = plan(karta=True, cas=d(14, 0, den=20), sol=50, rv=(95, 60), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))])
+    H.todo_add(data, 6, "zavři okno v pokoji – podle plánu", "warn", "heat")
+    with contextlib.redirect_stdout(io.StringIO()) as b_:
+        H.build_todo(data, {}, d(14, 0, den=20), {"sirka": 50.0, "delka": 14.4}, "t")
+    assert "rada bez důvodu" in b_.getvalue(), [l for l in b_.getvalue().splitlines() if "Kontrola" in l]
+
+
+@pravidlo
+def b_verdikty_z_hlidace():
+    """6.514 (Petr 25. 12.: audit B a C – „vše z jednoho rozhodovacího zdroje“): „pozor / problém“ rozhoduje hlídač (data.lv) podle
+    jediné tabulky pravidel (lv_rules), živé hodnoty Raspberry podle téže tabulky (sched.rules); aplikace nemá vlastní hranice."""
+    now = d(14, 0, den=20)
+    ts = now.timestamp()
+    cfg = {"teplomer_lednice": "LED", "teplomer_baterie": "BAT", "lednice_max_C": 8}
+    data = {"inverter": {"t": ts, "th": [{"n": "LED", "t": 9.0, "tm": ts}, {"n": "BAT", "t": -1.0, "tm": ts}, {"n": "Pokoj", "t": 2.0, "tm": ts},
+                                         {"n": "Stary", "t": 20.0, "tm": ts - 4000}],
+                         "ph": {"b": 18, "t": 43, "c": False}, "rt": {"b": 24, "c": False}},
+            "dq": {"rem": 150}, "rivers": [{"sn": "XXAAA111", "soc": 12}], "hq": {"pct": 28}, "gen_tank_est": {"pct": 15},
+            "cons_cmp": {"now_wh": 2000, "typ_wh": 1000}, "last_full": ts - 15 * 86400, "pi": {"t": ts, "temp": 82}}
+    with contextlib.redirect_stdout(io.StringIO()):
+        H.levels(data, now, cfg)
+    L = data["lv"]
+    exp = {"th:LED": "crit", "th:BAT": "warn", "th:Stary": "none", "room_cold": "crit", "flip_b": "crit", "flip_t": "crit",
+           "router": "crit", "data": "crit", "data_sup": "crit", "rv:AAA111": "crit", "sol": "crit", "fuel": "warn",
+           "fuel_show": "show", "use_tile": "warn", "use_sup": "warn", "full": "warn", "pi_temp": "crit"}
+    bad = {k: (L.get(k) or [None])[0] for k, v in exp.items() if (L.get(k) or [None])[0] != v}
+    assert not bad, bad
+    assert data["rules"]["fridge_C"] == 8 and data["rules"]["router_crit"] == 25
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    for pat in ("rt.b < 25", "Q.rem < 500", "soc <= 15", "M.av < 60", "v < -70 ? \"warn\"", "pct < 20 ?", "typ_wh*1.3", "typ_wh*1.5",
+                "x.t <= 0 ? \"warn\"", "room.t < 3,", "S.temp >= 80", "S1.duty > S7.duty*1.4", "ph.b <= 20 ?", "d.hq.pct < 30",
+                "plne_nabiti_dni ?? 14", "inw > 20", "mw > 3", "rw > 3"):
+        assert pat not in web, f"aplikace má dál vlastní hranici: {pat}"
+    pi = open(os.path.join(ROOT, "pi", "chata_pi.py"), encoding="utf-8").read()
+    assert "def pi_levels(rules" in pi and '"lv": lv_' in pi
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    assert 'S["rules"] = lv_rules(cfg)' in src and 'snap["lv"] = data["lv"]' in src
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

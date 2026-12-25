@@ -1470,6 +1470,12 @@ def live_main():
             except Exception as e:
                 print("Živě – EcoFlow:", str(e)[:120])
         if snap:
+            try:                                          # 6.514: verdikty i v živém balíčku – stejná funkce jako hlídač
+                data.update(snap)
+                levels(data, now, cfg)
+                snap["lv"] = data["lv"]
+            except Exception as e:
+                print("Živě – verdikty:", e)
             data_ = dict(snap)
             live_push(data_, keys=tuple(snap))
         if time.time() + 30 > end:
@@ -2390,6 +2396,7 @@ def main():
                                                                                     for k_, e_ in (st.get("al") or {}).items()])),
                          ("Z čeho chata jede", lambda: data.__setitem__("cabin", cabin_state(data, st, cfg, now))),
                          ("Dlaždice pro aplikaci", lambda: view_tiles(data, now, cfg)),                                      # 6.501
+                         ("Verdikty pro aplikaci", lambda: levels(data, now, cfg)),                                          # 6.514
                          ("Hodinky", lambda: watch_publish(data, v, st, now, topic, cfg))):
             try:
                 fn()
@@ -3197,6 +3204,7 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
             S["gen"]["c"] = C_
         if (st.get("chg_first") or 0) > ts - 6 * 3600:   # 6.508: nabíjet obě, dokud se nabíjejí obě – Raspberry při první plné vypne zásuvku
             S["gen"]["first"] = 1
+    S["rules"] = lv_rules(cfg)                            # 6.514: tabulka pravidel pro verdikty Raspberry (pi_levels)
     h_ = hashlib.sha1(json.dumps(S, sort_keys=True).encode()).hexdigest()[:12]
     ps = st.setdefault("pis", {})
     if h_ != ps.get("h") or ts - (ps.get("t") or 0) > 2 * 3600:
@@ -8576,6 +8584,9 @@ TODO_RV = {}                                          # 6.381: jména River → 
 TODO_RVN = {}                                         # 6.500: konec SN → krátké jméno („ČERV“)
 
 
+NO_WHY_ = ("podle plánu", "odhad podle plánu", "plán s tím počítá", "podle odhadu plánu na další dny")   # 6.514: nejsou důvod
+
+
 def plain_cz(t):
     """6.506 (Petr 24. 12.: „zkratky, šipky, vlnovky – co znamená co? má to být návod“): text rady bez značek – „~“ = asi,
     „→“ = potom, „×“ = krát, „·“ = nová věta"""
@@ -8608,6 +8619,143 @@ def todo_sup_tx(t):
     t = _re.sub(r"\s*\([^)]*\)", "", t)
     t = _re.sub(r"\s{2,}", " ", t).strip()
     return t[:1].upper() + t[1:]
+
+
+def lv_rules(cfg):
+    """6.514 (Petr 25. 12.: „udělej B a C, hned a najednou“; „kde je to potřeba, může být jedno rozhodovací místo
+    v Raspberry“): JEDINÉ místo hranic „pozor / problém“ pro aplikaci. Hodnoty beze změny proti dřívějšímu stavu
+    v aplikaci (audit 23. 12., body B10–B22). Hlídač podle nich rozhoduje v levels(); Raspberry dostane tutéž
+    tabulku v rozvrhu (sched.rules) pro živá data. Dvojí hranice (Flip, router, data, spotřeba) zatím obě – rozhodne Petr."""
+    g = lambda k, dv: float(cfg.get(k) if cfg.get(k) not in (None, "") else dv)
+    return {"th_old_s": 1800, "room_cold_C": 3.0, "bat_frost_C": 0.0, "fridge_C": g("lednice_max_C", 8),
+            "fridge_crit_C": g("lednice_kriticka_C", 11), "fridge_duty_x": 1.4, "fridge_duty_min": 40, "fridge_on_W": 20,
+            "flip_crit": 20, "flip_warn": 50, "flip_min": g("flip_min_pct", 30), "flip_hot_C": 42, "flip_warm_C": g("flip_teplota_max_C", 40),
+            "router_crit": 25, "router_warn": 40, "router_tile_warn": 30,
+            "data_crit_MB": 500, "data_warn_MB": 1000, "data_sup_crit_MB": 200,
+            "rv_crit": 15, "sol_crit": 30, "sol_warn": 50,
+            "fuel_warn": 20, "fuel_show": 30, "fuel_show_h": 12,
+            "use_x_tile": 1.5, "use_x_sup": 1.3, "use_dwh": 150,
+            "reg_old_s": 1800, "pi_old_s": 1500, "pi_old_long_s": 3600, "pi_old_hdr_s": 2400, "plug_old_s": 480,
+            "pi_mem_crit": 60, "pi_mem_warn": 120, "pi_hot_C": 80, "pi_warm_C": g("pi_teplota_max", 75), "pi_sig_warn": -70, "pi_sig_good": -60,
+            "full_days": g("plne_nabiti_dni", 14), "pv_day_W": 20, "rv_in_W": 20, "rv_idle_W": 2, "gen_run_W": 5, "flow_W": 3, "cool_err_C": 0.4}
+
+
+def levels(data, now, cfg):
+    """6.514: verdikty „ok / warn / crit / none“ pro aplikaci – data["lv"] = {klíč: [úroveň, text]}. Aplikace je jen zobrazí."""
+    R = lv_rules(cfg)
+    ts = now.timestamp()
+    L = {}
+    inv = data.get("inverter") or {}
+    th = inv.get("th") or []
+    frN, btN = cfg.get("teplomer_lednice"), cfg.get("teplomer_baterie")
+    outN = cfg.get("chladnuti_venku_teplomer") or "OUTDOOR"
+    deaf = 0
+    for x in th:
+        nodata = x.get("t") is None and x.get("h") is None
+        old = bool(x.get("tm") and ts - x["tm"] > R["th_old_s"])
+        if nodata or old or x.get("t") is None:
+            deaf += 1
+            L["th:" + x["n"]] = ["none", "teď neslyší" if old else "bez dat"]
+        elif x["n"] == frN:
+            L["th:" + x["n"]] = ["crit", f"v lednici {fmt(x['t'], 1)} °C"] if x["t"] > R["fridge_C"] else ["ok", ""]
+            L["fridge_crit"] = ["crit" if x["t"] > R["fridge_crit_C"] else "ok", ""]
+        elif x["n"] == btN:
+            L["th:" + x["n"]] = ["warn", f"mráz u baterie ({fmt(x['t'], 1)} °C)"] if x["t"] <= R["bat_frost_C"] else ["ok", ""]
+        else:
+            L["th:" + x["n"]] = ["ok", ""]
+    L["th_deaf"] = ["warn" if deaf else "ok", f"{deaf}"]
+    room = (data.get("cool") or {}).get("room")
+    rx = next((x for x in th if x["n"] == room), None) or next((x for x in th if x["n"] not in (outN, frN, btN)), None)
+    if rx and rx.get("t") is not None and not (rx.get("tm") and ts - rx["tm"] > R["th_old_s"]):
+        L["room_cold"] = ["crit", f"V chatě jen {fmt(rx['t'], 1)} °C – hrozí mráz"] if rx["t"] < R["room_cold_C"] else ["ok", ""]
+    # lednice – kompresor za 24 h proti 7 dnům
+    fid = str(cfg.get("zasuvka_lednice") or "4")
+    def duty_(h_):
+        s_ = [p["tp"][fid] for p in data.get("points") or [] if p["t"] >= ts - h_ * 3600 and (p.get("tp") or {}).get(fid) is not None]
+        return round(sum(1 for w in s_ if w > R["fridge_on_W"]) / len(s_) * 100) if s_ else None
+    d1_, d7_ = duty_(24), duty_(168)
+    if d1_ is not None:
+        L["fridge_duty"] = ["warn", f"kompresor běžel {d1_} % času (obvykle {d7_} %)"] \
+            if d7_ and d1_ > d7_ * R["fridge_duty_x"] and d1_ > R["fridge_duty_min"] else ["ok", f"{d1_}"]
+    # Flip
+    ph = inv.get("ph") or {}
+    if ph.get("b") is not None:
+        L["flip_b"] = ["crit", f"Flip {ph['b']:.0f} %"] if ph["b"] <= R["flip_crit"] else \
+            ["warn", f"Flip {ph['b']:.0f} %"] if ph["b"] <= R["flip_warn"] and not ph.get("c") else ["ok", ""]
+    if ph.get("t") is not None:
+        L["flip_t"] = ["crit", f"Flip {ph['t']:.0f} °C"] if ph["t"] >= R["flip_hot_C"] else \
+            ["warn", f"Flip {ph['t']:.0f} °C"] if ph["t"] >= R["flip_warm_C"] else ["ok", ""]
+    # Flip – přehled (pod 15 % problém, pod flip_min pozor), dlaždice (≤ 20 % nebo horký nebo router < 25 % = problém)
+    if ph.get("b") is not None:
+        L["flip_ov_b"] = ["crit", f"Flip skoro vybitý ({ph['b']:.0f} %)"] if ph["b"] < 15 else \
+            ["warn", f"Flip pod {R['flip_min']:.0f} %"] if ph["b"] < R["flip_min"] and not ph.get("c") else ["ok", ""]
+        L["flip_ov_tile"] = ["crit" if ph["b"] < 15 else "warn" if ph["b"] < R["flip_min"] else "ok", ""]
+    age_ = ts - (inv.get("t") or 0)
+    rt0_ = inv.get("rt") or {}
+    ff_ = data.get("flip_fc") or {}
+    fc_ = inv.get("fc") if inv.get("fc") and not inv["fc"].get("miss") else None
+    hot_ = ph.get("t") is not None and ph["t"] >= R["flip_warm_C"]
+    rlow_ = rt0_.get("b") is not None and rt0_["b"] < R["router_tile_warn"]
+    L["flip_tile"] = ["warn" if age_ > R["th_old_s"] else "crit" if hot_ or (ph.get("b") is not None and ph["b"] <= R["flip_crit"])
+                      or (rt0_.get("b") is not None and rt0_["b"] < R["router_crit"]) else
+                      "warn" if (not ph.get("c") and not fc_ and ff_.get("t15") and ff_["t15"] - ts < 12 * 3600) or rlow_ else "ok", ""]
+    # router
+    rt = inv.get("rt") or {}
+    if rt.get("b") is not None:
+        L["router"] = ["crit", f"Router skoro vybitý ({rt['b']:.0f} %)"] if rt["b"] < R["router_crit"] else \
+            ["warn", f"Router má jen {rt['b']:.0f} %"] if rt["b"] < R["router_warn"] and not rt.get("c") else ["ok", ""]
+        L["router_tile"] = ["warn", ""] if rt["b"] < R["router_tile_warn"] else ["ok", ""]
+        L["router_b"] = ["crit" if rt["b"] < R["router_crit"] else "warn" if rt["b"] < R["router_warn"] else "ok", ""]
+    # data
+    Q = data.get("dq")
+    if Q and Q.get("rem") is not None:
+        L["data"] = ["crit", ""] if Q["rem"] < R["data_crit_MB"] else ["warn", ""] if Q["rem"] < R["data_warn_MB"] else ["ok", ""]
+        L["data_sup"] = ["crit", f"Dat zbývá jen {max(0, Q['rem']):.0f} MB"] if Q["rem"] < R["data_sup_crit_MB"] else ["ok", ""]
+    # River
+    for r in data.get("rivers") or []:
+        if r.get("soc") is not None and r.get("sn"):
+            L["rv:" + str(r["sn"])[-6:]] = ["crit", ""] if r["soc"] <= R["rv_crit"] else ["ok", ""]
+    # solární baterie (#)
+    hq = data.get("hq") or {}
+    if hq.get("pct") is not None:
+        L["sol"] = ["crit", ""] if hq["pct"] < R["sol_crit"] else ["warn", ""] if hq["pct"] < R["sol_warn"] else ["ok", ""]
+        L["sol_setrna"] = ["crit", ""] if hq["pct"] < R["sol_crit"] else \
+            ["warn", ""] if hq["pct"] < float(cfg.get("baterie_setrna_pct") or 50) else ["ok", ""]
+    # generátor – palivo
+    gt = data.get("gen_tank_est") or {}
+    if gt.get("pct") is not None:
+        L["fuel"] = ["warn", f"benzín {gt['pct']:.0f} %"] if gt["pct"] < R["fuel_warn"] else ["ok", ""]
+
+    lt_ = ((data.get("wplan") or {}).get("need") or {}).get("latest")
+    L["fuel_show"] = ["show", ""] if (gt.get("pct") is not None and gt["pct"] < R["fuel_show"]) or \
+        (lt_ and lt_ - ts < R["fuel_show_h"] * 3600) else ["hide", ""]
+    # spotřeba dnes proti obvyklé (dvě hranice: dlaždice 1,5×, přehled 1,3×)
+    cc = data.get("cons_cmp") or {}
+    if cc.get("typ_wh") and cc.get("now_wh") is not None:
+        dw_ = cc["now_wh"] - cc["typ_wh"]
+        L["use_tile"] = ["warn", ""] if cc["now_wh"] > cc["typ_wh"] * R["use_x_tile"] and dw_ > R["use_dwh"] else ["ok", ""]
+        L["use_sup"] = ["warn", ""] if cc["now_wh"] > cc["typ_wh"] * R["use_x_sup"] and dw_ >= R["use_dwh"] else ["ok", ""]
+        L["use_hi"] = ["warn" if cc["now_wh"] > cc["typ_wh"] * R["use_x_sup"] else "ok", ""]
+    # dny bez plného nabití
+    lf = data.get("last_full")
+    if lf:
+        dd_ = (ts - lf) / 86400
+        L["full"] = ["warn", f"baterie {int(dd_)} dní bez plného nabití"] if dd_ >= R["full_days"] else ["ok", f"{int(dd_)}"]
+    # B19 „mlčí“ (Raspberry, regulátor, zásuvka) počítá aplikace proti času teď (hlídač to nevidí, když sám neběží) – hranice
+    # ale jen z této tabulky (data["rules"])
+    # Raspberry – teplota a signál z posledního hlášení (živě rozhoduje Raspberry samo podle týchž pravidel – pi_levels)
+    P_ = data.get("pi") or {}
+    sg_ = next((z.get("sig") for z in reversed(data.get("wdq") or []) if z.get("sig") is not None and z.get("t", 0) >= ts - 7200), None)
+    if P_.get("temp") is not None:
+        L["pi_temp"] = ["crit" if P_["temp"] >= R["pi_hot_C"] else "warn" if P_["temp"] >= R["pi_warm_C"] else "ok", ""]
+    if sg_ is not None:
+        L["pi_sig"] = ["warn" if sg_ < R["pi_sig_warn"] else "ok", "dobrý" if sg_ >= R["pi_sig_good"] else "slušný" if sg_ >= R["pi_sig_warn"] else "slabý"]
+    # je den? (C23) – podle slunce z hlídače
+    sun_ = data.get("sun")
+    L["day"] = ["day" if sun_ and sun_[0] <= ts < sun_[1] else "night", ""]
+    data["lv"] = L
+    data["rules"] = R
+    print("Verdikty pro aplikaci: " + ", ".join(f"{k} {v[0]}" for k, v in L.items() if v[0] not in ("ok", "day", "night", "hide")) or "vše ok")
 
 
 def view_tiles(data, now, cfg):
@@ -9209,7 +9357,7 @@ def plan_card(data, st, now, cfg, topic):
                        + (f" (plán chce {hm(x['a'])}, ale {'spíš' if any(abs(x['d'] - a) < 60 for a, b in SLl) else 'budeš pryč'})" if x["d"] and x["d"] != x["a"] else "")
                        + (" – odhad podle plánu" if x["est"] else "")
                        + ((lambda b_: f" – {b_}" if b_ else "")(bal_why(W, x["fr"], x["to"], max((k for k, tt in enumerate(T_) if tt <= (x["d"] or x["a"])), default=0), cfg, nmf))),
-                       "lv": x.get("lv"),
+                       "lv": x.get("lv"), "_c": x,
                        "hr": (f"{fl_['aw'] if any(b[0] <= x['a'] < b[1] for b in AWl) else fl_['s']} #" if x.get("sol") and fl_ else None)})
         for a, b in AWl:
             if a < end_:
@@ -9267,12 +9415,14 @@ def plan_card(data, st, now, cfg, topic):
             dup_ = next((x for x in keep if x.get("act") == "switch" and x.get("to") == c["to"] and x.get("at") and abs(x["at"] - c["d"]) <= 1800), None)
             if dup_:
                 c["txt"] = dup_["txt"].split(" – ")[0]          # 6.469: animace ▶ ukáže tutéž radu
+                c["adv"] = dup_["txt"]                          # 6.514: karta Plán = text rady
                 continue
             to_ = nmf(c["to"])
             now_u = c["d"] <= ts + 300
             if c.get("kd"):                                   # 6.274: kdykoli do spaní / odjezdu – napájecí River do té doby vydrží
                 c["txt"] = f"kdykoli do {hmd(c['d'], now)} přepni na {to_}"       # 6.469: animace ▶ převezme text kroku
-                todo_add(data, 6, f"kdykoli do {hmd(c['d'], now)} přepni na {to_} – {nmf(c['fr'])} vydrží do ~{hm(c['kd'])}", "warn", "rv",
+                c["adv"] = f"kdykoli do {hmd(c['d'], now)} přepni na {to_} – {nmf(c['fr'])} vydrží do ~{hm(c['kd'])}"   # 6.514
+                todo_add(data, 6, c["adv"], "warn", "rv",
                          at=int(c["d"]), to=c["to"], cat=3)
                 data.setdefault("wplan", {})["sw_to"] = c["to"]
                 continue
@@ -9299,14 +9449,24 @@ def plan_card(data, st, now, cfg, topic):
                 f"kdykoli do {hmd(c['d'], now)} (před {'odjezdem' if dep_ else 'spaním'}) přepni" if dep_ or slp_
                 else f"do {hmd(c['d'], now)} přepni" if c["d"] != c["a"] else f"{vmd(c['d'], now)} přepni")
             c["txt"] = f"přepni na {to_} teď" if now_u else f"{lead_} na {to_}"      # 6.469: animace ▶ převezme text kroku
-            todo_add(data, 6, c["txt"] + f" – {why}", "warn",
+            c["adv"] = c["txt"] + f" – {why}"                  # 6.514: karta Plán = text rady
+            todo_add(data, 6, c["adv"], "warn",
                      "sol" if "s" in (c["to"], c["fr"]) else "rv", at=int(max(c["d"], ts)), to=c["to"], cat=3)
+        # 6.514 (Petr 25. 12.: karta „V 07:40 přepni na ČERV – odhad podle plánu“, rada „kdykoli do 07:45 … – ŽLUT by klesla …“ –
+        # „jak si může cokoli v aplikaci odporovat, když se vše má brát z jednoho zdroje?“): řádek kroku na kartě Plán = text rady
+        for e_ in ev:
+            c_ = e_.get("_c")
+            if c_ is not None and c_.get("adv"):
+                t_ = plain_cz(c_["adv"])
+                e_["txt"], e_["t"] = t_[:1].upper() + t_[1:], int(c_["d"] or c_["a"])
         # 6.469 (Petr 21. 12.: „animaci udělej“): krok řetězu i s textem rady – přehrávání plánu ▶ v aplikaci ho jen převezme
         data.setdefault("wplan", {})["chain"] = [dict({"a": c["a"], "d": c["d"], "to": c["to"]}, **({"txt": c["txt"]} if c.get("txt") else {}))
                                                  for c in chain]
         print("Řetěz kroků (24 h): " + (" → ".join(f"{hm(c['d'] or c['a'])} {nmf(c['to'])}" for c in chain) or "bez změny zdroje"))
     except Exception as e_:
         print("Plán – řetěz kroků:", type(e_).__name__, e_)
+    for e_ in card["h24"]:
+        e_.pop("_c", None)
     # týden: dlouhé odjezdy, šetření soláru; 14 dní: nabití do plna
     try:
         A7 = data.get("away7") or {}
@@ -9430,6 +9590,16 @@ def build_todo(data, st, now, cfg, topic):
             for y in sw_[i_ + 1:]:
                 if x["to"] != y["to"] and abs((x.get("at") or 0) - (y.get("at") or 0)) < 7200:
                     chk_.append(f"dvě přepnutí na různé zdroje do 2 h: „{x['txt']}“ × „{y['txt']}“")
+        # 6.514 (Petr 25. 12.: „jak je možné, že vždy má být důvod a on tam není? jak si může cokoli v aplikaci odporovat?“):
+        # pojistka 1 – každá rada má co udělat a skutečný důvod; pojistka 2 – řádek kroku na kartě Plán = text rady
+        for x in now_ + later_:
+            pr_ = str(x.get("proc") or "").strip().rstrip(".").lower()
+            if not pr_ or pr_ in NO_WHY_:
+                chk_.append(f"rada bez důvodu: „{x['txt']}“")
+        txs_ = {plain_cz(x["txt"]).lower() for x in L}
+        for e_ in ((data.get("plan_card") or {}).get("h24") or []):
+            if e_.get("k") == "sw" and e_["txt"].lower() not in txs_:
+                chk_.append(f"karta Plán „{e_['txt']}“ se liší od rad")
         data["todo_chk"] = chk_
         print("Kontrola rad: " + ("OK" if not chk_ else "ROZPOR – " + " | ".join(chk_)))
     except Exception as e_:
@@ -10099,6 +10269,9 @@ def window_plan(data, st, now, topic, cfg):
                     wy_[j] = "rovnoměrnější využití obou River"
                 elif k_ == 6:
                     wy_[j] = "varianty jsou rovnocenné – nepatrně méně z River"
+                elif k_ is None:
+                    # 6.514: zvolený plán a nejlepší plán bez přepnutí vycházejí ve všem stejně – říct to po pravdě
+                    wy_[j] = "obě možnosti vycházejí stejně (rezerva na spaní / odjezd, přepínání i odběr z River)"
             WHY_[tuple(p_)] = wy_
             WHYD_[tuple(p_)] = wyd_
         except Exception as e_:
@@ -10567,7 +10740,7 @@ def window_plan(data, st, now, topic, cfg):
                             chg_ = {k for k in RV if s_[k] < 95}
                             chd_.add(datetime.fromtimestamp(t_, TZ).strftime("%d"))
                             if est_chg_ is None:
-                                est_chg_ = (int(t_), sorted(chg_))      # 6.384: první nabíjení v odhadu → rada „nabij“ s časem
+                                est_chg_ = (int(t_), sorted(chg_), {k: s_[k] for k in RV})   # 6.384 / 6.514: + stav River při začátku
                         solp = M["alarm_soc"] + L_ / M["cap"] * 100
                         day_ = sun_up(t_)                               # 6.439: den = slunce nahoře (dřív výroba ≥ ½ spotřeby)
                         rvb = max(RV, key=lambda k: s_[k]) if RV else None
@@ -10627,6 +10800,14 @@ def window_plan(data, st, now, topic, cfg):
                                 want = max(fr_, key=fr_.get)
                                 if verb_: print("Odhad – nevydrží nic, nejdéle: " + ", ".join(f"{'solár' if k == 's' else RV[k]['name'][:4]} {v * 100:.0f} %" for k, v in fr_.items()) + f" → {'solár' if want == 's' else RV[want]['name']}")
                         if want != c_ and (last_ or t_ - lsw_ >= 3600):
+                            # 6.514 (Petr 25. 12.: „jak to, že vždy má být důvod a on tam není?“): každé přepnutí v odhadu má důvod
+                            if not ew_ and want == "s":
+                                ew_ = (f"panely vyrábějí a solární baterie má asi {solp:.0f} # (hranice "
+                                       f"{sol_floor_pct(cfg, False, M['prod_ah'](t_, 600) > 0):.0f} #) – výroba jde rovnou do spotřeby, "
+                                       f"River zůstanou na později") if day_ else "solár na spaní / odjezd vydrží – River zůstanou na později"
+                            elif not ew_ and c_ == "s" and want in RV:
+                                ew_ = (f"solární baterie klesne asi na {solp:.0f} # – dál ji odhad nevybíjí, chata pojede z River "
+                                       f"{rv_short(RV[want]['name'])} (asi {s_[want]:.0f} %)")
                             c_, lsw_ = want, t_
                             if ew_ and verb_:
                                 data.setdefault("wplan", {}).setdefault("est_why", []).append([int(t_), ew_])   # 6.513
@@ -10699,10 +10880,14 @@ def window_plan(data, st, now, topic, cfg):
             # 6.384 (Petr 16. 12.: „radí přepnout na ŽLUTOU, ale neradí nabít“): odhad za plánem nabíjí z generátoru
             # (River pod 50 %), takže ta rada musí být vidět taky – jako „Později“ s časem začátku; v okně ji dává plán (wp_chg)
             if est_chg_ and not (need and not found and in_win) and not charging_now_:
-                t0e_, ks_ = est_chg_
+                t0e_, ks_, lv0_ = est_chg_
                 nm_e = " a ".join(rv_short(RV[k]['name']) for k in ks_ if k in RV) + sm_and_
                 if nm_e and t0e_ > ts:
-                    todo_add(data, 6, f"{'nejpozději ' if est_late_ else ''}{hmv(t0e_, now)} pusť generátor a nabij {nm_e} – podle odhadu plánu na další dny", "warn", "rv",
+                    # 6.514 (pojistka „rada bez důvodu“): důvod = stav River při začátku a pravidlo, podle kterého odhad nabíjí
+                    lw_ = min((k for k in RV), key=lambda k: lv0_[k])
+                    todo_add(data, 6, f"{'nejpozději ' if est_late_ else ''}{hmv(t0e_, now)} pusť generátor a nabij {nm_e} – "
+                             f"{rv_short(RV[lw_]['name'])} bude mít asi {lv0_[lw_]:.0f} % a odhad za koncem plánu nabíjí, když je River pod 50 %",
+                             "warn", "rv",
                              at=t0e_, act="charge", to="all" if len(ks_) > 1 else ks_[0], cat=2)
                     print(f"Odhad: nabíjení z generátoru {nm_e} od {rd(t0e_)} {hm(t0e_)}")
             # 6.339 (Petr: „jak to, že tam není pojistka, aby se tohle nestalo?“): pojistka nad celým průběhem – když chata

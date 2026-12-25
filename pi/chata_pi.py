@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.64: verdikty paměť / teplota / signál podle tabulky pravidel od hlídače (sched.rules) – aplikace nemá vlastní hranice
   - 0.63: zásuvka 7 – adresy, které router hlásí jako Tapo bez čísla (P110 …), zkouší přímo (port 80 až 3 s, bez rychlé kontroly),
           i mimo nabíjení každých 5 min; test adresy (ping, port 0,6 / 3 s, přihlášení) do událostí
   - 0.60: zásuvka 7 – zkusí i adresy, které router hlásí jako Tapo bez čísla (P110 …), a přečte číslo
@@ -109,7 +110,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.63"
+VER = "0.64"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1107,6 +1108,24 @@ class Tapo:
 
 
 # ---------- prostředník (Cloudflare) ----------
+def pi_levels(rules, mem_av=None, temp=None, dbm=None):
+    """0.64 (hlídač 6.514, Petr 25. 12.: „kde je to potřeba, může být jedno rozhodovací místo v Raspberry“): verdikt
+    „ok / warn / crit“ pro živé hodnoty Raspberry – jen podle tabulky pravidel od hlídače (sched.rules), žádné vlastní hranice.
+    Bez tabulky „none“."""
+    R = rules or {}
+    L = {}
+    if not R:
+        return L
+    if mem_av is not None:
+        L["mem"] = "crit" if mem_av < R["pi_mem_crit"] else "warn" if mem_av < R["pi_mem_warn"] else "ok"
+    if temp is not None:
+        L["temp"] = "crit" if temp >= R["pi_hot_C"] else "warn" if temp >= R.get("pi_warm_C", R["pi_hot_C"]) else "ok"
+    if dbm is not None:
+        L["dbm"] = "warn" if dbm < R["pi_sig_warn"] else "ok"
+        L["dbm_q"] = "dobrý" if dbm >= R["pi_sig_good"] else "slušný" if dbm >= R["pi_sig_warn"] else "slabý"
+    return L
+
+
 class Relay:
     def __init__(self, tapo):
         self.tapo = tapo
@@ -1172,13 +1191,20 @@ class Relay:
             except OSError:
                 prev, prev_t = "", 0
             up = float(open("/proc/uptime").read().split()[0])
-            self.send({"pid": {"t": int(time.time()), "ver": VER, "up": int(up),
+            ct_, db_ = cpu_temp(), wifi_dbm()
+            try:
+                with LOCK:
+                    ru_ = dict(((ST_REF or {}).get("sched") or {}).get("rules") or {})
+            except Exception:
+                ru_ = {}
+            lv_ = pi_levels(ru_, M_.get("MemAvailable"), ct_, db_)       # 0.64: verdikty podle pravidel od hlídače
+            self.send({"pid": {"t": int(time.time()), "ver": VER, "up": int(up), "lv": lv_,
                                "log": [x[:160] for x in LOGBUF[-60:]],
                                "mem": {"av": M_.get("MemAvailable"), "tot": M_.get("MemTotal"),
                                        "sw": M_.get("SwapTotal", 0) - M_.get("SwapFree", 0), "swt": M_.get("SwapTotal")},
                                "rss": next((int(l.split()[1]) // 1024 for l in open("/proc/self/status") if l.startswith("VmRSS:")), None),
-                               "load": float(open("/proc/loadavg").read().split()[0]), "temp": cpu_temp(), "thr": throttled(),
-                               "net": NET_STATE, "out": NET_OUT[-15:], "dbm": wifi_dbm(),
+                               "load": float(open("/proc/loadavg").read().split()[0]), "temp": ct_, "thr": throttled(),
+                               "net": NET_STATE, "out": NET_OUT[-15:], "dbm": db_,
                                "h": HEALTH[::2][-144:], "prev": prev[-3500:], "prev_t": prev_t,
                                "gr": GWRTT[-1440:], "rtest": RTEST["run"]}})
         except Exception as e:
@@ -3965,8 +3991,13 @@ def update(st):
         return False
 
 
+ST_REF = None                                             # 0.64: stav (rozvrh od hlídače) pro pi_levels
+
+
 def main():
     st = load()
+    global ST_REF
+    ST_REF = st
     log(f"Chata Raspberry {VER} start" + ("" if HAVE_CRYPTO and HAVE_WS else
                                          f" – chybí balíčky ({'cryptography ' if not HAVE_CRYPTO else ''}"
                                          f"{'websocket-client' if not HAVE_WS else ''}) → spusť znovu instalaci"))
