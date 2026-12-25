@@ -10725,8 +10725,11 @@ def window_plan(data, st, now, topic, cfg):
             n0_ = len(T_)
             snap_ = (L_, dict(s_), c_, lsw_, set(chd_), set(chg_))
 
+            nor_ = []
+
             def run_est_(gate_, verb_, fm_=False):
                 nonlocal L_, c_, lsw_, chd_, chg_, est_chg_, est_fin_
+                nor_.clear()
                 est_chg_ = None
                 est_fin_ = None
                 t_ = (T_[-1] + 600) if T_ else ts
@@ -10772,6 +10775,11 @@ def window_plan(data, st, now, topic, cfg):
                             mgn_ = float(cfg.get("river_rezerva_noc_pct") or 15)
                             end_ = lambda k: s_[k] - nd_ / max(1.0, RV[k]["cap"]) * 100
                             okr = [k for k in RV if end_(k) >= mgn_] or [k for k in RV if end_(k) >= res]
+                            if not [k for k in RV if end_(k) >= mgn_]:
+                                # 6.516 (Petr 25. 12.: „místo toho, aby se River večer nabily, rada přepnout v noci na solár – nesmysl“):
+                                # na spaní / odjezd nevydrží s rezervou žádná River → potřeba nabít (solár jako náhrada se nepočítá)
+                                kb_ = max(RV, key=end_)
+                                nor_.append((int(nx2[1]), kb_, end_(kb_)))
                             # 6.340: když jsem v tom úseku pryč, smí solár až na solar_pryc_pct (25 #) – stejně jako hlavní plán (6.75)
                             # 6.482: stejné pravidlo jako hlavní plán (hranice pryč jen při výrobě) – sol_run_ok
                             sol_ok = sol_run_ok(M, cfg, now, L_, nx2[0], nx2[1], lambda x: any(a <= x < b for a, b in AW))
@@ -10853,6 +10861,8 @@ def window_plan(data, st, now, topic, cfg):
             mgn_e_ = float(cfg.get("river_rezerva_noc_pct") or 15)
 
             def short_est_(n):
+                if nor_:                                         # 6.516: na spaní / odjezd nevydrží žádná River
+                    return nor_[0]
                 lo2_ = None
                 for i_r in range(n, len(T_)):
                     c_r = C_[i_r]

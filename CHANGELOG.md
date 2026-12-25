@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.516 – 25. 12. 2026
+- **Místo večerního nabíjení rada „v noci přepni na solár“ – zrušeno** (Petr: „nesmysl, zjisti co to poradilo a zrušíme to“).
+  Příčina: 6.515 – odhad nabíjel jen když by River klesla pod rezervu, ale když na noc nevydržela žádná River, odhad vzal solár
+  (pravidlo 6.340 „žádná River nevydrží, solár ano → solár“), a tak nabíjení „nebylo potřeba“. Teď: na spaní / odjezd nevydrží
+  s rezervou žádná River → odhad naplánuje večerní nabíjení. Dnes: „nejpozději ve 20:23 pusť generátor a nabij ČERV a ŽLUT – bez
+  nabíjení by ČERV do zítra 07:15 klesla asi na 10 %“ (zkouška se stavem jako dnes), noc z ŽLUT.
+- Mřížka: doma beze změny; pryč 12 situací – zmizelo „23:50 přepni na solár / na noc solár“. Testy.
+
 ## 6.515 – 25. 12. 2026
 - **Odhad za plánem nabíjí jen když je to potřeba** (Petr: „a“). Dřív plánoval generátor, jakmile byla River doma pod 50 % – tu
   hranici Petr nikdy neschválil. Teď jen když by bez nabíjení nevydržela rezerva 15 % (spaní / odjezd; doma když jsou nízko

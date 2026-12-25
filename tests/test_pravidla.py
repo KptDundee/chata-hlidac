@@ -1335,8 +1335,15 @@ def r_odhad_rika_duvod():
     """6.513 (Petr 25. 12.: rada „přepni na ČERV – odhad podle plánu“ neříkala proč; rada = co udělat + důvod): přepnutí z odhadu
     za plánem má důvod z téhož výpočtu, podle kterého odhad rozhodl."""
     P = [(d(17, 0, 20), d(20, 0, 20)), (d(7, 45, 21), d(19, 45, 21))]
-    data, _, _ = plan(karta=True, cas=d(14, 0, den=20), sol=50, rv=(95, 60), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))])
+    # 6.516: večer se nabíjí (dřív noc na solár) – přepnutí z odhadu před zítřejším odjezdem s důvodem z výpočtu
+    data, _, _ = plan(karta=True, cas=d(17, 23, den=20), sol=100, rv=(80, 25), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))],
+                      zatez_w=60.0)
     r = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch"]
+    assert r == ["kdykoli do zítra 07:45 (před odjezdem) přepni na River ČERV – ŽLUT by do zítra 19:45 klesla asi na 0 %, "
+                 "ČERV vydrží (skončí asi na 20 %)"], r
+    c = [x["txt"] for x in data["todo_x"] if x.get("act") == "charge"]
+    assert c and c[0].startswith("nejpozději v 20:23 pusť generátor a nabij ČERV a ŽLUT – bez nabíjení by ČERV do zítra 07:15 klesla"), c
+    return
     # 6.515 (Petr 25. 12. „a“ – odhad nabíjí jen když by bez nabíjení nevydržela rezerva): bez nabíjení na noc ČERV, důvod z odhadu
     assert r == ["kdykoli do zítra 00:00 (před spaním) přepni na River ČERV – ŽLUT by do zítra 07:15 klesla asi na 0 %, "
                  "ČERV vydrží (skončí asi na 62 %)"], r
@@ -1374,7 +1381,8 @@ def r_karta_planu_je_rada():
     může cokoli v aplikaci odporovat? jak je možné, že vždy má být důvod a on tam není?“): řádek kroku na kartě Plán = text rady,
     každá rada má skutečný důvod a pojistka v Kontrole rad hlásí rozpor."""
     P = [(d(17, 0, 20), d(20, 0, 20)), (d(7, 45, 21), d(19, 45, 21))]
-    data, _, _ = plan(karta=True, cas=d(14, 0, den=20), sol=50, rv=(95, 60), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))])
+    data, _, _ = plan(karta=True, cas=d(17, 23, den=20), sol=100, rv=(80, 25), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))],
+                      zatez_w=60.0)
     rad = {H.plain_cz(x["txt"]).lower() for x in data["todo_x"]}
     rows = [e["txt"] for e in data["plan_card"]["h24"] if e["k"] == "sw"]
     assert rows and all(r.lower() in rad for r in rows), (rows, rad)
@@ -1383,7 +1391,8 @@ def r_karta_planu_je_rada():
     with contextlib.redirect_stdout(io.StringIO()) as b_:
         H.build_todo(data, st, d(14, 0, den=20), {"sirka": 50.0, "delka": 14.4}, "t")
     assert "Kontrola rad: OK" in b_.getvalue(), [l for l in b_.getvalue().splitlines() if "Kontrola" in l]
-    data, _, _ = plan(karta=True, cas=d(14, 0, den=20), sol=50, rv=(95, 60), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))])
+    data, _, _ = plan(karta=True, cas=d(17, 23, den=20), sol=100, rv=(80, 25), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))],
+                      zatez_w=60.0)
     H.todo_add(data, 6, "zavři okno v pokoji – podle plánu", "warn", "heat")
     with contextlib.redirect_stdout(io.StringIO()) as b_:
         H.build_todo(data, {}, d(14, 0, den=20), {"sirka": 50.0, "delka": 14.4}, "t")
