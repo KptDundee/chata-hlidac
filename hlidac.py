@@ -4349,11 +4349,9 @@ def wifi_room(data, st, now, topic, cfg):
         parts.append(f"router {r_now} z {r_lim} + přibude {len(add_r)} ({', '.join(add_r)})" + (f" – můžeš odpojit: {', '.join(cand_r[:4])}" if cand_r else ""))
     if not ok_x:
         parts.append(f"opakovač {len(ext)} z {x_lim} + přibude {len(add_x)} ({', '.join(add_x)})" + (f" – můžeš odpojit: {', '.join(cand_x[:4])}" if cand_x else ""))
-    if parts and soon:                                  # 6.259: rada jen když se nabíjení opravdu blíží (ne pořád)
-        todo_add(data, 5, "před nabíjením uvolni místo na Wi‑Fi – " + "; ".join(p.split(" – ")[0] for p in parts), "warn", "rv")
-    alarm(st, topic, "wroom", bool(parts) and soon, "🔌 Před nabíjením uvolni místo na Wi‑Fi",
-          "Při nabíjení se nevejde: " + "; ".join(parts) + ". Bez místa se zásuvka 7 / generátor nepřipojí.",
-          4 if started else 3, "electric_plug,warning", ok_title=False, cat=2)
+    # 6.510 (Petr 25. 12.: „říkali jsme si, že tohle nemáš řešit – zruš“): žádná rada ani upozornění „uvolni místo na Wi‑Fi“ –
+    # nabíjení se při 12 zařízeních na opakovači vešlo; zůstávají jen počty v diagnostice Wi‑Fi
+    alarm(st, topic, "wroom", False, ok_title=False)
 
 
 def cabin_state(data, st, cfg, now):

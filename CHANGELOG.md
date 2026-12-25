@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.510 – 25. 12. 2026
+- **Zrušeno upozornění a rada „před nabíjením uvolni místo na Wi‑Fi“** (Petr: „říkali jsme si, že tohle nemáš řešit“ – „ano, zruš“).
+  25. 12. přišlo znovu, protože 7. 12. (12 zařízení na opakovači najednou, nabíjení fungovalo) vypadl ze 7denní historie a limit
+  spadl na 11. Aplikace už nikde neukazuje „nevejde se“ (Wi‑Fi řádek, problémy Raspberry, karta generátoru, nabíjení, dlaždice
+  „Vejde se nabíjení“ zrušena); v diagnostice Wi‑Fi zůstávají jen počty zařízení. Hlavní síť dál červeně, když je router plný (35).
+
 ## 6.509 – 24. 12. 2026
 - **Všechno z hlavního plánu** (Petr: „jak je možné, že se cokoli liší, když všechno bere informace z centrálního rozhodnutí? –
   neposlouchá to hlavní plán, to je třeba změnit“; „ano, udělej“):
