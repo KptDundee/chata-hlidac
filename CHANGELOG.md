@@ -28,6 +28,22 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.522 – 25. 12. 2026
+- **Před odjezdem / spaním jen jedno přepnutí** (Petr: „vstanu v 5:30, odjíždím v 6:20 … tohle musíme ošetřit“). Odhad po probuzení přepnul
+  a za chvíli znovu (05:30 ČERV, 06:10 solár). Pravidlo „každý zdroj aspoň 1 h“ (5.218) teď platí i dopředu: v poslední hodině se
+  rozhodne jednou, těsně předem. Zdroj na minimu (River 5 %, solár na alarmu) se přepne hned.
+- Oprava: důvod rady (6.513) stál uprostřed rozhodování a přeskakoval záchranu „nevydrží nic → co vydrží nejdéle“ (6.340, 6.348).
+- Rada pak říká „nevydrží žádný zdroj, ŽLUT vydrží nejdéle“ místo „odhad podle plánu“.
+- Mřížka: 810 situací s krátkým ránem – krátká přepnutí 89 → 32, přepnutí 1591 → 1501; 4 situace s nižším stavem River (3 bez dostatku
+  energie i dřív, v jedné nově solár dojde 5 min před probuzením). 2153 běžných situací: přepnutí i nabíjení stejně, nikde horší.
+- Test `d_pred_odjezdem_jen_jedno_prepnuti`.
+
+## 6.521 – 25. 12. 2026
+- **Raspberry dostane konec nabíjení přesně podle rady** (Petr: „ano“). Radu „dokud se nabíjejí obě“ dává plán i odhad, ale k Raspberry
+  se dostala jen z plánu – podle rady z odhadu by zásuvka 7 při první plné River nevypnula. Teď se to určuje na jednom místě z nejbližšího
+  nabíjení, které plán radí; rada „obě do plna“ starší pokyn hned zruší. Plán, rady a časy se nemění.
+- Test `d_konec_nabijeni_raspberry_jako_rada`.
+
 ## 6.520 – 25. 12. 2026
 - **Čas „nejpozději pusť generátor“ neskáče** (Petr: „souhlasím … budeme zjednodušovat, ne přidávat další pravidla“; „udělejme to
   jednodušší“). 25. 12. rada skákala 21:23, 20:01, 21:15: pozdější začátek se porovnával s výsledkem nejdřívějšího začátku a ten sám

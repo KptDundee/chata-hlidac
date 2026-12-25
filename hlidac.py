@@ -10817,12 +10817,7 @@ def window_plan(data, st, now, topic, cfg):
                                 want = c_ if c_ in okr else (max(okr, key=lambda k: s_[k]) if okr else rvb)
                             elif want != "s" and want not in okr and okr:
                                 want = max(okr, key=lambda k: s_[k])
-                            # 6.513 (Petr 25. 12.: rada „přepni na ČERV – odhad podle plánu“ neříkala proč): důvod přepnutí z odhadu –
-                            # stav River na konci úseku spaní / odjezdu, z téhož výpočtu, podle kterého odhad rozhodl
-                            if want != c_ and want in RV and c_ in RV:
-                                ew_ = (f"{rv_short(RV[c_]['name'])} by do {hmd(nx2[1], now)} klesla asi na {max(0.0, end_(c_)):.0f} %, "
-                                       f"{rv_short(RV[want]['name'])} vydrží (skončí asi na {end_(want):.0f} %)")
-                            elif want != "s" and not okr and sol_ok:
+                            if want != "s" and not okr and sol_ok:
                                 want = "s"                    # 6.340: žádná River úsek nevydrží, solár ano → solár
                             elif not okr and not sol_ok:
                                 # 6.348 (Petr 12. 12. 3:50: River nenabité, nevydrží nic – rada nebyla žádná): nevydrží nic →
@@ -10834,7 +10829,19 @@ def window_plan(data, st, now, topic, cfg):
                                 fr_["s"] = max(0.0, L_) / max(0.1, sa_)
                                 want = max(fr_, key=fr_.get)
                                 if verb_: print("Odhad – nevydrží nic, nejdéle: " + ", ".join(f"{'solár' if k == 's' else RV[k]['name'][:4]} {v * 100:.0f} %" for k, v in fr_.items()) + f" → {'solár' if want == 's' else RV[want]['name']}")
-                        if want != c_ and (last_ or t_ - lsw_ >= 3600):
+                            # 6.522: až po celém rozhodnutí – dřív stál uprostřed a přeskočil záchranu „nevydrží nic → co vydrží nejdéle“ (6.340, 6.348)
+                            # 6.513 (Petr 25. 12.: rada „přepni na ČERV – odhad podle plánu“ neříkala proč): důvod přepnutí z odhadu –
+                            # stav River na konci úseku spaní / odjezdu, z téhož výpočtu, podle kterého odhad rozhodl
+                            if want != c_ and want in RV and c_ in RV:
+                                ew_ = (f"{rv_short(RV[c_]['name'])} by do {hmd(nx2[1], now)} klesla asi na {max(0.0, end_(c_)):.0f} %, "
+                                       f"{rv_short(RV[want]['name'])} vydrží (skončí asi na {end_(want):.0f} %)") if end_(want) >= res else \
+                                    f"do {hmd(nx2[1], now)} nevydrží žádný zdroj, {rv_short(RV[want]['name'])} vydrží nejdéle"
+                        # 6.522 (Petr 25. 12.: „vstanu v 5:30, odjíždím v 6:20 … tohle musíme ošetřit“): každý zdroj aspoň 1 h (5.218) platí i
+                        # dopředu – do rozhodnutí před spaním / odjezdem (last_) zbývá míň → nepřepínat dvakrát, jen jednou před odjezdem.
+                        # Zdroj na minimu (River 5 %, solár pod alarmem) se přepne vždy
+                        soon_ = nx2 and nx2[0] - 600 - t_ < 3600
+                        low_ = L_ <= 0 if c_ == "s" else s_.get(c_, 0) <= res
+                        if want != c_ and (last_ or low_ or (t_ - lsw_ >= 3600 and not soon_)):
                             # 6.514 (Petr 25. 12.: „jak to, že vždy má být důvod a on tam není?“): každé přepnutí v odhadu má důvod
                             if not ew_ and want == "s":
                                 ew_ = (f"panely vyrábějí a solární baterie má asi {solp:.0f} # (hranice "
@@ -10978,6 +10985,16 @@ def window_plan(data, st, now, topic, cfg):
                     if i_e or charging_now_ or pre_ or (need and not found and in_win):
                         data["todo_x"][-1]["run"] = t0e_          # 6.517: další nabíjení – neslučovat s předchozím (build_todo)
                     print(f"Odhad: nabíjení z generátoru {nm_e} od {rd(t0e_)} {hm(t0e_)}")
+            # 6.521 (Petr 25. 12.: „ano“ – o konci nabíjení se rozhodne na jednom místě, Raspberry dostane totéž, co je v radě): nejbližší
+            # nabíjení, které plán radí (z plánu, jinak z odhadu) – končí při první plné, nebo obě do plna. Dřív to předala jen rada
+            # hlavního plánu. Když generátor běží, způsob se už nemění.
+            next_ = [len(r_n) > 3 and bool(r_n[3]) for r_n in runs_] or [s_n[1] and len(e_n["ks"]) > 1 for s_n, e_n in zip(starts_, est_runs_)]
+            if next_ and not charging_now_ and not (st.get("gen_ctl") or {}).get("active"):
+                if next_[0]:
+                    st["chg_first"] = int(ts)
+                else:
+                    st.pop("chg_first", None)
+                print(f"Konec nejbližšího nabíjení (pro Raspberry): {'při první plné River' if next_[0] else 'obě do plna'}")
             # 6.339 (Petr: „jak to, že tam není pojistka, aby se tohle nestalo?“): pojistka nad celým průběhem – když chata
             # podle průběhu dojede River na 0 % (nebo solár pod alarm) ve chvíli, kdy spím / jsem pryč a přepnout nejde,
             # je to chyba plánu → rada „zkontroluj“ (s časem) a výpis do logu, ať je vidět hned, ne až ráno
@@ -11099,7 +11116,6 @@ def window_plan(data, st, now, topic, cfg):
         # 6.388: rada i upozornění z jednoho místa (build_todo): „nabij“ s termínem; po termínu naléhavě (6.393: i tichá zpráva předem)
         if need.get("first"):
             # 6.508: nabíjet obě, dokud se nabíjejí obě – kdy bude první plná a kolik bude mít druhá
-            st["chg_first"] = int(ts)
             sF_ = need["start"] if need.get("start") is not None else late_u
             # 6.509 (Petr 24. 12.: rada „ČERV bude mít asi 76 %“, průběh plánu přitom 71 % – „musí to poslouchat hlavní plán“): čas první
             # plné River a stav druhé z průběhu plánu (wtl – stejné nabíjení, které plán počítá), ne z vlastního výpočtu

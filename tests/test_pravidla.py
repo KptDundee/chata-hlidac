@@ -1411,6 +1411,50 @@ def d_nejpozdejsi_zacatek_neskace():
 
 
 @pravidlo
+def d_konec_nabijeni_raspberry_jako_rada():
+    """6.521 (Petr 25. 12.: „ano“): Raspberry dostane konec nabíjení (při první plné / obě do plna) přesně podle nejbližší rady – z plánu
+    i z odhadu. Dřív rada z odhadu „dokud se nabíjejí obě“ k Raspberry nedošla a zásuvka 7 se při první plné nevypnula."""
+    lw = lambda t: 42.8 if d(7, 45, 21).timestamp() <= t < d(19, 45, 21).timestamp() else 67.9
+    P = [(d(17, 0, 20), d(20, 0, 20)), (d(7, 45, 21), d(19, 45, 21))]
+    sp = [(d(0, 0, 21), d(7, 15, 21))]
+    odhad = dict(cas=d(19, 15, 20), sol=99, rv=(51, 21), cur="r", zdroj="AAA111", pryc=P, spani=sp, zatez_fn=lw)          # první plná
+    hlavni = dict(odhad, cas=d(20, 2, 20), rv=(47, 21))
+    vysl = set()
+    for k in (odhad, hlavni, dict(odhad, cas=d(17, 43, 20), rv=(79, 21), zatez_fn=None, zatez_w=56.0)):
+        for pred in ({}, {"chg_first": int(k["cas"].timestamp()) - 60}):
+            st = dict(pred)
+            data, _, _ = plan(karta=True, stav=st, **k)
+            r = sorted((x for x in data["todo_x"] if x.get("act") == "charge"), key=lambda x: x["at"])
+            prvni = "dokud se nabíjejí obě" in r[0]["txt"]
+            assert bool(st.get("chg_first")) == prvni, (r[0]["txt"], st.get("chg_first"))
+            vysl.add(prvni)
+    assert vysl == {True, False}
+    # generátor běží → způsob, se kterým začal, se nemění
+    st = {"gen_ctl": {"active": True}}
+    plan(karta=True, stav=st, **odhad)
+    assert not st.get("chg_first")
+
+
+@pravidlo
+def d_pred_odjezdem_jen_jedno_prepnuti():
+    """6.522 (Petr 25. 12.: „vstanu v 5:30, odjíždím v 6:20 … tohle musíme ošetřit“): mezi probuzením a odjezdem kratším než hodina
+    odhad přepne nejvýš jednou; rada nikdy netvrdí „vydrží“ u River, která skončí pod minimem."""
+    def kratke(w):
+        t, c = w["t"], w["src"]
+        j = [i for i in range(1, len(c)) if c[i] != c[i - 1]]
+        return [round((t[b] - t[a]) / 60) for a, b in zip(j, j[1:]) if t[b] - t[a] < 3600]
+    # 5:30–6:20: dřív „05:30 ČERV, 06:10 solár“
+    for sp, od, rv, w_ in (((5, 30), (6, 20), (30, 60), 60.0), ((7, 15), (7, 45), (10, 15), 40.0)):
+        data, _, w = plan(karta=True, cas=d(22, 30, 20), sol=60, rv=rv, cur="r", zdroj="BBB222", slunce=1.0, zatez_w=w_,
+                          pryc=[(d(*od, 21), d(19, 45, 21))], spani=[(d(0, 0, 21), d(*sp, 21))])
+        assert not kratke(w), kroky_txt(w)
+    data, _, _ = plan(karta=True, cas=d(14, 0, 20), sol=60, rv=(80, 21), cur="r", zdroj="AAA111", slunce=2.0, zatez_w=60.0,
+                      pryc=[(d(4, 0, 21), d(23, 59, 21))], spani=[(d(0, 0, 21), d(3, 30, 21))])
+    tx = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch"]
+    assert any("nevydrží žádný zdroj" in x for x in tx) and not any("asi na -" in x or "odhad podle plánu" in x for x in tx), tx
+
+
+@pravidlo
 def r_odhad_rika_duvod():
     """6.513 (Petr 25. 12.: rada „přepni na ČERV – odhad podle plánu“ neříkala proč; rada = co udělat + důvod): přepnutí z odhadu
     za plánem má důvod z téhož výpočtu, podle kterého odhad rozhodl."""
