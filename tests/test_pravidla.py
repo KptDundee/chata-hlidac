@@ -1330,6 +1330,39 @@ def a_kamery_spani_z_planu():
     assert S["cam"]["sleep"] == [[int(a.timestamp()), int(b.timestamp())] for a, b in sp], S["cam"]["sleep"]
 
 
+def _behy(w):
+    g, t = w.get("g") or [], w.get("t") or []
+    return [t[j] for j in range(len(g)) if g[j] and (j == 0 or not g[j - 1])]
+
+
+@pravidlo
+def d_nabijeni_jen_s_radou():
+    """6.517 (Petr 25. 12.: „není pravidlo nabíjet jen jednou za den, to je nesmysl, to všude zruš“): odhad nabíjí jen když je to
+    potřeba – jednou i víckrát – a každé nabíjení, se kterým počítá, má vlastní radu. Dřív po večerním nabíjení počítal potichu
+    i s ranním: rada „ŽLUT vydrží, skončí asi na 40 %“ platila jen s generátorem v 07:15, který nikde neradil."""
+    # dnešek 25. 12.: ČERV 79 %, ŽLUT 21 %, pryč 17–20 a zítra 7:45–19:45 → jedno večerní nabíjení obou do plna, ráno žádné
+    P = [(d(17, 0, 20), d(20, 0, 20)), (d(7, 45, 21), d(19, 45, 21))]
+    data, _, w = plan(karta=True, cas=d(17, 43, den=20), sol=99, rv=(79, 21), cur="r", zdroj="AAA111", pryc=P,
+                      spani=[(d(0, 0, 21), d(7, 15, 21))], zatez_w=56.0)
+    r = [x for x in data["todo_x"] if x.get("act") == "charge"]
+    b = _behy(w)
+    assert len(b) == 1 and len(r) == 1 and abs(b[0] - r[0]["at"]) <= 600, (b, [x["txt"] for x in r])
+    assert datetime.fromtimestamp(b[0], TZ).day == 20 and "dokud se nabíjejí obě" not in r[0]["txt"], r[0]["txt"]
+    i = max(k for k, t in enumerate(w["t"]) if t <= d(22, 0, 20).timestamp())
+    assert min(w["rv"]["AAA111"][i], w["rv"]["BBB222"][i]) >= 90, (w["rv"]["AAA111"][i], w["rv"]["BBB222"][i])
+    lo = min(w["rv"][c][k] for k, c in enumerate(w["src"]) if c != "s" and w["st"][k] != "h")
+    assert lo >= 15, lo
+    # dvě potřebná nabíjení (večer a zítra ráno) → dvě rady a obě zůstanou i po sloučení rad
+    data, _, w = plan(karta=True, cas=d(17, 23, den=20), sol=60, rv=(65, 12), cur="r", zdroj="AAA111", slunce=2.0,
+                      pryc=[(d(9, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(8, 0, 21))])
+    b = _behy(w)
+    assert len(b) == 2, b
+    with contextlib.redirect_stdout(io.StringIO()):
+        H.build_todo(data, {}, d(17, 23, den=20), {"sirka": 50.0, "delka": 14.4}, "t")
+    r = [x["at"] for x in data["todo"]["list"] + data["todo"]["later"] if x.get("act") == "charge"]
+    assert len(r) == 2 and all(abs(x - y) <= 900 for x, y in zip(sorted(r), b)), (r, b)
+
+
 @pravidlo
 def r_odhad_rika_duvod():
     """6.513 (Petr 25. 12.: rada „přepni na ČERV – odhad podle plánu“ neříkala proč; rada = co udělat + důvod): přepnutí z odhadu

@@ -28,6 +28,16 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.517 – 25. 12. 2026
+- **Nabíjení „jednou za den“ zrušeno** (Petr: „není pravidlo nabíjet jen jednou za den … to je nesmysl … to všude zruš“). Odhad za
+  plánem po prvním potřebném nabíjení nabíjel sám i každý další den. 25. 12. 17:43: rada na večer 21:33 a „ŽLUT vydrží, skončí
+  asi na 40 %“, jenže výpočet počítal ještě s generátorem zítra 07:15–07:45, na který žádná rada nebyla.
+- Teď: odhad se spočítá bez nabíjení, dokud někde nevydrží rezerva 15 %, přidá jedno nabíjení a spočítá se znovu – tolikrát,
+  kolikrát je potřeba. Každé má vlastní radu s důvodem (i při běžícím nabíjení a když má začít hned) a rady na různá nabíjení se
+  neslučují. Večerní nabíjení se proto posoudí samo: když „dokud se nabíjejí obě“ na zítřek nestačí, nabijí se obě do plna.
+- Mřížka (2136 situací): nabíjení bez rady 486 → 0; doma kroky beze změny (5× přibyla chybějící rada); pryč 520 změn, z toho 147×
+  o nabíjení méně; nejnižší stav River na spaní / odjezd nikde horší. Test `d_nabijeni_jen_s_radou`.
+
 ## 6.516 – 25. 12. 2026
 - **Místo večerního nabíjení rada „v noci přepni na solár“ – zrušeno** (Petr: „nesmysl, zjisti co to poradilo a zrušíme to“).
   Příčina: 6.515 – odhad nabíjel jen když by River klesla pod rezervu, ale když na noc nevydržela žádná River, odhad vzal solár
