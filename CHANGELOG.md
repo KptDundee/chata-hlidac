@@ -28,6 +28,15 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.518 – 25. 12. 2026
+- **Nabíjení z generátoru počítá jediné místo** (Petr: „pokud existuje místo, které něco počítá jinak, musíme ho opravit“). Byly dvě
+  kopie: hledání plánu a průběh plánu. Hledání nabíjelo potichu i zítra ráno, od jiného začátku, než říkala rada, a jen vybranou
+  River (průběh obě). Plán pak „vycházel“, ale průběh ukázal „River dojde“. Teď obě volají `chg_step` se stejnými vstupy.
+- Mřížka (2138 situací proti 6.517): „River dojde“ 213 → 63, River pod 5 % při spaní / odjezdu 282 → 58, přepnutí celkem
+  5073 → 4294; doma 95 změn, pryč 642; nejnižší stav horší v 1 situaci (20 → 13 %).
+- Známé: když se nabíjí dopoledne a plán potřebuje ještě večerní nabíjení (9 situací), plán a průběh se po dobu nabíjení liší.
+- Test `d_nabijeni_jeden_vypocet`.
+
 ## 6.517 – 25. 12. 2026
 - **Nabíjení „jednou za den“ zrušeno** (Petr: „není pravidlo nabíjet jen jednou za den … to je nesmysl … to všude zruš“). Odhad za
   plánem po prvním potřebném nabíjení nabíjel sám i každý další den. 25. 12. 17:43: rada na večer 21:33 a „ŽLUT vydrží, skončí

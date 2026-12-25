@@ -10002,6 +10002,27 @@ def window_plan(data, st, now, topic, cfg):
     MG_ = {}            # 6.505: plán (tuple) → (nejníž % River na spaní / odjezd, přepnutí)
     HOLD_BY = {}        # 6.487: plán (tuple) → jak dopadl držený plán v hledání, které ho vybralo ("used" / "fail" = (úsek, zdroj, čas, proč))
 
+    # 6.518 (Petr 25. 12.: „pokud existuje místo, které něco počítá jinak, musíme ho opravit“): JEDINÝ výpočet nabíjení velkých River
+    # z generátoru po krocích 10 min – hledání plánu, průběh plánu i odhad volají totéž. Dřív dvě kopie: hledání nabíjelo i zítra
+    # ráno (průběh jen do konce tohoto okna generátoru), od jiného začátku než rada a jen vybranou River (průběh obě).
+    chg_win_ = lambda t: in_win and t < w0_end and home(t) and gen_ok(t)     # okno generátoru, ve kterém právě jsem
+
+    def chg_step(t, soc, act, start, ok, first=False, tgt=100.0):
+        """Jeden krok: soc = stav River (změní se), act = které se nabíjejí, start = od kdy, ok(t) = smí běžet generátor.
+        Plná = 99 % (6.244); first = konec, jakmile je první plná (6.508) – přírůstek v posledním kroku dostanou obě (6.512).
+        Vrací, které se nabíjejí dál."""
+        if not act or t < start:
+            return act
+        if not ok(t):
+            return frozenset()
+        full = min(tgt, 99.0)
+        act = frozenset(k for k in act if soc[k] < full)
+        rt = gen_rates(cfg, st, data, {k: (full - soc[k]) / 100 * RV[k]["per100"] for k in sorted(act)})   # 6.464
+        for k in act:
+            soc[k] = min(tgt, soc[k] + rt.get(k, 0) / 6 / max(1.0, RV[k]["per100"]) * 100)
+        left = frozenset(k for k in act if soc[k] < full)
+        return frozenset() if first and left != act else left
+
     def _search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True, chg=None, res_=None):
         rs_ = res if res_ is None else res_
         hold_ = {}      # 6.487: držený plán v tomto hledání
@@ -10011,7 +10032,7 @@ def window_plan(data, st, now, topic, cfg):
         # doby chata River vybíjí. Dřív se River „nabila“ hned na začátku plánu a nejpozdější začátek byl jen konec okna − doba.
         cands, cmin = [], [float("inf")]
 
-        def rec(i, L, soc, plan, used_wh, mg=100.0, dr=0.0, lv=False, pc=None, cd=frozenset()):
+        def rec(i, L, soc, plan, used_wh, mg=100.0, dr=0.0, lv=False, pc=None, act=frozenset(chg[0]) if chg else frozenset()):
             if i == len(segs):
                 if lv:
                     if HOLD_P and list(plan) == HOLD_P:
@@ -10100,28 +10121,14 @@ def window_plan(data, st, now, topic, cfg):
             for c in choices:
                 if lv and c != "s":
                     continue                         # 6.426: běh soláru pod hranicí musí pokračovat do odjezdu
-                L2, s2, ok, wh, dr2, lv2, pc2, cd2 = L, dict(soc), True, 0.0, dr, lv, pc, cd
+                L2, s2, ok, wh, dr2, lv2, pc2, act2 = L, dict(soc), True, 0.0, dr, lv, pc, act
                 hf_ = ""
                 for j_s, (pr, la, ia, lw) in enumerate(steps[i]):
                     if chg:
                         t_c = segs[i][0] + j_s * 600
-                        if t_c >= chg[1] and home(t_c) and gen_ok(t_c):
-                            if pc2 is None:
-                                pc2 = {k_c: s2[k_c] for k_c in chg[0]}        # 6.450: stav River při začátku nabíjení
-                            rt_c = gen_rates(cfg, st, data, {k_c: (chg[2] - s2[k_c]) / 100 * RV[k_c]["per100"] for k_c in chg[0] if k_c not in cd2})   # 6.464
-                            for k_c in chg[0]:
-                                # 6.495: jedno nabíjení jako průběh (6.244) – nabitá River (cíl, nejvýš 99 %) se už znovu nedobíjí;
-                                # dřív ji hledání dobíjelo celé okno a plán „vyšel“, i když podle průběhu River v noci došla
-                                if k_c in cd2:
-                                    continue
-                                if s2[k_c] < chg[2]:
-                                    s2[k_c] = min(chg[2], s2[k_c] + rt_c.get(k_c, 0) / 6 / max(1.0, RV[k_c]["per100"]) * 100)
-                                if s2[k_c] >= min(chg[2], 99.0):
-                                    cd2 = cd2 | {k_c}
-                            # 6.508 (Petr 24. 12.: „nabíjet obě, jen dokud se nabíjejí obě – až se jedna nabije, konec“): chg[3] =
-                            # nabíjení končí, jakmile je první River plná (generátor nenabíjí jen jednu)
-                            if len(chg) > 3 and chg[3] and cd2 & set(chg[0]):
-                                cd2 = cd2 | frozenset(chg[0])
+                        if pc2 is None and t_c >= chg[1] and chg_win_(t_c):
+                            pc2 = {k_c: s2[k_c] for k_c in chg[0]}            # 6.450: stav River při začátku nabíjení
+                        act2 = chg_step(t_c, s2, act2, chg[1], chg_win_, len(chg) > 3 and bool(chg[3]), chg[2])
                     if c == "s":
                         dr2 += min(pr, la)
                         Lp_ = L2
@@ -10161,7 +10168,7 @@ def window_plan(data, st, now, topic, cfg):
                     if c != "s":
                         uw[c] = uw.get(c, 0.0) + wh
                     rec(i + 1, L2, s2, plan + [c], uw, min(mg, s2[c]) if c != "s" and fixed[i] else mg, dr2,
-                        lv2 if (c == "s" and not away_seg[i]) else False, pc2, cd2)
+                        lv2 if (c == "s" and not away_seg[i]) else False, pc2, act2)
         rec(0, M["ah_now"], dict(soc0), [], {})
         if not cands:
             return None
@@ -10301,6 +10308,9 @@ def window_plan(data, st, now, topic, cfg):
         srch = (lambda so, ch: search(so, floor_s, dis=floor_x, chg=ch)) if strict else \
             (lambda so, ch: search(so, floor_s, dis=floor_x, chg=ch) or search(so, floor_s, chg=ch) or search(so, chg=ch))
 
+        # 6.518: začátek, který ukáže rada i průběh (nejpozdější možný, večer nejpozději 20:00 – 6.296)
+        show_ = lambda x: min(x, now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp()) if w0_end >= t22 else x
+
         def latest(ks, tgt, f_now):
             lo, hi, best = 0, max(0, int((w0_end - ts) // 600)), (int(ts), f_now)
             while lo < hi:                             # největší posun začátku (po 10 min), se kterým plán vyjde
@@ -10375,9 +10385,9 @@ def window_plan(data, st, now, topic, cfg):
                 # 6.508 (Petr 24. 12.: „nabíjet obě, dokud se nabíjejí obě; když to nebude vadit v další době, proč ne – někdy ale
                 # bude nutné dobít obě, i když na konci jen jedna“): stejný začátek, ale konec při první plné River – když je
                 # plán stejně bezpečný (rezervy) jako s nabitím obou do plna
-                s0f_ = st20_ if st20_ is not None else t0_
-                ff_ = srch(soc0, (set(RV), s0f_, 100.0, True))
-                if ff_ and ff_[0][1:3] <= f2[0][1:3]:
+                s0f_ = st20_ if st20_ is not None else show_(t0_)
+                ff_, fa_ = srch(soc0, (set(RV), s0f_, 100.0, True)), srch(soc0, (set(RV), s0f_, 100.0)) or f2
+                if ff_ and ff_[0][1:3] <= fa_[0][1:3]:
                     c_all.update(first=True, plan=ff_)
                     print(f"Nabíjení – dokud se nabíjejí obě: stejně bezpečné jako obě do plna → konec při první plné")
                 cands.append(c_all)
@@ -10389,6 +10399,14 @@ def window_plan(data, st, now, topic, cfg):
         print("Nabíjení – možnosti: " + "; ".join(f"{pn_(c['name'])} na {c['target']} % od {datetime.fromtimestamp(c['latest'], TZ).strftime('%H:%M')}" for c in cands)
               + f" → {pn_(nd['name'])} na {nd['target']} % nejpozději v {datetime.fromtimestamp(nd['latest'], TZ).strftime('%H:%M')}")
         nd.pop("_e", None)
+        # 6.518: výsledný plán se spočítá přesně s tím nabíjením, které ukáže rada a průběh (stejný začátek, obě River – 6.244, do plna)
+        nd["ks"] = sorted({k for k in RV if soc0[k] < 95} | (set(RV) if nd["k"] == "all" else {nd["k"]}))
+        for c0_n in dict.fromkeys((nd["start"] if nd.get("start") is not None else show_(nd["latest"]), nd["latest"])):
+            f_n = srch(soc0, (set(nd["ks"]), c0_n, 100.0, bool(nd.get("first"))))
+            nd["c0"] = c0_n
+            if f_n:
+                nd["plan"] = f_n
+                break
         return nd
 
     # 5.249 (Petr: River skoro prázdné a plán „vyšel“ jen díky vybití solární baterie v noci – v zimě nesmysl):
@@ -10446,7 +10464,7 @@ def window_plan(data, st, now, topic, cfg):
                 rt5_ = gen_rates(cfg, st, data, {k: (99 - soc0[k]) / 100 * RV[k]["per100"] for k in RV})
                 dur5_ = {k: (99 - soc0[k]) / 100 * RV[k]["per100"] / max(100.0, rt5_.get(k, 0)) * 3600 for k in RV}
                 need = {"k": "all", "name": "obě River", "target": 100, "latest": int(ts), "start": int(ts), "plan": best5_[0],
-                        "first": best5_[1], "dur": int(min(dur5_.values()) if best5_[1] else max(dur5_.values())), "now5": True}
+                        "first": best5_[1], "c0": int(ts), "ks": sorted(RV), "dur": int(min(dur5_.values()) if best5_[1] else max(dur5_.values())), "now5": True}
                 found = None
                 print(f"Nabíjení teď (rezerva na spaní nevychází): obě River {'dokud se nabíjejí obě' if best5_[1] else 'do plna'}"
                       f" – rezerva {'vyjde' if best5_[0][0][1] == 0 else 'vyjde líp'}")
@@ -10660,12 +10678,9 @@ def window_plan(data, st, now, topic, cfg):
             c0_ = 0                                   # 6.242: rada „nabij“ – průběh nabíjí od nejpozdějšího začátku, ne hned
             if need and not found and in_win:
                 # 6.244 (Petr: „vždy nabíjíme obě“): s radou nabít se nabíjejí všechny velké River, které nejsou plné
-                nk_ = {k for k in RV if soc0[k] < 95} | (set(RV) if need["k"] == "all" else {need["k"]})
+                nk_ = set(need["ks"])
                 if not (nk_ & chg_):
-                    # 6.296: stejný čas jako rada („začni nejpozději“ – do 20:00, ať se do 22:00 nabije)
-                    c0_ = need["start"] if need.get("start") is not None else \
-                        min(need["latest"], now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp()) \
-                        if w0_end >= t22 else need["latest"]                    # 6.494: obě kolem 20 %
+                    c0_ = need["c0"]                                        # 6.518: stejný začátek jako plán i rada (6.296, 6.494)
                 chg_ |= nk_
                 s_ = dict(soc0)
             if pre_ and not (chg_ & set(RV)):
@@ -10673,26 +10688,9 @@ def window_plan(data, st, now, topic, cfg):
             stv = lambda t: "s" if any(x <= t < y for x, y in SL) else "h" if home(t) else "a"
             first_m = bool((need or {}).get("first") or (run_chg and len(run_chg) > 3 and run_chg[3]))   # 6.508
 
-            def charge(t, ch, end_ok, fm=None):
-                if t < c0_:
-                    return
-                rt_e = gen_rates(cfg, st, data, {k_: (99 - s_[k_]) / 100 * RV[k_]["per100"] for k_ in ch})   # 6.464
-                full_ = False
-                for k_ in sorted(ch):
-                    # 6.244 (Petr: „nabíjení z generátoru několik hodin“): chata z nabíjené River bere, takže % se po
-                    # nabití drželo na 99,x a podmínka „≥ 100“ nikdy neplatila – generátor „běžel“ do večera. Plná = 99 %.
-                    if not end_ok(t) or s_[k_] >= 99:
-                        ch.discard(k_)
-                        continue
-                    s_[k_] = min(100.0, s_[k_] + rt_e.get(k_, 0) / 6 / max(1.0, RV[k_]["per100"]) * 100)
-                    if s_[k_] >= 99:                    # nabitá – konec hned (ne až další krok po odběru chaty)
-                        ch.discard(k_)
-                        full_ = True
-                # 6.512 (Petr 25. 12.: „ano“ – pravidlo „nabíjet obě, dokud se nabíjejí obě“): v posledním kroku dostanou přírůstek
-                # všechny nabíjené River a teprve pak nabíjení skončí. Dřív ch.clear() uprostřed smyčky → podle náhodného pořadí
-                # dostala druhá River přírůstek, nebo ne (stejné vstupy: ŽLUT jednou 70 %, jednou 85 %).
-                if full_ and (first_m if fm is None else fm):
-                    ch.clear()
+            def charge(t, ok, fm=None):
+                nonlocal chg_
+                chg_ = set(chg_step(t, s_, chg_, c0_, ok, first_m if fm is None else fm))   # 6.518: stejný výpočet jako hledání
 
             def put(t_, c_, pr, la, ia, lw, dt=600):
                 nonlocal L_
@@ -10712,7 +10710,7 @@ def window_plan(data, st, now, topic, cfg):
                 c_ = pl[1][i]
                 for j, (pr, la, ia, lw) in enumerate(steps[i]):
                     t_ = a_ + j * 600
-                    charge(t_, chg_, lambda t: t < w0_end and in_win)
+                    charge(t_, chg_win_)
                     put(t_, c_, pr, la, ia, lw, min(600, b_ - t_))
             est_ = len(T_)
             # odhad dál až do 24 h od teď
@@ -10820,7 +10818,7 @@ def window_plan(data, st, now, topic, cfg):
                             c_, lsw_ = want, t_
                             if ew_ and verb_:
                                 data.setdefault("wplan", {}).setdefault("est_why", []).append([int(t_), ew_])   # 6.513
-                    charge(t_, chg_, lambda t: stv(t) == "h" and gen_ok(t), fm_)
+                    charge(t_, lambda t: stv(t) == "h" and gen_ok(t), fm_)
                     if est_runs_ and est_runs_[-1]["fin"] is None and not chg_:   # 6.459: stav River na konci tohoto nabíjení
                         est_runs_[-1].update(fin={k: s_[k] for k in est_runs_[-1]["ks"] if k in s_}, tf=t_)
                     put(t_, c_, pr, la, ia, lw)
@@ -11057,6 +11055,8 @@ def window_plan(data, st, now, topic, cfg):
         fzw_ = "na benzín" if fz_ == "benzin" else "na plyn"          # 6.506: palivo v radě slovy (dřív značka „· 🔥 plyn“)
         data["wplan"]["fuel"] = {"f": fz_, "why": fzw_}
         late_u = min(late, now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp()) if w0_end >= t22 else late
+        if need.get("start") is None and need.get("c0") is not None:
+            late_u = need["c0"]                       # 6.518: stejný začátek jako plán a průběh
         if (data["wplan"].get("need") or {}).get("latest") is not None:     # 6.294: web ukáže stejný čas jako rada
             data["wplan"]["need"]["latest"] = int(late_u)
         msg = (why + f" Nabij {rv_short(need['name'])} – nejlépe do plna, minimum je ~{need['target']} % (~{fmt_h(need['dur'] / 3600)}); nabíjení musí skončit do "

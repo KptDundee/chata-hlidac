@@ -44,7 +44,7 @@ def d(h, m=0, den=17):
 
 # ---------------------------------------------------------------- simulace plánu
 def plan(cas=d(11), sol=60, rv=(50, 50), cur="r", zdroj="AAA111", slunce=0.0, zatez_w=40.0, pryc=(), spani=None,
-         nabiji=(), data_navic=None, cfg_navic=None, stav=None, karta=False):
+         nabiji=(), data_navic=None, cfg_navic=None, stav=None, karta=False, zatez_fn=None):
     """Spustí window_plan na smyšlených datech. slunce = výroba v A mezi 9–15 h. Vrací (data, výpis, kroky)."""
     _reset()
     ts = cas.timestamp()
@@ -54,8 +54,8 @@ def plan(cas=d(11), sol=60, rv=(50, 50), cur="r", zdroj="AAA111", slunce=0.0, za
         h = datetime.fromtimestamp(t, TZ).hour
         return (slunce if 9 <= h < 15 else 0.0) * dt / 3600
 
-    M = {"cap": cap, "alarm_soc": alarm, "idle_a": 0.15, "prod_ah": prod, "load_a": lambda t: zatez_w / 12.2,
-         "load_w": lambda t: zatez_w, "ah_now": (sol - alarm) / 100 * cap, "room": (100 - sol) / 100 * cap}
+    M = {"cap": cap, "alarm_soc": alarm, "idle_a": 0.15, "prod_ah": prod, "load_a": lambda t: (zatez_fn(t) if zatez_fn else zatez_w) / 12.2,
+         "load_w": lambda t: zatez_fn(t) if zatez_fn else zatez_w, "ah_now": (sol - alarm) / 100 * cap, "room": (100 - sol) / 100 * cap}
     RVm = {"AAA111": {"name": "ČERV. VELKÁ ECFLW old", "soc": float(rv[0]), "cap": 900, "est": False, "per100": 863, "chg_w": 730},
            "BBB222": {"name": "ŽLUT VELKÁ  ECFLW new", "soc": float(rv[1]), "cap": 900, "est": False, "per100": 952, "chg_w": 817}}
     H.energy_model = lambda dd, c, n: M
@@ -1361,6 +1361,21 @@ def d_nabijeni_jen_s_radou():
         H.build_todo(data, {}, d(17, 23, den=20), {"sirka": 50.0, "delka": 14.4}, "t")
     r = [x["at"] for x in data["todo"]["list"] + data["todo"]["later"] if x.get("act") == "charge"]
     assert len(r) == 2 and all(abs(x - y) <= 900 for x, y in zip(sorted(r), b)), (r, b)
+
+
+@pravidlo
+def d_nabijeni_jeden_vypocet():
+    """6.518 (Petr 25. 12.: „pokud existuje místo, které něco počítá jinak, musíme ho opravit“): hledání plánu a průběh plánu počítají
+    nabíjení stejně – když plán vychází, v průběhu žádná River, ze které chata jede, neklesne pod 5 %. Dřív hledání nabíjelo potichu
+    i zítra ráno a průběh pak ukázal „ČERV dojde zítra 16:45“."""
+    P = [(d(7, 45, 21), d(19, 45, 21))]
+    lw = lambda t: 41.5 if P[0][0].timestamp() <= t < P[0][1].timestamp() else 66.0
+    for cas, rv in ((d(20, 5, 20), (55, 21)), (d(21, 0, 20), (50, 21)), (d(17, 23, 20), (80, 21)), (d(11, 0, 20), (50, 50))):
+        data, _, w = plan(karta=True, cas=cas, sol=99, rv=rv, cur="r", zdroj="AAA111", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))], zatez_fn=lw)
+        assert not w["nok"], (cas, rv)
+        lo = min(w["rv"][c][k] for k, c in enumerate(w["src"]) if c != "s" and k < w["est"])
+        assert lo >= 4.5, (cas, rv, lo, kroky_txt(w))
+        assert not [x["txt"] for x in data["todo_x"] if x.get("act") == "dojde"], [x["txt"] for x in data["todo_x"]]
 
 
 @pravidlo
