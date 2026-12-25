@@ -1,4 +1,4 @@
-# PŘEDÁNÍ – chata-hlidac (stav 23. 12. 2026, verze 6.492)
+# PŘEDÁNÍ – chata-hlidac (stav 25. 12. 2026, hlídač 6.516, Raspberry 0.64)
 
 Tento soubor je pro **novou konverzaci s Claude**. Přečti ho celý, než cokoli uděláš. Pak `PRAVIDLA.md` (pravidla, katalog rad, testy).
 Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi jistý, jestli něco existuje, **hledej tam a v kódu**, netvrď z hlavy.
@@ -13,6 +13,15 @@ Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi ji
 - Systémově na jednom místě, nikdy záplaty. Projdi všechna místa a větve (i zálohy).
 - Rady vycházejí z **plánu** a ze **skutečnosti** (naměřený stav), ne z toho, co plán „chce“. Žádné dvě protichůdné rady.
 - Než řekneš „hotovo“: ověř každý požadavek (test + běh hlídače + log). Co neověříš, řekni, že neověřeno.
+- **Nic nenasazuj bez Petrova „ano“ – ani opravu.** Postup: zjisti fakta (log, kód) → napiš, co je špatně a jak to bude po opravě
+  (u pravidel i výsledek mřížky) → čekej na „ano“ → test → nasazení → ověření v logu. (Petr 25. 12.: „to klidné“ – žádné nové
+  funkce, jen opravy chyb, jedna po druhé.)
+- **Každá rada = návod: 1. co udělat a kdy, 2. důvod nebo důsledek** – bez zkratek, šipek a vlnovek (Petr 24. 12.). „podle plánu“
+  není důvod.
+- **Otázky Petrovi vysvětli srozumitelně**: co přesně vidí v aplikaci, kde, a co která volba v praxi změní. Žádné holé seznamy
+  možností ani interní názvy (Petr 25. 12.: „naprosto nejasné a nevysvětlené“).
+- **Upozorni na cokoli divného, co cestou uvidíš** (podivná hodnota v radě apod.), i mimo úkol – ale nic neměň bez „ano“.
+- Před změnou pravidla porovnej mřížku (všechny situace doma i pryč) starého a nového kódu a Petrovi řekni, co se změní.
 - Bezpečnost: nikdy hesla/klíče, nikdy nevypisuj ntfy téma (repo a logy jsou veřejné), přesné souřadnice chaty nejsou v repu,
   data jsou šifrovaná (AES‑GCM) – heslo nemáš a nesmíš je dešifrovat (text karet v aplikaci vidí jen Petr).
 
@@ -21,8 +30,11 @@ Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi ji
 - Repo **KptDundee/chata-hlidac** (veřejné). Klon: `gh repo clone KptDundee/chata-hlidac /home/claude/chata-hlidac -- -q`
 - `hlidac.py` – hlídač (GitHub Actions, každých ~10 min). **Všechna rozhodnutí** (plán, rady, upozornění, animace) jen tady. ~12 500 řádků.
 - `web/index.html` – aplikace (PWA). Jen zobrazuje, co spočítal hlídač, a posílá povely.
-- `pi/chata_pi.py` – Raspberry Pi (0.58, aktualizuje se samo podle `pi/VERSION`): jen vykonává (řízení nabíjení, Tapo zásuvky/světla, měření). Zásuvku 5 (router + Raspberry) nikdy neřídí.
+- `pi/chata_pi.py` – Raspberry Pi (0.64, aktualizuje se samo podle `pi/VERSION`): jen vykonává (řízení nabíjení, Tapo zásuvky/světla, měření). Zásuvku 5 (router + Raspberry) nikdy neřídí.
 - `hodinky/` – Wear OS aplikace 1.17. `poloha/` – telefon „Chata poloha“ 1.4 (poloha každých 15 min, zip pro Android Studio). `relay/` – Cloudflare Worker (prostředník). `tests/test_pravidla.py` – testy pravidel.
+- **Petr už NEMÁ Flip (telefon „brána“) a nový router je BEZ baterie** – části kódu pro Flip a baterii routeru jsou mrtvé
+  (Petr 25. 12.; jejich odstranění zatím neschváleno – zeptat se).
+- **Místo na Wi‑Fi (opakovač, „nevejde se“) se neřeší** – rada i upozornění zrušeny (6.510, Petr 25. 12.).
 - Off‑grid chata: solární baterie (AGM, „#“ = stav), velké River ČERV a ŽLUT (EcoFlow River 2 Pro, nabíjení max 870 W), malá River
   (12 V světla), generátor (benzín 1800 W / plyn 1600 W, jen 6–22 h, vypíná ho Petr), Raspberry na zásuvce 5.
 
@@ -56,10 +68,31 @@ od hlídače. Hotovo: topí se (`topi_se`), stav River (`rv_lvl`), stav baterie 
 (`sol_outlook`), hranice soláru (`sol_floor_pct`, `sol_run_ok`), přítomnost (`geo_known` / `geo_apply` → `data.presence`),
 rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho načítá), rady přepnutí jen z řetězu kroků (`plan_card`).
 
+## Co platí od 22.–25. 12. (podrobně PRAVIDLA.md a CHANGELOG.md)
+
+- **Nabíjet obě River, dokud se nabíjejí obě** (24. 12.): konec při první plné River, když je to stejně bezpečné; jinak obě do plna.
+  Raspberry pak zásuvku 7 vypne (sched.gen.first). Generátor vypíná Petr.
+- **Zásuvka 7** (generátor → River): po zapojení VYPNUTÁ; zapíná ji Raspberry po Startu v aplikaci a 30 s zahřátí. 24. 12. se k ní
+  Raspberry nepřihlásilo (jiné přihlašovací údaje) – Petr ji znovu přidal do Tapo, od 22:58 OK. Raspberry 0.63 testuje adresy
+  z routeru (P110 bez čísla) každých 5 min a zapisuje výsledek do událostí. 25. 12. ji Petr zapnul ručně – Start v aplikaci přišel
+  až potom; proč se nezapnula, nedořešeno (zeptat se, jak a kdy Petr generátor spustil).
+- **Odhad za koncem plánu nabíjí jen když je to potřeba** (6.515–6.516): když by bez nabíjení nevydržela rezerva 15 % (spaní /
+  odjezd; doma když jsou nízko všechny River) nebo na spaní / odjezd nevydrží žádná River. Neschválená hranice „pod 50 %“ zrušena.
+  Odkládání začátku smí přidat nejvýš jedno přepnutí.
+- **Jedno místo pro „pozor / problém“** (6.514): tabulka `lv_rules` v hlídači; `levels` → data.lv (i živý balíček); Raspberry
+  `pi_levels` podle sched.rules; aplikace jen `LV()` / `RU()`. Karta Plán = text rady. Spaní z jednoho místa (`sleep_ivs`).
+- **Pojistka** v „Kontrola rad“: rada bez důvodu a rozdíl karty Plán od rad = ROZPOR v logu. Při každém běhu ji zkontroluj.
+
 ## Otevřené body (nic z toho bez Petrova „ano“)
 
+- **Pojistka 25. 12. 17:15 našla**: odhad po probuzení přepne na ČERV a za 22 min (odjezd 07:45) zpět na solár; rada pro 07:45
+  chyběla. Návrh: odhad má dodržet pravidlo hlavního plánu „nepřepínat na necelou hodinu“ (6.426 / 5.218). Čeká na „ano“.
+- Při velké spotřebě (> 100 W celý večer) píše odhad „ŽLUT klesne asi na −8 %“ a zbylo „odhad podle plánu“ – prověřit.
+- Dvojí hranice v aplikaci (čeká na Petra – vysvětlit srozumitelně): zbývající data 500 vs 200 MB, spotřeba dnes 1,3× vs 1,5×.
+- Odstranit kód pro Flip a baterii routeru? (zeptat se)
+- Audit 23. 12. (Claude Doc „Chata – kde aplikace rozhoduje sama“): A a B hotové, z C nepřevedeno C24 (součet spotřeby), C25 (ikony
+  počasí), B21 (napětí z Nastavení); mimo audit zbyly hranice v diagnostice Wi‑Fi a u vlhkosti.
 - Všechna pravidla (591) jsou v Claude Sheet „Chata – všechna pravidla k projití“ a v PDF – Petr je chce projít po oblastech.
-- Wi‑Fi / zásuvka 7: Raspberry 0.60 hledá zásuvku 7 i na adresách Tapo bez čísla – ověřit při příštím nabíjení. Wi‑Fi Petr řeší později.
 - Terasa při příjezdu: telefon neposílá příjezd (poslední 20. 12.) ani polohu 1.4 – zjistit, jestli má 1.4 nainstalovanou; návrh
   (čeká): vítání i při změně „mimo okruh → v okruhu“ z hlášení polohy.
 - Hodinky: jas světel (L900) – Petr odložil.
