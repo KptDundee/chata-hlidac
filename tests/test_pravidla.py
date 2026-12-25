@@ -220,10 +220,17 @@ def d_nabit_do_plna_v_jednom_behu():
     assert rad, "žádná rada nabij"
     m = re.search(r"(\d{1,2}):(\d{2})", rad[0])
     # 6.482: pryč 17–20 bez výroby jede z River (dřív ze soláru) → nabíjí se víc; začátek ve 21:00 do 22:00 ještě stihne do plna
-    assert m and int(m.group(1)) * 60 + int(m.group(2)) <= 21 * 60, rad[0]
     g, T = w.get("g") or [], w["t"]
     i = [k for k, x in enumerate(g) if x and datetime.fromtimestamp(T[k], TZ).day == 17]
-    assert i and w["rv"]["AAA111"][i[-1]] >= 90, f"ČERV po nabíjení {w['rv']['AAA111'][i[-1]] if i else None} %"
+    if "dokud se nabíjejí obě" in rad[0]:
+        # 6.515 (pravidlo 24. 12. „nabíjet obě, dokud se nabíjejí obě“, když je to stejně bezpečné): konec při první plné River,
+        # začátek tak, aby se do 22:00 stihlo totéž
+        assert m and int(m.group(1)) * 60 + int(m.group(2)) <= 21 * 60 + 30, rad[0]
+        j = i[-1] + 1
+        assert i and max(w["rv"]["AAA111"][j], w["rv"]["BBB222"][j]) >= 98.5, (w["rv"]["AAA111"][j], w["rv"]["BBB222"][j])
+    else:
+        assert m and int(m.group(1)) * 60 + int(m.group(2)) <= 21 * 60, rad[0]
+        assert i and w["rv"]["AAA111"][i[-1]] >= 90, f"ČERV po nabíjení {w['rv']['AAA111'][i[-1]] if i else None} %"
 
 
 @pravidlo
@@ -1330,8 +1337,9 @@ def r_odhad_rika_duvod():
     P = [(d(17, 0, 20), d(20, 0, 20)), (d(7, 45, 21), d(19, 45, 21))]
     data, _, _ = plan(karta=True, cas=d(14, 0, den=20), sol=50, rv=(95, 60), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))])
     r = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch"]
-    assert r == ["kdykoli do zítra 07:45 (před odjezdem) přepni na River ČERV – ŽLUT by do zítra 19:45 klesla asi na 3 %, "
-                 "ČERV vydrží (skončí asi na 42 %)"], r
+    # 6.515 (Petr 25. 12. „a“ – odhad nabíjí jen když by bez nabíjení nevydržela rezerva): bez nabíjení na noc ČERV, důvod z odhadu
+    assert r == ["kdykoli do zítra 00:00 (před spaním) přepni na River ČERV – ŽLUT by do zítra 07:15 klesla asi na 0 %, "
+                 "ČERV vydrží (skončí asi na 62 %)"], r
     data, _, _ = plan(karta=True, cas=d(14, 0, den=20), sol=50, rv=(95, 45), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))])
     r = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch"]
     assert r == ["v 20:50 přepni na River ČERV – ŽLUT klesne asi na 15 %, ČERV má víc (asi 95 %)"], r

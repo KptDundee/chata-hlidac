@@ -28,6 +28,15 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.515 – 25. 12. 2026
+- **Odhad za plánem nabíjí jen když je to potřeba** (Petr: „a“). Dřív plánoval generátor, jakmile byla River doma pod 50 % – tu
+  hranici Petr nikdy neschválil. Teď jen když by bez nabíjení nevydržela rezerva 15 % (spaní / odjezd; doma když jsou nízko
+  všechny River), „dokud se nabíjejí obě“, když je to stejně bezpečné (pravidlo 24. 12.), a s důvodem z výpočtu.
+- **Nejpozdější začátek nabíjení přidá nejvýš jedno přepnutí** (Petr: „tři přepnutí je moc … pokud bych teď přepnul, večer by se
+  nabíjelo hospodárněji – takže jedno přepnutí?“). Dřív se kvůli co nejpozdějšímu začátku přepínalo i třikrát.
+- Mřížka: doma 18 situací jiné kroky (zítřejší odhad – méně přepínání, kde se dřív nabíjelo kvůli 50 %; jinde jedno přepnutí před
+  nabíjením), pryč 37 (zítřejší odhad: bez nabíjení kvůli 50 % – přepnutí před spaním). Rady bez důvodu: 0. Testy.
+
 ## 6.514 / Pi 0.64 – 25. 12. 2026
 - **Karta Plán = text rady** (Petr: „jak si může cokoli v aplikaci odporovat, když se vše má brát z jednoho zdroje?“). Karta
   skládala vlastní text („V 07:40 přepni na ČERV – odhad podle plánu“), rada říkala „kdykoli do 07:45 … – ŽLUT by klesla …“. Teď
