@@ -285,3 +285,14 @@ Našel jsem 9 věcí – pro tebe: 2.
 7. 🔧 Oprava v hlídači: **Večerní rady si odporují** – „do 00:00 přepni na ČERV“ i „v 22:00 na ŽLUT“. Vliv: Co teď, bublina.
 8. 🔧 Oprava v hlídači: **Regulátor mlčí po přepnutí** (trvá) – od 17:19, hned po ČERV→ŽLUT. „📡“ 16× a „⚠️ Rezerva nestačí“ 23× po 10 min. Návrh: poslat jednou. Vliv: upozornění.
 9. ℹ Jen info: Nabíjení 09:49–10:49 1,68 kWh při ~1,7 kW, obě velké ~99 %. 162 běhů: 158 OK, 4 zrušené (fronta), bez tracebacku; počasí 5× HTTP 429.
+
+=== 2026-12-25 19:45 ===
+Našel jsem 8 věcí – pro tebe: 2.
+1. 🔴 Udělej ty: **Večer nabij ČERV a ŽLUT** – rada „nejpozději 21:13“; ŽLUT 21 % (offline) dojde ~22:03, ČERV 47 %. Raději hned po návratu (~20:00), ať to skončí před 22:00: 1) zapni ŽLUT, 2) pusť generátor, 3) po ~1 min ověř v EcoFlow vstup ~750–850 W u obou. Zítra **do 07:45 přepni chatu na ŽLUT**.
+2. 🔴 Udělej ty: **Zítra (26. 12.) kup benzín** – kanystry 0,1 l, nádrž ~2,6 l; dnes večer padne ~0,85 l, zbude na 1–2 nabíjení. Kup aspoň 5 l.
+3. 🔧 Oprava v hlídači: **Start 21:13 nestihne 22:00** (domněnka: ŽLUT 79 % při ~830 W ≈ 55 min, konec ~22:08). Návrh: nejpozdější začátek počítat z konce nabíjení do plna (pravidlo 20. 12.). Vliv: čas večerních rad.
+4. 🔧 Oprava v hlídači: **Protichůdné zprávy na konci nabíjení** – 12:21 motor stál při 79/80 % (obě se nabíjely); 12:22 „Zapínám zásuvku 7 – River nic neberou“, 12:26 zároveň „✓ Nabíjení běží“ i „Nabíjení skončilo“. Návrh: když motor stojí, poslat jen „skončilo“. Vliv: zprávy o zásuvce 7.
+5. 🔧 Oprava v hlídači: **Rada posouvala čas** – 10:43–11:33 „V 11:13 … V 12:03 pusť generátor“, každý běh +10 min a nová zpráva (6×). Ověřit po 6.519. Vliv: rady k nabíjení.
+6. 🔧 Oprava v hlídači: **Regulátor mlčí** (trvá) – 24. 12. 17:19–21:53 (📡 12× po 10 min), 25. 12. 01:27–~03:45. Návrh: zprávu jednou. Vliv: upozornění.
+7. 🔧 Oprava v hlídači: **Drobné texty** – „minimum je ~100 %“ (10:33, trvá) a „motor běžel 9 h / 13 h / 15 h“ za pár minut. Vliv: jen texty.
+8. ℹ Jen info: Dobití do plna – termín 25. 12. uplynul bez Float (14 dní, výroba 0,10 kWh), klidově 12,75–12,83 V, # 99. Ranní kontrola # 25. 12. chybí. Wi‑Fi a „Rezerva nestačí“ řeší 6.510/6.516. 176 běhů: 175 OK, 1 zrušený, bez tracebacku; 3× HTTP 429.
