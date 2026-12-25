@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.511 – 25. 12. 2026
+- Rada „nabíjej obě, dokud se nabíjejí obě“ (Petr: „ano“):
+  - Čas a stav River z konce TOHOTO nabíjení v průběhu plánu. Dřív brala první plnou River kdykoli později („asi ve 20:20 bude
+    ČERV plná“, nabíjení přitom končilo ve 12:40). „Plná“ jen když opravdu je, jinak obě procenta.
+  - Malá River v radě jako v ostatních radách na nabíjení (6.464): „nabíjej obě velké River a malou (20 %), dokud se nabíjejí obě
+    velké“ (Petr: „rada nabít River, ale bez malé – proč?“).
+- Testy.
+
 ## 6.510 – 25. 12. 2026
 - **Zrušeno upozornění a rada „před nabíjením uvolni místo na Wi‑Fi“** (Petr: „říkali jsme si, že tohle nemáš řešit“ – „ano, zruš“).
   25. 12. přišlo znovu, protože 7. 12. (12 zařízení na opakovači najednou, nabíjení fungovalo) vypadl ze 7denní historie a limit

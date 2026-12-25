@@ -10812,18 +10812,25 @@ def window_plan(data, st, now, topic, cfg):
             # 6.509 (Petr 24. 12.: rada „ČERV bude mít asi 76 %“, průběh plánu přitom 71 % – „musí to poslouchat hlavní plán“): čas první
             # plné River a stav druhé z průběhu plánu (wtl – stejné nabíjení, které plán počítá), ne z vlastního výpočtu
             W_ = data.get("wtl") or {}
-            T9_, R9_ = W_.get("t") or [], W_.get("rv") or {}
-            j9_ = next((i for i in range(len(T9_)) if T9_[i] >= sF_ - 600 and any((R9_.get(k) or [None] * len(T9_))[i] is not None
-                        and R9_[k][i] >= 98.5 for k in RV)), None)
+            T9_, R9_, G9_ = W_.get("t") or [], W_.get("rv") or {}, W_.get("g") or []
+            # 6.511 (Petr 25. 12.: rada „asi ve 20:20 bude ČERV plná“ – průběh přitom nabíjel 11:17–12:40): stav na KONCI tohoto
+            # nabíjení v průběhu plánu (první krok bez nabíjení po jeho začátku), ne první plná River kdykoli později
+            i9_ = next((i for i in range(min(len(T9_), len(G9_))) if T9_[i] >= sF_ - 600 and G9_[i]), None)
+            j9_ = next((i for i in range(i9_ + 1, min(len(T9_), len(G9_))) if not G9_[i]), None) if i9_ is not None else None
             fin_ = ""
             if j9_ is not None:
-                k1_ = max(RV, key=lambda k: (R9_.get(k) or [0] * len(T9_))[j9_] or 0)
-                oth_ = [f"{rv_short(RV[k]['name'])} bude mít asi {R9_[k][j9_]:.0f} %" for k in RV
-                        if k != k1_ and (R9_.get(k) or [None] * len(T9_))[j9_] is not None]
-                fin_ = f" – asi v {hm(T9_[j9_])} bude {rv_short(RV[k1_]['name'])} plná{', ' + ', '.join(oth_) if oth_ else ''}; pak"
+                v9_ = {k: R9_[k][j9_] for k in RV if (R9_.get(k) or [None] * len(T9_))[j9_] is not None}
+                k1_ = max(v9_, key=v9_.get) if v9_ else None
+                if k1_ is not None and v9_[k1_] >= 98.5:
+                    oth_ = [f"{rv_short(RV[k]['name'])} bude mít asi {v9_[k]:.0f} %" for k in v9_ if k != k1_]
+                    fin_ = f" – asi v {hm(T9_[j9_])} bude {rv_short(RV[k1_]['name'])} plná{', ' + ', '.join(oth_) if oth_ else ''}; pak"
+                elif v9_:
+                    fin_ = (f" – asi v {hm(T9_[j9_])} nabíjení skončí, " + ", ".join(f"{rv_short(RV[k]['name'])} bude mít asi {v9_[k]:.0f} %"
+                                                                                for k in v9_) + "; pak")
             s0w_ = "teď" if sF_ <= ts + 300 else ("" if need.get("start") is not None else "nejpozději ") + hmv(sF_, now)
-            todo_add(data, 6, f"{s0w_} pusť generátor {fzw_} a nabíjej obě River, dokud se nabíjejí obě{fin_ or ' –'} nabíjení skončí "
-                     f"(zásuvku vypne Raspberry) a generátor vypni, dál by se nabíjela jen jedna", "warn", "rv", at=max(int(ts), int(sF_)), act="charge",
+            # 6.511 (Petr 25. 12.: „rada nabít River, ale bez malé – proč?“): malá s velkými jako v ostatních radách (6.464)
+            todo_add(data, 6, f"{s0w_} pusť generátor {fzw_} a nabíjej obě velké River{sm_and_}, dokud se nabíjejí obě velké"
+                     f"{fin_ or ' –'} nabíjení skončí (zásuvku vypne Raspberry) a generátor vypni, dál by se nabíjela jen jedna velká", "warn", "rv", at=max(int(ts), int(sF_)), act="charge",
                      to="all", cat=2, nt=nt_i)
         elif need.get("start") is not None and ts < late_u:
             # 6.494: obě kolem 20 % – rada „pusť generátor ~HH:MM, obě budou na ~20 %“, nejzazší čas jen v závorce

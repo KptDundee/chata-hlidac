@@ -1066,7 +1066,7 @@ def d_nabijet_obe_kolem_20():
     r = [x["txt"] for x in data["todo_x"]]
     # 6.508: když je to stejně bezpečné, nabíjí se obě, dokud se nabíjejí obě (začátek pořád při ~20 %)
     assert r and (r[0].startswith("v 11:50 pusť generátor na plyn a nabij obě do plna") and "obě budou mít asi 20 %" in r[0]
-                  or r[0].startswith("v 11:50 pusť generátor na plyn a nabíjej obě River, dokud se nabíjejí obě")), r
+                  or r[0].startswith("v 11:50 pusť generátor na plyn a nabíjej obě velké River, dokud se nabíjejí obě velké")), r
     # žádné tam a zpátky: před nabíjením se nepřepíná (rada přepnout až po nabití, nejvýš jedna)
     sw_ = [x for x in data["todo_x"] if x.get("act") == "switch"]
     assert len(sw_) <= 1 and all((x.get("at") or 0) > d(11, 50, den=23).timestamp() for x in sw_), r
@@ -1264,14 +1264,21 @@ def d_nabijet_dokud_se_nabiji_obe():
     g, rv = w.get("g") or [], w["rv"]
     ch = [k for k, x in enumerate(g) if x]
     # 6.509 (Petr 24. 12.: rada 76 %, průběh 71 % – „musí to poslouchat hlavní plán“): čas a stav druhé River v radě = průběh plánu
-    T9 = w["t"]; j9 = next(i for i in range(len(T9)) if max(rv["AAA111"][i], rv["BBB222"][i]) >= 98.5)
+    # 6.511 (Petr 25. 12.: rada „ve 20:20 bude ČERV plná“, nabíjení přitom končilo ve 12:40): stav na konci TOHOTO nabíjení
+    T9 = w["t"]; j9 = next(i for i in range(ch[0] + 1, len(g)) if not g[i])
     k2 = "AAA111" if rv["AAA111"][j9] < rv["BBB222"][j9] else "BBB222"
     exp_ = f"asi v {datetime.fromtimestamp(T9[j9], H.TZ):%H:%M} bude {'ŽLUT' if k2 == 'AAA111' else 'ČERV'} plná, " \
            f"{'ČERV' if k2 == 'AAA111' else 'ŽLUT'} bude mít asi {rv[k2][j9]:.0f} %"
     assert exp_ in r[0], (exp_, r[0])
-    j = ch[-1] + 1                                            # krok, ve kterém je první plná a nabíjení skončilo
-    assert ch and max(rv["AAA111"][j], rv["BBB222"][j]) >= 98.5 and min(rv["AAA111"][j], rv["BBB222"][j]) < 98.5 \
-        and not any(g[j:]), (rv["AAA111"][j], rv["BBB222"][j])
+    # 6.511 (Petr 25. 12.: „rada nabít River, ale bez malé – proč?“): malá, kterou plán potřebuje, je v radě jako jinde (6.464)
+    dm, _, _ = plan(karta=True, cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
+                    pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))],
+                    data_navic={"rivers": [{"sn": "SMALL1", "name": "malá", "wh": 256, "soc": 20, "online": True}], "sm_need": {"need": True}})
+    rm = [x["txt"] for x in dm["todo_x"] if x.get("act") == "charge"]
+    assert rm and "nabíjej obě velké River a malou (20 %), dokud se nabíjejí obě velké" in rm[0], rm
+    j = j9                                                    # krok, ve kterém je první plná a nabíjení skončilo
+    assert ch and max(rv["AAA111"][j], rv["BBB222"][j]) >= 98.5 and min(rv["AAA111"][j], rv["BBB222"][j]) < 98.5, \
+        (rv["AAA111"][j], rv["BBB222"][j])
 
 
 @pravidlo
