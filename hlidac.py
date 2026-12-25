@@ -10746,7 +10746,7 @@ def window_plan(data, st, now, topic, cfg):
             set_ = float(cfg.get("baterie_setrna_pct") or 50)
             c_ = C_[-1] if C_ else (cur if cur == "s" or cur in RV else "s")
             lsw_ = T_[-1] if T_ else ts
-            est_runs_ = []                                       # 6.517: nabíjení v odhadu [{t, ks, lv0, fin, tf}] – každé má svou radu
+            est_runs_ = []                                       # 6.517: nabíjení v odhadu [{t, ks, lv0, tf, done}] – každé má svou radu
             n0_ = len(T_)
             snap_ = (L_, dict(s_), c_, lsw_, set(chg_))
 
@@ -10770,7 +10770,7 @@ def window_plan(data, st, now, topic, cfg):
                         if RV and left_ and gen_ok(t_) and t_ >= left_[0][0] and not chg_ and any(s_[k] < 95 for k in RV):
                             fm_ = left_.pop(0)[1]
                             chg_ = {k for k in RV if s_[k] < 95}
-                            est_runs_.append({"t": int(t_), "ks": sorted(chg_), "lv0": {k: s_[k] for k in RV}, "fin": None, "tf": None})
+                            est_runs_.append({"t": int(t_), "ks": sorted(chg_), "lv0": {k: s_[k] for k in RV}, "tf": None, "done": False})
                         solp = M["alarm_soc"] + L_ / M["cap"] * 100
                         day_ = sun_up(t_)                               # 6.439: den = slunce nahoře (dřív výroba ≥ ½ spotřeby)
                         rvb = max(RV, key=lambda k: s_[k]) if RV else None
@@ -10847,8 +10847,8 @@ def window_plan(data, st, now, topic, cfg):
                             if ew_ and verb_:
                                 data.setdefault("wplan", {}).setdefault("est_why", []).append([int(t_), ew_])   # 6.513
                     charge(t_, lambda t: stv(t) == "h" and gen_ok(t), fm_)
-                    if est_runs_ and est_runs_[-1]["fin"] is None and not chg_:   # 6.459: stav River na konci tohoto nabíjení
-                        est_runs_[-1].update(fin={k: s_[k] for k in est_runs_[-1]["ks"] if k in s_}, tf=t_)
+                    if est_runs_ and est_runs_[-1]["tf"] is None and not chg_:    # konec nabíjení: done = doběhlo samo, ne konec okna (6.520)
+                        est_runs_[-1].update(tf=t_, done=sv_ == "h" and gen_ok(t_))
                     put(t_, c_, pr, la, ia, lw)
                     t_ += 600
 
@@ -10927,7 +10927,6 @@ def window_plan(data, st, now, topic, cfg):
                 ok_n_ = len(est_runs_) > n_                      # je ještě okno, kdy jde nabíjet?
                 left_e_ = short_est_(n0_, end_e_())                        # co by nevydrželo ani s tímhle nabíjením
                 rk0_, sw0_ = risk_est_(n0_), nsw_()              # 6.515: přepnutí při nejdřívějším začátku
-                fin0_ = {k: RVS_[k][-1] for k in RV if RVS_[k]}  # kam se River nabijí při nejdřívějším začátku
                 r0_ = dict(est_runs_[-1]) if ok_n_ else None
                 if ok_n_ and not n_:
                     ec0_, low0_ = r0_, lowR_()                   # 6.407: nejnižší bod průběhu, když se nabíjí hned (plán B)
@@ -10935,9 +10934,9 @@ def window_plan(data, st, now, topic, cfg):
                 # další nabíjení jen když pomůže – tenhle nedostatek zmizí (jinak by generátor běžel zbytečně)
                 if not ok_n_ or (n_ and left_e_ is not None and left_e_[0] <= why_e_[0]):
                     break
-                # 6.459 (Petr 20. 12.: „rada nabij nejpozději ve 21:10 – ČERV má 7 %, do 22 h se nestihne dobít; River se mají pokud
-                # možno nabíjet na 100 %“): pozdější začátek smí jen tehdy, když JEDNO nabíjení (do konce okna generátoru) skončí
-                # stejně jako při nejdřívějším začátku
+                # 6.459 (Petr 20. 12.: „do 22 h se nestihne dobít; River se mají pokud možno nabíjet na 100 %“): pozdější začátek jen tak,
+                # aby nabíjení doběhlo samo (plná první / obě), ne že ho utne konec okna generátoru.
+                # 6.520: dřív porovnání s výsledkem nejdřívějšího začátku – ten sám kolísal a čas „nejpozději“ skákal
                 gate_best_ = aft_
                 if rk0_ is None:
                     lo_, hi_ = int(r0_["t"]), int(ts + 24 * 3600)
@@ -10946,12 +10945,11 @@ def window_plan(data, st, now, topic, cfg):
                         if mid_ <= lo_:
                             break
                         run_est_(starts_ + [(mid_, fm_e_)], False)
-                        # nabíjení se musí stihnout: na konci stejně nabité jako při nejdřívějším začátku a mezitím nikdy pod rezervu
+                        # nabíjení se musí stihnout: doběhne samo a mezitím nikdy pod minimum River
                         okm_ = len(est_runs_) > n_ and risk_est_(n0_) is None and \
-                            all(RVS_[k] and RVS_[k][-1] >= fin0_.get(k, 0) - 2 and min(RVS_[k][n0_:] or [100]) >= res for k in RV) and \
-                            all((est_runs_[-1]["fin"] or {}).get(k, 0) >= v_ - 2 for k, v_ in (r0_["fin"] or {}).items()) and \
+                            all(min(RVS_[k][n0_:] or [100]) >= res for k in RV) and est_runs_[-1]["done"] and \
                             (left_e_ is not None or short_est_(n0_, end_e_()) is None) and \
-                            nsw_() <= sw0_ + 1                   # 6.515 (Petr 25. 12.: „tři přepnutí je moc … jedno přepnutí?“)
+                            nsw_() <= sw0_                       # 6.520 (Petr 25. 12.: „udělejme to jednodušší“): odložit, jen dokud to nepřidá přepnutí
                         undo_est_()
                         if okm_:
                             lo_ = mid_

@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.520 – 25. 12. 2026
+- **Čas „nejpozději pusť generátor“ neskáče** (Petr: „souhlasím … budeme zjednodušovat, ne přidávat další pravidla“; „udělejme to
+  jednodušší“). 25. 12. rada skákala 21:23, 20:01, 21:15: pozdější začátek se porovnával s výsledkem nejdřívějšího začátku a ten sám
+  kolísal (ŽLUT 82 / 97 % podle toho, kde skončil 10min krok). Obě porovnání pryč; zůstává: nabíjení doběhne samo do konce okna.
+- Začátek se odloží, jen dokud to nepřidá přepnutí (dřív nejvýš jedno navíc, 6.515).
+- Mřížka (2150 situací proti 6.519): 286 změn (doma 28, pryč 258), hlavně pozdější začátek; přepnutí nikde víc, v 15 o jedno méně;
+  nejnižší stav River nikde horší. Test `d_nejpozdejsi_zacatek_neskace`.
+
 ## 6.519 – 25. 12. 2026
 - **Rada na další nabíjení hned, i když generátor běží** (Petr: „takže tohle zapracuješ také?“). Když generátor běžel dopoledne a plán
   potřeboval ještě večerní nabíjení, rada i karta Plán ho ukázaly až po konci toho dopoledního. Teď plán i průběh počítají nabíjení po

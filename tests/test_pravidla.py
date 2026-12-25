@@ -1396,6 +1396,21 @@ def d_dalsi_nabijeni_ma_radu_hned():
 
 
 @pravidlo
+def d_nejpozdejsi_zacatek_neskace():
+    """6.520 (Petr 25. 12.: „udělejme to jednodušší“): čas „nejpozději pusť generátor“ mezi běhy neskáče (dřív 21:23 → 20:01 → 21:15) –
+    pozdější začátek platí, dokud nabíjení doběhne samo do konce okna, vydrží rezerva a nepřibude přepnutí."""
+    lw = lambda t: 42.8 if d(7, 45, 21).timestamp() <= t < d(19, 45, 21).timestamp() else 67.9
+    casy = []
+    for i in range(18, 30):
+        data, _, _ = plan(karta=True, cas=d(17, 0, 20) + timedelta(minutes=6 * i), sol=99, rv=(64 - i * 0.45, 21), cur="r", zdroj="AAA111",
+                          pryc=[(d(16, 50, 20), d(20, 0, 20)), (d(7, 45, 21), d(19, 45, 21))], spani=[(d(0, 0, 21), d(7, 15, 21))], zatez_fn=lw)
+        r = [x for x in data["todo_x"] if x.get("act") == "charge"]
+        assert len(r) == 1, [x["txt"] for x in data["todo_x"]]
+        casy.append(r[0]["at"])
+    assert max(casy) - min(casy) <= 900, [datetime.fromtimestamp(x, TZ).strftime("%H:%M") for x in casy]
+
+
+@pravidlo
 def r_odhad_rika_duvod():
     """6.513 (Petr 25. 12.: rada „přepni na ČERV – odhad podle plánu“ neříkala proč; rada = co udělat + důvod): přepnutí z odhadu
     za plánem má důvod z téhož výpočtu, podle kterého odhad rozhodl."""
