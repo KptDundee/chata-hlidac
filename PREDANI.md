@@ -1,4 +1,4 @@
-# PŘEDÁNÍ – chata-hlidac (stav 25. 12. 2026, hlídač 6.516, Raspberry 0.64)
+# PŘEDÁNÍ – chata-hlidac (stav 25. 12. 2026, hlídač 6.520, Raspberry 0.64)
 
 Tento soubor je pro **novou konverzaci s Claude**. Přečti ho celý, než cokoli uděláš. Pak `PRAVIDLA.md` (pravidla, katalog rad, testy).
 Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi jistý, jestli něco existuje, **hledej tam a v kódu**, netvrď z hlavy.
@@ -21,6 +21,8 @@ Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi ji
 - **Otázky Petrovi vysvětli srozumitelně**: co přesně vidí v aplikaci, kde, a co která volba v praxi změní. Žádné holé seznamy
   možností ani interní názvy (Petr 25. 12.: „naprosto nejasné a nevysvětlené“).
 - **Upozorni na cokoli divného, co cestou uvidíš** (podivná hodnota v radě apod.), i mimo úkol – ale nic neměň bez „ano“.
+- **Opravy zjednodušují, nepřidávají další pravidla. Vše se řídí z jednoho místa, žádné vlastní výpočty jinde.** Výjimka: co potřebuje
+  okamžitou reakci nebo bezpečnost – to je na jednom místě v Raspberry (Petr 25. 12.).
 - Před změnou pravidla porovnej mřížku (všechny situace doma i pryč) starého a nového kódu a Petrovi řekni, co se změní.
 - Bezpečnost: nikdy hesla/klíče, nikdy nevypisuj ntfy téma (repo a logy jsou veřejné), přesné souřadnice chaty nejsou v repu,
   data jsou šifrovaná (AES‑GCM) – heslo nemáš a nesmíš je dešifrovat (text karet v aplikaci vidí jen Petr).
@@ -53,7 +55,7 @@ Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi ji
 ## Klíčová místa v kódu (hledej podle jména)
 
 - Plán: `window_plan` (hledání `_search`/`rec`, odhad `run_est_`, `wtl` = průběh 24 h), `plan_card` (karta Plán, řetěz kroků, rady přepnutí),
-  `bal_why` (důvod vyrovnání), `sol_blk` (kdy plán solár nebere), `sun_up` (den = slunce nahoře), `gen_rates` (výkon generátoru pro River),
+  `bal_why` (důvod vyrovnání), `sol_blk` (kdy plán solár nebere), `sun_up` (den = slunce nahoře), `gen_rates` (výkon generátoru pro River), `chg_step` / `chg_run` (nabíjení po krocích),
   `gen_small` / `small_plan` (malá River), `full_charge_plan` (dobití solární baterie do plna, co nejpozději do 14. dne).
 - Skutečnost: `cur_source` (z čeho chata teď jede), `rivers_charging`, `is_away`, `sup_forget`.
 - Rady: `todo_add`, `build_todo` (sloučení, rozpory jen ve stejnou dobu, upozornění k radám). Katalog rad v PRAVIDLA.md.
@@ -78,7 +80,10 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
   až potom; proč se nezapnula, nedořešeno (zeptat se, jak a kdy Petr generátor spustil).
 - **Odhad za koncem plánu nabíjí jen když je to potřeba** (6.515–6.516): když by bez nabíjení nevydržela rezerva 15 % (spaní /
   odjezd; doma když jsou nízko všechny River) nebo na spaní / odjezd nevydrží žádná River. Neschválená hranice „pod 50 %“ zrušena.
-  Odkládání začátku smí přidat nejvýš jedno přepnutí.
+  Začátek se odloží, dokud nabíjení doběhne samo do konce okna generátoru, vydrží rezerva a nepřibude přepnutí (6.520).
+- **Nabíjí se tolikrát, kolikrát je potřeba** – „jednou za den“ zrušeno; každé nabíjení, se kterým plán počítá, má svou radu (6.517), i když
+  generátor právě běží (6.519, pole `run` u rady – aplikace ji neskryje).
+- **Nabíjení velkých River počítá jediné místo**: `chg_step` / `chg_run` ve `window_plan` – hledání plánu, průběh i odhad (6.518, 6.519).
 - **Jedno místo pro „pozor / problém“** (6.514): tabulka `lv_rules` v hlídači; `levels` → data.lv (i živý balíček); Raspberry
   `pi_levels` podle sched.rules; aplikace jen `LV()` / `RU()`. Karta Plán = text rady. Spaní z jednoho místa (`sleep_ivs`).
 - **Pojistka** v „Kontrola rad“: rada bez důvodu a rozdíl karty Plán od rad = ROZPOR v logu. Při každém běhu ji zkontroluj.
@@ -87,6 +92,8 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
 
 - **Pojistka 25. 12. 17:15 našla**: odhad po probuzení přepne na ČERV a za 22 min (odjezd 07:45) zpět na solár; rada pro 07:45
   chyběla. Návrh: odhad má dodržet pravidlo hlavního plánu „nepřepínat na necelou hodinu“ (6.426 / 5.218). Čeká na „ano“.
+- **Rada z odhadu „nabij …, dokud se nabíjejí obě“ to nepředá Raspberry** (`st["chg_first"]` nastavuje jen rada hlavního plánu) – když Petr
+  pustí generátor podle ní, zásuvka 7 se při první plné River nevypne a nabíjejí se obě do plna. Návrh: předat i z odhadu. Čeká na „ano“.
 - Při velké spotřebě (> 100 W celý večer) píše odhad „ŽLUT klesne asi na −8 %“ a zbylo „odhad podle plánu“ – prověřit.
 - Dvojí hranice v aplikaci (čeká na Petra – vysvětlit srozumitelně): zbývající data 500 vs 200 MB, spotřeba dnes 1,3× vs 1,5×.
 - Odstranit kód pro Flip a baterii routeru? (zeptat se)
