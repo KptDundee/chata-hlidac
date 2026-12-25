@@ -1299,6 +1299,68 @@ def d_konec_nabijeni_nezavisi_na_poradi():
 
 
 @pravidlo
+def a_kamery_spani_z_planu():
+    """6.513 (Petr 25. 12.: kamery měly spaní 26. 12. do 09:00, plán a topení do 07:15 – odjezd v 07:45 spaní ukončí): kamery
+    berou spaní z jednoho místa (sleep_ivs – stejně jako plán), ne vlastní výpočet."""
+    import json as _j
+    import urllib.request as _u
+    sp = [(d(0, 0, den=21), d(7, 15, den=21))]
+    data, _, _ = plan(cas=d(14, 0, den=20), spani=sp, pryc=[(d(7, 45, den=21), d(19, 45, den=21))])
+    sent = []
+
+    class _R:
+        def read(self):
+            return b""
+    orig = _u.urlopen
+    _u.urlopen = lambda req, timeout=None: (sent.append(req.data), _R())[1]
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.pi_sched(data, {}, d(14, 0, den=20), "t", {"kamery": "VCHOD", "kamery_noc": "VCHOD", "sirka": 50.0, "delka": 14.4},
+                       quiet=True)
+    finally:
+        _u.urlopen = orig
+    S = _j.loads(sent[-1].decode())
+    assert S["cam"]["sleep"] == [[int(a.timestamp()), int(b.timestamp())] for a, b in sp], S["cam"]["sleep"]
+
+
+@pravidlo
+def r_odhad_rika_duvod():
+    """6.513 (Petr 25. 12.: rada „přepni na ČERV – odhad podle plánu“ neříkala proč; rada = co udělat + důvod): přepnutí z odhadu
+    za plánem má důvod z téhož výpočtu, podle kterého odhad rozhodl."""
+    P = [(d(17, 0, 20), d(20, 0, 20)), (d(7, 45, 21), d(19, 45, 21))]
+    data, _, _ = plan(karta=True, cas=d(14, 0, den=20), sol=50, rv=(95, 60), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))])
+    r = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch"]
+    assert r == ["kdykoli do zítra 07:45 (před odjezdem) přepni na River ČERV – ŽLUT by do zítra 19:45 klesla asi na 3 %, "
+                 "ČERV vydrží (skončí asi na 42 %)"], r
+    data, _, _ = plan(karta=True, cas=d(14, 0, den=20), sol=50, rv=(95, 45), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))])
+    r = [x["txt"] for x in data["todo_x"] if x.get("act") == "switch"]
+    assert r == ["v 20:50 přepni na River ČERV – ŽLUT klesne asi na 15 %, ČERV má víc (asi 95 %)"], r
+
+
+@pravidlo
+def g_topeni_spani_z_planu():
+    """6.513 (Petr 25. 12.: „ano“ – spaní z jednoho místa): topení bere spaní a vstávání ze sleep_ivs (jako plán) – odjezd během
+    spaní spaní ukončí; dřív vlastní výpočet jen z nastavení."""
+    now = d(14, 0, den=20)
+    sp = [(d(0, 0, den=21).timestamp(), d(7, 15, den=21).timestamp())]
+    o_ = (H.sleep_ivs, H.asleep)
+    H.sleep_ivs = lambda c, n: sp
+    H.asleep = lambda c, n: any(a <= n.timestamp() < b for a, b in sp)
+    try:
+        data = {"cool": {"T_now": 22.0, "k": 0.08, "trend": -0.5}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.heat_plan(data, {}, now, "t", {"chladnuti_min_C": 19})
+        h = data["heat"]
+        assert (h["bed"], h["wake"]) == (int(sp[0][0]), int(sp[0][1])), (h["bed"], h["wake"])
+        data = {"cool": {"T_now": 22.0, "k": 0.08, "trend": -0.5}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.heat_plan(data, {}, d(7, 30, den=21), "t", {"chladnuti_min_C": 19})
+        assert data["heat"]["state"] != "night", data["heat"]["state"]
+    finally:
+        H.sleep_ivs, H.asleep = o_
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

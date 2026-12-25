@@ -3180,19 +3180,9 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
             if a <= now < b and g_.get("ev") == "prijezd" and (g_.get("t") or 0) > a.timestamp() and ts - (g_.get("t") or 0) < 12 * 3600:
                 continue                                   # poloha: už jsi přijel
             aw_.append([int(a.timestamp()), int(b.timestamp())])
-        sl_ = []
-        for i_ in range(-1, 2):
-            try:
-                d_ = now.date() + timedelta(days=i_)
-                hs_, ms_ = bed_time(cfg, d_)
-                a_ = datetime(d_.year, d_.month, d_.day, hs_, ms_, tzinfo=TZ) + (timedelta(days=1) if hs_ < 12 else timedelta())
-                d1_ = d_ + timedelta(days=1)
-                hr_, mr_ = wake_time(cfg, d1_)
-                b_ = datetime(d1_.year, d1_.month, d1_.day, hr_, mr_, tzinfo=TZ)
-                if b_ > a_ and b_ > now:
-                    sl_.append([int(a_.timestamp()), int(b_.timestamp())])
-            except ValueError:
-                pass
+        # 6.513 (Petr 25. 12.: kamery měly spaní 26. 12. do 09:00, plán a topení do 07:15 – odjezd v 07:45 spaní ukončí): spaní
+        # z jednoho místa (sleep_ivs – stejně jako plán), ne vlastní výpočet
+        sl_ = [[int(a2), int(b2)] for a2, b2 in sleep_ivs(cfg, now) if b2 > ts and a2 < ts + 2 * 86400]
         S["cam"] = {"all": cams_, "night": [x.strip() for x in str(cfg.get("kamery_noc") or "").split(",") if x.strip()],
                     "away": aw_, "sleep": sl_}
     # 6.217 (Raspberry krok 3A – zásuvka 7 podle motoru): sériové číslo generátoru, číslo zásuvky, začátek relace (Start)
@@ -7106,6 +7096,17 @@ def heat_plan(data, st, now, topic, cfg):
         e2_ = ev_d + timedelta(days=1)
         b2h_, b2m_ = bed_time(cfg, e2_)
         nbed = datetime(e2_.year, e2_.month, e2_.day, b2h_, b2m_, tzinfo=TZ) + (timedelta(days=1) if b2h_ < 12 else timedelta(0))
+    # 6.513 (Petr 25. 12.: „ano“ – spaní z jednoho místa): spaní a vstávání ze sleep_ivs (jako plán, kamery, asleep) – odjezd
+    # během spaní spaní ukončí 30 min předem (6.340); dřív tady vlastní výpočet jen z nastavení
+    try:
+        S_ = sorted(sleep_ivs(cfg, now - timedelta(days=1)))
+        cur_ = next(((a2, b2) for a2, b2 in S_ if b2 > ts), None)
+        prv_ = max(((a2, b2) for a2, b2 in S_ if b2 <= ts), default=None)
+        if cur_:
+            nbed = datetime.fromtimestamp(cur_[0], TZ)
+            wake_dt = datetime.fromtimestamp(cur_[1] if cur_[0] <= ts or not prv_ else prv_[1], TZ)
+    except Exception as e_:
+        print("Topení – spaní ze sleep_ivs:", e_)
     h["bed"], h["wake"] = int(nbed.timestamp()), int(wake_dt.timestamp())
     # 6.219 (Petr: tlačítko „Zatopeno“): po zmáčknutí 2 h žádné „zatop“ (kamna se rozjíždějí, teplota ještě klesá);
     # jakmile teplota začne stoupat, platí běžný stav „topí se“
@@ -7124,7 +7125,7 @@ def heat_plan(data, st, now, topic, cfg):
                 break
     if is_away(cfg, PLAN, now):
         h["state"] = "away"
-    elif bed_dt <= now < wake_dt:
+    elif asleep(cfg, now):                                # 6.513: noc ze sleep_ivs (jako plán), ne vlastní výpočet
         h["state"] = "night"
     elif c.get("T_now") is None or not c.get("k") or not h.get("curve"):
         h["state"] = "nomodel"
@@ -9280,7 +9281,9 @@ def plan_card(data, st, now, cfg, topic):
                                               if g_["src"] == c["to"] and g_["a"] - 600 <= c["a"] < g_["b"]), None)
             why = (pw_ if pw_ and not pw_.startswith("vyrovnání") else None) \
                 or bal_why(W, c["fr"], c["to"], max((k for k, tt in enumerate(T_) if tt <= c["d"]), default=0), cfg, nmf) \
-                or pw_ or ("odhad podle plánu" if c["est"] else "podle plánu")
+                or pw_ or (next((w2_ for t2_, w2_ in ((data.get("wplan") or {}).get("est_why") or []) if abs(t2_ - c["a"]) <= 600), None)
+                           if c["est"] else None) \
+                or ("odhad podle plánu" if c["est"] else "podle plánu")
             aft_ = next((b for b in BLK_ if 0 <= c["d"] - b[1] <= 600), None)           # změna hned po návratu / probuzení
             # 6.489 (Petr 22. 12.: „v 14:00 přepni“ = přesně v čas odjezdu – „v poslední minutě nemám čas přepojovat“; „ano“):
             # přepnutí na odjezd / spaní = „kdykoli do HH:MM (před odjezdem / spaním)“; upozornění 30 min předem (at = d)
@@ -10577,12 +10580,15 @@ def window_plan(data, st, now, topic, cfg):
                             want = c_
                         else:
                             want = rvb if rvb and (s_[rvb] > res + 3 or sv_on) else "s"
+                        ew0_ = (f"{rv_short(RV[c_]['name'])} klesne asi na {s_.get(c_, 0):.0f} %, {rv_short(RV[want]['name'])} má víc "
+                                f"(asi {s_[want]:.0f} %)") if c_ in RV and want in RV and want != c_ else None   # 6.513: důvod z odhadu
                         # 6.317: nejbližší spaní / odjezd – AWS není seřazené (nejdřív odjezdy, pak spaní), next() bral třeba zítřejší
                         # odjezd místo dnešního spaní, a přepnutí před spaním se proto nikdy nezvažovalo
                         # 6.339 (Petr 11. 12.: „zase nechalo vycucat ŽLUTOU na 0“ – spaní 0:00–9:00 a odjezd 3:00 se nesloučily,
                         # zvažovala se jen noc): úseky pryč + spaní jdou za sebou → jeden úsek (BLK), potřeba na celý
                         nx2 = min(((a, b) for a, b in BLK if a > t_), default=None)
                         last_ = nx2 and nx2[0] - t_ <= 600               # poslední chvíle před spaním / odjezdem
+                        ew_ = ew0_
                         if last_ and RV:
                             nd_ = sum(M["load_w"](x) for x in range(int(nx2[0]), int(nx2[1]), 1800)) / 2
                             # 6.317 (Petr 10. 12.: „plán nechá na noc ČERV, ráno je na 0 a ŽLUT na 100 – správně je před spaním dát
@@ -10603,6 +10609,11 @@ def window_plan(data, st, now, topic, cfg):
                                 want = c_ if c_ in okr else (max(okr, key=lambda k: s_[k]) if okr else rvb)
                             elif want != "s" and want not in okr and okr:
                                 want = max(okr, key=lambda k: s_[k])
+                            # 6.513 (Petr 25. 12.: rada „přepni na ČERV – odhad podle plánu“ neříkala proč): důvod přepnutí z odhadu –
+                            # stav River na konci úseku spaní / odjezdu, z téhož výpočtu, podle kterého odhad rozhodl
+                            if want != c_ and want in RV and c_ in RV:
+                                ew_ = (f"{rv_short(RV[c_]['name'])} by do {hmd(nx2[1], now)} klesla asi na {max(0.0, end_(c_)):.0f} %, "
+                                       f"{rv_short(RV[want]['name'])} vydrží (skončí asi na {end_(want):.0f} %)")
                             elif want != "s" and not okr and sol_ok:
                                 want = "s"                    # 6.340: žádná River úsek nevydrží, solár ano → solár
                             elif not okr and not sol_ok:
@@ -10617,6 +10628,8 @@ def window_plan(data, st, now, topic, cfg):
                                 if verb_: print("Odhad – nevydrží nic, nejdéle: " + ", ".join(f"{'solár' if k == 's' else RV[k]['name'][:4]} {v * 100:.0f} %" for k, v in fr_.items()) + f" → {'solár' if want == 's' else RV[want]['name']}")
                         if want != c_ and (last_ or t_ - lsw_ >= 3600):
                             c_, lsw_ = want, t_
+                            if ew_ and verb_:
+                                data.setdefault("wplan", {}).setdefault("est_why", []).append([int(t_), ew_])   # 6.513
                     charge(t_, chg_, lambda t: stv(t) == "h" and gen_ok(t))
                     if est_chg_ is not None and est_fin_ is None and not chg_:
                         est_fin_ = {k: s_[k] for k in est_chg_[1] if k in s_}   # 6.459: stav River na konci PRVNÍHO nabíjení

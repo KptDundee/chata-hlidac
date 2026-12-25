@@ -28,6 +28,16 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.513 – 25. 12. 2026
+- **Spaní z jednoho místa** (Petr: „ano“). Kamery v Raspberry měly spaní 26. 12. do 09:00, plán a topení do 07:15 (odjezd v 07:45
+  spaní ukončí, 6.340) – kamery počítaly spaní samy jen z nastavení. Teď kamery i topení (noc, spaní, vstávání) ze `sleep_ivs`
+  jako plán.
+- **Rada z odhadu říká skutečný důvod** (Petr: rada „přepni na ČERV – odhad podle plánu“ neříkala proč). Odhad za koncem plánu
+  zapíše, podle čeho rozhodl: „ŽLUT by do zítra 19:45 klesla asi na 6 %, ČERV vydrží (skončí asi na 43 %)“, nebo „ŽLUT klesne
+  asi na 15 %, ČERV má víc (asi 20 %)“.
+- Mřížka: kroky beze změny, 5 situací doma místo „odhad podle plánu“ skutečný důvod. Testy `a_kamery_spani_z_planu`,
+  `r_odhad_rika_duvod`, `g_topeni_spani_z_planu`.
+
 ## 6.512 – 25. 12. 2026
 - **Konec nabíjení „dokud se nabíjejí obě“ v průběhu plánu nezávisí na pořadí** (Petr: „ano“). Když se jedna River nabila, nabíjení
   se ukončilo uprostřed výpočtu kroku – druhá River dostala, nebo nedostala přírůstek podle náhodného pořadí (stejné vstupy:
