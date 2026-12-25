@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.523 – 25. 12. 2026
+- **Prázdný zdroj je prázdný** (Petr: „ano“). Odhad nechával River a solární baterii vybíjet pod nulu – rada pak psala „ČERV klesne asi
+  na −25 %“ a další nabíjení vyšlo delší, protože začínalo od záporného stavu. Průběh se teď zastaví na 0 % / 0 # (jedno místo, `put`).
+- Mřížka: záporná čísla v radách při velké spotřebě 682 → 0; kroky v běžných situacích (2151) beze změny, s krátkým ránem 4× o přepnutí
+  méně. Test `r_zadna_zaporna_procenta`.
+
 ## 6.522 – 25. 12. 2026
 - **Před odjezdem / spaním jen jedno přepnutí** (Petr: „vstanu v 5:30, odjíždím v 6:20 … tohle musíme ošetřit“). Odhad po probuzení přepnul
   a za chvíli znovu (05:30 ČERV, 06:10 solár). Pravidlo „každý zdroj aspoň 1 h“ (5.218) teď platí i dopředu: v poslední hodině se

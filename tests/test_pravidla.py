@@ -1455,6 +1455,17 @@ def d_pred_odjezdem_jen_jedno_prepnuti():
 
 
 @pravidlo
+def r_zadna_zaporna_procenta():
+    """6.523 (Petr 25. 12.: „ano“): prázdný zdroj je prázdný – při velké spotřebě rada nepíše záporná procenta ani # („ČERV klesne asi na −25 %“)."""
+    import re as re_
+    for cas, sol, cur, w_ in ((d(8, 0, 20), 99, "s", 110.0), (d(8, 0, 20), 99, "r", 160.0), (d(8, 0, 20), 99, "s", 160.0)):
+        data, _, _ = plan(karta=True, cas=cas, sol=sol, rv=(79, 21), cur=cur, zdroj="AAA111", slunce=1.0, zatez_w=w_,
+                          pryc=[(d(6, 20, 21), d(19, 45, 21))], spani=[(d(0, 0, 21), d(5, 30, 21))])
+        z = [x["txt"] for x in data["todo_x"] if re_.search(r"asi (na )?[-−]\d", x["txt"])]
+        assert not z, z
+
+
+@pravidlo
 def r_odhad_rika_duvod():
     """6.513 (Petr 25. 12.: rada „přepni na ČERV – odhad podle plánu“ neříkala proč; rada = co udělat + důvod): přepnutí z odhadu
     za plánem má důvod z téhož výpočtu, podle kterého odhad rozhodl."""

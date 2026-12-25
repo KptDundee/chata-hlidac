@@ -10725,8 +10725,12 @@ def window_plan(data, st, now, topic, cfg):
                 if c_ == "s":
                     L_ = min(L_ + pr, top) - la
                 else:
-                    L_ = max(-1e9, min(L_ + pr, top) - ia)
+                    L_ = min(L_ + pr, top) - ia
                     s_[c_] -= lw / max(1.0, RV[c_]["cap"]) * 100
+                    s_[c_] = max(0.0, s_[c_])
+                # 6.523 (Petr 25. 12.: „ano“ – záporná procenta): prázdný zdroj je prázdný – průběh nejde pod 0 % ani 0 #. Dřív rada psala
+                # „ČERV klesne asi na −25 %“ a další nabíjení se počítalo od záporného stavu (vyšlo delší)
+                L_ = max(-M["alarm_soc"] / 100 * M["cap"], L_)
                 # 6.296 (Petr: „v animaci se River nabíjel, ale % mu nepřibývala“): před začátkem nabíjení (c0_) se nenabíjí
                 T_.append(int(t_)); C_.append(c_); G_.append(",".join(sorted(chg_)))
                 SOL_.append(round(max(0.0, min(100.0, M["alarm_soc"] + L_ / M["cap"] * 100)), 1))

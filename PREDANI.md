@@ -1,4 +1,4 @@
-# PŘEDÁNÍ – chata-hlidac (stav 25. 12. 2026, hlídač 6.522, Raspberry 0.64)
+# PŘEDÁNÍ – chata-hlidac (stav 25. 12. 2026, hlídač 6.523, Raspberry 0.64)
 
 Tento soubor je pro **novou konverzaci s Claude**. Přečti ho celý, než cokoli uděláš. Pak `PRAVIDLA.md` (pravidla, katalog rad, testy).
 Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi jistý, jestli něco existuje, **hledej tam a v kódu**, netvrď z hlavy.
@@ -92,7 +92,6 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
 
 ## Otevřené body (nic z toho bez Petrova „ano“)
 
-- Při velké spotřebě (> 100 W celý večer) píše odhad „ŽLUT klesne asi na −8 %“ a zbylo „odhad podle plánu“ – prověřit.
 - Dvojí hranice v aplikaci (čeká na Petra – vysvětlit srozumitelně): zbývající data 500 vs 200 MB, spotřeba dnes 1,3× vs 1,5×.
 - Odstranit kód pro Flip a baterii routeru? (zeptat se)
 - Audit 23. 12. (Claude Doc „Chata – kde aplikace rozhoduje sama“): A a B hotové, z C nepřevedeno C24 (součet spotřeby), C25 (ikony
