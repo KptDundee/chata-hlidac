@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.519 – 25. 12. 2026
+- **Rada na další nabíjení hned, i když generátor běží** (Petr: „takže tohle zapracuješ také?“). Když generátor běžel dopoledne a plán
+  potřeboval ještě večerní nabíjení, rada i karta Plán ho ukázaly až po konci toho dopoledního. Teď plán i průběh počítají nabíjení po
+  sobě (`chg_run`) a rada „nejpozději ve 20:00 pusť generátor znovu …“ je vidět hned. Aplikace skrývá jen radu na nabíjení, které běží.
+- Mřížka (2145 situací proti 6.518): 19 změn při běžícím nabíjení, 18 drobných (stav River o ~1 %, stejné kroky); neshoda plánu a
+  průběhu 9 → 0, „River dojde“ 63 → 54, nikde horší. Test `d_dalsi_nabijeni_ma_radu_hned`.
+
 ## 6.518 – 25. 12. 2026
 - **Nabíjení z generátoru počítá jediné místo** (Petr: „pokud existuje místo, které něco počítá jinak, musíme ho opravit“). Byly dvě
   kopie: hledání plánu a průběh plánu. Hledání nabíjelo potichu i zítra ráno, od jiného začátku, než říkala rada, a jen vybranou

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.518", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.519", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2238,7 +2238,7 @@ function riverMorning(d){
    neaktuální“): rada nabít z generátoru (act charge) zmizí všude, jakmile živá data ukazují, že generátor nabíjí (genLive –
    stejný údaj, podle kterého animace kreslí tok do River). Hlídač ji v dalším běhu sám nedá. */
 function todoGet(d){ const T = d.todo, now = Date.now()/1000; if(!T || now - T.t > 1800) return {now: [], later: []};
-  const g = genLive(d), ok = x => !(g && x.act === "charge");
+  const g = genLive(d), ok = x => !(g && x.act === "charge" && !x.run);   /* 6.519: run = jiné, další nabíjení – to platí dál */
   const S = T.sup ? {...T.sup, rows: (T.sup.rows || []).filter(ok)} : T.sup;
   return {now: (T.list || []).filter(ok), later: (T.later || []).filter(ok), nb: T.nb, sup: S, bub: (T.bub || []).filter(ok)}; }
 /* 6.506 (Petr 24. 12.: „rady mají být návod – vždy 1. co udělat v tu dobu, 2. důvod nebo důsledky; zkratky, šipky, vlnovky ne“):

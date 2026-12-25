@@ -1379,6 +1379,23 @@ def d_nabijeni_jeden_vypocet():
 
 
 @pravidlo
+def d_dalsi_nabijeni_ma_radu_hned():
+    """6.519 (Petr 25. 12.: „takže tohle zapracuješ také?“): generátor běží dopoledne a plán potřebuje ještě večerní nabíjení → rada na
+    něj hned, průběh plánu s ním počítá a aplikace ji neskryje (skrývá jen radu na nabíjení, které už běží – 6.504)."""
+    data, _, w = plan(karta=True, cas=d(11, 0, 20), sol=60, rv=(80, 21), cur="r", zdroj="AAA111", slunce=2.0, zatez_w=60.0,
+                      nabiji=("AAA111", "BBB222"), pryc=[(d(7, 45, 21), d(19, 45, 21))], spani=[(d(0, 0, 21), d(7, 15, 21))])
+    r = [x for x in data["todo_x"] if x.get("act") == "charge"]
+    assert len(r) == 1 and "pusť generátor znovu" in r[0]["txt"] and r[0].get("run"), [x["txt"] for x in data["todo_x"]]
+    assert len(_behy(w)) == 2 and abs(_behy(w)[1] - r[0]["at"]) <= 600, _behy(w)
+    assert min(w["rv"][c][k] for k, c in enumerate(w["src"]) if c != "s" and k < w["est"]) >= 4.5
+    H.TODO_RVN.clear()
+    bub, sup = H.todo_view({}, d(11, 0, 20), dict(H.DEFAULTS), [dict(r[0])], [])
+    assert sup["rows"][0].get("run") and bub[0].get("run"), (bub, sup)
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    assert 'x.act === "charge" && !x.run' in web
+
+
+@pravidlo
 def r_odhad_rika_duvod():
     """6.513 (Petr 25. 12.: rada „přepni na ČERV – odhad podle plánu“ neříkala proč; rada = co udělat + důvod): přepnutí z odhadu
     za plánem má důvod z téhož výpočtu, podle kterého odhad rozhodl."""
