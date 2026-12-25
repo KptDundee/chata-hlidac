@@ -1282,6 +1282,23 @@ def d_nabijet_dokud_se_nabiji_obe():
 
 
 @pravidlo
+def d_konec_nabijeni_nezavisi_na_poradi():
+    """6.512 (Petr 25. 12.: „ano“ – pravidlo „nabíjet obě, dokud se nabíjejí obě“): v posledním kroku nabíjení dostanou přírůstek
+    obě River a teprve pak nabíjení skončí. Dřív podle náhodného pořadí (PYTHONHASHSEED) ŽLUT jednou 70 %, jednou 85 %."""
+    import subprocess
+    kod = ("import sys; sys.path.insert(0, 'tests'); sys.path.insert(0, '.'); import test_pravidla as T; d = T.d\n"
+           "data, out, w = T.plan(cas=d(11, 30, den=20), sol=50, rv=(29, 17), cur='r', zdroj='BBB222', slunce=0.0, "
+           "spani=[(d(0, 0, 21), d(9, 0, 21))])\n"
+           "print([x['txt'] for x in data['todo_x'] if x.get('act') == 'charge'])")
+    vys = set()
+    for seed in ("1", "2", "3", "4", "5", "6"):
+        r = subprocess.run([sys.executable, "-c", kod], cwd=ROOT, capture_output=True, text=True,
+                           env=dict(os.environ, PYTHONHASHSEED=seed))
+        vys.add(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr[-300:])
+    assert len(vys) == 1, vys
+
+
+@pravidlo
 def a_nocni_klid():
     """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
     assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())

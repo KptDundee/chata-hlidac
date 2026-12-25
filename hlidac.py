@@ -10501,7 +10501,8 @@ def window_plan(data, st, now, topic, cfg):
                 if t < c0_:
                     return
                 rt_e = gen_rates(cfg, st, data, {k_: (99 - s_[k_]) / 100 * RV[k_]["per100"] for k_ in ch})   # 6.464
-                for k_ in list(ch):
+                full_ = False
+                for k_ in sorted(ch):
                     # 6.244 (Petr: „nabíjení z generátoru několik hodin“): chata z nabíjené River bere, takže % se po
                     # nabití drželo na 99,x a podmínka „≥ 100“ nikdy neplatila – generátor „běžel“ do večera. Plná = 99 %.
                     if not end_ok(t) or s_[k_] >= 99:
@@ -10510,9 +10511,12 @@ def window_plan(data, st, now, topic, cfg):
                     s_[k_] = min(100.0, s_[k_] + rt_e.get(k_, 0) / 6 / max(1.0, RV[k_]["per100"]) * 100)
                     if s_[k_] >= 99:                    # nabitá – konec hned (ne až další krok po odběru chaty)
                         ch.discard(k_)
-                        if first_m:                          # 6.508: dokud se nabíjejí obě – první plná = konec nabíjení
-                            ch.clear()
-                            return
+                        full_ = True
+                # 6.512 (Petr 25. 12.: „ano“ – pravidlo „nabíjet obě, dokud se nabíjejí obě“): v posledním kroku dostanou přírůstek
+                # všechny nabíjené River a teprve pak nabíjení skončí. Dřív ch.clear() uprostřed smyčky → podle náhodného pořadí
+                # dostala druhá River přírůstek, nebo ne (stejné vstupy: ŽLUT jednou 70 %, jednou 85 %).
+                if full_ and first_m:
+                    ch.clear()
 
             def put(t_, c_, pr, la, ia, lw, dt=600):
                 nonlocal L_

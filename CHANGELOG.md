@@ -28,6 +28,15 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.512 – 25. 12. 2026
+- **Konec nabíjení „dokud se nabíjejí obě“ v průběhu plánu nezávisí na pořadí** (Petr: „ano“). Když se jedna River nabila, nabíjení
+  se ukončilo uprostřed výpočtu kroku – druhá River dostala, nebo nedostala přírůstek podle náhodného pořadí (stejné vstupy:
+  ŽLUT jednou 70 %, jednou 85 %; plán i rady mohly běh od běhu skákat). Teď v posledním kroku přírůstek obě a pak konec.
+  Hledání plánu to tak dělalo už dřív.
+- Mřížka: doma beze změny; pryč 6 situací (odjezd 9:00, ráno 8:00) – dřív podle pořadí jednou „→ 23:50 ŽLUT“, jednou bez
+  přepnutí; teď vždy bez přepnutí (po nabití ČERV 99 %, ŽLUT 100 %, chata zůstává na ČERV). Test `d_konec_nabijeni_nezavisi_na_poradi`
+  (6 různých pořadí → stejná rada).
+
 ## 6.511 – 25. 12. 2026
 - Rada „nabíjej obě, dokud se nabíjejí obě“ (Petr: „ano“):
   - Čas a stav River z konce TOHOTO nabíjení v průběhu plánu. Dřív brala první plnou River kdykoli později („asi ve 20:20 bude
