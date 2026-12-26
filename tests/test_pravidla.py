@@ -1600,6 +1600,40 @@ def a_nocni_klid():
     assert not H.in_quiet(d(5, 46).timestamp()) and not H.in_quiet(d(23, 59).timestamp())
 
 
+
+@pravidlo
+def d_varovani_pod_minimem():
+    """6.526 (Petr 26. 12.): River, ze které jede chata během nepřítomnosti, klesne pod minimum plánu (5 %) → vždy varování (dřív až pod 1 %)."""
+    for r in (76, 77, 78, 85):
+        data, _, w = plan(karta=True, cas=d(7, 48, den=21), sol=99, rv=(r, 10), cur="r", zdroj="AAA111", zatez_w=55,
+                          pryc=[(d(6, 30, den=21), d(19, 45, den=21))], spani=[(d(0, den=22), d(9, den=22))])
+        lo = min(w["rv"][c][j] for j, (c, z) in enumerate(zip(w["src"], w["st"])) if c in w["rv"] and z != "h")
+        dj = [x["txt"] for x in data["todo_x"] if x.get("act") == "dojde"]
+        assert bool(dj) == (lo < 5) and (not dj or "pod 5 %" in dj[0]), (r, lo, dj)
+
+
+@pravidlo
+def z_dobiti_neodporuje_prepnuti():
+    """6.526 (Petr 26. 12.): když se radí přepnout na solár teď, neříká se zároveň „nech chatu na River – dobití do plna“."""
+    n = d(10, 0, den=23); ts = n.timestamp()
+    sw = lambda at: {"txt": "přepni na solár", "act": "switch", "to": "s", "lvl": "warn", "at": at}
+    for at, kde in ((None, False), (int(ts + 4 * 3600), True)):
+        _, s_ = H.todo_view({"fullplan": {"cur": 1, "n": 3}}, n, dict(H.DEFAULTS), [sw(at)], [])
+        assert bool(s_["fc"]) == kde, (at, s_)
+
+
+@pravidlo
+def s_river_ze_solaru_az_od_200_w():
+    """6.526 (Petr 26. 12.): River ze soláru se radí jen když panely dají aspoň 200 W (nejmenší nabíjecí výkon), ne podle Wh."""
+    ts = d(8, 0, den=21).timestamp()
+    for w, je in ((150, False), (199, False), (201, True), (400, True)):
+        M = {"ah_now": 50.0, "room": 0.0, "idle_a": 0.5, "load_a": lambda t: 2.0, "prod_ah": lambda t, dt, w=w: w / 12.4 * dt / 3600}
+        assert (H.river_surplus(M, ts, ts + 6 * 3600) > 0) == je, w
+        assert (H.river_surplus(M, ts, ts + 6 * 3600, (ts + 3600, ts + 6 * 3600)) > 0) == je, w
+    M = {"ah_now": 0.0, "room": 500.0, "idle_a": 0.5, "load_a": lambda t: 2.0, "prod_ah": lambda t, dt: 400 / 12.4 * dt / 3600}
+    assert H.river_surplus(M, ts, ts + 6 * 3600) == 0        # baterie se nejdřív dobije do plna
+
+
 # ================================================================ ostatní
 @pravidlo
 def x_verze_web_a_hlidac():

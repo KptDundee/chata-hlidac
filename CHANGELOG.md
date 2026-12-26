@@ -28,6 +28,16 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.526 – 26. 12. 2026
+- **River ze soláru se radí jen když panely dají aspoň 200 W** (Petr: „min. výkon pro nabíjení River je 200 W … smysl by to mělo, kdyby
+  byl předpoklad, že panely budou produkovat alespoň těch 200 W, nikoli 200 Wh“). Přebytek počítá jediné místo (`river_surplus`,
+  `sun_for_river`): baterie se nejdřív dobije do plna, pak se počítá jen výroba s výkonem aspoň `PRO_CHG_W[0]`. Nahradilo tři různé
+  výpočty – „před odjezdem zapoj…“, „zítra zapoj River na zásuvku 8“ a dobití obou River před celodenním odjezdem.
+- **Varování, že River nevydrží, už pod 5 %** (stejné minimum jako plán, `river_rezerva_pct`; dřív až pod 1 % – 26. 12. ráno 2 % při
+  návratu a rada „nic“). Jeden výpočet `risk_est_` místo dvou. Text: „River ČERV klesne dnes 19:18 pod 5 %“.
+- **„Přepni na solár teď“ a „nech chatu na River – dobití do plna“ už nejsou zároveň** (`sol_now`): platí plán.
+- Zásuvka 8 (Raspberry) beze změny. Plány, přepínání a nabíjení beze změny ve všech asi 2 960 zkoušených situacích.
+
 ## 6.525 – 26. 12. 2026
 - **Superstránka: rady nevytlačí dlaždice** (Petr: „jen tak dlouhý text v tom horním okně, aby nezmizely dlaždice dole … klidně
   rozbalovací“). Rady dostanou jen místo, které na obrazovce zbývá. Když se nevejdou, sbalí se nejdřív důvody, pak celé spodní řádky;

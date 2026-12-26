@@ -8599,6 +8599,11 @@ def plain_cz(t):
     return _re.sub(r"\s{2,}", " ", t).strip()
 
 
+def sol_now(L, ts):
+    """6.526: radí se přepnout na solár teď (ne až později)? Pak neplatí „nech chatu na River – dobití do plna“."""
+    return any(x.get("act") == "switch" and x.get("to") == "s" and (x.get("at") or 0) <= ts + 300 for x in L)
+
+
 def adv_split(t):
     """6.506 (Petr 24. 12.: „vždy: 1. co udělat v tu dobu, 2. důvod nebo důsledky – vždy tahle struktura“): rada = „co – proč“
     (první „ – “ v textu rady). Vrací (co, proč) jako věty bez značek."""
@@ -9046,7 +9051,7 @@ def todo_view(data, now, cfg, now_, later_):
         y.pop("_w", None)
     fp_ = data.get("fullplan") or {}
     fc_ = None
-    if fp_.get("cur"):
+    if fp_.get("cur") and not sol_now(now_, ts):                # 6.526
         n_ = fp_.get("n")
         fc_ = {"co": "🔋 Nech chatu na River.",                # 6.506: co udělat / proč
                "proc": f"Solární baterie se dobíjí do plna – {fp_['cur']}. den{(' z asi ' + str(n_)) if n_ else ''}, trvá do nabití."}
@@ -9569,6 +9574,10 @@ def build_todo(data, st, now, cfg, topic):
         if not x.get("co"):                               # 6.506: každá rada jako „co udělat / proč“ (jedno místo)
             x["co"], x["proc"] = adv_split(x["txt"])
         (later_ if x.get("at") and x["at"] > nb + 120 else now_).append(x)
+    # 6.526 (Petr 26. 12.: „souhlasím“ – rady si odporovaly „přepni na solár teď“ × „nech chatu na River – dobití do plna“): zdroj určuje
+    # plán; když teď radí solár, řádek o dobíjení do plna se nedává
+    if sol_now(now_, ts0):
+        now_ = [x for x in now_ if x.get("act") != "full"]
     data["todo"] = {"t": int(now.timestamp()), "list": now_[:6], "later": later_[:4], "nb": nb}
     try:                                                  # 6.500: bublina a superstránka – hotové od hlídače
         data["todo"]["bub"], data["todo"]["sup"] = todo_view(data, now, cfg, now_[:6], later_[:4])
@@ -10509,7 +10518,7 @@ def window_plan(data, st, now, topic, cfg):
     pre_ = None
     try:
         gap_ = (w1 - w0_end) if in_win else 0
-        exs_ = (sur_ - M["room"]) * 12.4 if M.get("room") is not None else 0
+        exs_ = river_surplus(M, ts, (now + timedelta(days=1)).replace(hour=23, minute=0, second=0, microsecond=0).timestamp()) if M.get("room") is not None else 0   # 6.526
         # 6.355 (kontrola): River bez spojení, která se mezitím mohla nabít (rv_unsure), má nejisté % – podle ní neradit
         # (11. 12. by to radilo nabít ŽLUTOU s „58 %“, a ona měla 99 %)
         unk_ = [k for k in RV if k in (data.get("rv_unsure") or {})]
@@ -10876,8 +10885,10 @@ def window_plan(data, st, now, topic, cfg):
                     if ST_[i_r] == "h":
                         continue
                     c_r = C_[i_r]
-                    if (c_r in RV and RVS_[c_r][i_r] <= 1) or (c_r == "s" and SOL_[i_r] < M["alarm_soc"] - 0.5):
-                        return T_[i_r]
+                    # 6.526 (Petr 26. 12.: „souhlasím“): River nevydrží, když klesne pod stejné minimum, se kterým počítá plán
+                    # (river_rezerva_pct, 5 %) – dřív až na 1 %: 26. 12. v 07:48 měla mít při návratu 2 % a rada zněla „nic“
+                    if (c_r in RV and RVS_[c_r][i_r] < res) or (c_r == "s" and SOL_[i_r] < M["alarm_soc"] - 0.5):
+                        return T_[i_r], c_r, ST_[i_r]
                 return None
 
             def undo_est_():
@@ -10918,7 +10929,7 @@ def window_plan(data, st, now, topic, cfg):
                     if low_ and (lo2_ is None or RVS_[c_r][i_r] < lo2_[2]):
                         lo2_ = (T_[i_r], c_r, RVS_[c_r][i_r])
                 if lo2_ is None and risk_est_(n) is not None:
-                    i_r = next(i for i in range(n, len(T_)) if T_[i] == risk_est_(n))
+                    i_r = next(i for i in range(n, len(T_)) if T_[i] == risk_est_(n)[0])
                     lo2_ = (T_[i_r], C_[i_r], RVS_[C_[i_r]][i_r] if C_[i_r] in RV else None)
                 return lo2_
 
@@ -11010,20 +11021,12 @@ def window_plan(data, st, now, topic, cfg):
             # 6.339 (Petr: „jak to, že tam není pojistka, aby se tohle nestalo?“): pojistka nad celým průběhem – když chata
             # podle průběhu dojede River na 0 % (nebo solár pod alarm) ve chvíli, kdy spím / jsem pryč a přepnout nejde,
             # je to chyba plánu → rada „zkontroluj“ (s časem) a výpis do logu, ať je vidět hned, ne až ráno
-            risk_ = None
-            for i_r in range(len(T_)):
-                if ST_[i_r] == "h":
-                    continue
-                c_r = C_[i_r]
-                # 6.355 (kontrola): solár „dojde“ = pod alarm 12,0 V (alarm_soc #), ne až na 0 #
-                if (c_r in RV and RVS_[c_r][i_r] <= 1) or (c_r == "s" and SOL_[i_r] < M["alarm_soc"] - 0.5):
-                    risk_ = (T_[i_r], c_r, ST_[i_r])
-                    break
+            risk_ = risk_est_(0)                          # 6.526: stejný výpočet jako při hledání nabíjení (solár = alarm 12,0 V, 6.355)
             if risk_:
                 nm_r = "solár" if risk_[1] == "s" else f"River {rv_short(RV[risk_[1]]['name'])}"
                 print(f"⚠ POJISTKA průběhu: {nm_r} dojde {rd(risk_[0])} {hm(risk_[0])}, kdy {'spíš' if risk_[2] == 's' else 'jsi pryč'} – plán to neřeší")
                 # 6.492 (jedno místo, Petr 23. 12. „souhlas“): co a kdy dojde dává hlídač (act / to / ev) – animace to nečte z textu
-                todo_add(data, 7, f"⚠ počítej s tím, že {nm_r} dojde {rd(risk_[0])} {hm(risk_[0])} – ani podle plánu to nevydrží ({'budeš spát' if risk_[2] == 's' else 'budeš pryč'})",
+                todo_add(data, 7, f"⚠ počítej s tím, že {nm_r} {'dojde' if risk_[1] == 's' else 'klesne'} {rd(risk_[0])} {hm(risk_[0])}{'' if risk_[1] == 's' else f' pod {float(res):.0f} %'} – ani podle plánu to nevydrží ({'budeš spát' if risk_[2] == 's' else 'budeš pryč'})",
                          "crit", "sol" if risk_[1] == "s" else "rv", act="dojde", to=risk_[1], ev=risk_[0])
             # 6.407 (Petr 16. 12.: „když hrozí, že River klesne pod 15 %, ať je i plán B“): nejnižší bod celého průběhu pod
             # plánovací rezervou (15 %) → jedna rada s třemi kroky, všechno z téhož průběhu: nabít dřív, kdy přepnout na druhou
@@ -11318,9 +11321,7 @@ def rsol_rules(data, st, now, topic, cfg):
     try:
         M = energy_model(data, cfg, now)
         if M.get("ah_now") is not None and M.get("room") is not None:
-            _, sur_ = strict_floor(M, cfg, now, 0.0)
-            ex_ = sur_ - M["room"]                          # co zbude po dobití baterie do plna (Ah)
-            wh_ = ex_ * 12.4
+            wh_ = river_surplus(M, ts, (now + timedelta(days=1)).replace(hour=23, minute=0, second=0, microsecond=0).timestamp())   # 6.526
             sv_ = st.get("sol_save") or {}
             tom_ = (now + timedelta(days=1)).strftime("%Y-%m-%d")
             if 18 <= now.hour < 21 and wh_ >= 200 and not (sv_ and ts + 86400 < sv_.get("dep", 0)) \
@@ -11384,6 +11385,29 @@ def river_charge_hint(data, st, now, topic, cfg):
           body, 5, "rotating_light,battery", ok_title=False, cat=1)
 
 
+def sun_for_river(M, t):
+    """6.526 (Petr 26. 12.: „min. výkon pro nabíjení River je 200 W; smysl by to mělo, kdyby panely dávaly alespoň těch 200 W, nikoli
+    200 Wh“): dají panely v čase t podle předpovědi aspoň nejmenší nabíjecí výkon velké River (PRO_CHG_W[0])? Jinak by River
+    brala ze solární baterie."""
+    return M["prod_ah"](t, 600) * 6 * 12.4 >= PRO_CHG_W[0]
+
+
+def river_surplus(M, t0, t1, away=None):
+    """6.526: JEDINÝ výpočet přebytku soláru pro River (Wh): baterie se nejdřív dobije do plna, pak se počítá jen výroba, kterou panely dají
+    s výkonem aspoň 200 W (sun_for_river). away = (od, do) – pryč jede chata z River (5.229) a počítá se jen tahle doba."""
+    top, L, wh, t = M["ah_now"] + M["room"], M["ah_now"], 0.0, t0
+    while t < t1:
+        gone = away and away[0] <= t < away[1]
+        L += M["prod_ah"](t, 600) - (M["idle_a"] if gone else M["load_a"](t)) / 6
+        if L > top:
+            if (gone or not away) and sun_for_river(M, t):
+                wh += (L - top) * 12.4
+            L = top
+        L = max(L, 0.0)
+        t += 600
+    return wh
+
+
 def away_surplus(data, st, now, topic, cfg):
     """5.228 (Petr: baterie byla plná, nabíjení River ze soláru nebylo zapojené a já pryč): odjezd do 24 h → spočítat,
     kolik výroby by během nepřítomnosti propadlo (baterie plná). Aspoň ~0,2 kWh → poznámka (dlaždice, co teď udělat)
@@ -11404,18 +11428,7 @@ def away_surplus(data, st, now, topic, cfg):
     if not ivs or M["ah_now"] is None or M["room"] is None:
         return
     a, b = ivs[0]
-    top = M["ah_now"] + M["room"]
-    L, lost, t = M["ah_now"], 0.0, ts
-    while t < min(b, ts + 72 * 3600):
-        # 5.229 (Petr: radši upozornit – když to nevyjde, nic se neděje): během nepřítomnosti chata z River (baterie jen měnič)
-        L += M["prod_ah"](t, 600) - (M["idle_a"] if a <= t < b else M["load_a"](t)) * 600 / 3600
-        if L > top:
-            if t >= a:
-                lost += L - top
-            L = top
-        L = max(L, 0.0)
-        t += 600
-    kwh = lost * 12.4 / 1000
+    kwh = river_surplus(M, ts, min(b, ts + 72 * 3600), (a, b)) / 1000
     hm = lambda x: datetime.fromtimestamp(x, TZ).strftime("%H:%M")
     print(f"Přebytek při odjezdu {rel_day(a, now)} {hm(a)}–{rel_day(b, now)} {hm(b)}: propadne ~{kwh:.2f} kWh (podle předpovědi)")
     if kwh < 0.1:
