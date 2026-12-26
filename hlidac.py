@@ -2388,6 +2388,7 @@ def main():
                          ("Večerní souhrn", lambda: daily_summary(data, v, st, now, topic, cfg, rise, set_)),
                          ("Plán – karta a řetěz kroků", lambda: plan_card(data, st, now, cfg, topic)),
                          ("Co teď udělat", lambda: build_todo(data, st, now, cfg, topic)),
+                         ("Seznam kroků (na pozadí)", lambda: kroky_pozadi(data, now, cfg)),
                          ("Před odjezdem", lambda: dep_confirm(data, st, now, topic, cfg)),
                          ("Výhled soláru pro aplikaci", lambda: (data.__setitem__("sol_out", sol_outlook(data, now.timestamp(), cfg)),   # 6.477
                                                                  bat_advice(data))),                                                   # 6.481
@@ -8601,6 +8602,36 @@ def plain_cz(t):
 
 
 EST_HOLD_PCT = 5          # 6.528 (Petr 26. 12.: „ano, nasaď“): rada „nabij“ z odhadu zmizí, až když vychází o tolik % nad rezervou (15 → 20 %)
+
+
+def kroky_pozadi(data, now, cfg):
+    """6.531 (Petr 26. 12.: „ano, začni“): JEDEN seznam kroků – zatím jen na pozadí. Spočítá přepínání zdrojů z průběhu plánu (kroky.py)
+    a porovná s dnešními radami. Jen výpis do záznamu běhu – nemění data, rady, upozornění ani Raspberry."""
+    import kroky as K_
+    ts, W = now.timestamp(), data.get("wtl") or {}
+    T_, C_, nm = W.get("t") or [], W.get("src") or [], W.get("nm") or {}
+    wp = data.get("wplan") or {}
+    nmf = lambda k: "solár" if k == "s" else rv_short(nm.get(k, str(k)))
+    hm = lambda t: ("" if datetime.fromtimestamp(t, TZ).date() == now.date() else "zítra ") + datetime.fromtimestamp(t, TZ).strftime("%H:%M")
+    real = cur_source(data, cfg, ts)
+    if real is not None and real != "s" and real not in nm:
+        real = None
+
+    def duvod(t, z, na):
+        return next((g_.get("why") for g_ in wp.get("segs") or [] if g_.get("src") == na and g_["a"] - 600 <= t < g_["b"] and g_.get("why")), None) \
+            or next((w_ for t_, w_ in wp.get("est_why") or [] if abs(t_ - t) <= 600), None)
+    away = [(a.timestamp(), b.timestamp()) for a, b, f in away_list(cfg, PLAN, now - timedelta(hours=1), days=3) if b.timestamp() > ts]
+    sleep = [(a, b) for a, b in sleep_ivs(cfg, now) if b > ts]
+    nabiji = {str(r_.get("sn") or "")[-6:] for r_ in rivers_charging(data)}
+    KR = K_.kroky(T_, C_, ts, real, away, sleep, None if real in nabiji else (data.get("river_sup") or {}).get("until"), duvod)
+    td = data.get("todo") or {}
+    st_ = [(x.get("to"), x.get("at"), x.get("txt") or "") for x in (td.get("list") or []) + (td.get("later") or []) if x.get("act") == "switch"]
+    print("Seznam kroků (na pozadí): " + (" → ".join(f"{'teď' if k['kdy'] == 'teď' else ('do ' if k['kdy'] == 'do' else '') + hm(k['d'])} {nmf(k['to'])}"
+                                                 + ("" if k["proc"] else " (bez důvodu)") for k in KR) or "bez přepnutí"))
+    RZ = K_.porovnej(KR, st_, ts)
+    print("Seznam kroků – srovnání s radami: " + ("shoda" if not RZ else "ROZDÍL – " + " | ".join(
+        f"{co}: " + (f"{hm(k['d'])} {nmf(k['to'])}" if k else "") + (f"{' × ' if k else ''}„{x[2][:90]}“" if x else "") for co, k, x in RZ)))
+    return KR, RZ
 
 
 def sol_now(L, ts):

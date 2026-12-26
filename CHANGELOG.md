@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.531 – 26. 12. 2026
+- **Jeden seznam kroků – krok 1, jen na pozadí** (Petr: „konečný cíl je mít takové rady, které já budu jen vykonávat“, „ano, začni“):
+  `kroky.py` spočítá přepínání zdrojů z průběhu plánu a porovná s dnešními radami; jen výpis do záznamu běhu („Seznam kroků“), v aplikaci
+  se nic nemění. Zkušební situace: 1 548 z 1 670 shoda, ve zbylých radám krok chybí (seznam „Později“ se řeže na 4, „Rozhodni“,
+  přepnutí před zítřejším odjezdem).
+
 ## 6.530 – 26. 12. 2026 (Raspberry 0.66)
 - Raspberry → Ovládání: **Zkouška kamery a světla** (Petr: „udělej ty kamery, ať se k tomu nemusíme vracet“) – kamera VCHOD se na 5 min
   zapne a chová se jako při příjezdu, i když je Petr doma. Výsledek v „Co se dělo“ (Kamera u vchodu).

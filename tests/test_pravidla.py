@@ -1698,6 +1698,28 @@ def r_svetlo_na_prijezd_podle_kamery():
     li.vit_off = (t(23), "x"); st["arr"] = 0; assert not w.hit("pohyb", t(18)), "už svítí"
 
 
+@pravidlo
+def k_seznam_kroku_na_pozadi():
+    """6.531 (Petr 26. 12.: „ano, začni“): jeden seznam kroků – zatím jen na pozadí: správné časy kroků a v datech nic nemění."""
+    import copy, kroky as K
+    h = lambda x: d(0, den=20).timestamp() + x * 3600
+    T = [h(16) + 600 * i for i in range(145)]
+    C = ["A" if t < h(22) else "B" if t < h(33) else "s" for t in T]
+    sp, aw = [(h(24), h(33))], [(h(41), h(44))]
+    assert [(k["to"], k["d"], k["kdy"]) for k in K.kroky(T, C, h(16), "A", aw, sp)] == [("B", h(22), "v"), ("s", h(33), "v")]
+    C2 = ["A" if t < h(26) else "B" if t < h(42) else "A" for t in T]          # změna ve spaní / pryč patří před ně
+    assert [(k["to"], k["d"], k["kdy"]) for k in K.kroky(T, C2, h(16), "A", aw, sp)][0] == ("B", h(24), "do")
+    C3 = ["A" if t < h(23.7) else "B" for t in T]                              # těsně před spaním → „do“ začátku spaní
+    assert K.kroky(T, C3, h(16), "A", aw, sp)[0]["d"] == h(24)
+    C4 = ["A" if t < h(25) else "B" if t < h(27) else "A" for t in T]          # tam a zpátky ve spaní → žádný krok
+    assert K.kroky(T, C4, h(16), "A", aw, sp) == []
+    data, _, _ = plan(karta=True, cas=d(16, den=20), sol=99, rv=(50, 100), cur="r", zdroj="AAA111", spani=[(d(0, den=21), d(9, den=21))])
+    pred = copy.deepcopy({k: v for k, v in data.items()})
+    with contextlib.redirect_stdout(io.StringIO()):
+        H.kroky_pozadi(data, d(16, den=20), dict(H.DEFAULTS))
+    assert data == pred, "běh na pozadí nesmí nic změnit"
+
+
 # ================================================================ ostatní
 @pravidlo
 def x_verze_web_a_hlidac():

@@ -1,4 +1,4 @@
-# PŘEDÁNÍ – chata-hlidac (stav 26. 12. 2026, hlídač 6.530, Raspberry 0.66)
+# PŘEDÁNÍ – chata-hlidac (stav 26. 12. 2026, hlídač 6.531, Raspberry 0.66)
 
 Tento soubor je pro **novou konverzaci s Claude**. Přečti ho celý, než cokoli uděláš. Pak `PRAVIDLA.md` (pravidla, katalog rad, testy).
 Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi jistý, jestli něco existuje, **hledej tam a v kódu**, netvrď z hlavy.
@@ -104,7 +104,9 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
 - Všechna pravidla (591) jsou v Claude Sheet „Chata – všechna pravidla k projití“ a v PDF – Petr je chce projít po oblastech.
 - Terasa podle kamery VCHOD: ověřit na skutečných příjezdech (camw / vit v činnostech Raspberry); když kamera pohyb nehlásí, zbývá
   Bluetooth přívěsek. Po osvědčení zrušit rozsvícení podle telefonu.
-- **Společná příčina rozporů** (Petr 26. 12. se ptal): rady vznikají na 48 místech v 15 funkcích (window_plan 13, day_outlook 12) a
-  porovnávají se až potom. Návrh: rady, karta Plán i animace jen jako výpis jednoho seznamu kroků – čeká na jeho rozhodnutí.
+- **JEDEN SEZNAM KROKŮ** (Petr 26. 12. „ano, začni“; příčina rozporů: rady vznikají na 48 místech v 15 funkcích): krok 1 běží na pozadí
+  (`kroky.py`, `kroky_pozadi`, v logu „Seznam kroků“ a „srovnání s radami“) – jen přepínání zdrojů. Dál: několik dní sbírat rozdíly z logů,
+  každý vysvětlit, pak s Petrovým „ano“ přepnout aplikaci na seznam (přepínání), potom totéž nabíjení, potom zbytek. Starý způsob
+  nechat v záloze. Do té doby jednotlivé rozpory neopravovat (kromě bezpečnosti).
 - Hodinky: jas světel (L900) – Petr odložil.
 - Rada drží (6.487–6.491), kdykoli do odjezdu / spaní (6.489–6.490), rezerva 15/5 % (6.489), dva kroky rozhodování – viz PRAVIDLA.
