@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.530 – 26. 12. 2026 (Raspberry 0.66)
+- Raspberry → Ovládání: **Zkouška kamery a světla** (Petr: „udělej ty kamery, ať se k tomu nemusíme vracet“) – kamera VCHOD se na 5 min
+  zapne a chová se jako při příjezdu, i když je Petr doma. Výsledek v „Co se dělo“ (Kamera u vchodu).
+
 ## 6.529 – 26. 12. 2026 (Raspberry 0.65)
 - **Světlo na příjezd podle kamery u vchodu** (Petr: „je to chronické … spolehlivě, žádná záplata“, „jakmile kamera zachytí, rozsvítit“).
   Telefon naposledy ohlásil příjezd 20. 12. a na Wi‑Fi chaty není spolehlivě vidět. Raspberry za tmy, když je Petr pryč, čte po 2 s

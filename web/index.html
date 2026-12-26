@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.529", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.530", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4251,7 +4251,7 @@ function piDiagStart(){
   ask();
 }
 function piDiagCtl(w){
-  const q = w === "rcfg" ? "Přečíst celé nastavení routeru? Trvá asi minutu, nic se nemění." : w === "rtest1" ? "Spustit zátěžový test routeru? 15 min. Mobilní data nespotřebuje. Router se při něm může zaseknout – spouštěj, jen když jsi na chatě." :
+  const q = w === "rcfg" ? "Přečíst celé nastavení routeru? Trvá asi minutu, nic se nemění." : w === "camtest" ? "Vyzkoušet světlo podle kamery? Kamera VCHOD se na 5 minut zapne. Počkej minutu a projdi kolem ní potmě – terasa se má rozsvítit na 20 minut. Terasa musí být předtím zhasnutá." : w === "rtest1" ? "Spustit zátěžový test routeru? 15 min. Mobilní data nespotřebuje. Router se při něm může zaseknout – spouštěj, jen když jsi na chatě." :
     w === "rtest2" ? "Spustit test připojení? Raspberry se 50× odpojí a připojí k Wi‑Fi (asi 15–30 min), mezitím bude chvílemi offline. Router se může zaseknout – spouštěj, jen když jsi na chatě." :
     w === "router" ? "Restartovat router? Asi 2 minuty nepůjde internet v chatě." : w === "reboot" ? "Restartovat celé Raspberry? Asi 2 minuty nebude nic hlídat ani řídit." : "Restartovat program Raspberry? Asi 20 s nebude nic hlídat ani řídit.";
   if(!confirm(q)) return;
@@ -4430,7 +4430,7 @@ function piSpark(pts, color, unit){
     <text x="${W}" y="${H + 12}" text-anchor="end" style="font-size:10px;fill:var(--text)">teď ${nf(L[1],0)} ${unit}</text></svg>`;
 }
 /* co se dělo: důležité události z d.pi_ev (chyby všeho, úspěchy jen u toho, co Petra zajímá) */
-const PI_NOTE = ["cam", "gen", "gen7", "rsol", "upd", "alert", "ctl", "vit", "blekey", "rtchg", "camscan"];
+const PI_NOTE = ["cam", "gen", "gen7", "rsol", "upd", "alert", "ctl", "vit", "blekey", "rtchg", "camscan", "camw"];
 function piNotable(d, n){
   const nm = k => (PI_EV.find(r=>r[0]===k)||[k,k])[1], L = [];
   for(const e of (d.pi_ev||[]).slice().reverse()){
@@ -5095,8 +5095,8 @@ function piDiagHtml(){
     <div class="sub" style="font-size:12.5px;margin-top:6px">Úplné záznamy jsou níž v „Pro podrobné zkoumání“.</div></div>`;
   /* ovládání */
   const bt = (w, ic, t) => `<button type="button" onclick="piDiagCtl('${w}')" style="min-height:64px;border:1px solid var(--btnline);background:var(--btn);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:inherit;font-size:13.5px;font-weight:600;color:var(--text);padding:8px">${piIc(ic, 20)}${t}</button>`;
-  const ctl = PI_DIAG_CTL && now - PI_DIAG_CTL.t < 180000 ? `<div class="sub" style="margin-top:4px">${PI_DIAG_CTL.w === "rcfg" ? (PI_RCFG ? "Nastavení routeru přečteno – je níž" : "Čtu nastavení routeru") : PI_DIAG_CTL.w === "rtest1" ? "Zátěžový test běží (15 min)" : PI_DIAG_CTL.w === "rtest2" ? "Test připojení běží (Raspberry bude chvílemi offline)" : PI_DIAG_CTL.w === "router" ? "Router se restartuje" : PI_DIAG_CTL.w === "reboot" ? "Raspberry se restartuje" : "Program se restartuje"}${PI_DIAG_CTL.wait ? " (navazuji spojení s prostředníkem)" : PI_DIAG_CTL.sent ? " (povel odeslán)" : " (Raspberry potvrdilo)"}…</div>` : "";
-  const ovl = `<div class="card"><h2 style="margin:0 0 10px">Ovládání</h2><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">${bt("restart", "rst", "Restart programu")}${bt("reboot", "boot", "Restart Raspberry")}${bt("router", "net", "Restart routeru")}${bt("rtest1", "net", "Zátěžový test routeru")}${bt("rtest2", "net", "Test připojení k routeru")}${bt("rcfg", "net", "Nastavení routeru")}</div>${ctl}${piRcfgHtml()}
+  const ctl = PI_DIAG_CTL && now - PI_DIAG_CTL.t < 180000 ? `<div class="sub" style="margin-top:4px">${PI_DIAG_CTL.w === "rcfg" ? (PI_RCFG ? "Nastavení routeru přečteno – je níž" : "Čtu nastavení routeru") : PI_DIAG_CTL.w === "camtest" ? "Zkouška kamery běží 5 min – počkej minutu a projdi před kamerou u vchodu" : PI_DIAG_CTL.w === "rtest1" ? "Zátěžový test běží (15 min)" : PI_DIAG_CTL.w === "rtest2" ? "Test připojení běží (Raspberry bude chvílemi offline)" : PI_DIAG_CTL.w === "router" ? "Router se restartuje" : PI_DIAG_CTL.w === "reboot" ? "Raspberry se restartuje" : "Program se restartuje"}${PI_DIAG_CTL.wait ? " (navazuji spojení s prostředníkem)" : PI_DIAG_CTL.sent ? " (povel odeslán)" : " (Raspberry potvrdilo)"}…</div>` : "";
+  const ovl = `<div class="card"><h2 style="margin:0 0 10px">Ovládání</h2><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">${bt("restart", "rst", "Restart programu")}${bt("reboot", "boot", "Restart Raspberry")}${bt("router", "net", "Restart routeru")}${bt("rtest1", "net", "Zátěžový test routeru")}${bt("rtest2", "net", "Test připojení k routeru")}${bt("rcfg", "net", "Nastavení routeru")}${bt("camtest", "net", "Zkouška kamery a světla")}</div>${ctl}${piRcfgHtml()}
     <div class="sub" style="font-size:12.5px;line-height:1.4;margin-top:8px">Restart programu trvá asi 20 s, restart Raspberry asi 2 min – mezitím nic nehlídá ani neřídí. Restart routeru: asi 2 min bez internetu (Raspberry ho restartuje i samo, když internet 10 min nejde). Funguje, jen když je Raspberry na internetu.<br>Testy routeru jen v místní síti (data nespotřebují), spouštěj je, jen když jsi na chatě – router se může zaseknout. Výsledek přijde do „Co se dělo“ a do záznamů.</div></div>`;
   /* podrobnosti (sbalené) */
   const sec = (t, s, body, tog, id) => `<details class="pidet"${id ? ` id="${id}"` : ""}${tog ? ` ontoggle="if(this.open) ${tog}"` : ""}><summary><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:500">${t}</span><span class="sub" style="font-size:12.5px">${s}</span></span><span class="pichev" aria-hidden="true">›</span></summary><div style="padding:4px 0 10px">${body}</div></details>`;

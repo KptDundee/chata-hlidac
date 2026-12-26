@@ -1694,6 +1694,7 @@ def r_svetlo_na_prijezd_podle_kamery():
     assert not soukr(t(20, 41)) and w.hit("pohyb", t(20, 45)), "příjezd → světlo"
     assert soukr(t(20, 46)) and not w.hit("pohyb", t(21)), "doma: kamera vypnutá, nic nerozsvěcí"
     assert not soukr(t(1, 0, 28)) and not w.hit("pohyb", t(1, 0, 28)), "spaní: kamera zapnutá, jen zápis"
+    w.test_to = t(21, 5); assert not soukr(t(21, 1)) and w.hit("pohyb", t(21, 2)) and soukr(t(21, 6)), "zkouška z aplikace: 5 min jako příjezd"
     li.vit_off = (t(23), "x"); st["arr"] = 0; assert not w.hit("pohyb", t(18)), "už svítí"
 
 

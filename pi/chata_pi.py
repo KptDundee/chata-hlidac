@@ -31,6 +31,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.66 (Petr: „udělej ty kamery, ať se k tomu nemusíme vracet“): zkouška z aplikace – 5 min jako při příjezdu (CamWatch.test_to)
   - 0.65 (Petr 26. 12.: „terasa se nerozsvítila … spolehlivě, žádná záplata“; „jakmile kamera zachytí, rozsvítit“): světlo na příjezd
           podle kamery u vchodu (třída CamWatch) – za tmy, když jsem pryč, pohyb → terasa hned; bez telefonu a internetu
   - 0.64: verdikty paměť / teplota / signál podle tabulky pravidel od hlídače (sched.rules) – aplikace nemá vlastní hranice
@@ -112,7 +113,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.65"
+VER = "0.66"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1290,6 +1291,10 @@ class Relay:
                     elif isinstance(m, dict) and m.get("pictl") in ("rtest1", "rtest2") and time.time() - float(m.get("t") or 0) < 120:
                         self.send({"pid": {"t": int(time.time()), "ctl": m["pictl"], "ok": 0 if RTEST["run"] else 1}})
                         threading.Thread(target=router_test, args=(m["pictl"],), daemon=True).start()
+                    elif isinstance(m, dict) and m.get("pictl") == "camtest" and CAMW and time.time() - float(m.get("t") or 0) < 120:
+                        CAMW.test_to = time.time() + 300    # 0.66: zkouška světla podle kamery
+                        ev("camw", None, "zkouška 5 min – projdi před kamerou u vchodu")
+                        self.send({"pid": {"t": int(time.time()), "ctl": "camtest", "ok": 1}})
                     elif isinstance(m, dict) and m.get("pictl") in ("restart", "reboot") and time.time() - float(m.get("t") or 0) < 120:
                         threading.Thread(target=self.ctl, args=(m["pictl"],), daemon=True).start()
             except Exception as e:
@@ -2943,7 +2948,7 @@ class CamWatch:
 
     def __init__(self, st, tapo, cams, lights):
         self.st, self.tapo, self.cams, self.lights = st, tapo, cams, lights
-        self.p, self.t_out, self.next_t, self.fail_n, self.ev_t = None, 0, 0, 0, 0
+        self.p, self.t_out, self.next_t, self.fail_n, self.ev_t, self.test_to = None, 0, 0, 0, 0, 0
 
     def plan(self, now):
         """→ (jméno kamery, tma, pryč, spím) z rozvrhu; pryč / spím stejně jako kamery (Cams.away_now)."""
@@ -2961,7 +2966,7 @@ class CamWatch:
         on = bool(k and dark and not sleep and (away or self.st.get("arr")))   # za tmy pryč → čekat, dokud po návratu něco nezachytí
         with LOCK:
             self.st["arr"] = 1 if on else 0
-        return k if on and not away else None
+        return k if (on or (k and now < self.test_to)) and not away else None
 
     def hit(self, what, now=None):
         """Pohyb z kamery → True = rozsvítit."""
@@ -2971,7 +2976,7 @@ class CamWatch:
             return False
         k, dark, away, sleep = self.plan(now)
         w = self.waiting(now)
-        go = bool(k and dark and (away or w))
+        go = bool(k and dark and (away or w))                # w = i zkouška z aplikace
         if w:                                               # po plánovaném návratu: tohle je příjezd → dál nečekat
             with LOCK:
                 self.st["arr"] = 0
@@ -3027,7 +3032,7 @@ class CamWatch:
         now = time.time()
         k, dark, away, sleep = self.plan(now)
         d = self.cams.find(k) if k and HAVE_CAM else None
-        need = bool(d and dark and d.get("priv") is False and (away or sleep or self.waiting(now)))
+        need = bool(d and d.get("priv") is False and (dark and (away or sleep) or self.waiting(now)))
         if not need:
             if self.p:
                 self.stop()
