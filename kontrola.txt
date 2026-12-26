@@ -296,3 +296,14 @@ Našel jsem 8 věcí – pro tebe: 2.
 6. 🔧 Oprava v hlídači: **Regulátor mlčí** (trvá) – 24. 12. 17:19–21:53 (📡 12× po 10 min), 25. 12. 01:27–~03:45. Návrh: zprávu jednou. Vliv: upozornění.
 7. 🔧 Oprava v hlídači: **Drobné texty** – „minimum je ~100 %“ (10:33, trvá) a „motor běžel 9 h / 13 h / 15 h“ za pár minut. Vliv: jen texty.
 8. ℹ Jen info: Dobití do plna – termín 25. 12. uplynul bez Float (14 dní, výroba 0,10 kWh), klidově 12,75–12,83 V, # 99. Ranní kontrola # 25. 12. chybí. Wi‑Fi a „Rezerva nestačí“ řeší 6.510/6.516. 176 běhů: 175 OK, 1 zrušený, bez tracebacku; 3× HTTP 429.
+
+=== 2026-12-26 19:38 ===
+Našel jsem 8 věcí – pro tebe: 1.
+1. 🔴 Udělej ty: **Dnes nejpozději ve 20:43 nabij ČERV** – má 24 % a dojde ~21:53 (ŽLUT 100 %, offline). 1) Zapoj ČERV na nabíjení z generátoru, 2) pusť generátor (nádrž 24 % ≈ 1 l, ČERV chce odhadem ~0,5 l – stačí), 3) po ~1 min ověř v EcoFlow vstup ~750–800 W. Po vychladnutí dolij z kanystrů. Plán pak chce do 00:00 přepnout na ŽLUT (viz bod 2).
+2. 🔧 Oprava v hlídači: **Večerní rady si odporují** – „nabij ČERV“ a zároveň „před spaním přepni na ŽLUT – ČERV by do 09:00 klesla asi na 0 %“; důvod je spočítaný bez nabíjení (průběh má ČERV ve 23:33 81 %). Návrh: počítat po nabíjení a zbytečné přepnutí vynechat. Vliv: rady k přepnutí po nabíjení.
+3. 🔧 Oprava v hlídači: **Karta Plán ≠ rady** – od 16:53 každý běh „ROZPOR“: karta „do zítra 17:00 přepni na ČERV“, rady „nabij / ŽLUT / solár 09:03“. Domněnka: karta bere krok až za nabíjením. Vliv: karta Plán, superstránka.
+4. 🔧 Oprava v hlídači: **Falešné 🚨 „Plán nevychází“ (07:48)** během nabíjení – log píše „počítá se s nabíjením do plna“, ale průběh počítal ČERV 65 % → 2 % bez něj. Za 36 min byly obě plné. Vliv: 🚨 a plán při běžícím nabíjení.
+5. 🔧 Oprava v hlídači: **Opakovaná upozornění** – 25. 12. „⚠️ Rezerva nestačí“ 5× (23:13–23:53), „🤔 Rozhodni“ 4×, z toho 00:03 a 02:33 ve spaní; „Teď pusť generátor“ 5× (20:03–20:43). Návrh: jednou, ve spaní jen 🚨. Vliv: jen upozornění.
+6. 🔧 Oprava v hlídači: **Regulátor mlčel 07:38–08:53** hned po přepnutí (trvá), 📡 4×. Vliv: upozornění.
+7. 🔧 Oprava v hlídači: **Souhrn dne** – „12,73 V (50 %, 99 #)“ (% z regulátoru dnes skákalo 100/76/52), „Float 11. 12. 11. 12..“, ráno „~12,72 V“ i „~12,26 V“. Vliv: jen texty.
+8. ℹ Jen info: **Float 26. 12. 11:43** – dobití do plna splněno. Benzín 10 l zapsán. Nabíjení 07:43–08:24 1,07 kWh, všechny plné. Skákání rady 15–16 h řeší 6.528, ranní „přepni na solár“ 6.526. 177 běhů: 172 OK, 5 zrušených, bez tracebacku.
