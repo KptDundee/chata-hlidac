@@ -1,4 +1,4 @@
-# PŘEDÁNÍ – chata-hlidac (stav 26. 12. 2026, hlídač 6.528, Raspberry 0.64)
+# PŘEDÁNÍ – chata-hlidac (stav 26. 12. 2026, hlídač 6.529, Raspberry 0.65)
 
 Tento soubor je pro **novou konverzaci s Claude**. Přečti ho celý, než cokoli uděláš. Pak `PRAVIDLA.md` (pravidla, katalog rad, testy).
 Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi jistý, jestli něco existuje, **hledej tam a v kódu**, netvrď z hlavy.
@@ -72,6 +72,7 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
 
 ## Co platí od 22.–25. 12. (podrobně PRAVIDLA.md a CHANGELOG.md)
 
+- **6.529 / Pi 0.65**: terasa podle kamery VCHOD (`CamWatch`) – na skutečné kameře ještě neověřeno, sledovat „camw“ v logu.
 - **6.528**: rada „nabij“ z odhadu drží (15 → 20 %); plán nepadá těsně před návratem.
 - **6.527**: animace plánu od teď 24 h (`superDraw`, `planFrames`); kanystry se zapisují v Generátor → ⛽ Benzín.
 - **6.526**: River ze soláru se radí jen při předpovědi aspoň 200 W (`river_surplus` = jediný výpočet přebytku); varování „nevydrží“ pod 5 %
@@ -101,7 +102,9 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
 - Audit 23. 12. (Claude Doc „Chata – kde aplikace rozhoduje sama“): A a B hotové, z C nepřevedeno C24 (součet spotřeby), C25 (ikony
   počasí), B21 (napětí z Nastavení); mimo audit zbyly hranice v diagnostice Wi‑Fi a u vlhkosti.
 - Všechna pravidla (591) jsou v Claude Sheet „Chata – všechna pravidla k projití“ a v PDF – Petr je chce projít po oblastech.
-- Terasa při příjezdu: telefon neposílá příjezd (poslední 20. 12.) ani polohu 1.4 – zjistit, jestli má 1.4 nainstalovanou; návrh
-  (čeká): vítání i při změně „mimo okruh → v okruhu“ z hlášení polohy.
+- Terasa podle kamery VCHOD: ověřit na skutečných příjezdech (camw / vit v činnostech Raspberry); když kamera pohyb nehlásí, zbývá
+  Bluetooth přívěsek. Po osvědčení zrušit rozsvícení podle telefonu.
+- **Společná příčina rozporů** (Petr 26. 12. se ptal): rady vznikají na 48 místech v 15 funkcích (window_plan 13, day_outlook 12) a
+  porovnávají se až potom. Návrh: rady, karta Plán i animace jen jako výpis jednoho seznamu kroků – čeká na jeho rozhodnutí.
 - Hodinky: jas světel (L900) – Petr odložil.
 - Rada drží (6.487–6.491), kdykoli do odjezdu / spaní (6.489–6.490), rezerva 15/5 % (6.489), dva kroky rozhodování – viz PRAVIDLA.

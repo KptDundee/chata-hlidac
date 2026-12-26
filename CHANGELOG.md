@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.529 – 26. 12. 2026 (Raspberry 0.65)
+- **Světlo na příjezd podle kamery u vchodu** (Petr: „je to chronické … spolehlivě, žádná záplata“, „jakmile kamera zachytí, rozsvítit“).
+  Telefon naposledy ohlásil příjezd 20. 12. a na Wi‑Fi chaty není spolehlivě vidět. Raspberry za tmy, když je Petr pryč, čte po 2 s
+  poslední pohyb z kamery VCHOD (v síti chaty, bez telefonu a internetu; `CamWatch`) a hned rozsvítí terasu, zhasne po 20 min.
+  Po plánovaném návratu za tmy zůstává VCHOD zapnutá do prvního pohybu (nejdéle do spaní / rána). Pohyb hned po přepnutí světla se
+  nepočítá; ve spaní se jen zapíše. Světlo na příjezd zapíná jediné místo (`Lights.welcome`). Telefon zatím zůstává jako druhý
+  spouštěč, než se kamera osvědčí. Vyzkoušeno na napodobené kameře – na skutečné zatím ne (záznam „camw“ v činnostech Raspberry).
+
 ## 6.528 – 26. 12. 2026
 - **Rada „nabij“ z odhadu nepřeskakuje na hranici** (Petr: „hraniční stavy … vede to ke zmatku“, „ano, nasaď“): objeví se jako dřív pod
   rezervou 15 %, zmizí až když vychází aspoň 20 % (`EST_HOLD_PCT` = 5; paměť `st["est_chg"]`, 1 h). Počítá se vždy s 15 %; vyšší hranice se

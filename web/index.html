@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.528", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.529", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4155,7 +4155,7 @@ function piDet(d, tab){
 const pigOn = d => !!(d && d.pig && d.pig.c && Date.now()/1000 - (d.pig.t||0) < 75);
 /* 6.210 (Petr: „graficky pro každou činnost Raspberry, jestli ji udělalo – zelený ano, červený ne, na první pohled“) */
 const PI_EV = [["disp","Spouští hlídač"], ["rl","Prostředník"], ["web","Povely z webu"], ["cmd","Zásuvky od hlídače"],
-  ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["gen","Start generátoru"], ["genmq","Spojení s EcoFlow"], ["gen7","Zásuvka 7 (generátor)"], ["genw","Výkon River"], ["ble","Bluetooth"], ["blekey","Klíče od Flipu"], ["cam","Kamery"], ["camscan","Hledání kamer"], ["alert","Upozornění"], ["pkt","Balík dat"], ["router","Router M7000"], ["wd","Kontrola Wi‑Fi"], ["rtchg","Nabíjení routeru"], ["hist","Historie zásuvek"], ["rsol","Nabíjení ze soláru"],
+  ["sim","Zdání přítomnosti"], ["vit","Vítání"], ["gen","Start generátoru"], ["genmq","Spojení s EcoFlow"], ["gen7","Zásuvka 7 (generátor)"], ["genw","Výkon River"], ["ble","Bluetooth"], ["blekey","Klíče od Flipu"], ["cam","Kamery"], ["camscan","Hledání kamer"], ["camw","Kamera u vchodu"], ["alert","Upozornění"], ["pkt","Balík dat"], ["router","Router M7000"], ["wd","Kontrola Wi‑Fi"], ["rtchg","Nabíjení routeru"], ["hist","Historie zásuvek"], ["rsol","Nabíjení ze soláru"],
   ["net","Výpadky internetu"], ["rtr","Restart routeru"], ["rtst","Test routeru"], ["hod","Světla z hodinek"],
   ["scan","Hledá Tapo"], ["upd","Aktualizace"]];
 /* 6.212 (Petr: „u každé činnosti rozkliknout, co znamená a jaký je výstup – a u nových vždycky přidat“):
@@ -4171,7 +4171,7 @@ const PI_EV_INFO = {
        "Zásuvka je ve stavu, který hlídač chtěl.", "Zásuvka nereagovala – hlídač to při dalším běhu zkusí znovu, případně tě upozorní."],
   sim:["Zdání přítomnosti, když jsi pryč a je tma: 4× za hodinu v náhodnou dobu rozsvítí jedno ze světel na ~90 s (rozvrh posílá hlídač).",
        "Světlo se rozsvítilo (a po chvíli zase zhasne).", "Světlo se nepodařilo rozsvítit."],
-  vit:["Vítání: když telefon (Chata poloha) ohlásí příjezd a je tma, rozsvítí terasu; po 20 min ji zhasne.",
+  vit:["Vítání: když jsi pryč, je tma a kamera u vchodu zachytí pohyb (nebo telefon ohlásí příjezd), rozsvítí terasu; po 20 min ji zhasne.",
        "Terasa se rozsvítila.", "Terasu se nepodařilo rozsvítit."],
   gen:["Tlačítko Start nabíjení z generátoru na webu – Raspberry začne každé 3 s hlídat zásuvku 7 (do Stopu, nejdéle 4 h).",
        "Start přijalo.", "–"],

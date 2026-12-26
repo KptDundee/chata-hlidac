@@ -31,6 +31,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.65 (Petr 26. 12.: „terasa se nerozsvítila … spolehlivě, žádná záplata“; „jakmile kamera zachytí, rozsvítit“): světlo na příjezd
+          podle kamery u vchodu (třída CamWatch) – za tmy, když jsem pryč, pohyb → terasa hned; bez telefonu a internetu
   - 0.64: verdikty paměť / teplota / signál podle tabulky pravidel od hlídače (sched.rules) – aplikace nemá vlastní hranice
   - 0.63: zásuvka 7 – adresy, které router hlásí jako Tapo bez čísla (P110 …), zkouší přímo (port 80 až 3 s, bez rychlé kontroly),
           i mimo nabíjení každých 5 min; test adresy (ping, port 0,6 / 3 s, přihlášení) do událostí
@@ -110,7 +112,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.64"
+VER = "0.65"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1068,10 +1070,14 @@ class Tapo:
         """Zapne / vypne zařízení a vrátí skutečný stav (1/0) nebo None (nejde). Víc zařízení se stejnou značkou
         (např. dvě žárovky „(S2)“) → přepne všechna (0.20), vrátí stav prvního."""
         k0 = dev_key(name_or_id)
+        if (self.find(name_or_id) or {}).get("lt"):
+            self.light_t = time.time() + 30                 # 0.65: přepnutí světla vidí kamera jako pohyb → CamWatch ho přeskočí
         twins = [(kk, d) for kk, d in (self.dev or {}).items() if kk.startswith(k0 + "@")]
         res = self.set_one(name_or_id, on, why)
         for kk, d in twins:
             self.set_one(kk, on, why, d)
+        if (self.find(name_or_id) or {}).get("lt"):
+            self.light_t = time.time()
         return res
 
     def set_one(self, name_or_id, on, why="", d=None):
@@ -2783,26 +2789,34 @@ class Cams:
         ev("camscan", bool(found), f"{len(found)} kamer: " + ", ".join(sorted(v['name'] for v in found.values())) if found else (self.err or "žádná kamera"))
         log(f"Kamery: {len(found)} – " + ", ".join(f"{v['name']} ({v['ip']}, {v.get('model')})" for v in found.values()))
 
+    def away_now(self, now, S):
+        """0.65: jsem pryč? (rozvrh od hlídače, novější poloha z telefonu má přednost) → (ano / ne, důvod)"""
+        with LOCK:
+            g = dict(self.st.get("geo_ev") or {})
+        C = S.get("cam") if isinstance(S.get("cam"), dict) else {}
+        if g.get("t") and g["t"] > float(S.get("t") or 0) - 60 and now - g["t"] < 12 * 3600:
+            return g.get("ev") == "odjezd", "poloha: " + ("odjezd" if g.get("ev") == "odjezd" else "příjezd")
+        away = any(a <= now < b for a, b in C.get("away") or [])
+        return away, "pryč podle plánu" if away else "doma podle plánu"
+
     def want(self, now):
         """→ (stav {klíč: True = soukromí}, důvod) podle rozvrhu a polohy, nebo (None, …)."""
         with LOCK:
             S = dict((self.st.get("sched") or {}))
-            g = dict(self.st.get("geo_ev") or {})
         C = S.get("cam")
         if not isinstance(C, dict) or not C.get("all"):
             return None, ""
-        st_t = float(S.get("t") or 0)
-        if g.get("t") and g["t"] > st_t - 60 and now - g["t"] < 12 * 3600:
-            away, why = g.get("ev") == "odjezd", "poloha: " + ("odjezd" if g.get("ev") == "odjezd" else "příjezd")
-        else:
-            away = any(a <= now < b for a, b in C.get("away") or [])
-            why = "pryč podle plánu" if away else "doma podle plánu"
+        away, why = self.away_now(now, S)
         sleep = (not away) and any(a <= now < b for a, b in C.get("sleep") or [])
         night = {cam_key(n) for n in C.get("night") or []}
         W = {}
         for n in C["all"]:
             k = cam_key(n)
             W[k] = False if away else (not (sleep and k in night))
+        wk = CAMW.waiting(now) if CAMW else None            # 0.65: pozdní příjezd – kamera u vchodu čeká, dokud nepřijedu
+        if wk in W:
+            W[wk] = False
+            why += " · čekám na příjezd"
         return W, why + (" · spíš" if sleep else "")
 
     def find(self, k):
@@ -2854,6 +2868,188 @@ class Cams:
 
 
 CAMS = None
+
+
+# ---------- 0.65: světlo na příjezd podle kamery u vchodu ----------
+CAM_EV_PY = r"""
+import json, sys, time
+a = json.loads(sys.stdin.readline())
+from pytapo import Tapo
+c = Tapo(a["ip"], "admin", a["pw"], a["pw"])
+def out(o):
+    print(json.dumps(o), flush=True)
+def last():
+    try:
+        r = c.executeFunction("getLastAlarmInfo", {"system": {"name": ["last_alarm_info"]}})
+        i = r["system"]["last_alarm_info"]
+        return [str(i.get("last_alarm_time")), str(i.get("last_alarm_type"))], None
+    except Exception as e:
+        return None, type(e).__name__ + " " + str(e)[:80]
+def events():
+    try:
+        E = c.getEvents() or []
+        if not E:
+            return ["0", ""], None
+        e = max(E, key=lambda x: x["start_time"])
+        # start_time je přepočtený na čas Raspberry – zaokrouhlit, ať se stejná událost nezdá nová
+        return [str(int(e["start_time"])), str(e.get("alarm_type"))], None
+    except Exception as e:
+        return None, type(e).__name__ + " " + str(e)[:80]
+info = {}
+for k, f in (("pohyb", c.getMotionDetection), ("osoba", c.getPersonDetection)):
+    try:
+        info[k] = str((f() or {}).get("enabled"))
+    except Exception as e:
+        info[k] = "? " + type(e).__name__
+try:
+    b = ((c.getBasicInfo() or {}).get("device_info") or {}).get("basic_info") or {}
+    info["hw"] = str(b.get("hw_version")); info["fw"] = str(b.get("sw_version"))[:12]
+except Exception:
+    pass
+l, le = last(); e, ee = events()
+info["posledni"] = l or le; info["udalosti"] = e or ee
+out({"start": info})
+if l is None and e is None:
+    sys.exit("kamera nehlásí pohyb: " + str(le) + " / " + str(ee))
+n = bad = 0
+while True:
+    time.sleep(2); n += 1
+    hit, fail = None, 0
+    if l is not None:
+        x, er = last()
+        if x is None:
+            fail += 1
+        elif x[0] != l[0]:
+            l, hit = x, "alarm " + x[1]
+    if e is not None and (l is None or n % 2 == 0):
+        x, er = events()
+        if x is None:
+            fail += 1
+        elif int(x[0]) > int(e[0]) + 2:
+            e, hit = x, "udalost " + x[1]
+    bad = bad + 1 if fail else 0
+    if bad >= 5:
+        sys.exit("kamera přestala odpovídat: " + str(er))
+    out({"hit": hit} if hit else {"ok": 1})
+"""
+
+
+class CamWatch:
+    """0.65: kamera u vchodu (vit.cam z rozvrhu hlídače) hlásí pohyb přímo v síti chaty – jediné místo, které z ní dělá příjezd.
+      • sleduje se za tmy, když je kamera zapnutá (pryč, spaní, čekání na pozdní příjezd);
+      • pohyb, když jsem pryč nebo se na mě čeká → terasa svítí hned (Lights.welcome), ve spaní se jen zapíše;
+      • přepnutí světla kamera vidí jako pohyb → chvíli po něm se nepočítá (Tapo.light_t);
+      • čekání: plánovaný návrat za tmy → kamera zůstává zapnutá do prvního pohybu po něm (nejdéle do spaní / rána)."""
+
+    def __init__(self, st, tapo, cams, lights):
+        self.st, self.tapo, self.cams, self.lights = st, tapo, cams, lights
+        self.p, self.t_out, self.next_t, self.fail_n, self.ev_t = None, 0, 0, 0, 0
+
+    def plan(self, now):
+        """→ (jméno kamery, tma, pryč, spím) z rozvrhu; pryč / spím stejně jako kamery (Cams.away_now)."""
+        with LOCK:
+            S = dict(self.st.get("sched") or {})
+        v = S.get("vit") if isinstance(S.get("vit"), dict) else {}
+        dark = any(a <= now < b for a, b in v.get("dark") or [])
+        away, _ = self.cams.away_now(now, S)
+        sleep = not away and any(a <= now < b for a, b in (S.get("cam") or {}).get("sleep") or [])
+        return cam_key(v.get("cam") or ""), dark, away, sleep
+
+    def waiting(self, now):
+        """Čeká se na příjezd? (volá Cams.want – kvůli tomu zůstane kamera zapnutá i po plánovaném návratu)"""
+        k, dark, away, sleep = self.plan(now)
+        on = bool(k and dark and not sleep and (away or self.st.get("arr")))   # za tmy pryč → čekat, dokud po návratu něco nezachytí
+        with LOCK:
+            self.st["arr"] = 1 if on else 0
+        return k if on and not away else None
+
+    def hit(self, what, now=None):
+        """Pohyb z kamery → True = rozsvítit."""
+        now = now or time.time()
+        if now < getattr(self.tapo, "light_t", 0) + 10:
+            log(f"Kamera u vchodu: {what} – hned po přepnutí světla, nepočítám")
+            return False
+        k, dark, away, sleep = self.plan(now)
+        w = self.waiting(now)
+        go = bool(k and dark and (away or w))
+        if w:                                               # po plánovaném návratu: tohle je příjezd → dál nečekat
+            with LOCK:
+                self.st["arr"] = 0
+        if go and self.lights.vit_off:                      # už svítí
+            return False
+        if go or now - self.ev_t > 600:                     # ve spaní (vítr, zvíře) nejvýš jeden zápis za 10 min
+            self.ev_t = now
+            log(f"Kamera u vchodu: {what}" + (" → světlo" if go else " (jen zápis)"))
+            ev("camw", True, what + (" → světlo" if go else " (jen zápis)"))
+        return go
+
+    def stop(self):
+        p, self.p = self.p, None                            # nejdřív None – konec na povel není chyba (read)
+        if p:
+            try:
+                p.kill(); p.wait(5)
+            except Exception:
+                pass
+
+    def start(self, ip):
+        import subprocess
+        self.p = subprocess.Popen([sys.executable, "-u", "-c", CAM_EV_PY], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True)
+        self.p.stdin.write(json.dumps({"ip": ip, "pw": conf().get("TAPO_PASSWORD") or ""}) + "\n")
+        self.p.stdin.flush()
+        self.t_out = time.time()
+        threading.Thread(target=self.read, args=(self.p,), daemon=True).start()
+
+    def read(self, p):
+        for ln in p.stdout:
+            self.t_out = time.time()
+            try:
+                o = json.loads(ln)
+            except ValueError:
+                continue
+            if o.get("start"):
+                self.fail_n = 0
+                t_ = ", ".join(f"{k} {v}" for k, v in o["start"].items())
+                log("Kamera u vchodu: sleduji –", t_)
+                ev("camw", True, "sleduji: " + t_)
+            if o.get("hit") and self.hit(o["hit"]):
+                threading.Thread(target=self.lights.welcome, args=("kamera u vchodu",), daemon=True).start()
+        err = (p.stderr.read().strip().splitlines() or [""])[-1][:160]
+        if p is self.p:                                     # skončil sám (ne stop) → zkusit znovu, čím dál řidčeji
+            self.p = None
+            self.fail_n += 1
+            self.next_t = time.time() + min(600, 30 * self.fail_n)
+            log("Kamera u vchodu: sledování skončilo –", err)
+            if self.fail_n in (1, 5, 20):
+                ev("camw", False, "sledování skončilo: " + err)
+
+    def step(self):
+        now = time.time()
+        k, dark, away, sleep = self.plan(now)
+        d = self.cams.find(k) if k and HAVE_CAM else None
+        need = bool(d and dark and d.get("priv") is False and (away or sleep or self.waiting(now)))
+        if not need:
+            if self.p:
+                self.stop()
+                log("Kamera u vchodu: konec sledování")
+            return
+        if self.p and now - self.t_out > 120:               # zamrzlo
+            log("Kamera u vchodu: 2 min nic – spouštím znovu")
+            self.stop()
+        if not self.p and now >= self.next_t:
+            self.start(d["ip"])
+
+    def run(self):
+        time.sleep(75)
+        while True:
+            try:
+                self.step()
+            except Exception as e:
+                log("Kamera u vchodu:", type(e).__name__, str(e)[:120])
+            time.sleep(10)
+
+
+CAMW = None
 
 
 # ---------- krok 6: rychlá upozornění přímo z chaty ----------
@@ -3859,19 +4055,28 @@ class Lights:
         now = time.time()
         with LOCK:
             self.st["home_t"] = now
+        log("Příjezd (poloha telefonu)")
+        self.welcome("příjezd (poloha)", phone=True)
+
+    def welcome(self, why, phone=False):
+        """0.65: JEDINÉ místo, které rozsvítí světlo na příjezd (kamera u vchodu, poloha telefonu). Za tmy; zhasne po vit.po min."""
+        now = time.time()
+        with LOCK:
             S = dict(self.st.get("sched") or {})
         v = S.get("vit") if isinstance(S.get("vit"), dict) else None
-        log("Příjezd (poloha telefonu)")
+        if self.vit_off and not phone:                      # už svítí
+            return
         if not v or not v.get("light"):
             return
         if not any(a <= now < b for a, b in v.get("dark") or []):
             log("Příjezd za světla – světlo netřeba")
             return
         po = int(v.get("po") or 20) * 60
-        plan_b = max([b for b in v.get("arr") or [] if now - 2 * 3600 < b < now + 2 * 3600], default=0)
+        # telefon hlásí příjezd i dlouho předem → do plánovaného příchodu; kamera až když tam jsem → jen vit.po
+        plan_b = max([b for b in v.get("arr") or [] if now - 2 * 3600 < b < now + 2 * 3600], default=0) if phone else 0
         off_t = min(now + 3600, max(now + po, plan_b + po))
         self.vit_off = (off_t, v["light"])                  # 0.55: držet hned (zdání, které právě běží, ho nesmí zhasnout)
-        ok = self.tapo.set(v["light"], True, "vítání – příjezd (poloha)")
+        ok = self.tapo.set(v["light"], True, "vítání – " + why)
         self.relay.send_lights()
         self.event("vit", v["light"], ok == 1 if ok is not None else None, off_t - now)
         self.vit_off = (off_t, v["light"])
@@ -4040,7 +4245,10 @@ def main():
         threading.Thread(target=PKT.run, daemon=True).start()
     threading.Thread(target=ALERTS.run, daemon=True).start()
     CAMS = Cams(st, tapo)                                 # 0.16: krok 5 – kamery
+    global CAMW
+    CAMW = CamWatch(st, tapo, CAMS, lights)               # 0.65: světlo na příjezd podle kamery u vchodu
     threading.Thread(target=CAMS.run, daemon=True).start()
+    threading.Thread(target=CAMW.run, daemon=True).start()
     BLE = Ble(relay)                                      # 0.13: krok 4 – Bluetooth
     BLE.st = st                                           # 0.36: Ble potřebuje stav (0.31 ho používal bez něj → chyba každých 30 min)
     if HAVE_CRYPTO:

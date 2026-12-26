@@ -2698,7 +2698,7 @@ def pie_apply(data, msgs):
         E.append([k_[0], k_[1], None if f[3] == "" else (1 if f[3] == "1" else 0), k_[2]])
     lim_ = time.time() - 7 * 86400
     data["pi_ev"] = sorted((e for e in E if e[0] >= lim_), key=lambda e: e[0])[-3000:]
-    oe_ = [e for e in data["pi_ev"] if str(e[1]) in ("ble", "blekey", "upd", "cam", "camscan", "alert") and e[0] >= time.time() - 6 * 3600]
+    oe_ = [e for e in data["pi_ev"] if str(e[1]) in ("ble", "blekey", "upd", "cam", "camscan", "camw", "alert") and e[0] >= time.time() - 6 * 3600]
     if oe_:                                                # 6.234: ostatní činnosti Raspberry (kontrola)
         print("Raspberry – činnosti (6 h): " + ", ".join(f"{datetime.fromtimestamp(e[0], TZ).strftime('%H:%M')} {e[1]} {e[3]} "
                                                        f"{'✓' if e[2] == 1 else '✗' if e[2] == 0 else '·'}" for e in oe_[-25:]))
@@ -3142,7 +3142,8 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
         # 6.213 (Petr 3. 12.: „jsem doma, ale terasa nic“ – telefon ohlásil příjezd 21:28, terasa svítila do 21:48, Petr dorazil
         # ~21:54): zhasnout až 20 min po pozdějším z (příjezd podle telefonu, plánovaný příchod), nejdéle 60 min po příjezdu
         arr_ = [int(b.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=1) if a <= now + timedelta(hours=12) and b > now - timedelta(hours=2)]
-        vit = {"light": str(L[0].get("n") or ""), "po": int(po), "dark": dark, "arr": arr_[:3]}
+        vit = {"light": str(L[0].get("n") or ""), "po": int(po), "dark": dark, "arr": arr_[:3],
+               "cam": str(cfg.get("svetla_vitani_kamera") or "VCHOD")}      # 6.529: kamera, která příjezd zachytí (Raspberry 0.65)
     S = {"sim": {"win": win if sim_on else [], "lights": lts, "dur": int(cfg.get("svetla_simulace_s") or 90)}, "vit": vit or None}
     # 6.233 (Raspberry krok 6 – rychlá upozornění): zásuvky River → chata (bez 230 V) a zásuvka generátoru
     S["al"] = {"rv": [str(x) for x in ips(cfg.get("zasuvky_river"))], "gp": str(cfg.get("zasuvka_generator") or "7")}
@@ -3225,7 +3226,7 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
               + ", ".join(f"{hm_(a)}–{hm_(b)}" for a, b in S["cam"]["sleep"]))
     print("Raspberry – rozvrh světel: zdání " + (", ".join(f"{hm_(a)}–{datetime.fromtimestamp(b, TZ).strftime('%H:%M')}" for a, b in win) or "nic")
           + f" ({', '.join(x.replace(' (TP)', '') for x in lts) or 'žádné světlo'}); vítání "
-          + (f"{vit['light'].replace(' (TP)', '')} při příjezdu za tmy (poloha), zhasne po {vit['po']} min" if vit else "vypnuto")
+          + (f"{vit['light'].replace(' (TP)', '')} při příjezdu za tmy (kamera {vit['cam']}, poloha), zhasne po {vit['po']} min" if vit else "vypnuto")
           + ("" if pi_active(data) else " · Raspberry světla zatím neobstarává – dělá to hlídač"))
 
 

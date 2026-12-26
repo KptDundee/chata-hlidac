@@ -1670,6 +1670,33 @@ def n_plan_tesne_pred_navratem():
         assert w and w.get("t"), m_
 
 
+@pravidlo
+def r_svetlo_na_prijezd_podle_kamery():
+    """Raspberry 0.65 (Petr 26. 12.: „jakmile kamera zachytí, rozsvítit“): za tmy a pryč pohyb u vchodu → terasa; po plánovaném návratu
+    kamera čeká na první pohyb; ve dne, doma, ve spaní a hned po přepnutí světla nic."""
+    import importlib.util, threading
+    sp = importlib.util.spec_from_file_location("pi_t", os.path.join(ROOT, "pi", "chata_pi.py"))
+    P = importlib.util.module_from_spec(sp); sp.loader.exec_module(P)
+    P.log = P.ev = lambda *a, **k: None
+    t = lambda h, m=0, den=27: d(h, m, den=den).timestamp()
+    S = {"t": t(8), "vit": {"light": "(S4) terasa", "po": 20, "cam": "VCHOD", "dark": [[t(16), t(8, 0, 28)]]},
+         "cam": {"all": ["IN CAMERA", "VCHOD", "OKO"], "night": ["IN CAMERA", "VCHOD"], "away": [[t(9), t(20)]], "sleep": [[t(0, 0, 28), t(9, 0, 28)]]}}
+    class Tp: light_t = 0
+    class Li: vit_off = None
+    st, tp, li = {"sched": S}, Tp(), Li()
+    cams = P.Cams(st, tp); w = P.CamWatch(st, tp, cams, li); P.CAMW = w
+    soukr = lambda x: cams.want(x)[0]["vchod"]
+    assert not w.hit("pohyb", t(12)), "ve dne nic"
+    assert not soukr(t(17)) and w.hit("pohyb", t(17)), "pryč za tmy → světlo"
+    assert not soukr(t(20, 30)), "pozdní příjezd: kamera čeká i po plánovaném návratu"
+    assert cams.want(t(20, 30))[0]["oko"], "ostatní kamery po návratu vypnuté"
+    tp.light_t = t(20, 40); assert not w.hit("pohyb", t(20, 40) + 5), "přepnutí světla není pohyb"
+    assert not soukr(t(20, 41)) and w.hit("pohyb", t(20, 45)), "příjezd → světlo"
+    assert soukr(t(20, 46)) and not w.hit("pohyb", t(21)), "doma: kamera vypnutá, nic nerozsvěcí"
+    assert not soukr(t(1, 0, 28)) and not w.hit("pohyb", t(1, 0, 28)), "spaní: kamera zapnutá, jen zápis"
+    li.vit_off = (t(23), "x"); st["arr"] = 0; assert not w.hit("pohyb", t(18)), "už svítí"
+
+
 # ================================================================ ostatní
 @pravidlo
 def x_verze_web_a_hlidac():
