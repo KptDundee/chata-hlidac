@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.524 – 26. 12. 2026
+- **Nabít jde i v krátké chvíli doma** (Petr: „ráno před odjezdem se nabije a je to“ – „ano“). Když teď nabíjet nejde a do příštího celého
+  okna je ještě kratší chvíle doma mezi 6 a 22 h (7:15–7:45), plán s ní počítá podle stejného pravidla jako večer (rezerva nevychází →
+  nabij obě, 6.508) – místo „Rozhodni“. Rada říká čísla: „bez nabíjení by River klesla nejníž asi na 13 %, s nabíjením asi na 35 %“.
+- Kontrola rad: u „Rozhodni“ už nehlásí falešný rozpor s kartou Plán.
+- Mřížka: krátké ráno (809 situací) něco dojde 288 → 275, nikde nově; běžné situace (2153) 3 drobné změny, nic horšího.
+- Test `d_nabit_i_v_kratke_chvili_doma`.
+
 ## 6.523 – 25. 12. 2026
 - **Prázdný zdroj je prázdný** (Petr: „ano“). Odhad nechával River a solární baterii vybíjet pod nulu – rada pak psala „ČERV klesne asi
   na −25 %“ a další nabíjení vyšlo delší, protože začínalo od záporného stavu. Průběh se teď zastaví na 0 % / 0 # (jedno místo, `put`).

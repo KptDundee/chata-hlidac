@@ -1455,6 +1455,24 @@ def d_pred_odjezdem_jen_jedno_prepnuti():
 
 
 @pravidlo
+def d_nabit_i_v_kratke_chvili_doma():
+    """6.524 (Petr 26. 12.: „ráno před odjezdem se nabije a je to“): v noci, kdy rezerva do návratu nevychází a doma jsem ráno jen
+    půl hodiny (7:15–7:45), plán poradí ranní nabití obou – ne „Rozhodni“ – a rada řekne čísla bez nabíjení a s ním."""
+    P = [(d(7, 45, 21), d(19, 45, 21))]
+    lw = lambda t: 43.8 if P[0][0].timestamp() <= t < P[0][1].timestamp() else 67.0
+    st = {}
+    data, _, w = plan(karta=True, cas=d(23, 26, 20), sol=99, rv=(71, 89), cur="r", zdroj="AAA111", pryc=P, zatez_fn=lw, stav=st,
+                      spani=[(d(0, 0, 21), d(7, 15, 21)), (d(0, 0, 22), d(9, 0, 22))])
+    r = [x for x in data["todo_x"] if x.get("act") == "charge"]
+    b = _behy(w)
+    assert len(r) == 1 and "s nabíjením asi na" in r[0]["txt"], [x["txt"] for x in data["todo_x"]]
+    assert len(b) == 1 and d(7, 15, 21).timestamp() <= b[0] < d(7, 45, 21).timestamp() and abs(b[0] - r[0]["at"]) <= 600, b
+    assert not (data.get("wplan") or {}).get("decide")
+    lo = min(w["rv"][c][k] for k, c in enumerate(w["src"]) if c != "s" and w["st"][k] != "h")
+    assert lo >= 15, lo
+
+
+@pravidlo
 def r_zadna_zaporna_procenta():
     """6.523 (Petr 25. 12.: „ano“): prázdný zdroj je prázdný – při velké spotřebě rada nepíše záporná procenta ani # („ČERV klesne asi na −25 %“)."""
     import re as re_

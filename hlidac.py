@@ -9599,7 +9599,7 @@ def build_todo(data, st, now, cfg, topic):
             if not pr_ or pr_ in NO_WHY_:
                 chk_.append(f"rada bez důvodu: „{x['txt']}“")
         txs_ = {plain_cz(x["txt"]).lower() for x in L}
-        for e_ in ((data.get("plan_card") or {}).get("h24") or []):
+        for e_ in ([] if (data.get("wplan") or {}).get("decide") else (data.get("plan_card") or {}).get("h24") or []):   # „Rozhodni“ = rady jsou až po volbě (6.524)
             if e_.get("k") == "sw" and e_["txt"].lower() not in txs_:
                 chk_.append(f"karta Plán „{e_['txt']}“ se liší od rad")
         data["todo_chk"] = chk_
@@ -9764,6 +9764,10 @@ def window_plan(data, st, now, topic, cfg):
             break
     if w1 is None:
         w1 = ts + 72 * 3600
+    # 6.524 (Petr 26. 12.: „ráno před odjezdem se nabije a je to“ – „ano“): teď nabíjet nejde, ale do příštího celého okna je ještě kratší
+    # chvíle doma mezi 6 a 22 h (7:15–7:45) → nabíjet jde i tam; jestli to stačí, spočítá nabíjení samo
+    s0_ = None if in_win else next((t for t in cand_ if ts < t < w1 and home(t) and gen_ok(t)), None)
+    s1_ = min([a for a, b in AWS if a > s0_] + [datetime.fromtimestamp(s0_, TZ).replace(hour=22, minute=0, second=0, microsecond=0).timestamp()]) if s0_ else 0
     # 5.216: první hodinu výroba aspoň taková, jaká teď opravdu je (proud z regulátoru za 30 min) – předpověď bývá opatrnější
     ba_ = [p["bat_a"] for p in data.get("points", []) if p["t"] >= ts - 1800 and p.get("bat_a") is not None]
     ba_now = sum(ba_) / len(ba_) if len(ba_) >= 2 else 0.0
@@ -10007,7 +10011,7 @@ def window_plan(data, st, now, topic, cfg):
     # 6.518 (Petr 25. 12.: „pokud existuje místo, které něco počítá jinak, musíme ho opravit“): JEDINÝ výpočet nabíjení velkých River
     # z generátoru po krocích 10 min – hledání plánu, průběh plánu i odhad volají totéž. Dřív dvě kopie: hledání nabíjelo i zítra
     # ráno (průběh jen do konce tohoto okna generátoru), od jiného začátku než rada a jen vybranou River (průběh obě).
-    chg_win_ = lambda t: in_win and t < w0_end and home(t) and gen_ok(t)     # okno generátoru, ve kterém právě jsem
+    chg_win_ = lambda t: ((in_win and t < w0_end) or (s0_ is not None and s0_ <= t < s1_)) and home(t) and gen_ok(t)   # okno generátoru, ve kterém právě jsem (6.524: nebo nejbližší kratší)
 
     def chg_step(t, soc, act, start, ok, first=False, tgt=100.0):
         """Jeden krok: soc = stav River (změní se), act = které se nabíjejí, start = od kdy, ok(t) = smí běžet generátor.
@@ -10324,10 +10328,10 @@ def window_plan(data, st, now, topic, cfg):
         srch = lambda so, ch: srch0(so, [run_chg, ch] if run_chg else ch)          # 6.519: nejdřív doběhne nabíjení, které už běží
 
         # 6.518: začátek, který ukáže rada i průběh (nejpozdější možný, večer nejpozději 20:00 – 6.296)
-        show_ = lambda x: min(x, now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp()) if w0_end >= t22 else x
+        show_ = lambda x: min(x, now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp()) if in_win and w0_end >= t22 else x
 
         # 6.519: generátor už běží → další nabíjení se zkouší až na konci okna (hned po tom běžícím jsou River plné, nepomohlo by)
-        b0_ = ts
+        b0_ = s0_ or ts                                # 6.524: teď nejde → od začátku nejbližšího kratšího okna
         if run_chg:
             rt0_ = gen_rates(cfg, st, data, {k: RV[k]["per100"] for k in RV})
             d0_ = max(RV[k]["per100"] / max(100.0, rt0_.get(k, 0)) * 3600 for k in RV)
@@ -10394,8 +10398,8 @@ def window_plan(data, st, now, topic, cfg):
                     print("Nabíjení – obě kolem 20 %:", type(e2_).__name__, e2_)
                 t20_ = int(max(ts, t20_)) if t20_ is not None else int(t0_)
                 # nejzazší začátek jako v radě: do 20:00, ať se do 22:00 nabije (6.296)
-                t0c_ = min(t0_, now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp()) if w0_end >= t22 else t0_
-                if t20_ < t0c_:
+                t0c_ = show_(t0_)
+                if t20_ < t0c_ and not s0_:
                     f20_ = srch(soc0, (set(RV), t20_, 100.0))
                     if f20_:
                         print(f"Nabíjení – obě kolem {od_:.0f} %: začít ~{datetime.fromtimestamp(t20_, TZ).strftime('%H:%M')} "
@@ -10430,6 +10434,8 @@ def window_plan(data, st, now, topic, cfg):
             if f_n:
                 nd["plan"] = f_n
                 break
+        if s0_:
+            nd["s0"] = int(s0_)
         return nd
 
     # 5.249 (Petr: River skoro prázdné a plán „vyšel“ jen díky vybití solární baterie v noci – v zimě nesmysl):
@@ -10473,9 +10479,11 @@ def window_plan(data, st, now, topic, cfg):
     # je to stejně bezpečné jako obě do plna (jinak obě do plna). Jen když tím rezerva vyjde líp.
     try:
         # jen poslední šance dnes – okno generátoru končí do 2 h (jinak platí nabíjení obou kolem 20 %, 6.494)
-        if found and not need and in_win and home(ts) and len(RV) >= 2 and not rc_ and found[0][1] > 0 \
-                and all(soc0[k] < 95 for k in RV) and w0_end - ts <= 2 * 3600:
-            chF_, chA_ = (set(RV), int(ts), 100.0, True), (set(RV), int(ts), 100.0)
+        now5_ = in_win and home(ts) and all(soc0[k] < 95 for k in RV) and w0_end - ts <= 2 * 3600
+        if found and not need and (now5_ or s0_) and len(RV) >= 2 and not rc_ and found[0][1] > 0:
+            mg0_ = (MG_.get(tuple(found[1])) or (None,))[0]     # 6.524: nejnižší stav River bez nabíjení – do rady
+            t5s_ = int(ts if now5_ else s0_)                      # 6.524: teď, nebo v nejbližším kratším okně (ráno před odjezdem)
+            chF_, chA_ = (set(RV), t5s_, 100.0, True), (set(RV), t5s_, 100.0)
             fF_ = search(soc0, floor_s, dis=floor_x, chg=chF_) or search(soc0, floor_s, chg=chF_)
             fA_ = search(soc0, floor_s, dis=floor_x, chg=chA_) or search(soc0, floor_s, chg=chA_)
             best5_ = None
@@ -10486,10 +10494,10 @@ def window_plan(data, st, now, topic, cfg):
             if best5_:
                 rt5_ = gen_rates(cfg, st, data, {k: (99 - soc0[k]) / 100 * RV[k]["per100"] for k in RV})
                 dur5_ = {k: (99 - soc0[k]) / 100 * RV[k]["per100"] / max(100.0, rt5_.get(k, 0)) * 3600 for k in RV}
-                need = {"k": "all", "name": "obě River", "target": 100, "latest": int(ts), "start": int(ts), "plan": best5_[0],
-                        "first": best5_[1], "c0": int(ts), "ks": sorted(RV), "dur": int(min(dur5_.values()) if best5_[1] else max(dur5_.values())), "now5": True}
+                need = {"k": "all", "name": "obě River", "target": 100, "latest": t5s_, "start": t5s_, "plan": best5_[0],
+                        "first": best5_[1], "c0": t5s_, "ks": sorted(RV), "dur": int(min(dur5_.values()) if best5_[1] else max(dur5_.values())), "now5": bool(now5_), "s0": None if now5_ else int(s0_), "mg0": mg0_, "mg": (MG_.get(tuple(best5_[0][1])) or (None,))[0]}
                 found = None
-                print(f"Nabíjení teď (rezerva na spaní nevychází): obě River {'dokud se nabíjejí obě' if best5_[1] else 'do plna'}"
+                print(f"Nabíjení {'teď' if now5_ else rd(s0_) + ' ' + hm(s0_)} (rezerva na spaní / odjezd nevychází): obě River {'dokud se nabíjejí obě' if best5_[1] else 'do plna'}"
                       f" – rezerva {'vyjde' if best5_[0][0][1] == 0 else 'vyjde líp'}")
     except Exception as e5_:
         print("Nabíjení teď – chyba:", type(e5_).__name__, e5_)
@@ -10700,7 +10708,7 @@ def window_plan(data, st, now, topic, cfg):
                 chg_ |= {k for k in RV if soc0[k] < 95}
             # 6.519: nabíjení po sobě přesně jako v hledání plánu – běžící, pak to, které radí plán (6.242, 6.244, 6.344)
             runs_ = [run_chg] if run_chg else []
-            if need and not found and in_win:
+            if need and not found and (in_win or need.get("s0")):
                 runs_.append((set(need["ks"]), need["c0"], 100.0, bool(need.get("first"))))
             elif pre_:
                 runs_.append((set(RV), pre_["start"], 99.0))
@@ -10986,7 +10994,7 @@ def window_plan(data, st, now, topic, cfg):
                     todo_add(data, 6, f"{'teď' if t0e_ <= ts + 300 else ('nejpozději ' if est_late_ else '') + hmv(t0e_, now)} pusť generátor a nabij {nm_e}"
                              f"{', dokud se nabíjejí obě' if fm_e_ and len(ks_) > 1 else ''} – {we_}", "warn", "rv",
                              at=t0e_, act="charge", to="all" if len(ks_) > 1 else ks_[0], cat=2)
-                    if i_e or charging_now_ or pre_ or (need and not found and in_win):
+                    if i_e or charging_now_ or pre_ or (need and not found and (in_win or need.get("s0"))):
                         data["todo_x"][-1]["run"] = t0e_          # 6.517: další nabíjení – neslučovat s předchozím (build_todo)
                     print(f"Odhad: nabíjení z generátoru {nm_e} od {rd(t0e_)} {hm(t0e_)}")
             # 6.521 (Petr 25. 12.: „ano“ – o konci nabíjení se rozhodne na jednom místě, Raspberry dostane totéž, co je v radě): nejbližší
@@ -11165,6 +11173,14 @@ def window_plan(data, st, now, topic, cfg):
         alarm(st, topic, "wp_chg1", ts >= late_u, f"⛽ Nabij {rv_short(need['name'])} teď – poslední chvíle{fzt_}", msg, 5, "rotating_light,battery",
               ok_title=False, cat=1)
         alarm(st, topic, "wp_none", False, ok_title=False)
+    if need and need.get("s0") and not found and not charging:
+        # 6.524 (Petr 26. 12.): nabít v nejbližší kratší chvíli doma (ráno před odjezdem) – místo „Rozhodni“
+        todo_add(data, 6, f"{hmv(need['c0'], now)} pusť generátor a nabij {' a '.join(rv_short(RV[k]['name']) for k in need['ks'])}{sm_and_}"
+                 f"{', dokud se nabíjejí obě' if need.get('first') else ''} – "
+                 + (f"bez nabíjení by River do {hmd(w1, now)} klesla nejníž asi na {need['mg0']:.0f} %, s nabíjením asi na {need['mg']:.0f} %"
+                    if need.get("mg0") is not None and need.get("mg") is not None and need["mg"] > need["mg0"]
+                    else f"bez nabíjení energie do {hmd(w1, now)} nevydrží"),
+                 "warn", "rv", at=int(need["c0"]), act="charge", to="all", cat=2)
     if charging and in_win and need and not found:
         # 6.519 (Petr 25. 12.: „takže tohle zapracuješ také“): generátor běží, ale plán potřebuje ještě jedno nabíjení → rada hned
         ks2_ = " a ".join(rv_short(RV[k]["name"]) for k in need["ks"])
