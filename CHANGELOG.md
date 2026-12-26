@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.525 – 26. 12. 2026
+- **Superstránka: rady nevytlačí dlaždice** (Petr: „jen tak dlouhý text v tom horním okně, aby nezmizely dlaždice dole … klidně
+  rozbalovací“). Rady dostanou jen místo, které na obrazovce zbývá. Když se nevejdou, sbalí se nejdřív důvody, pak celé spodní řádky;
+  první rada zůstane vždy. Šipka ▾ rozbalí celý text přes animaci, dlaždice zůstanou na místě. Jedno rozbalení místo dřívějšího
+  „(+2 další ▾)“ jen pro „později“. Vyzkoušeno na 384×780, 384×730 a 360×640.
+
 ## 6.524 – 26. 12. 2026
 - **Nabít jde i v krátké chvíli doma** (Petr: „ráno před odjezdem se nabije a je to“ – „ano“). Když teď nabíjet nejde a do příštího celého
   okna je ještě kratší chvíle doma mezi 6 a 22 h (7:15–7:45), plán s ní počítá podle stejného pravidla jako večer (rezerva nevychází →

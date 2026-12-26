@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.524", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.525", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -284,6 +284,14 @@ details.sec>.in{margin-top:8px}
 #super_done{display:none;margin:auto auto 6px;border:0;border-radius:12px;background:var(--s1);color:#fff;font:inherit;font-weight:600;padding:12px 22px}
 #super.edit #super_done{display:block}#super.edit #super_more{display:none!important}
 #super [data-go]{padding:9px 11px!important;gap:4px!important}#super [data-go]>div:last-child>span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#super [data-go]>div:nth-child(2){font-size:19px!important}#super_grid [data-go]{padding:8px 9px!important}#super_grid [data-go]>div:nth-child(2){font-size:16px!important}#super_grid [data-go]>div:first-child{font-size:12px!important}#super_grid [data-go]>div:last-child{font-size:11.5px!important}#super .scard{margin-bottom:8px}#super .supgen>div:first-child{font-size:inherit!important}
+/* 6.525 (Petr 26. 12.: „aby byl jen tak dlouhý text v tom horním okně, aby nezmizely dlaždice dole; klidně rozbalovací“): rady dostanou jen
+   místo, které zbývá; když se nevejdou, nejdřív se sbalí důvody. „Celý text“ se rozbalí přes animaci – dlaždice zůstanou, kde jsou */
+#super>*{flex:none}#super>.supslot{position:relative;flex:0 1 auto;min-height:58px;margin-bottom:10px;display:flex}
+#super .supslot>.card{margin:0;width:100%;box-sizing:border-box;overflow:hidden}
+#super .supslot.short:not(.open) .advwhy,#super .supslot:not(.open) .supall,#super .supslot:not(.open) .cut{display:none}#super .supslot.short>.card{align-items:flex-start!important}
+#super .supslot.open>.card{position:absolute;left:0;right:0;top:0;z-index:6;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#super .supbtn{display:none;flex:none;align-self:stretch;min-width:44px;margin:-10px -12px -10px 0;border:0;background:transparent;color:var(--text2);font:inherit;font-size:20px;cursor:pointer}
+#super .supslot.has .supbtn{display:block}
 #super .card{margin-bottom:10px}#super>div[style*="grid"]{gap:8px!important;margin-bottom:6px!important}
 details.pidet{border-bottom:1px solid var(--line)}details.pidet:last-child{border-bottom:0}
 details.pidet>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer}
@@ -2244,8 +2252,8 @@ function todoGet(d){ const T = d.todo, now = Date.now()/1000; if(!T || now - T.t
 /* 6.506 (Petr 24. 12.: „rady mají být návod – vždy 1. co udělat v tu dobu, 2. důvod nebo důsledky; zkratky, šipky, vlnovky ne“):
    text rady skládá hlídač (co / proc / u „Rozhodni“ možnosti); tady jen vykreslení */
 function advHtml(co, proc, opts, big){
-  const o = (opts || []).map((x, i) => `<div style="margin-top:4px"><b>${"ab"[i] || i + 1}) ${escH(x.co)}</b> <span style="font-weight:400">${escH(x.proc || "")}</span></div>`).join("");
-  return `<div style="font-weight:700">${escH(co || "")}</div>${proc ? `<div style="font-weight:400;font-size:${big ? 15 : 13}px;line-height:1.35;margin-top:1px">${escH(proc)}</div>` : ""}${o}`;
+  const o = (opts || []).map((x, i) => `<div style="margin-top:4px"><b>${"ab"[i] || i + 1}) ${escH(x.co)}</b> <span class="advwhy" style="font-weight:400">${escH(x.proc || "")}</span></div>`).join("");
+  return `<div style="font-weight:700">${escH(co || "")}</div>${proc ? `<div class="advwhy" style="font-weight:400;font-size:${big ? 15 : 13}px;line-height:1.35;margin-top:1px">${escH(proc)}</div>` : ""}${o}`;
 }
 function todoTxt(t){ return cap1(ovTx(String(t||"")).replace(/\(\s*(do\s[^)]*)\)/g, "$1").replace(/\s*\([^)]*\)/g, "").replace(/\s{2,}/g, " ").trim()); }
 function todoRiver(R, to){ return to && to !== "s" ? (R||[]).find(r=>r.ef && String(r.ef.sn||"").toUpperCase().endsWith(String(to).toUpperCase())) : null; }
@@ -4894,12 +4902,16 @@ function superHtml(d, h){
   /* 6.327 (Petr: „nejlepší přehled dává animace – dej ji na super stránku, k ní jen Chata online, Data, Zítra“):
      úzký semafor (co udělat) + animace + 3 dlaždice; nabíjení, River, generátor, teploty a světla jsou v obrázku */
   const tc = top ? OV_LV[top[0]] : "ok", col = {ok:"var(--good)", warn:"var(--warn)", crit:"var(--crit)"}[tc] || "var(--good)";
-  const strip = `<div class="card"${top ? ` data-go='${escH(JSON.stringify([null, null, "det:" + top[2]]))}' role="button" tabindex="0"` : ""} style="display:flex;align-items:center;gap:10px;padding:10px 12px;${top ? "cursor:pointer;" : ""}${tc === "crit" ? "border:2px solid var(--crit);" : ""}">
+  const LAT = TQ.later.slice(1).map(x=>`<div class="supall" style="font-size:14px;font-weight:600;line-height:1.3;margin-top:3px">⏰ ${escH(cap1(ovTx(x.txt).replace(/\(\s*(do\s[^)]*)\)/g, "$1").replace(/\s*\([^)]*\)/g, "").trim()))}</div>`).join("");
+  const adv_ = (p, cls) => `<div class="${cls}" style="font-size:16px;line-height:1.25;margin-top:6px">${advHtml(p[1], p[3], p[4], true)}</div>`;
+  /* 6.525: jedno rozbalení pro všechno (důvody, další rady, další „později“) – tlačítko ▾ vpravo */
+  const strip = `<div class="supslot"><div class="card"${top ? ` data-go='${escH(JSON.stringify([null, null, "det:" + top[2]]))}' role="button" tabindex="0"` : ""} style="display:flex;align-items:center;gap:10px;padding:10px 12px;${top ? "cursor:pointer;" : ""}${tc === "crit" ? "border:2px solid var(--crit);" : ""}">
       <div style="width:30px;height:30px;border-radius:50%;background:${col};display:flex;align-items:center;justify-content:center;flex:none">${tc === "ok" ? piIc("ok", 18, 3, "#fff") : piIc("warn", 18, 2.6, "#fff")}</div>
       <div style="min-width:0;flex:1"><div style="font-size:16px;line-height:1.25">${top ? advHtml(top[1], top[3], top[4], true) : "<b>Vše v pořádku</b>"}</div>
-        ${pb.length > 1 ? `<div style="font-size:16px;line-height:1.25;margin-top:6px">${advHtml(pb[1][1], pb[1][3], pb[1][4], true)}</div>` : ""}
+        ${pb.slice(1).map((p, k)=>adv_(p, k ? "supall" : "")).join("")}
         ${fcLine(d) ? `<div style="font-size:15px;line-height:1.3;margin-top:6px">${advHtml(fcLine(d).co, fcLine(d).proc, null, true)}</div>` : ""}
-        ${LATER ? `<div ${TQ.later.length > 1 ? `role="button" tabindex="0" onclick="event.stopPropagation();window.LATER_OPEN=!window.LATER_OPEN;render()" style="cursor:pointer;` : `style="`}font-size:15px;font-weight:700;line-height:1.3;margin-top:3px">⏰ ${escH(LATER)}${TQ.later.length > 1 ? ` <span class="sub" style="font-weight:400;font-size:12px">(+${TQ.later.length - 1} další ${window.LATER_OPEN ? "▴" : "▾"})</span>` : ""}</div>${TQ.later.length > 1 && window.LATER_OPEN ? TQ.later.slice(1).map(x=>`<div style="font-size:14px;font-weight:600;line-height:1.3;margin-top:3px">⏰ ${escH(cap1(ovTx(x.txt).replace(/\(\s*(do\s[^)]*)\)/g, "$1").replace(/\s*\([^)]*\)/g, "").trim()))}</div>`).join("") : ""}` : ""}<div class="sub" style="font-size:12px">${pb.length > 2 ? `a ještě ${pb.length - 2}× další · ` : ""}data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}</div></div></div>`;
+        ${LATER ? `<div style="font-size:15px;font-weight:700;line-height:1.3;margin-top:3px">⏰ ${escH(LATER)}</div>${LAT}` : ""}<div class="sub" style="font-size:12px"><span class="supn"></span>data ${upd ? (agoS(upd) === "teď" ? "právě teď" : `před ${agoS(upd)}`) : "–"}</div></div>
+      <button type="button" class="supbtn" aria-label="Celý text rad" onclick="event.stopPropagation();window.SUP_OPEN=!window.SUP_OPEN;superFit()">▾</button></div></div>`;
   const pick = l => TT.find(x=>superLab(x) === l);
   /* 6.328 (Petr: „na obrázku slunce, v dlaždici zataženo“): obrázek je obloha TEĎ, dlaždice předpověď na ZÍTRA – v textu to říct */
   const t_ = tileTomorrow(d, h);
@@ -4940,7 +4952,7 @@ let SUPER_EDIT = false, SUPER_NOCLICK = 0;
 function superEdit(on){
   SUPER_EDIT = on; const el = $("super"); if(!el) return; el.classList.toggle("edit", on);
   if(on && navigator.vibrate) try{ navigator.vibrate(30); }catch(_){}
-  if(!on){ superSave(); if(DATA) try{ el.innerHTML = superHtml(DATA, homeData(DATA)); }catch(_){} }
+  if(!on){ superSave(); if(DATA) try{ el.innerHTML = superHtml(DATA, homeData(DATA)); superFit(); }catch(_){} }
 }
 function superSave(){ const L = [...document.querySelectorAll("#super_grid [data-lab]")].map(x=>x.dataset.lab); if(L.length) try{ localStorage.setItem("super_order", JSON.stringify(L)); }catch(_){} }
 { let lp = null, drag = null, gx = 0, gy = 0, sx = 0, sy = 0;
@@ -4967,14 +4979,30 @@ function superSave(){ const L = [...document.querySelectorAll("#super_grid [data
       if(SUPER_EDIT && !e.target.closest("[data-lab]") && Date.now() - SUPER_NOCLICK > 600) superEdit(false); } }, true);
   document.addEventListener("contextmenu", e => { if($("super") && $("super").contains(e.target)) e.preventDefault(); });
 }
-function superFit(){}
+/* 6.525: vejdou se rady i dlaždice? Když ne, sbalit důvody; rozbalené leží přes animaci a výška místa se nemění */
+function superFit(){
+  const el = $("super"), sl = el && el.querySelector(".supslot"); if(!sl || el.classList.contains("gone")) return;
+  const card = sl.firstElementChild, btn = sl.querySelector(".supbtn"), over = () => el.scrollHeight > el.clientHeight + 1 || card.scrollHeight > card.clientHeight + 3;
+  sl.classList.remove("open", "short", "has"); sl.style.height = ""; card.style.maxHeight = "";
+  const rows = [...card.children[1].children]; rows.forEach(x => x.classList.remove("cut"));
+  if(over()) sl.classList.add("short");
+  /* pořád moc: skrýt celé řádky odspodu (později, dobíjení, druhá rada) – první rada a stáří dat zůstanou */
+  for(const x of rows.slice(1, -1).reverse()){ if(!over()) break; x.classList.add("cut"); }
+  const hid = rows.filter(x => x.classList.contains("cut") || x.classList.contains("supall")).length, N = sl.querySelector(".supn");
+  sl.classList.toggle("has", hid > 0 || (sl.classList.contains("short") && !!sl.querySelector(".advwhy")));
+  if(N) N.textContent = hid && !window.SUP_OPEN ? `ještě ${hid}× další · ` : "";
+  if(!sl.classList.contains("has")) window.SUP_OPEN = false;
+  if(window.SUP_OPEN){ const h = sl.offsetHeight; sl.style.height = h + "px"; card.style.maxHeight = (el.clientHeight - sl.offsetTop - 12) + "px"; sl.classList.add("open"); card.scrollTop = 0; }
+  btn.textContent = window.SUP_OPEN ? "▴" : "▾";
+}
+window.addEventListener("resize", () => superFit());
 function superShow(){ const el = $("super"); if(!el) return; el.classList.remove("gone"); el.style.transition = "none"; el.style.transform = "translateY(0)";
-  document.body.style.overflow = "hidden"; window.scrollTo({top:0}); }
+  document.body.style.overflow = "hidden"; window.scrollTo({top:0}); window.SUP_OPEN = false; superFit(); }
 function superHide(){ const el = $("super"); if(!el || el.classList.contains("gone")) return;
   el.style.transition = "transform .28s ease-out"; el.style.transform = "translateY(-100%)";
   setTimeout(()=>{ el.classList.add("gone"); if($("detm").classList.contains("hide")) document.body.style.overflow = ""; }, 290); }
 { let y0 = null, t0 = 0, dy = 0, moved = false;
-  document.addEventListener("touchstart", e => { const el = $("super"); if(!el || SUPER_EDIT || el.classList.contains("gone") || !el.contains(e.target)) return;
+  document.addEventListener("touchstart", e => { const el = $("super"); if(!el || SUPER_EDIT || el.classList.contains("gone") || !el.contains(e.target) || e.target.closest(".supslot.open")) return;   /* 6.525: v rozbalených radách se posouvá text */
     y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; moved = false; el.style.transition = "none"; }, {passive:true});
   document.addEventListener("touchmove", e => { if(y0 == null) return; if(SUPER_EDIT){ y0 = null; $("super").style.transform = "translateY(0)"; return; } dy = Math.min(0, e.touches[0].clientY - y0);
     if(dy < -8) moved = true; if(moved) $("super").style.transform = `translateY(${dy}px)`; }, {passive:true});
@@ -4984,7 +5012,7 @@ function superHide(){ const el = $("super"); if(!el || el.classList.contains("go
   /* po tažení nespustit ťuknutí na dlaždici */
   document.addEventListener("click", e => { if(moved && $("super") && $("super").contains(e.target)){ e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
   /* počítač: kolečko myši dolů nebo šipka dolů */
-  document.addEventListener("wheel", e => { const el = $("super"); if(el && !el.classList.contains("gone") && e.deltaY > 20) superHide(); }, {passive:true});
+  document.addEventListener("wheel", e => { const el = $("super"); if(el && !el.classList.contains("gone") && e.deltaY > 20 && !e.target.closest(".supslot.open")) superHide(); }, {passive:true});
   document.addEventListener("keydown", e => { const el = $("super"); if(el && !el.classList.contains("gone") && (e.key === "ArrowDown" || e.key === "PageDown")) superHide(); });
 }
 document.addEventListener("click", e => { if(e.target.closest && e.target.closest("#super_more")) superHide(); });
@@ -7069,7 +7097,7 @@ function tileColor(t, d, h){
 }
 function renderHome(d){
   const h = homeData(d);
-  try{ if(!SUPER_EDIT) $("super").innerHTML = superHtml(d, h); if(Date.now() - LOADED_AT < 60000) $("super").classList.remove("loading"); if(!renderHome.sup){ renderHome.sup = 1; superShow(); } }catch(e){ console.error("super", e); }
+  try{ if(!SUPER_EDIT) { $("super").innerHTML = superHtml(d, h); superFit(); } if(Date.now() - LOADED_AT < 60000) $("super").classList.remove("loading"); if(!renderHome.sup){ renderHome.sup = 1; superShow(); } }catch(e){ console.error("super", e); }
   const C_ = (f, ...x) => tileColor(f(d, h, ...x), d, h);         // 6.25: barva podle pravidla 6.24
   // chata jede z River → River první (jde o chatu), po přepojení na solár zase solární baterie první
   if(!SCP) $("h_scene").innerHTML = sceneCard(d, h);   // 6.186: během přehrávání plánu obrázek nepřepisovat   // 6.106: živá chata (6.140: první – ať se překreslí, i kdyby dlaždice níž spadly)

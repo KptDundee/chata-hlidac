@@ -1455,6 +1455,15 @@ def d_pred_odjezdem_jen_jedno_prepnuti():
 
 
 @pravidlo
+def d_superstranka_rady_nevytlaci_dlazdice():
+    """6.525 (Petr 26. 12.: „jen tak dlouhý text v tom horním okně, aby nezmizely dlaždice dole; klidně rozbalovací“): rady mají jen zbylé
+    místo, přebytek se sbalí a rozbalí tlačítkem přes animaci."""
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    assert "#super>*{flex:none}#super>.supslot{position:relative;flex:0 1 auto" in web
+    assert "function superFit(){}" not in web and "superHtml(d, h); superFit();" in web and 'class="supbtn"' in web
+
+
+@pravidlo
 def d_nabit_i_v_kratke_chvili_doma():
     """6.524 (Petr 26. 12.: „ráno před odjezdem se nabije a je to“): v noci, kdy rezerva do návratu nevychází a doma jsem ráno jen
     půl hodiny (7:15–7:45), plán poradí ranní nabití obou – ne „Rozhodni“ – a rada řekne čísla bez nabíjení a s ním."""
