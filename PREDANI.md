@@ -1,4 +1,4 @@
-# PŘEDÁNÍ – chata-hlidac (stav 26. 12. 2026, hlídač 6.526, Raspberry 0.64)
+# PŘEDÁNÍ – chata-hlidac (stav 26. 12. 2026, hlídač 6.527, Raspberry 0.64)
 
 Tento soubor je pro **novou konverzaci s Claude**. Přečti ho celý, než cokoli uděláš. Pak `PRAVIDLA.md` (pravidla, katalog rad, testy).
 Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi jistý, jestli něco existuje, **hledej tam a v kódu**, netvrď z hlavy.
@@ -72,8 +72,9 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
 
 ## Co platí od 22.–25. 12. (podrobně PRAVIDLA.md a CHANGELOG.md)
 
+- **6.527**: animace plánu od teď 24 h (`superDraw`, `planFrames`); kanystry se zapisují v Generátor → ⛽ Benzín.
 - **6.526**: River ze soláru se radí jen při předpovědi aspoň 200 W (`river_surplus` = jediný výpočet přebytku); varování „nevydrží“ pod 5 %
-  jako plán; „přepni na solár teď“ ruší „nech chatu na River“. Zásuvka 8 na Raspberry beze změny (povolení od 30 W) – probírá se s Petrem.
+  jako plán; „přepni na solár teď“ ruší „nech chatu na River“. Zásuvka 8 na Raspberry beze změny (povolení od 30 W); doporučeno nechat a na jaře ověřit úbytek baterie na datech.
 - **Nabíjet obě River, dokud se nabíjejí obě** (24. 12.): konec při první plné River, když je to stejně bezpečné; jinak obě do plna.
   Raspberry pak zásuvku 7 vypne (sched.gen.first). Generátor vypíná Petr.
 - **Zásuvka 7** (generátor → River): po zapojení VYPNUTÁ; zapíná ji Raspberry po Startu v aplikaci a 30 s zahřátí. 24. 12. se k ní

@@ -115,6 +115,7 @@ Kde se rozhoduje – **stav 20. 12. (6.468): rady na přepnutí z plánu jen ře
 | **River ze soláru se radí jen při předpovědi panelů aspoň 200 W** (nejmenší nabíjecí výkon River) a až po dobití baterie do plna; přebytek počítá jediné místo `river_surplus` (6.526) | Petr 26. 12. („alespoň těch 200 W, nikoli 200 Wh“) |
 | **Varování, že River během spaní / nepřítomnosti nevydrží = pod stejným minimem jako plán** (`river_rezerva_pct`, 5 %) (6.526) | Petr 26. 12. („ano“) |
 | **Když se radí přepnout na solár teď, neukazuje se „nech chatu na River – dobití do plna“** – zdroj určuje plán (6.526) | Petr 26. 12. („ano“) |
+| **Přehrávání plánu (animace) jede vždy od teď 24 h**, obnovení dat ho neutne (6.527) | Petr 26. 12. („od každého okamžiku 24 hod“) |
 | **Superstránka: dlaždice jsou vždy vidět celé** – rady nahoře mají jen zbylé místo; nejdřív se sbalí důvody, pak spodní řádky, první rada zůstane; ▾ rozbalí celý text přes animaci (6.525) | Petr 26. 12. („aby nezmizely dlaždice dole“) |
 | **Nabít jde i v krátké chvíli doma** – když teď nabíjet nejde (noc, pryč), plán použije nejbližší chvíli doma mezi 6 a 22 h, i kratší než hodina (7:15–7:45), podle stejného pravidla jako večer (rezerva nevychází → nabij obě, 6.508); „Rozhodni“ se pak neukáže. Rada říká nejnižší stav River bez nabíjení a s ním (6.524) | Petr 26. 12. („ráno před odjezdem se nabije a je to“) |
 | **Prázdný zdroj je prázdný** – průběh plánu nejde pod 0 % (River) ani 0 # (solár); rady nikdy neukazují záporná čísla a nabíjení se počítá od skutečného dna (6.523) | Petr 25. 12. („ano“) |

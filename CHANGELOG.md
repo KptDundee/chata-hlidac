@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.527 – 26. 12. 2026
+- **Animace plánu jede od teď celých 24 hodin** (Petr: „měla by jet od každého okamžiku 24 hod“). Na superstránce ji utnulo každé
+  obnovení dat (živá data po pár sekundách, jinak po minutě) – teď se překreslí jen okolí (`superDraw`). Začíná aktuálním časem (dřív
+  časem posledního výpočtu) a končí za 24 h (dřív až za 36 h podle odjezdu; o stáří výpočtu, asi 10 min, může být kratší). Vyzkoušeno
+  v prohlížeči s obnovou dat po 10 s: dřív konec po 10 s v 21:05, teď celý den za asi 35 s.
+- **Zásoba benzínu (kanystry) se zapisuje v Generátor → ⛽ Benzín** (Petr: „nevím, kam zapsat kanystry“, „souhlasím“), kam vede i dlaždice;
+  dřív 💰 Cena → Benzín. Výpočty beze změny.
+
 ## 6.526 – 26. 12. 2026
 - **River ze soláru se radí jen když panely dají aspoň 200 W** (Petr: „min. výkon pro nabíjení River je 200 W … smysl by to mělo, kdyby
   byl předpoklad, že panely budou produkovat alespoň těch 200 W, nikoli 200 Wh“). Přebytek počítá jediné místo (`river_surplus`,

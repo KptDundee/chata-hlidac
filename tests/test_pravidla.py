@@ -1460,7 +1460,7 @@ def d_superstranka_rady_nevytlaci_dlazdice():
     místo, přebytek se sbalí a rozbalí tlačítkem přes animaci."""
     web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
     assert "#super>*{flex:none}#super>.supslot{position:relative;flex:0 1 auto" in web
-    assert "function superFit(){}" not in web and "superHtml(d, h); superFit();" in web and 'class="supbtn"' in web
+    assert "function superFit(){}" not in web and re.search(r"function superDraw\(d, h\)\{[^}]*superHtml\(d, h\);[\s\S]{0,140}?superFit\(\);\n\}", web) and 'class="supbtn"' in web
 
 
 @pravidlo
@@ -1632,6 +1632,17 @@ def s_river_ze_solaru_az_od_200_w():
         assert (H.river_surplus(M, ts, ts + 6 * 3600, (ts + 3600, ts + 6 * 3600)) > 0) == je, w
     M = {"ah_now": 0.0, "room": 500.0, "idle_a": 0.5, "load_a": lambda t: 2.0, "prod_ah": lambda t, dt: 400 / 12.4 * dt / 3600}
     assert H.river_surplus(M, ts, ts + 6 * 3600) == 0        # baterie se nejdřív dobije do plna
+
+
+@pravidlo
+def x_animace_24_h_od_ted():
+    """6.527 (Petr 26. 12.): přehrávání plánu jede od teď 24 h a obnovení dat ho neutne; zápis kanystrů je v záložce ⛽ Benzín."""
+    src = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    assert "if(c){ const n = el.querySelector(\".scard\"); if(n) n.replaceWith(c); }" in src
+    assert src.count('superHtml(d, h)') - src.count('function superHtml(d, h)') == 1, "superstránku kreslí jen superDraw"
+    assert "f.t <= now + 86400" in src
+    i = src.index("function tanksHtml(d){"); j = src.index("if(!L.length) return st +", i)
+    assert 'resHtml(d, "benzin")' in src[i:j]
 
 
 # ================================================================ ostatní

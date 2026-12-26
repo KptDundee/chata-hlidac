@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.526", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.527", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3217,7 +3217,12 @@ function planFrames(d){
   const lit = heatLitAt(d), pot = potAt(d), gOn = !!genLive(d);
   for(const [j, a] of (W_.acts || [])){ if(!F[j] || (a.kind === "heat" && lit) || (a.kind === "dry" && pot) || (a.gen && gOn && j === 0)) continue;   /* 6.504: „teď nabij“, když generátor už nabíjí */
     const x = {...a, txt: escH(a.txt)}; if(!F[j].act) F[j].act = x; else (F[j].more = F[j].more || []).push(x); }
-  return F;
+  /* 6.527: přehrává se od TEĎ do teď + 24 h – dřív od posledního výpočtu hlídače (až desítky minut staré) do konce jeho plánu
+     (24 až 36 h podle odjezdu). Rady z přeskočených kroků zůstanou u prvního */
+  const now = Date.now()/1000; let i0 = 0; while(i0 + 1 < F.length && F[i0 + 1].t <= now) i0++;
+  const G = F.slice(i0).filter((f, i)=>!i || f.t <= now + 86400), A = F.slice(0, i0 + 1).flatMap(f=>f.act ? [f.act].concat(f.more || []) : []);
+  G[0] = {...G[0], t: Math.max(G[0].t, Math.round(now)), act: A[0] || null, more: A.slice(1)};
+  return G;
 }
 function frameState(d, h, f, k, now0){
   const s = sceneState(d, h), S = d.sun, pvM = s.pv;   /* 6.499: naměřené W panelů (null když regulátor mlčí) */
@@ -4952,7 +4957,7 @@ let SUPER_EDIT = false, SUPER_NOCLICK = 0;
 function superEdit(on){
   SUPER_EDIT = on; const el = $("super"); if(!el) return; el.classList.toggle("edit", on);
   if(on && navigator.vibrate) try{ navigator.vibrate(30); }catch(_){}
-  if(!on){ superSave(); if(DATA) try{ el.innerHTML = superHtml(DATA, homeData(DATA)); superFit(); }catch(_){} }
+  if(!on){ superSave(); if(DATA) try{ superDraw(DATA, homeData(DATA)); }catch(_){} }
 }
 function superSave(){ const L = [...document.querySelectorAll("#super_grid [data-lab]")].map(x=>x.dataset.lab); if(L.length) try{ localStorage.setItem("super_order", JSON.stringify(L)); }catch(_){} }
 { let lp = null, drag = null, gx = 0, gy = 0, sx = 0, sy = 0;
@@ -5361,7 +5366,7 @@ function tanksHtml(d){
     <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px"><span class="sub">V nádrži generátoru</span><b>${TE && TE.pct!=null ? `~${nf(TE.pct,0)} % (~${nf(TE.pct/100*(B.nadrz_l||4),1)} l)` : "?"}</b></div>
     <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px"><span class="sub">V kanystrech</span><b>${R.kan_now!=null ? `~${nf(R.kan_now,1)} l` : "nezadáno"}</b></div>
     <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px"><span class="sub">Spotřeba</span><b>${B.lpk ? `${nf(B.lpk,3)} l/kWh` : "?"}</b></div>
-    <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px"><span class="sub">Na plnou nádrž (${nf(B.nadrz_l||4,1)} l)</span><b>${B.lpk ? `~${nf((B.nadrz_l||4)/B.lpk,1)} kWh` : "?"}</b></div></div>`;
+    <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px"><span class="sub">Na plnou nádrž (${nf(B.nadrz_l||4,1)} l)</span><b>${B.lpk ? `~${nf((B.nadrz_l||4)/B.lpk,1)} kWh` : "?"}</b></div></div>` + resHtml(d, "benzin");   /* 6.527 (Petr 26. 12.: „nevím, kam zapsat kanystry“ → „souhlasím“): zápis kanystrů tady, dřív 💰 Cena → Benzín */
   if(!L.length) return st + `<div class="card"><span class="sub">Zatím žádné tankování v záznamech.</span></div>`;
   const SE = [{key:"g",name:"z generátoru",color:"var(--s2)"},{key:"r",name:"do River",color:"var(--s4)"},{key:"c",name:"v chatě",color:"var(--s3)"}];
   const legE = SE.map(z=>`<span style="color:${z.color}">■</span> ${z.name}`).join(" · ");
@@ -5739,7 +5744,7 @@ function fuelHtml(d, f){
   const {rvName} = costCalc(d, f);
   const runTxt = r => { const kc = (r.czk_f||{})[f] ?? (Object.keys(r.wh_f||{}).length <= 1 ? r.czk : null), wh = ((r.wh_f||{})[f] ?? r.wh) * chgWh(r)/(r.wh||1);
     return `${relDay(r.t0)} ${hmT(r.t0)} ${nf(wh/1000,2)} kWh${r.lit!=null && f==="benzin" ? ` · ${nf(r.lit,2)} l` : ""}${kc!=null ? ` ≈ <b>${nf(kc,0)} Kč</b>` : ""}${Object.keys(r.wh_f||{}).length > 1 ? " (část nabíjení)" : ""}${r.x ? ` + jiný spotřebič ${nf(r.x/1000,2)} kWh${r.czk_x!=null ? ` ≈ ${nf(r.czk_x,0)} Kč` : ""}` : ""}${kc!=null && r.rv && Object.keys(r.rv).length > 1 ? (()=>{ const tot = Object.values(r.rv).reduce((a,b)=>a+b,0); return ` (${Object.entries(r.rv).map(([k,w])=>`${escH(rvName(k))} ${nf(kc*w/tot,0)} Kč`).join(", ")})`; })() : ""}`; };
-  return resHtml(d, f) + `<div class="card"><h2 style="margin:0 0 4px">${f==="lpg" ? "Lahve" : "Tankování"}</h2>${f==="lpg" ? blk("lpg","🔥 Plyn – lahev PB 10 kg","+ nová lahev") : blk("benzin","⛽ Benzín","+ natankováno")}
+  return (f==="lpg" ? resHtml(d, f) : "") + `<div class="card"><h2 style="margin:0 0 4px">${f==="lpg" ? "Lahve" : "Tankování"}</h2>${f==="lpg" ? blk("lpg","🔥 Plyn – lahev PB 10 kg","+ nová lahev") : blk("benzin","⛽ Benzín","+ natankováno")}
     ${run && P.fwh && P.fuel===f ? `<div style="font-size:13.5px;margin-top:6px">Toto nabíjení zatím ${nf(P.fwh/1000,2)} kWh${(F[f]||{}).czk_kwh ? ` ≈ ${nf(P.fwh/1000*(F[f]).czk_kwh,0)} Kč` : ""}</div>` : ""}
     ${runs.length ? `<div class="sub" style="margin-top:6px">Poslední nabíjení na ${FUELN[f]}: ${runs.map(runTxt).join(" · ")}</div>` : ""}
     <div class="sub" style="margin-top:6px;line-height:1.45">${f==="lpg"
@@ -7095,9 +7100,17 @@ function tileColor(t, d, h){
   }
   return t;
 }
+/* 6.527 (Petr 26. 12.: „animace by měla jet od každého okamžiku 24 hodin“): superstránka se překresluje s každými novými daty (živá data
+   po pár s, jinak po minutě) a tím přehrávání plánu utnula. Teď se překreslí všechno kolem a přehrávaný obrázek zůstane */
+function superDraw(d, h){
+  const el = $("super"), c = SCP && SCP.card && el.contains(SCP.card) ? SCP.card : null;
+  el.innerHTML = superHtml(d, h);
+  if(c){ const n = el.querySelector(".scard"); if(n) n.replaceWith(c); }
+  superFit();
+}
 function renderHome(d){
   const h = homeData(d);
-  try{ if(!SUPER_EDIT) { $("super").innerHTML = superHtml(d, h); superFit(); } if(Date.now() - LOADED_AT < 60000) $("super").classList.remove("loading"); if(!renderHome.sup){ renderHome.sup = 1; superShow(); } }catch(e){ console.error("super", e); }
+  try{ if(!SUPER_EDIT) superDraw(d, h); if(Date.now() - LOADED_AT < 60000) $("super").classList.remove("loading"); if(!renderHome.sup){ renderHome.sup = 1; superShow(); } }catch(e){ console.error("super", e); }
   const C_ = (f, ...x) => tileColor(f(d, h, ...x), d, h);         // 6.25: barva podle pravidla 6.24
   // chata jede z River → River první (jde o chatu), po přepojení na solár zase solární baterie první
   if(!SCP) $("h_scene").innerHTML = sceneCard(d, h);   // 6.186: během přehrávání plánu obrázek nepřepisovat   // 6.106: živá chata (6.140: první – ať se překreslí, i kdyby dlaždice níž spadly)
