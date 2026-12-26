@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.533 – 26. 12. 2026
+- **Rady: žádný krok plánu nechybí** (Petr: „odstraníme další problémy, třeba bod 5“, „ano“). Rada se mazala jako kopie, když měla stejná
+  první tři slova („kdykoli do zítra 00:00 …“ × „kdykoli do zítra 17:00 …“) – teď jen při úplně stejném textu. „Později“ se neřeže na 4
+  a řadí se podle času. 1 677 situací: chybějící krok 110 → 0, „Později“ mimo pořadí 317 → 0, žádná rada nezmizela, „Co teď udělat“ beze změny.
+
 ## 6.532 – 26. 12. 2026 (Raspberry 0.67)
 - **Zásuvka 7 po startu motoru** (Petr: „zásuvka 7 naběhla hned a proud kolísal“): když naskočí už zapnutá, Raspberry ji vypne a zapne
   až po zahřátí motoru (30 s). Vypnutou povelem (rukou, dochází benzín) samo znovu nezapne.

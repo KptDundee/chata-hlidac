@@ -9560,7 +9560,7 @@ def build_todo(data, st, now, cfg, topic):
     L.sort(key=lambda x: -x["p"])
     seen_, L2_ = set(), []                               # 5.217: stejná rada jen jednou (ta důležitější)
     for x in L:
-        k_ = " ".join(x["txt"].lower().split()[:3])
+        k_ = x["txt"].lower()                            # 6.533: jen úplně stejný text (dřív první 3 slova – „kdykoli do zítra …“ mazalo další krok)
         if k_ not in seen_:
             seen_.add(k_)
             L2_.append(x)
@@ -9627,9 +9627,10 @@ def build_todo(data, st, now, cfg, topic):
     # plán; když teď radí solár, řádek o dobíjení do plna se nedává
     if sol_now(now_, ts0):
         now_ = [x for x in now_ if x.get("act") != "full"]
-    data["todo"] = {"t": int(now.timestamp()), "list": now_[:6], "later": later_[:4], "nb": nb}
+    later_.sort(key=lambda x: x["at"])                    # 6.533 (Petr 26. 12. „ano“): „Později“ podle času a celé (neřezat – chyběly kroky plánu)
+    data["todo"] = {"t": int(now.timestamp()), "list": now_[:6], "later": later_, "nb": nb}
     try:                                                  # 6.500: bublina a superstránka – hotové od hlídače
-        data["todo"]["bub"], data["todo"]["sup"] = todo_view(data, now, cfg, now_[:6], later_[:4])
+        data["todo"]["bub"], data["todo"]["sup"] = todo_view(data, now, cfg, now_[:6], later_)
         print("Bublina:", " | ".join(y["short"] for y in data["todo"]["bub"]) or "nic",
               "· Superstránka:", " | ".join([y["txt"] + " " + (y.get("proc") or "") for y in data["todo"]["sup"]["rows"]]
                                             + [data["todo"]["sup"]["later"], ((data["todo"]["sup"]["fc"] or {}).get("co") or "")]).strip(" |") or "nic")

@@ -1760,6 +1760,31 @@ def d_konec_nabijeni_v_raspberry():
     assert not konec({"xC": 40, "xZ": 100}, {"xC": 90, "xZ": 100}, True, None)
 
 
+@pravidlo
+def r_pozdejsi_kroky_vsechny_a_podle_casu():
+    """6.533 (Petr 26. 12.: „odstraníme bod 5“, „ano“): dvě přepnutí na tutéž River v jinou dobu jsou dvě rady (dřív se druhá smazala –
+    stejná první tři slova „kdykoli do zítra“); „Později“ je celé a podle času."""
+    t = d(20, 0, 20)
+    at = lambda h, den: int(d(h, 0, den).timestamp())
+    X = [("kdykoli do zítra 00:00 (před spaním) přepni na River ŽLUT – ČERV by nevydržela", "switch", "BBB222", at(0, 21)),
+         ("kdykoli do zítra 17:00 (před odjezdem) přepni na River ŽLUT – solár by klesl", "switch", "BBB222", at(17, 21)),
+         ("nejpozději zítra v 16:00 pusť generátor a nabij ČERV a ŽLUT – vydrží", "charge", "all", at(16, 21)),
+         ("zítra v 09:50 přepni na solár – panely vyrábějí", "switch", "s", at(9, 21)),
+         ("zítra v 12:00 přepni na River ČERV – solár by klesl", "switch", "AAA111", at(12, 21)),
+         ("zítra v 14:00 přepni na solár – panely zase vyrábějí", "switch", "s", at(14, 21))]
+    data = {"todo_x": [{"p": 7 if a == "charge" else 6, "txt": x, "lvl": "warn", "tile": "rv", "act": a, "to": to, "at": c, "cat": 3} for x, a, to, c in X]}
+    data["todo_x"].append(dict(data["todo_x"][0]))                                      # skutečná kopie → jednou
+    nb = H.next_block
+    H.next_block = lambda c, n: at(0, 21)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.build_todo(data, {}, t, {**H.DEFAULTS, "sirka": 50.0, "delka": 14.4}, "t")
+    finally:
+        H.next_block = nb
+    assert [x["at"] for x in data["todo"]["list"]] == [at(0, 21)]
+    assert [x["at"] for x in data["todo"]["later"]] == [at(9, 21), at(12, 21), at(14, 21), at(16, 21), at(17, 21)], [x["txt"][:40] for x in data["todo"]["later"]]
+
+
 # ================================================================ ostatní
 @pravidlo
 def x_verze_web_a_hlidac():
