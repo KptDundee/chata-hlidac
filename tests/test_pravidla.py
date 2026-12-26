@@ -1645,6 +1645,31 @@ def x_animace_24_h_od_ted():
     assert 'resHtml(d, "benzin")' in src[i:j]
 
 
+@pravidlo
+def n_rada_nabit_drzi():
+    """6.528 (Petr 26. 12.: „hraniční stavy … vede to ke zmatku“): rada nabít z odhadu se objeví pod rezervou 15 %, ale zmizí až o 5 % nad ní."""
+    def rada(w_, pamet):
+        t = d(15, 3, den=20)
+        st = {"est_chg": int(t.timestamp()) - 600} if pamet else {}
+        data, _, _ = plan(karta=True, cas=t, sol=99, rv=(50, 100), cur="r", zdroj="AAA111", pryc=[(d(7, 45, den=20), d(19, 45, den=20))],
+                          spani=[(d(0, den=21), d(9, den=21))], zatez_w=w_, slunce=2.0, stav=st)
+        return any(x.get("act") == "charge" for x in data["todo_x"])
+    W = range(57, 65)
+    bez, s_ = [rada(w_, False) for w_ in W], [rada(w_, True) for w_ in W]
+    assert all(b or not a for a, b in zip(bez, s_)), "držení nesmí radu nabít ubrat"
+    assert sum(s_) > sum(bez), "na hranici rada drží"
+    assert not s_[0], "když vychází s větší rezervou, rada zmizí"
+
+
+@pravidlo
+def n_plan_tesne_pred_navratem():
+    """6.528: méně než 5 min do návratu / konce okna výpočet plánu nespadne (dřív IndexError a plán chyběl)."""
+    for m_ in (41, 42, 43, 44):
+        _, _, w = plan(karta=True, cas=d(19, m_, den=20), sol=99, rv=(24, 100), cur="r", zdroj="AAA111",
+                       pryc=[(d(7, 45, den=20), d(19, 45, den=20))], spani=[(d(0, den=21), d(9, den=21))], zatez_w=52)
+        assert w and w.get("t"), m_
+
+
 # ================================================================ ostatní
 @pravidlo
 def x_verze_web_a_hlidac():

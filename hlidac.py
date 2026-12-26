@@ -8599,6 +8599,9 @@ def plain_cz(t):
     return _re.sub(r"\s{2,}", " ", t).strip()
 
 
+EST_HOLD_PCT = 5          # 6.528 (Petr 26. 12.: „ano, nasaď“): rada „nabij“ z odhadu zmizí, až když vychází o tolik % nad rezervou (15 → 20 %)
+
+
 def sol_now(L, ts):
     """6.526: radí se přepnout na solár teď (ne až později)? Pak neplatí „nech chatu na River – dobití do plna“."""
     return any(x.get("act") == "switch" and x.get("to") == "s" and (x.get("at") or 0) <= ts + 300 for x in L)
@@ -9874,6 +9877,7 @@ def window_plan(data, st, now, topic, cfg):
             pts_.add(a_)
     bounds = sorted(pts_) + [w1]
     segs = [(bounds[i], bounds[i + 1]) for i in range(len(bounds) - 1) if bounds[i + 1] - bounds[i] >= 300]
+    segs = segs or [(bounds[0], bounds[-1])]       # 6.528: méně než 5 min do konce okna (těsně před návratem) – jeden krátký úsek, dřív výpočet plánu spadl
     # 6.439 (Petr 19. 12.: „řekli jsme si, že dnes solár – když to jde, tak solár, šetří to peníze“; pravidlo 6.28: v zimě přes den
     # solár až na šetrnou hranici, noční hranice „plná − zítřejší přebytek“ jen BEZ SLUNCE = večer a noc): den = slunce nad obzorem,
     # ne „panely něco vyrábějí“ (při zatažené obloze v prosinci vyrábějí ~0 → celý den se bral jako noc a solár plán nepoužil).
@@ -10913,6 +10917,9 @@ def window_plan(data, st, now, topic, cfg):
             # 6.514 (Petr 25. 12.: rada „nejpozději ve 20:40 pusť generátor – podle odhadu plánu“ podle hranice 50 %, ČERV 80 %
             # nabitá za pár minut a ŽLUT pak hodinu sama; „ano“): nabíjení v odhadu jen když bez něj nevydrží rezerva na spaní /
             # odjezd (river_rezerva_noc_pct jako plán) – a „dokud se nabíjejí obě“, když je to stejně bezpečné (pravidlo 6.508)
+            # 6.528 (Petr 26. 12.: „hraniční stavy … vede to ke zmatku“, „ano, nasaď“): počítá se vždy s rezervou 15 %; jen když by rada nabít
+            # měla úplně zmizet a minulý běh ji dal, zmizí až při EST_HOLD_PCT nad rezervou (jinak na hranici přeskakuje)
+            hold_c_ = ts - float(st.get("est_chg") or 0) < 3600 and not charging_now_
             mgn_e_ = float(cfg.get("river_rezerva_noc_pct") or 15)
 
             def short_est_(n, od=0):
@@ -10938,6 +10945,7 @@ def window_plan(data, st, now, topic, cfg):
             # nabíjelo samo i každý další den – bez posouzení, bez rady a bez kontroly, a večerní se podle toho zkrátilo.
             nsw_ = lambda: sum(1 for i_ in range(max(n0_, 1), len(C_)) if C_[i_] != C_[i_ - 1])
             end_e_ = lambda: (est_runs_[-1]["tf"] or est_runs_[-1]["t"]) if est_runs_ else 0   # konec posledního nabíjení v odhadu
+            held_ = False
             starts_, info_ = [], []                              # přijatá nabíjení · ke každému (proč, je začátek odložený)
             ec0_ = low0_ = None                                  # první nabíjení při nejdřívějším začátku (plán B)
             aft_ = 0                                             # další nabíjení smí začít až po konci předchozího
@@ -10948,6 +10956,10 @@ def window_plan(data, st, now, topic, cfg):
                     aft_ = est_runs_[-1]["tf"] + 600
                 undo_est_()
                 if why_e_ is None:
+                    if hold_c_ and not starts_:
+                        hold_c_, mgn_e_ = False, mgn_e_ + EST_HOLD_PCT      # 6.528: rada by zmizela → ověřit s vyšší hranicí (jen jednou)
+                        held_ = True
+                        continue
                     break
                 n_ = len(starts_)
                 run_est_(starts_ + [(aft_, True)], False)
@@ -10986,12 +10998,24 @@ def window_plan(data, st, now, topic, cfg):
                         else:
                             hi_ = mid_ - 1
                     gate_best_ = lo_
+                if held_:                                        # 6.528: držená rada jen když nabíjení v čase, který se radí, nic nezhorší
+                    run_est_(starts_ + [(gate_best_, fm_e_)], False)
+                    lh_ = short_est_(n0_, end_e_())
+                    undo_est_()
+                    if lh_ is not None and (lh_[2] or 0) < (why_e_[2] or 0):
+                        break
                 starts_.append((gate_best_, fm_e_))
                 info_.append((why_e_, gate_best_ > r0_["t"]))
+                if held_:
+                    held_, mgn_e_ = False, mgn_e_ - EST_HOLD_PCT            # další nabíjení zase podle rezervy 15 %
             # 6.472 (Petr 21. 12.: „co se vyrovnává? … ještě se nabíjet může, tak proč ne do plna?“ – „dobře“): výjimka 6.464
             # „večer část, příště obě“ zrušena – „příště“ existovalo jen kvůli nenabití do plna (generátor dvakrát místo jednou),
             # rozdíl River řeší plán přepínáním; když generátor běží, nabíjí se do plna v jednom běhu
             run_est_(starts_, True)
+            if est_runs_:
+                st["est_chg"] = int(ts)
+            else:
+                st.pop("est_chg", None)
             # 6.384 (Petr 16. 12.: „radí přepnout na ŽLUTOU, ale neradí nabít“): nabíjení, se kterým odhad počítá, musí být vidět jako
             # rada. 6.517: každé (i když se teď nabíjí nebo když plán sám radí nabít dnes – odhad přidává jen to, co je potřeba navíc)
             for i_e, r_e in enumerate(est_runs_):

@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.528 – 26. 12. 2026
+- **Rada „nabij“ z odhadu nepřeskakuje na hranici** (Petr: „hraniční stavy … vede to ke zmatku“, „ano, nasaď“): objeví se jako dřív pod
+  rezervou 15 %, zmizí až když vychází aspoň 20 % (`EST_HOLD_PCT` = 5; paměť `st["est_chg"]`, 1 h). Počítá se vždy s 15 %; vyšší hranice se
+  zkusí jen když by rada úplně zmizela, a jen když nabíjení v čase, který se radí, nic nezhorší. 36 simulovaných dnů: rada přibyla / zmizela 49× → 21×.
+  2151 situací s vynuceným držením: nikde nižší River ani nové varování.
+- **Výpočet plánu nespadne méně než 5 min před návratem** (`segs` prázdné → IndexError, plán do dalšího běhu chyběl): 60 zkoušek 16 → 0.
+
 ## 6.527 – 26. 12. 2026
 - **Animace plánu jede od teď celých 24 hodin** (Petr: „měla by jet od každého okamžiku 24 hod“). Na superstránce ji utnulo každé
   obnovení dat (živá data po pár sekundách, jinak po minutě) – teď se překreslí jen okolí (`superDraw`). Začíná aktuálním časem (dřív
