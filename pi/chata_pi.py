@@ -31,6 +31,10 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
   - 0.37: samooprava sítě (bez internetu: 2 min diagnostika, 5 min znovu připojit Wi‑Fi, 15 min vypnout/zapnout Wi‑Fi,
           30 min restart, nejvýš 1× za 2 h); stav sítě v černé skříňce
   - 0.38: živý pohled do Raspberry pro aplikaci (záznam, paměť, síť, zdraví za 24 h, černá skříňka) a restart z aplikace
+  - 0.67 (Petr 26. 12.: „zásuvka 7 naběhla prakticky hned“, „systém má tendenci nabíjení vypnout, protože jedna River má 100 %“; „ano,
+          připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
+          nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
+          tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
   - 0.66 (Petr: „udělej ty kamery, ať se k tomu nemusíme vracet“): zkouška z aplikace – 5 min jako při příjezdu (CamWatch.test_to)
   - 0.65 (Petr 26. 12.: „terasa se nerozsvítila … spolehlivě, žádná záplata“; „jakmile kamera zachytí, rozsvítit“): světlo na příjezd
           podle kamery u vchodu (třída CamWatch) – za tmy, když jsem pryč, pohyb → terasa hned; bez telefonu a internetu
@@ -113,7 +117,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.66"
+VER = "0.67"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1233,6 +1237,8 @@ class Relay:
         if time.time() - float(m.get("t") or 0) > 120:      # starý povel neplatí
             return
         r = self.tapo.set(n, on, "z webu")
+        if GEN and r is not None:
+            GEN.p7_ext(n, on)
         ev("web", r is not None and r == (1 if on else 0), f"{n} {'zap' if on else 'vyp'}")
         self.send_lights()
 
@@ -1392,6 +1398,8 @@ class Orders:
                     return
                 self.st["cmd_done"] = oid
             r = self.tapo.set(str(o.get("ip") or ""), bool(o.get("on")), o.get("why") or "povel hlídače")
+            if GEN and r is not None:
+                GEN.p7_ext(str(o.get("ip") or ""), bool(o.get("on")))
             ev("cmd", r is not None and r == (1 if o.get("on") else 0), f"({o.get('ip')}) {'zap' if o.get('on') else 'vyp'}")
             self.relay.send_lights()
         elif topic.endswith("-pis"):
@@ -1493,9 +1501,19 @@ class Gen:
         if c == "start":
             self.active_until = time.time() + 4 * 3600
             self.start_t, self.p7_done, self.p7_seen_run, self.p7_warned, self.p7_no = time.time(), False, False, False, set()
-            self.p7_first_off = False                          # 0.62
+            self.p7_first_off, self.p7_gap = False, True       # 0.62, 0.67
+            self.p7_keep = self.p7_hold = False
             log("Generátor: Start – hlídám zásuvku 7 (naskočí s motorem)")
             ev("gen", True, "start")
+        elif c == "keep":
+            # 0.67 (Petr 26. 12.: „manuální tlačítko, které vypne vypínání, pokud je jedna už nabitá“): jen pro toto nabíjení
+            self.p7_keep = True
+            on_ = getattr(self, "p7_first_off", False) and not getattr(self, "p7_hold", False)
+            log("Generátor: nabíjet dál až do plna" + (" – zapínám zásuvku 7" if on_ else ""))
+            ev("gen", True, "nabíjet dál až do plna")
+            if on_:
+                self.p7_first_off = False
+                threading.Thread(target=lambda: self.tapo.set(self.cfg()[1], True, "nabíjet dál až do plna"), daemon=True).start()
         elif c == "stop":
             # 0.10 (Petr: „dal jsem Stop, potvrdilo to, ale nabíjelo se dál, až když jsem vypnul motor“): po Stopu
             # hned vypnout zásuvku 7 – nabíjení skončí a motor doběhne bez zátěže. Znovu ji zapne až další Start.
@@ -1712,6 +1730,26 @@ class Gen:
                 return
             time.sleep(5)
 
+    def p7_ext(self, name, on):
+        """0.67: zásuvku 7 někdo přepnul povelem (rukou z aplikace, hlídač – dochází benzín): vypnutou Raspberry samo znovu nezapne
+        (dokud ji povel nezapne nebo nezačne nové nabíjení)"""
+        d, p7 = self.tapo.find(name), self.tapo.find(self.cfg()[1])
+        if d and p7 and d.get("ip") == p7.get("ip"):
+            self.p7_hold = not on
+
+    def p7_state(self, ip):
+        """0.67: → (zapnutá?, kolik s už je zapnutá); (None, 0) = nejde přečíst"""
+        try:
+            r = self.tapo.k(ip).call("get_device_info")
+            if r.get("error_code") != 0:
+                raise IOError(str(r)[:80])
+            i = r.get("result") or {}
+            return bool(i.get("device_on")), int(i.get("on_time") or 0)
+        except Exception as e:
+            self.tapo.klap.pop(ip, None)
+            log("Zásuvka 7: stav nejde přečíst", type(e).__name__, str(e)[:80])
+            return None, 0
+
     def tick(self):
         now = time.time()
         sn, p7 = self.cfg()
@@ -1774,22 +1812,32 @@ class Gen:
             self.p7_warned = True
             ev("gen7", False, f"({p7}) nenaskočila do 2 min – " + self.p7_why_txt(p7))
         if up:
+            if getattr(self, "p7_gap", True):                 # 0.67: právě naskočila (start motoru nebo krátký výpadek) → skutečný stav
+                on_, sec_ = self.p7_state(ip7)
+                if on_ is None:
+                    return                                    # nepřečteno → za chvíli znovu
+                self.p7_gap = False
+                if on_ and sec_ < 120 and not getattr(self, "p7_first_off", False):
+                    r = self.tapo.set(p7, False, "naskočila s motorem zapnutá – nejdřív zahřát motor")
+                    ev("gen7", r == 0, f"({p7}) naskočila zapnutá – vypínám, zapne se až po zahřátí motoru")
+                    self.p7_done, self.up_t = False, now
+                elif not on_ and getattr(self, "p7_done", False) and not getattr(self, "p7_first_off", False) and not getattr(self, "p7_hold", False):
+                    self.p7_done, self.up_t = False, now      # po výpadku naskočila vypnutá → po zahřátí znovu zapnout
             self.down_t = 0
             self.p7_seen = now                                # 0.17: pro upozornění „generátor se zastavil“
             self.p7_seen_run = True
             # 0.62 (hlídač 6.508, Petr 24. 12.: „nabíjet obě, jen dokud se nabíjejí obě – až se jedna nabije, konec“): plán zvolil
             # tenhle způsob (sched gen.first) → jakmile je první River plná, zásuvku 7 vypnout (jednou za běh)
             with LOCK:
-                fst_ = int(((self.st.get("sched") or {}).get("gen") or {}).get("first") or 0)
-            sc_ = getattr(PWR, "socs", None) or {} if PWR else {}
-            if fst_ and getattr(self, "p7_done", False) and not getattr(self, "p7_first_off", False) and len(sc_) >= 2 \
-                    and any(v >= 99 for v in sc_.values()):
-                r = self.tapo.set(p7, False, "první River plná – nabíjení podle plánu končí")
+                g_ = dict((self.st.get("sched") or {}).get("gen") or {})
+            why_ = PWR.end_why(int(g_.get("first") or 0), g_.get("tgt")) if PWR else ""
+            if why_ and not getattr(self, "p7_keep", False) and getattr(self, "p7_done", False) and not getattr(self, "p7_first_off", False):
+                r = self.tapo.set(p7, False, "nabíjení podle plánu končí")
                 self.p7_first_off = r == 0
-                ev("gen7", r == 0, f"({p7}) vyp – první River plná, dál by se nabíjela jen jedna")
-                log("Generátor: první River plná – vypínám zásuvku 7 (dokud se nabíjejí obě)")
+                ev("gen7", r == 0, f"({p7}) vyp – {why_}")
+                log("Generátor: vypínám zásuvku 7 –", why_)
                 return
-            if getattr(self, "p7_first_off", False):
+            if getattr(self, "p7_first_off", False) or getattr(self, "p7_hold", False):
                 return
             if not getattr(self, "p7_done", False):
                 # 0.40 (Petr 9. 12.: „motor chvíli kolísá – prodlužme o 15 s, ať se promaže“): zapnout až P7_WARM s po naskočení
@@ -1803,7 +1851,7 @@ class Gen:
                 self.p7_done = r == 1
                 self.relay.send_lights()
         else:
-            self.up_t = 0
+            self.up_t, self.p7_gap = 0, True
             if getattr(self, "p7_done", False):
                 self.down_t = getattr(self, "down_t", 0) or now
                 if now - self.down_t > 30:                    # zásuvka zmizela (motor stojí) → příště znovu zapnout
@@ -1898,7 +1946,22 @@ class Pwr:
         self.nd = {}                        # sn → od kdy nebere (nezapojená)
         self.low = {}                       # sn → od kdy bere málo (pojistka 200 W)
         self.seen = {}                      # sn → kdy naposledy brala (> 20 W) během relace
+        self.soc0 = {}                      # 0.67: velká River → % na začátku relace (první čerstvý údaj)
+        self.socs = {}
         self.plan = {}
+
+    def end_why(self, first, tgt):
+        """0.67: má nabíjení skončit? JEDINÉ místo. Počítají se velké River, které měly na začátku pod 95 % (nabitá se nepočítá):
+          • dvě a plán chce „dokud se nabíjejí obě“ (first) → konec, jakmile je jedna plná (≥ 99 %);
+          • jen jedna a plán poslal cíl (tgt = [konec čísla River, %]) → konec na cíli. → důvod, nebo prázdné."""
+        con = [sn for sn, v in self.soc0.items() if v < 95 and sn in self.seen]
+        if len(con) >= 2:
+            return "první River plná, dál by se nabíjela jen jedna" if first and any((self.socs.get(sn) or 0) >= 99 for sn in con) else ""
+        if len(con) == 1 and len(self.soc0) >= 2 and isinstance(tgt, (list, tuple)) and len(tgt) == 2 and con[0].endswith(str(tgt[0])):
+            s_, g_ = self.socs.get(con[0]) or 0, float(tgt[1])
+            if self.soc0[con[0]] < g_ <= s_:
+                return f"River má {s_:.0f} %, cíl {g_:.0f} % – vydrží do přepnutí na druhou, ta je nabitá"
+        return ""
 
     # --- rozvrh od hlídače ---
     def par(self):
@@ -2150,6 +2213,9 @@ class Pwr:
             self.chg_t = now                                  # 0.17: kdy naposledy nabíjel (upozornění „generátor se zastavil“)
         self.full = bool(ctl) and all(V[sn]["soc"] >= 99 for sn in ctl)
         self.socs = {sn: V[sn]["soc"] for sn in ctl}             # 0.62: % River pro „dokud se nabíjejí obě“
+        for sn in ctl:
+            if not R[sn]["small"]:
+                self.soc0.setdefault(sn, V[sn]["soc"])           # 0.67
         if not charging:
             if self.first and G["fresh"] and G["motor"] and now - (self.dip or now) < 90:
                 self.dip = self.dip or now                 # krátký výpadek – výkony ponechat
@@ -2248,7 +2314,8 @@ class Pwr:
             self.ctl_on = True
             ev("genw", True, "řídím výkon River")
         s6 = lambda sn: str(sn)[-6:]
-        self.relay.send({"pig": {"c": 1 if on else 0, "t": int(now), "ver": VER,
+        self.relay.send({"pig": {"c": 1 if on else 0, "end": 1 if getattr(GEN, "p7_first_off", False) else 0, "keep": 1 if getattr(GEN, "p7_keep", False) else 0,   # 0.67: skončilo podle plánu
+                                  "t": int(now), "ver": VER,
                                  "gw": round(G["gw"]) if G and G.get("fresh") and G.get("gw") is not None else None,
                                  "bud": round(bud) if bud is not None else None,
                                  "w": {s6(sn): self.cur(sn, V[sn]) for sn in R if V.get(sn) and V[sn]["fresh"]},

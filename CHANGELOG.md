@@ -28,6 +28,16 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.532 – 26. 12. 2026 (Raspberry 0.67)
+- **Zásuvka 7 po startu motoru** (Petr: „zásuvka 7 naběhla hned a proud kolísal“): když naskočí už zapnutá, Raspberry ji vypne a zapne
+  až po zahřátí motoru (30 s). Vypnutou povelem (rukou, dochází benzín) samo znovu nezapne.
+- **Konec nabíjení na jednom místě v Raspberry** (`Pwr.end_why`, Petr 26. 12. „ano“): nabitá = 95 % a víc na začátku. Obě pod 95 % →
+  konec při první plné. Jedna nabitá → druhá jen na cíl z plánu = 15 % + spotřeba chaty do nejbližšího spaní / odjezdu (`chg_goal`),
+  pak zásuvka 7 vypne a přijde „vypni generátor“. Když to na delší pobyt pryč nestačí, obě do plna jako dřív.
+- Generátor: tlačítko **Nabíjet dál až do plna** – vypne ukončení podle plánu jen pro toto nabíjení, po ukončení znovu zapne zásuvku 7.
+  Vypnutí kvůli benzínu platí vždy.
+- Porovnání 3 657 situací: varování 182 → 182, žádná nově pod 15 %; nabíjení jedné River o 600 min méně, startů 1 140 → 1 179.
+
 ## 6.531 – 26. 12. 2026
 - **Jeden seznam kroků – krok 1, jen na pozadí** (Petr: „konečný cíl je mít takové rady, které já budu jen vykonávat“, „ano, začni“):
   `kroky.py` spočítá přepínání zdrojů z průběhu plánu a porovná s dnešními radami; jen výpis do záznamu běhu („Seznam kroků“), v aplikaci

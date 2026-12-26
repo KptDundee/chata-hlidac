@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.531", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.532", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -5416,7 +5416,11 @@ function genPlanHtml(d){
     + (run ? `<button onclick="genCmd('stop', this)" style="${sty(false)};width:100%;flex:none;font-weight:600;margin-top:8px">⏹ Ukončit nabíjení</button>` : "");
   const how = `<details style="margin-top:10px"><summary class="sub" style="cursor:pointer">Jak na to</summary><div class="sub" style="margin-top:6px;line-height:1.5">
       <b>Postup:</b> 1) zmáčkni palivo (Benzín / Plyn) – tím se nabíjení spustí, klidně před startem · 2) nastartuj generátor a zapoj River, nech ho 1–2 min zahřát · 3) v aplikaci Tapo zapni zásuvku (7) · 4) za 30 s hlídač nastaví výkony sám · konec: vypni generátor. Po novém startu generátoru zmáčkni palivo, na které jede – spustí se znovu.<br><br>zmáčkni Spustit → nastartuj generátor a zapoj River. Mimo nabíjení mají velké River ${cfgV("gen_po_behu_W", `${nf(c.gen_po_behu_W ?? 200)} W`)} a malá ${cfgV("gen_mala_po_behu_W", `${nf(c.gen_mala_po_behu_W ?? 100)} W`)}, takže start generátoru nic nepřetíží. Zásuvku 7 zapne Raspberry až ${cfgV("gen_zahrati_s", `${nf(c.gen_zahrati_s ?? 30)} s`)} po naskočení motoru (zahřátí). 30 s po začátku nabíjení hlídač nastaví výkony: palivo <b>${fl}</b> – max. ${cfgV(fuel==="lpg" ? "gen_max_lpg_W" : "gen_max_benzin_W", `${nf(gmax)} W`)} − rezerva ${cfgV("gen_rezerva_W", `${nf(c.gen_rezerva_W ?? 100)} W`)} − co bere malá River, rozdělí mezi River podle toho, kolik které chybí, aby se nabily zároveň (velká 200–870 W, malá 100–360 W). Jakmile je některá plná (přestane brát), vrátí jí klidový výkon. Konec: tlačítko, nebo 10 min nic nenabíjí. Palivo změníš v Nastavení → Generátor.</div></details>`;
-  let h = card("⛽ Nabíjení z generátoru", stat + warn + ctl + how);
+  /* 6.532 (Petr 26. 12.: „manuální tlačítko, které vypne vypínání, pokud je jedna už nabitá“): jen pro toto nabíjení, rovnou do Raspberry */
+  const PG = d.pig && Date.now()/1000 - d.pig.t < 180 ? d.pig : null;
+  const keep = !(run || (PG && PG.end)) || !PG ? "" : PG.keep ? `<div style="margin-top:8px;font-size:14px"><b>✓ Nabíjí se dál až do plna</b> <span class="sub">– samo se neukončí, platí jen pro toto nabíjení</span></div>`
+    : `<button onclick="genKeep(this)" style="${sty(false)};width:100%;flex:none;font-weight:600;margin-top:8px">🔋 Nabíjet dál až do plna</button><div class="sub" style="margin-top:4px;font-size:12.5px">${PG.end ? "Nabíjení podle plánu skončilo. Tlačítko znovu zapne zásuvku 7." : "Nabíjení se jinak samo ukončí, až to podle plánu stačí."} Platí jen pro toto nabíjení.</div>`;
+  let h = card("⛽ Nabíjení z generátoru", stat + warn + ctl + keep + how);
   // 6.44 (Petr): ovládání nahoru – Jiný spotřebič, Výkon generátoru; Průběh (info) až pod tím
   if(run) h += `<div class="card">${jineHtml(P)}</div>`;
   h += `<div class="card">${manHtml(P, run, gmax)}</div>`;
@@ -6060,6 +6064,15 @@ function costGraphsDraw(d){
     : `<span class="sub">Zatím žádné nabíjení z generátoru.</span>`;
   const seg = $("cper_seg"); if(seg) seg.onclick = e => { const b = e.target.closest("button"); if(!b) return; CPER = b.dataset.p; try{ localStorage.setItem("cper", CPER); }catch(_){}
     for(const x of seg.children) x.setAttribute("aria-pressed", x===b); costGraphsDraw(d); };
+}
+/* 6.532: „Nabíjet dál až do plna“ – potvrdí ho Raspberry (pig.keep), jinak se do 20 s řekne, že nedošlo */
+function genKeep(el){
+  const snd = () => { if(!(RL_WS && RL_WS.readyState === 1)) return false; try{ RL_WS.send(JSON.stringify({gen:"keep", t:Math.floor(Date.now()/1000)})); return true; }catch(_){ return false; } };
+  el.disabled = true; el.textContent = "Posílám…"; let sent = snd(); const t0 = Date.now();
+  if(!sent) try{ ltReconnect(); }catch(_){}
+  const tm = setInterval(()=>{ if(!sent) sent = snd();
+    if(DATA && DATA.pig && DATA.pig.keep && Date.now()/1000 - DATA.pig.t < 60){ clearInterval(tm); el.textContent = "✓ Nabíjí se dál až do plna"; }
+    else if(Date.now() - t0 > 25000){ clearInterval(tm); el.disabled = false; el.textContent = "Raspberry nepotvrdilo – zkusit znovu"; } }, 500);
 }
 async function genCmd(cmd, el, fel){
   const tok = store.get("ghtok");

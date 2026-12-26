@@ -1720,6 +1720,46 @@ def k_seznam_kroku_na_pozadi():
     assert data == pred, "běh na pozadí nesmí nic změnit"
 
 
+@pravidlo
+def d_nabita_river_ceka_druha_na_cil():
+    """6.532 (Petr 26. 12.: „stačí nabít tak, aby červená vydržela do půlnoci“, „za plně nabitý považujme i 95 %“): jedna River ≥ 95 % →
+    druhá jen na 15 % + spotřeba chaty do nejbližšího spaní / odjezdu; obě pod 95 % → bez cíle, obě spolu."""
+    k = dict(karta=True, sol=50, cur="r", zdroj="AAA111", spani=[(d(0, 0, 21), d(9, 0, 21))], zatez_w=66, slunce=2.0)
+    st = {}
+    data, _, _ = plan(cas=d(19, 17, 20), rv=(15, 100), stav=st, **k)                    # v radě: cíl od rady (20:00), pro Raspberry: při startu teď
+    r = min((x for x in data["todo_x"] if x.get("act") == "charge"), key=lambda x: x["at"])
+    assert "nabij ČERV asi na 45 %, ať vydrží do" in r["txt"] and "skončí samo" in r["txt"], r["txt"]
+    assert st.get("chg_tgt") == ["AAA111", 55], st.get("chg_tgt")
+    k["cas"] = d(20, 17, 20)
+    st = {}
+    plan(rv=(20, 100), stav=st, **dict(k, sol=100))                                     # Petrův večer: stačí 45 %
+    assert st.get("chg_tgt") == ["AAA111", 45], st.get("chg_tgt")
+    st = {}
+    plan(rv=(20, 94), stav=st, **k)
+    assert not st.get("chg_tgt"), st.get("chg_tgt")
+    # Raspberry nabíjení ukončilo → hlídač to ví; tlačítko „Nabíjet dál až do plna“ → žádný konec podle plánu
+    n = 1_000_000
+    assert H.pi_end({"pig": {"t": n - 30, "end": 1}}, n) and not H.pi_end({"pig": {"t": n - 600, "end": 1}}, n)
+    assert H.pi_keep({"pig": {"t": n - 30, "keep": 1}}, n) and not H.pi_keep({"pig": {"t": n - 30}}, n)
+
+
+@pravidlo
+def d_konec_nabijeni_v_raspberry():
+    """Raspberry 0.67: jediné místo konce nabíjení – dvě pod 95 % → první plná (jen když to plán chce), jedna → cíl z plánu."""
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("pi_e", os.path.join(ROOT, "pi", "chata_pi.py"))
+    P = importlib.util.module_from_spec(sp); sp.loader.exec_module(P)
+    def konec(zac, ted, first, tgt=None):
+        w = P.Pwr.__new__(P.Pwr)
+        w.soc0, w.socs, w.seen = dict(zac), dict(ted), {k: 1 for k in zac}
+        return bool(w.end_why(first, tgt))
+    assert konec({"xC": 60, "xZ": 80}, {"xC": 80, "xZ": 99}, True)
+    assert not konec({"xC": 60, "xZ": 80}, {"xC": 80, "xZ": 99}, False)
+    assert not konec({"xC": 40, "xZ": 100}, {"xC": 44, "xZ": 100}, True, ["C", 45]), "nabitá River nesmí ukončit nabíjení hned"
+    assert konec({"xC": 40, "xZ": 100}, {"xC": 45, "xZ": 100}, True, ["C", 45])
+    assert not konec({"xC": 40, "xZ": 100}, {"xC": 90, "xZ": 100}, True, None)
+
+
 # ================================================================ ostatní
 @pravidlo
 def x_verze_web_a_hlidac():
