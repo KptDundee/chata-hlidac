@@ -1806,6 +1806,47 @@ def d_stejne_moznosti_prepnout_az_pred_spanim():
     assert [c for _, c in k] == ["BBB222", "AAA111"] and k[1][0] >= d(23, 50, 20).timestamp(), kroky_txt(w)
 
 
+@pravidlo
+def d_nabijeni_jen_kvuli_tomu_co_prijde_po_nem():
+    """6.536 (Petr 27. 12.: „nejpozději zítra v 12:20 nabij – bez nabíjení by ČERV do zítra 08:50 klesla“): nabíjení, které přijde až po
+    nedostatku a dál už není potřeba, se neradí."""
+    k = dict(karta=True, sol=60, cur="r", zdroj="AAA111", pryc=[], spani=[(d(0, 0, 20), d(9, 0, 20)), (d(0, 0, 21), d(9, 0, 21))], zatez_w=40, slunce=2.0)
+    data, _, _ = plan(cas=d(12, 0, 20), rv=(50, 50), **k)
+    r = [x["txt"] for x in data["todo_x"] if x.get("act") == "charge"]
+    assert not r, r
+
+
+@pravidlo
+def d_duvod_konce_solaru_a_nabiti_na_karte():
+    """6.536 (Petr 27. 12.: „solár má 95 #, tak pod jakou hranici?“, „jak se z 6 % stane 39 %?“): důvod bez „pod hranici“ a u úseku
+    s nabíjením, na kolik generátor River nabije."""
+    data, _, _ = plan(karta=True, cas=d(16, 3, 20), sol=95, rv=(26, 7), cur="s", zdroj="AAA111", pryc=[(d(17, 0, 20), d(20, 0, 20))],
+                      spani=[(d(0, 0, 20), d(9, 0, 20)), (d(0, 0, 21), d(9, 0, 21))], zatez_w=66, slunce=2.0)
+    r = next(x["txt"] for x in data["todo_x"] if x.get("act") == "switch" and "teď" in x["txt"])
+    assert "solár se šetří" in r and "pod hranici" not in r, r
+    lv = [e["lv"] for e in data["plan_card"]["h24"] if (e.get("lv") or {}).get("chg")]
+    assert lv and all(int(x["hi"].split()[0]) >= int(x["b"].split()[0]) for x in lv), lv
+
+
+@pravidlo
+def r_co_ted_podle_casu():
+    """6.536 (Petr 27. 12.): „Co teď udělat“ podle času – naléhavé první; dřív generátor v 16:15 před přepnutím v 16:05."""
+    t = d(15, 0, 20)
+    at = lambda h, m: int(d(h, m, 20).timestamp())
+    data = {"todo_x": [{"p": p, "txt": x, "lvl": l, "tile": "rv", "act": a, "to": to, "at": c, "cat": 3} for p, x, l, a, to, c in (
+        (7, "v 16:15 pusť generátor a nabij ČERV a ŽLUT – vydrží", "warn", "charge", "all", at(16, 15)),
+        (6, "v 16:05 přepni na River ŽLUT – solár se šetří", "warn", "switch", "BBB222", at(16, 5)),
+        (5, "do 15:30 zatop – v pokoji bude chladno", "warn", "heat", None, at(15, 30)))]}
+    nb = H.next_block
+    H.next_block = lambda c, n: at(17, 0)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.build_todo(data, {}, t, {**H.DEFAULTS, "sirka": 50.0, "delka": 14.4}, "t")
+    finally:
+        H.next_block = nb
+    assert [x["at"] for x in data["todo"]["list"]] == [at(15, 30), at(16, 5), at(16, 15)], [x["txt"][:30] for x in data["todo"]["list"]]
+
+
 # ================================================================ ostatní
 @pravidlo
 def x_verze_web_a_hlidac():

@@ -9339,6 +9339,7 @@ def plan_card(data, st, now, cfg, topic):
                 G__ = W.get("g") or []
                 chg__ = k != "s" and any(k in str(G__[j] or "").split(",") for j in range(i_s, min(je_ + 1, len(G__))))
                 return {"n": nmf(k), "a": a_, "b": b_, "t1": int(T_[je_]), "chg": chg__,
+                        "hi": f"{max(v_ for v_, j in seg_):.0f} %" if chg__ else None,         # 6.536: na kolik ji generátor nabije
                         "lo": (f"{lo_[0]:.0f} {'#' if k == 's' else '%'}") if low_ else None, "lot": int(T_[lo_[1]]) if low_ else None}
             k0_ = real_ if real_ else C_[i0]
             ev.append({"t": int(ts), "k": "now", "txt": "Teď jede chata " + ("ze soláru" if k0_ == "s" else f"z {nmf(k0_)}"),
@@ -9627,10 +9628,12 @@ def build_todo(data, st, now, cfg, topic):
     # plán; když teď radí solár, řádek o dobíjení do plna se nedává
     if sol_now(now_, ts0):
         now_ = [x for x in now_ if x.get("act") != "full"]
+    # 6.536: i „Co teď udělat“ podle času (naléhavé první, bez času = teď) – dřív generátor v 16:15 před přepnutím v 16:05
+    now_ = sorted(now_[:6], key=lambda x: (x.get("lvl") != "crit", max(ts0, x.get("at") or 0)))
     later_.sort(key=lambda x: x["at"])                    # 6.533 (Petr 26. 12. „ano“): „Později“ podle času a celé (neřezat – chyběly kroky plánu)
-    data["todo"] = {"t": int(now.timestamp()), "list": now_[:6], "later": later_, "nb": nb}
+    data["todo"] = {"t": int(now.timestamp()), "list": now_, "later": later_, "nb": nb}
     try:                                                  # 6.500: bublina a superstránka – hotové od hlídače
-        data["todo"]["bub"], data["todo"]["sup"] = todo_view(data, now, cfg, now_[:6], later_)
+        data["todo"]["bub"], data["todo"]["sup"] = todo_view(data, now, cfg, now_, later_)
         print("Bublina:", " | ".join(y["short"] for y in data["todo"]["bub"]) or "nic",
               "· Superstránka:", " | ".join([y["txt"] + " " + (y.get("proc") or "") for y in data["todo"]["sup"]["rows"]]
                                             + [data["todo"]["sup"]["later"], ((data["todo"]["sup"]["fc"] or {}).get("co") or "")]).strip(" |") or "nic")
@@ -10321,6 +10324,13 @@ def window_plan(data, st, now, topic, cfg):
         try:
             wy_, wyd_ = {}, {}
             nm_ = lambda c: "solár" if c == "s" else rv_short(RV[c]["name"])
+
+            def sol_end_(j):
+                """6.536 (Petr 27. 12.: „solár má teď 95 #, tak pod jakou hranici?“): proč plán dál nejede ze soláru – skutečná hranice"""
+                if dis is not None and dis > floor + 0.5 and steps[j] and steps[j][0][0] <= 0:
+                    return "panely už nevyrábějí a zítra by solární baterii nedoplnily – solár se šetří, chata jede z River"
+                fl_ = (min(floor, floor_aw) if away_seg[j] else min(floor, floor_dv)) if steps[j] and steps[j][0][0] > 0 else floor
+                return f"solární baterie by klesla pod {M['alarm_soc'] + fl_ / max(1.0, M['cap']) * 100:.0f} # – dál ji plán nevybíjí"
             for j in range(len(p_)):
                 prev_ = p_[j - 1] if j else cur
                 if not prev_ or p_[j] == prev_:
@@ -10341,7 +10351,7 @@ def window_plan(data, st, now, topic, cfg):
                     else:
                         wy_[j] = (f"méně energie z River (jinak o ~{amin_[(j, prev_)] - w_:.0f} Wh víc)" if (j, prev_) in amin_
                                   # 6.483 (Petr 22. 12.: „nesrozumitelné“): konkrétně, co by nevyšlo
-                                  else "solár by klesl pod hranici – dál ho plán nevybíjí" if prev_ == "s"
+                                  else sol_end_(j) if prev_ == "s"
                                   else f"{nm_(prev_)} by nevydržela (došla by nebo klesla pod rezervu)")
                     continue
                 a_, _l = _pick_(alt_)                          # nejlepší plán bez toho přepnutí (stejné stupně)
@@ -10967,9 +10977,9 @@ def window_plan(data, st, now, topic, cfg):
                     put(t_, c_, pr, la, ia, lw)
                     t_ += 600
 
-            def risk_est_(n):
+            def risk_est_(n, od=0):
                 for i_r in range(n, len(T_)):
-                    if ST_[i_r] == "h":
+                    if ST_[i_r] == "h" or T_[i_r] < od:
                         continue
                     c_r = C_[i_r]
                     # 6.526 (Petr 26. 12.: „souhlasím“): River nevydrží, když klesne pod stejné minimum, se kterým počítá plán
@@ -11008,30 +11018,36 @@ def window_plan(data, st, now, topic, cfg):
             def short_est_(n, od=0):
                 """od (6.517): nízký stav doma se počítá až od téhle chvíle (po posledním nabíjení) – čekání doma na nejpozdější začátek
                 nabíjení není nedostatek (stejně jako dřív), spaní / odjezd se počítají vždy"""
-                if nor_:                                         # 6.516: na spaní / odjezd nevydrží žádná River
-                    return nor_[0]
+                nr_ = next((x_ for x_ in nor_ if x_[0] > vid_), None)
+                if nr_:                                          # 6.516: na spaní / odjezd nevydrží žádná River
+                    return nr_
                 lo2_ = None
                 for i_r in range(n, len(T_)):
+                    if T_[i_r] < vid_:                           # 6.536: jen nedostatek od vid_
+                        continue
                     c_r = C_[i_r]
                     # Petr 25. 12. („a“): rezerva 15 % – během spaní / odjezdu u River, ze které chata jede (přepnout nejde); doma
                     # jen když pod rezervou jsou všechny River (není na co přepnout)
                     low_ = c_r in RV and RVS_[c_r][i_r] < mgn_e_ and (ST_[i_r] != "h" or (T_[i_r] >= od and all(RVS_[k][i_r] < mgn_e_ for k in RV)))
                     if low_ and (lo2_ is None or RVS_[c_r][i_r] < lo2_[2]):
                         lo2_ = (T_[i_r], c_r, RVS_[c_r][i_r])
-                if lo2_ is None and risk_est_(n) is not None:
-                    i_r = next(i for i in range(n, len(T_)) if T_[i] == risk_est_(n)[0])
+                if lo2_ is None and risk_est_(n, vid_) is not None:
+                    i_r = next(i for i in range(n, len(T_)) if T_[i] == risk_est_(n, vid_)[0])
                     lo2_ = (T_[i_r], C_[i_r], RVS_[C_[i_r]][i_r] if C_[i_r] in RV else None)
                 return lo2_
 
             # 6.517 (Petr 25. 12.: „není pravidlo nabíjet jen jednou za den … všude zruš“): odhad se spočítá bez nabíjení; dokud někde
             # nevydrží rezerva, přidá se jedno nabíjení (co nejpozději) a spočítá se znovu. Dřív se po prvním potřebném nabíjení
             # nabíjelo samo i každý další den – bez posouzení, bez rady a bez kontroly, a večerní se podle toho zkrátilo.
+            # 6.536: pozdější začátek nesmí nechat větší nebo dřívější nedostatek než ten nejdřívější (dřív se pak smělo odložit kamkoli)
+            nehorsi_ = lambda a_, b_: a_ is None or (b_ is not None and a_[0] >= b_[0] - 600 and (a_[2] or 0) >= (b_[2] or 0) - 1)
             nsw_ = lambda: sum(1 for i_ in range(max(n0_, 1), len(C_)) if C_[i_] != C_[i_ - 1])
             end_e_ = lambda: (est_runs_[-1]["tf"] or est_runs_[-1]["t"]) if est_runs_ else 0   # konec posledního nabíjení v odhadu
             held_ = False
             starts_, info_ = [], []                              # přijatá nabíjení · ke každému (proč, je začátek odložený)
             ec0_ = low0_ = None                                  # první nabíjení při nejdřívějším začátku (plán B)
             aft_ = 0                                             # další nabíjení smí začít až po konci předchozího
+            vid_ = 0                                             # 6.536: odkdy se nedostatek posuzuje
             while True:
                 run_est_(starts_, False)
                 why_e_ = short_est_(n0_, end_e_())               # kde by rezerva nevydržela
@@ -11073,7 +11089,7 @@ def window_plan(data, st, now, topic, cfg):
                         # nabíjení se musí stihnout: doběhne samo a mezitím nikdy pod minimum River
                         okm_ = len(est_runs_) > n_ and risk_est_(n0_) is None and \
                             all(min(RVS_[k][n0_:] or [100]) >= res for k in RV) and est_runs_[-1]["done"] and \
-                            (left_e_ is not None or short_est_(n0_, end_e_()) is None) and \
+                            nehorsi_(short_est_(n0_, end_e_()), left_e_) and \
                             nsw_() <= sw0_                       # 6.520 (Petr 25. 12.: „udělejme to jednodušší“): odložit, jen dokud to nepřidá přepnutí
                         undo_est_()
                         if okm_:
@@ -11081,6 +11097,18 @@ def window_plan(data, st, now, topic, cfg):
                         else:
                             hi_ = mid_ - 1
                     gate_best_ = lo_
+                # 6.536 (Petr 27. 12.: „nejpozději zítra v 12:20 nabij … bez nabíjení by ČERV do zítra 08:50 klesla asi na 18 %“): nabíjení
+                # změní jen to, co přijde po jeho začátku → když je nedostatek dřív, rozhoduje (a v radě stojí) až ten po začátku;
+                # když žádný není, nabíjení by nepomohlo → neradí se
+                gs_ = max(gate_best_, r0_["t"])
+                if why_e_[0] <= gs_:
+                    run_est_(starts_, False)
+                    vid_ = gs_
+                    why_e_ = short_est_(n0_, end_e_())
+                    vid_ = 0
+                    undo_est_()
+                    if why_e_ is None:
+                        break
                 if held_:                                        # 6.528: držená rada jen když nabíjení v čase, který se radí, nic nezhorší
                     run_est_(starts_ + [(gate_best_, fm_e_)], False)
                     lh_ = short_est_(n0_, end_e_())

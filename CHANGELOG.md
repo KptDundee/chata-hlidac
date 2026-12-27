@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.536 – 27. 12. 2026
+- **Nabíjení v odhadu jen kvůli tomu, co přijde po jeho začátku** (Petr „můžeš nasadit“): dřív „nejpozději zítra v 12:20 nabij – bez nabíjení
+  by ČERV do zítra 08:50 klesla asi na 18 %“. 1 679 situací: 72 zbytečných nabíjení pryč, žádná River nově pod 15 %. Vyzkoušeno a zamítnuto:
+  vynechat nabíjení vždy, když nedostatek nezlepší – v 8 situacích zmizelo i potřebné.
+- **„Co teď udělat“ podle času**, naléhavé první (217 → 0 situací mimo pořadí).
+- **Důvod přepnutí ze soláru** bez „klesl pod hranici“: buď solár šetříme (panely ho zítra nedoplní), nebo konkrétní hranice v #.
+- **Karta Plán**: u River, která se v úseku nabíjí, i na kolik ji generátor nabije („6 % → ⛽ nabití na 80 % → 39 %“).
+
 ## 6.535 – 27. 12. 2026
 - **Přepnout až před spaním / odjezdem, když je to jedno** (Petr „udělej“): vycházejí-li plánu dvě možnosti úplně stejně, vybere pozdější
   přepnutí (dřív první nalezenou – „ve 21:30 přepni“). 1 679 situací: rozpory 52 → 40, startů 1 397 → 1 397, pod 15 % 329 → 329; ve 2 situacích
