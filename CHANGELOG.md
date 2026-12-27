@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.534 – 27. 12. 2026
+- **Méně zbytečného přepínání u slabého soláru** (Petr „ano“): odhad dalších hodin přejde na solár, jen když na něm chata vydrží aspoň
+  2 h (dřív 1 h). 1 680 situací: rozpory v radách 186 → 52, přepnutí 3 665 → 3 421, River pod 15 % beze změny (330). V 18 situacích se nabíjí
+  dřív; na 2 dny dopředu je startů stejně (22 → 22). 2 h ve všech místech zamítnuto: v 8 situacích by River klesla na 5 % místo 17 %.
+
 ## 6.533 – 26. 12. 2026
 - **Rady: žádný krok plánu nechybí** (Petr: „odstraníme další problémy, třeba bod 5“, „ano“). Rada se mazala jako kopie, když měla stejná
   první tři slova („kdykoli do zítra 00:00 …“ × „kdykoli do zítra 17:00 …“) – teď jen při úplně stejném textu. „Později“ se neřeže na 4

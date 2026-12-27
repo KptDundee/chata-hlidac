@@ -1785,6 +1785,18 @@ def r_pozdejsi_kroky_vsechny_a_podle_casu():
     assert [x["at"] for x in data["todo"]["later"]] == [at(9, 21), at(12, 21), at(14, 21), at(16, 21), at(17, 21)], [x["txt"][:40] for x in data["todo"]["later"]]
 
 
+@pravidlo
+def d_odhad_na_solar_aspon_na_2_h():
+    """6.534 (Petr 27. 12.: „ano“): slabý solár u hranice 35 # – odhad na něj přejde, jen když na něm chata vydrží aspoň 2 h
+    (dřív 1 h: 11:10 solár → 12:30 ŽLUT → 13:30 solár → 15:00 ČERV kvůli dvěma #)."""
+    _, _, w = plan(karta=True, cas=d(16, 45, 20), sol=35, rv=(80, 21), cur="s", zdroj="AAA111", pryc=[],
+                   spani=[(d(0, 0, 20), d(9, 0, 20)), (d(0, 0, 21), d(9, 0, 21))], zatez_w=40, slunce=2.0)
+    k = kroky(w)
+    useky = [(b[0] - a[0]) / 3600 for a, b in zip(k, k[1:]) if a[1] == "s" and a[0] > d(9, 0, 21).timestamp()]
+    assert all(h >= 1.9 for h in useky), kroky_txt(w)
+    assert sum(t > d(9, 0, 21).timestamp() for t, c in k) <= 2, kroky_txt(w)
+
+
 # ================================================================ ostatní
 @pravidlo
 def x_verze_web_a_hlidac():

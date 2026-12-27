@@ -10882,7 +10882,7 @@ def window_plan(data, st, now, topic, cfg):
                         sv_on = sol_blk(t_, any(a <= t_ < b for a, b in AW))   # 6.295 / 6.437: šetření na odjezd, den dobití – odhad solár nebere
                         # 6.476: chata na soláru doma – hranice sol_floor_pct (při výrobě 35 #, bez výroby 50 #)
                         if day_ and not sv_on and solp > sol_floor_pct(cfg, False, M["prod_ah"](t_, 600) > 0) and (
-                                c_ == "s" or sol_run_ok(M, cfg, now, L_, t_, t_ + 3600, lambda x: False)):   # 6.489: přepnout na solár jen na ≥ 1 h (5.218)
+                                c_ == "s" or sol_run_ok(M, cfg, now, L_, t_, t_ + 7200, lambda x: False)):   # 6.534 (Petr 27. 12. „ano“): na solár jen na ≥ 2 h (dřív 1 h – přeskakoval u hranice 35 #)
                             want = "s"
                         elif c_ != "s" and s_.get(c_, 0) > 15:
                             want = c_
