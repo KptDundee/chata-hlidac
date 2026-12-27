@@ -307,3 +307,13 @@ Našel jsem 8 věcí – pro tebe: 1.
 6. 🔧 Oprava v hlídači: **Regulátor mlčel 07:38–08:53** hned po přepnutí (trvá), 📡 4×. Vliv: upozornění.
 7. 🔧 Oprava v hlídači: **Souhrn dne** – „12,73 V (50 %, 99 #)“ (% z regulátoru dnes skákalo 100/76/52), „Float 11. 12. 11. 12..“, ráno „~12,72 V“ i „~12,26 V“. Vliv: jen texty.
 8. ℹ Jen info: **Float 26. 12. 11:43** – dobití do plna splněno. Benzín 10 l zapsán. Nabíjení 07:43–08:24 1,07 kWh, všechny plné. Skákání rady 15–16 h řeší 6.528, ranní „přepni na solár“ 6.526. 177 běhů: 172 OK, 5 zrušených, bez tracebacku.
+
+=== 2026-12-27 19:38 ===
+Našel jsem 7 věcí – pro tebe: 2.
+1. 🔴 Udělej ty: **Než pustíš generátor, dolij benzín** – v nádrži jsou ~4 % (0,16 l). Generátor se dnes v 16:36 zastavil sám, když hlásil 5 % (domněnka: došel benzín). Do vychladlého generátoru nalij z kanystrů (10 l) do plna (~3,8 l); večer padne ~1 l (odhad).
+2. 🔴 Udělej ty: **Nejpozději ve 21:03 nabij ČERV, ŽLUT a malou** – ČERV má 33 % a dojde ~23:03, ŽLUT 33 % (offline), malá 41 %. 1) Zapni ŽLUT. 2) Zkontroluj, že je malá zapojená na nabíjení z generátoru – dnes nebrala nic (vstup 0 W), jako 22. 12. 3) Pusť generátor a po ~1 min ověř v EcoFlow vstup ~750–850 W u velkých.
+3. 🔧 Oprava v hlídači: **Rada „dolij“ před nabíjením** (trvá z 21. 12.) – teď „⏰ do 21:03 pusť generátor“ při 0,16 l v nádrži. Navíc generátor dnes stál při hlášených 5 %; nádrž se bere jako prázdná až od 2 %. Návrh: radit dolití a brát ≤ 5 % jako prázdnou. Vliv: odhad nádrže, zásoba paliva, rady k nabíjení.
+4. 🔧 Oprava v hlídači: **ntfy hlásí 429 (moc zpráv)** 21:43, 06:43, 16:43 a 17:03; v 16:43 se upozornění po 3 pokusech během 15 s neodeslalo. Domněnka: limit vyčerpají obrázky pro hodinky posílané každý běh. Návrh: nedoručené zkusit v dalším běhu, obrázky jen při změně. Vliv: všechna upozornění, hodinky.
+5. 🔧 Oprava v hlídači: **Klidová kotva při nabíjení** – 27. 12. 09:43 vznikla kotva 15,03 V = 100 % „klid 18,5 h“, přitom regulátor byl v Boost. Navazuje na bod 4 z 22. 12. Návrh: kotvu nebrat v Boost/Float. Vliv: jen test kapacity a zdraví baterie.
+6. ℹ Jen info: **Nabíjení** 16:15–16:36 0,48 kWh, ČERV 25 → 47 %, ŽLUT 7 → 33 %; zásuvka 7 se zapnula až po zahřátí (Raspberry 0.67 funguje). Boost 14,9–15,0 V 09:33–11:33, Float 11:43 (při ~7 °C asi teplotní kompenzace – domněnka).
+7. ℹ Jen info: ROZPOR karty Plán po 6.533 zmizel (naposledy 26. 12. 23:23). 170 běhů: 168 OK, 2 zrušené (fronta), bez tracebacku.
