@@ -10286,7 +10286,10 @@ def window_plan(data, st, now, topic, cfg):
             s3_ = [c_ for c_ in s2_ if c_[0] <= wmin_ + 50]
             # přednost soláru jen když panely teď vyrábějí (Petr 21. 12.: „pokud ne, mizí důvod“) – stejný model výroby jako plán
             s4_ = ([c_ for c_ in s3_ if c_[2] and c_[2][0] == "s"] if pv_now_ else []) or s3_
-            return min(s4_, key=lambda c_: c_[1][2:]), {"b0": b0_, "dmax": dmax_, "wmin": wmin_, "sol": s4_ is not s3_}
+            # 6.535 (Petr 27. 12. „udělej“): úplně stejné možnosti → pozdější přepnutí (před spaním / odjezdem); dřív první nalezená –
+            # „ve 22:00 přepni“ místo „kdykoli do 00:00“ (Wh se srovnávají po 1 Wh – zbytek je jen chyba sčítání)
+            late_ = lambda c_: -sum(segs[j][0] - ts for j in range(1, len(c_[2])) if c_[2][j] != c_[2][j - 1])
+            return min(s4_, key=lambda c_: (*c_[1][2:5], round(c_[1][5], 3), round(c_[1][6]), late_(c_))), {"b0": b0_, "dmax": dmax_, "wmin": wmin_, "sol": s4_ is not s3_}
 
         pv_now_ = M["prod_ah"](ts, 600) > 0
         best_, lim_ = _pick_(cc_)

@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.535 – 27. 12. 2026
+- **Přepnout až před spaním / odjezdem, když je to jedno** (Petr „udělej“): vycházejí-li plánu dvě možnosti úplně stejně, vybere pozdější
+  přepnutí (dřív první nalezenou – „ve 21:30 přepni“). 1 679 situací: rozpory 52 → 40, startů 1 397 → 1 397, pod 15 % 329 → 329; ve 2 situacích
+  o přepnutí víc, v 8 míň. Zbylé dvojice z hlavního plánu jsou nutné (14× načatá River do rána nestačí, 4× kvůli kratšímu nabíjení).
+
 ## 6.534 – 27. 12. 2026
 - **Méně zbytečného přepínání u slabého soláru** (Petr „ano“): odhad dalších hodin přejde na solár, jen když na něm chata vydrží aspoň
   2 h (dřív 1 h). 1 680 situací: rozpory v radách 186 → 52, přepnutí 3 665 → 3 421, River pod 15 % beze změny (330). V 18 situacích se nabíjí

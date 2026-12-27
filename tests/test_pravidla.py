@@ -1797,6 +1797,15 @@ def d_odhad_na_solar_aspon_na_2_h():
     assert sum(t > d(9, 0, 21).timestamp() for t, c in k) <= 2, kroky_txt(w)
 
 
+@pravidlo
+def d_stejne_moznosti_prepnout_az_pred_spanim():
+    """6.535 (Petr 27. 12.: „udělej“): přepnout ve 22:00 nebo až před spaním vychází úplně stejně → až před spaním, ne dvakrát za 2 h."""
+    _, _, w = plan(karta=True, cas=d(20, 23, 20), sol=60, rv=(80, 21), cur="s", zdroj="AAA111", pryc=[],
+                   spani=[(d(0, 0, 20), d(9, 0, 20)), (d(0, 0, 21), d(9, 0, 21))], zatez_w=64, slunce=2.0)
+    k = [(t, c) for t, c in kroky(w) if t <= d(1, 0, 21).timestamp()]
+    assert [c for _, c in k] == ["BBB222", "AAA111"] and k[1][0] >= d(23, 50, 20).timestamp(), kroky_txt(w)
+
+
 # ================================================================ ostatní
 @pravidlo
 def x_verze_web_a_hlidac():
