@@ -317,3 +317,12 @@ Našel jsem 7 věcí – pro tebe: 2.
 5. 🔧 Oprava v hlídači: **Klidová kotva při nabíjení** – 27. 12. 09:43 vznikla kotva 15,03 V = 100 % „klid 18,5 h“, přitom regulátor byl v Boost. Navazuje na bod 4 z 22. 12. Návrh: kotvu nebrat v Boost/Float. Vliv: jen test kapacity a zdraví baterie.
 6. ℹ Jen info: **Nabíjení** 16:15–16:36 0,48 kWh, ČERV 25 → 47 %, ŽLUT 7 → 33 %; zásuvka 7 se zapnula až po zahřátí (Raspberry 0.67 funguje). Boost 14,9–15,0 V 09:33–11:33, Float 11:43 (při ~7 °C asi teplotní kompenzace – domněnka).
 7. ℹ Jen info: ROZPOR karty Plán po 6.533 zmizel (naposledy 26. 12. 23:23). 170 běhů: 168 OK, 2 zrušené (fronta), bez tracebacku.
+
+=== 2026-12-28 19:39 ===
+Našel jsem 6 věcí – pro tebe: 2.
+1. 🔴 Udělej ty: **Hned (nejpozději ve 20:00) pusť generátor** – ŽLUT má 9 %, ČERV 40 % (do ~23:43), zítra skoro bez slunce a od půlnoci má chatu nést ŽLUT. Nabíjej obě velké, dokud berou obě (~20:43). Benzín v nádrži ~3 l stačí (~1 l), ale zásoba celkem ~5,5 l ≈ 5 nabíjení – zítra na cestě (17–20 h) **dokup benzín**.
+2. 🔴 Udělej ty: **Malá River je offline od včera 20:43** (po nabití na 99 %). Při spuštění generátoru: 1) zapni ji / ověř, že svítí displej, 2) v aplikaci EcoFlow zkontroluj, že je online. Když jsi ji vypnul schválně, nic nedělej – nenaléhavé.
+3. 🔧 Oprava v hlídači: **Regulátor mlčel 14:21–18:52** (4,5 h), „📡 neposílá data“ přišlo 6× po 10 min (14:53–15:43), pak ticho a žádná zpráva o obnovení; plán celé odpoledne počítal se starými údaji (51 %, Boost, 26 W). Domněnka: jako 25. 12. hned po přepnutí ze soláru na River. Návrh: jedna zpráva + připomenutí po 2 h + „zase posílá“, stará data v plánu označit. Vliv: upozornění, plán ze soláru.
+4. 🔧 Oprava v hlídači: **Kotva 15,03 V v Boost** (trvá, bod 5 z 27. 12.) – dnes z ní test kapacity „nesmyslný výsledek“ (31 Ah). Vliv: jen test kapacity.
+5. ℹ Jen info: **Topení** – včera večer pokoj až 35,2 °C (23:43), rada byla vytopit na 29 °C; ráno v 9:23 ještě 24,4 °C, model chladnutí sedí (k 0,05). Stačilo ~29 °C – úspora paliva.
+6. ℹ Jen info: 165 běhů – 164 OK, 1 zrušený (fronta), bez tracebacku. Ráno jsi místo generátoru v 9:13 přešel na solár a ve 14:15 na ČERV – plán to vzal. „Rezerva River nestačí“ v 05:53 už zrušila 6.537. Krátký výpadek dat z chaty 18:53–19:01 se spravil sám.
