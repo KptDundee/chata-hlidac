@@ -1898,62 +1898,82 @@ def night_log(data, now, cfg, set_):
         nl.pop(k)
 
 
-def night_load_a(data, cfg, ts):
-    """5.101: obvyklý noční odběr ze solární baterie (A, i ztráty měniče) – medián nocí 21–5 h za 7 dní (chata na
-    soláru i na River – zásuvky měří stejný odběr), × oprava z minulých nocí (night_learn). Jediný pro výhled dne
-    i předpověď noci. Vrací (A, oprava)."""
-    idle = (cfg.get("menic_vlastni_W") or 6) + (cfg.get("desulfator_W") or 0)
-    w = night_w(data, cfg, ts)
-    nf_ = (data.get("dfl") or {}).get("f") or 1.0
-    return (w / 0.88 + idle) / 12.4 * nf_, nf_
 
 
-def night_w(data, cfg, ts):
-    """5.118: obvyklý noční odběr chaty ve W (na 230 V, jak měří zásuvky) – medián nocí 21–5 h za 7 dní."""
-    rids = ips(cfg.get("zasuvky_river"))
-
-    def _nw(p):                                   # 5.113: odběr chaty podle toho, z čeho jela (jeden výpočet)
-        cs_ = pt_src(p, cfg)
-        if cs_ == "s":
-            return p.get("mw") if p.get("mw") is not None else (p.get("tp") or {}).get(str(cfg.get("zasuvka_menic") or "1"))
-        if cs_ == "r":
-            return river_w(p.get("tp") or {}, rids)
-        return None
-    nmw = sorted(w_ for p in data.get("points", []) if p["t"] >= ts - 7 * 86400 and (p.get("pv_w") or 0) < 5
-                 and (datetime.fromtimestamp(p["t"], TZ).hour >= 21 or datetime.fromtimestamp(p["t"], TZ).hour < 5)
-                 and (w_ := _nw(p)) is not None)
-    return nmw[len(nmw) // 2] if len(nmw) >= 12 else (cfg.get("noc_spotreba_W") or 30)
-
-
-def away_w(data, cfg, ts):
-    """6.237 (Petr: „vlastní spotřeba, když nejsi na chatě“): obvyklý odběr chaty ve W, když jsem pryč – medián bodů
-    v úsecích nepřítomnosti za 30 dní (z plánu / kalendáře), bez první hodiny po odjezdu (dobíhá topení, světla…).
-    Málo dat (< 4 h) → None (plán počítá jako doma)."""
-    rids = ips(cfg.get("zasuvky_river"))
-    now_ = datetime.fromtimestamp(ts, TZ)
+def klid_fn(cfg, now, zpet=14, dopr=8):
+    """6.548 (Petr 28. 12.: „když nejsem doma nebo spím, je spotřeba nižší – hlavní spotřebič je lednice; spím a jsem pryč je z hlediska
+    spotřeby totéž“): klid(t) = v čase t spím nebo jsem pryč (sleep_ivs + away_list, stejně jako plán), minulé i příští dny."""
+    import bisect
+    iv = set()
+    for o_ in range(-zpet, dopr + 1, 3):
+        iv |= {(a, b) for a, b in sleep_ivs(cfg, now + timedelta(days=o_))}
     try:
-        AWp = [(a.timestamp() + 3600, b.timestamp()) for a, b, f in away_list(cfg, PLAN, now_ - timedelta(days=30), days=31)
-               if b.timestamp() <= ts and b.timestamp() - a.timestamp() >= 2 * 3600]
-    except Exception:
-        return None
-    if not AWp:
-        return None
+        iv |= {(a.timestamp(), b.timestamp()) for a, b, f in away_list(cfg, PLAN, now - timedelta(days=zpet), days=zpet + dopr + 1)}
+    except Exception as e_:
+        print("Klid – plán nepřítomnosti:", e_)
+    ZAC, KON = [], []                                      # sloučené úseky
+    for a, b in sorted(iv):
+        if KON and a <= KON[-1]:
+            KON[-1] = max(KON[-1], b)
+        else:
+            ZAC.append(a)
+            KON.append(b)
 
-    def _w(p):
+    def klid(t):
+        i = bisect.bisect_right(ZAC, t) - 1
+        return i >= 0 and t < KON[i]
+    return klid
+
+
+def spotreba_stavu(data, cfg, now):
+    """6.548: JEDINÉ místo, kolik chata obvykle bere – zvlášť v klidu (spím / jsem pryč) a doma vzhůru, ze skutečnosti za 14 dní.
+    w = odběr chaty ve W (zásuvky), rv = kolik % za hodinu opravdu ubývalo z každé velké River, ze které chata jela v klidu, pomer =
+    kolikrát rychleji River ubývají doma vzhůru než v klidu (obě dohromady). Stav, kde je méně než 6 h dat = None."""
+    ts, rids, klid = now.timestamp(), ips(cfg.get("zasuvky_river")), klid_fn(cfg, now)
+    mip = str(cfg.get("zasuvka_menic") or "1")
+    W, RV = {True: [0.0, 0.0], False: [0.0, 0.0]}, {}
+    P = [p for p in data.get("points", []) if ts - 14 * 86400 <= p["t"] <= ts and (p.get("rv") or p.get("tp") or p.get("mw") is not None)]
+    pw = pr = None
+    for p in P:
         cs_ = pt_src(p, cfg)
-        if cs_ == "s":
-            return p.get("mw") if p.get("mw") is not None else (p.get("tp") or {}).get(str(cfg.get("zasuvka_menic") or "1"))
-        if cs_ == "r":
-            return river_w(p.get("tp") or {}, rids)
-        return None
-    W = sorted(w_ for p in data.get("points", []) if p["t"] >= ts - 30 * 86400
-               and any(a <= p["t"] < b for a, b in AWp) and (w_ := _w(p)) is not None)
-    return W[len(W) // 2] if len(W) >= 24 else None
+        w_ = (p.get("mw") if p.get("mw") is not None else (p.get("tp") or {}).get(mip)) if cs_ == "s" else river_w(p.get("tp") or {}, rids) if cs_ == "r" else None
+        if w_ is not None:
+            if pw and p["t"] - pw[0] <= 3600:
+                e = W[klid((p["t"] + pw[0]) / 2)]
+                e[0] += (p["t"] - pw[0]) / 3600
+                e[1] += (w_ + pw[1]) / 2 * (p["t"] - pw[0]) / 3600
+            pw = (p["t"], w_)
+        if p.get("rv"):
+            now_ = {x["k"]: x["s"] for x in p["rv"] if x.get("k") and x.get("s") is not None and (x.get("o") or 0) > 3 and (x.get("i") or 0) <= 5} if cs_ == "r" else {}
+            if pr and p["t"] - pr[0] <= 3600:
+                for k, s_ in now_.items():
+                    if k in pr[1] and pr[1][k] >= s_:
+                        e = RV.setdefault(k, {True: [0.0, 0.0], False: [0.0, 0.0]})[klid((p["t"] + pr[0]) / 2)]
+                        e[0] += (p["t"] - pr[0]) / 3600
+                        e[1] += pr[1][k] - s_
+            pr = (p["t"], now_)
+    big = {str(r_.get("sn", ""))[-6:] for r_ in data.get("rivers") or [] if (r_.get("wh") or 768) >= 500}
+    rv = {k: e[True][1] / e[True][0] for k, e in RV.items() if k in big and e[True][0] >= 6 and e[True][1] > 0}
+    hd, dd = sum(RV[k][False][0] * v for k, v in rv.items()), sum(RV[k][False][1] for k in rv)
+    pomer = dd / hd if hd and sum(RV[k][False][0] for k in rv if k in RV) >= 6 else None
+    w = {k: e[1] / e[0] if e[0] >= 6 else None for k, e in W.items()}
+    # bez čerstvých dat (např. v létě chata z River dlouho nejela) platí poslední naměřené; River, která nemá nic, jako druhá
+    mem = data.get("spotr") or {}
+    now_rv = set(rv)
+    rv = {**{k: v for k, v in (mem.get("rv") or {}).items() if k in big}, **rv}
+    if rv:
+        for k in big - set(rv):
+            rv[k] = sum(rv.values()) / len(rv)
+    out = {"w_klid": w[True] or mem.get("w_klid"), "w_doma": w[False] or mem.get("w_doma"), "rv": rv, "pomer": pomer or mem.get("pomer")}
+    data["spotr"] = dict(out, n=sorted(now_rv))
+    return dict(out, klid=klid)
+
+
 
 
 def forecast(data, now, cfg):
     """Vydrží solární baterie do rána? 5.101: jeden model se stejnými vstupy jako výhled dne – nabití # (počítané
-    ampérhodiny), kapacita eff_cap (× chlad), obvyklý noční odběr (night_load_a). Bez naučeného převodu napětí
+    ampérhodiny), kapacita eff_cap (× chlad), odběr ze skutečnosti (spotreba_stavu). Bez naučeného převodu napětí
     a bez opravy „±V z minulých nocí“ (učí se jen noční odběr – night_learn)."""
     rise, set_ = sun_times(cfg["sirka"], cfg["delka"], now.date())
     if not rise:
@@ -1974,7 +1994,7 @@ def forecast(data, now, cfg):
     until, L0 = rano_t(cfg, now), (soc_now - al_) / 100 * M["cap"]
     P = prubeh(lambda x, t, dt: krok_sol(M, x, t, dt, src_), L0, t_now, until)
     hours = (until - t_now) / 3600
-    ah = sum((M["load_a"](t - 600) if src_ == "s" else M["idle_a"]) for t, _ in P) / 6
+    ah = sum((M["load_a"](t) if src_ == "s" else M["idle_a"]) for t in range(int(t_now), int(until), 600)) / 6
     a, soc_until = ah / max(0.1, hours), al_ + P[-1][1] / cap * 100
     f = {"until": int(until), "soc_now": round(soc_now), "soc_until": round(soc_until),
          "v_now": round(v, 2), "v_until": round(v_from_soc(max(soc_until, 0)) - a * 0.015, 2),
@@ -2338,6 +2358,7 @@ def main():
                          ("Ostatní odběr", lambda: other_load_check(data, st, cfg, now, topic)),
                          ("Kontrola upozornění", lambda: check(v, st, now, topic, cfg, rise, set_, data)),
                          ("Automatika River", lambda: river_auto(v, st, now, topic, cfg, rise, set_, data, inv)),
+                         ("Kapacita River", lambda: river_capacity_safe(data, st, now, cfg)),                 # 6.548: před výdrží – všechno v běhu počítá se stejnou
                          ("River napájí chatu", lambda: river_supply(data, st, now, topic, cfg, rise, set_)),
                          ("Výdrž River", lambda: river_runtimes(data, now, cfg)),
                          ("Nabití #", lambda: hash_soc(data, st, now, cfg)),
@@ -2346,7 +2367,6 @@ def main():
                          ("Lednice po dnech", lambda: fridge_days(data, now, cfg)),
                          ("Spotřeba proti obvyklé", lambda: cons_compare(data, st, now, topic, cfg)),
                          ("River po dnech", lambda: river_days(data, now, cfg)),
-                         ("Kapacita River", lambda: river_capacity_safe(data, st, now, cfg)),
                          # 6.354: poloha před plány (dřív až za nimi – plán bral polohu z minulého běhu: odjezd 5:57 viděl až v 6:13)
                          ("Poloha telefonu", lambda: geo_poll(data, st, now, topic, cfg)),
                          ("Přítomnost", lambda: presence_now(data, st, now, cfg)),           # 6.480: jediné místo
@@ -4001,7 +4021,7 @@ def outlook(data, st, cfg, now, mode, preds):
         if r_:
             lh.append((z_ - r_).total_seconds() / 3600)
     den_h = _stt.median(lh) if lh else 10
-    ac_day = Mo["day_w"] * den_h + Mo["night_w"] * (24 - den_h)                                          # Wh AC za 24 h
+    ac_day = sum(Mo["load_ac"](now.timestamp() + 600 * i_) for i_ in range(144)) / 6                      # Wh AC za 24 h
     dc_day = ac_day / 0.88 + ((cfg.get("menic_vlastni_W") or 6) + (cfg.get("desulfator_W") or 0)) * 24    # Wh z baterie za 24 h
     need_full = dc_day / 1000 / 0.9
     need_day = need_full * den_h / 24
@@ -7453,12 +7473,11 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     t_empty_n = t_dno if t_dno is not None and t_dno < end2 else None
     lvl = next(v for t, v in P if t >= end2)
     # učení nočního odběru (night_learn): při západu zapsat, kolik se do rána čeká
-    load_n, nf_ = night_load_a(data, cfg, ts)
     rise2 = sun_times(cfg["sirka"], cfg["delka"], now.date() + timedelta(days=1))[0]
     if on_solar and set_ and ts >= set_ts and not st.get("dfl_pend") and st.get("dfl_day") != now.strftime("%Y-%m-%d") and rise2:
         st["dfl_day"] = now.strftime("%Y-%m-%d")
-        st["dfl_pend"] = {"t0": int(ts), "t1": int(rise2.timestamp()), "pred": round(load_n / nf_ * (rise2.timestamp() - ts) / 3600, 1),
-                           "predc": round(load_n * (rise2.timestamp() - ts) / 3600, 1)}   # pred = bez opravy (z něj se učí)
+        st["dfl_pend"] = {"t0": int(ts), "t1": int(rise2.timestamp()), "pred": round(sum(M["load_z"](t) for t in range(int(ts), int(rise2.timestamp()), 600)) / 6, 1),
+                           "predc": round(sum(M["load_z"](t) for t in range(int(ts), int(rise2.timestamp()), 600)) / 6 * M["nf"], 1)}   # pred = bez opravy (z něj se učí)
     # 6.63: kdy klesne na spodní hranici; 6.476: hranice v tu chvíli (sol_floor_pct); 6.92 / 6.482: pryč solar_pryc_pct jen při výrobě
     fl_pct = round(sol_floor_pct(cfg, False, (((data.get("last") or {}).get("pv_w")) or 0) > 3))
     fa_pct = round(cfg.get("solar_pryc_pct") or 25)
@@ -7487,7 +7506,7 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
            "hrs": round(hrs, 1), "src": "solar" if on_solar else "river",
            "night_ok": t_empty_n is None, "t_empty_n": int(t_empty_n) if t_empty_n is not None else None,
            "load_n_w": round(noc_ / max(0.1, (end2 - max(ts, set_ts)) / 3600) * 12.4), "night_ah": round(noc_, 1),
-           "lvl_end": round(lvl, 1) if t_empty_n is None else None, "nf": nf_, "cf": round(cold_factor(data, cfg)[0], 2),
+           "lvl_end": round(lvl, 1) if t_empty_n is None else None, "nf": M["nf"], "cf": round(cold_factor(data, cfg)[0], 2),
            # 5.271 (Petr: „proč do 18:30, odjíždím v 16“): konec výhledu = návrat z nepřítomnosti → web píše „do návratu“
            "dep": int(AW[0].timestamp()) if AW else None, "ret": 1 if AW else 0,
            "t50": t50, "t50_pod": bool(t50_pod and t50 and t50 > ts + 60), "fl": fl_pct, "end2": int(end2), "ret_t": int(AW[1].timestamp()) if AW else None,
@@ -7865,7 +7884,7 @@ def vyroba_pomer(data, now, rise, set_):
 
 def energy_model(data, cfg, now):
     """5.116: model dne a noci – stejné vstupy a vzorce jako výhled dne (day_outlook): kapacita × chlad, alarm 12,0 V
-    v #, obvyklý denní odběr (+15 %), obvyklý noční odběr (night_load_a), výroba = předpověď dne × tvar slunce × 0,8
+    v #, odběr ze skutečnosti ve dvou stavech (spotreba_stavu, 6.548), výroba = předpověď dne × tvar slunce × 0,8
     (dnes navíc × poměr podle dnešní skutečnosti). Vrací slovník s funkcemi load_a(t) a prod_ah(t, dt) (Ah do baterie)."""
     import math
     hq = data.get("hq") or {}
@@ -7873,10 +7892,12 @@ def energy_model(data, cfg, now):
     cap = (hq.get("cap") or eff_cap(data, cfg)) * cf
     alarm_soc = ocv_soc((cfg.get("baterie_kriticka_V") or 12.0) + 0.05)
     idle = (cfg.get("menic_vlastni_W") or 6) + (cfg.get("desulfator_W") or 0)
-    typ_w = ((data.get("cons_cmp") or {}).get("day_typ_wh") or 0) / 24
-    day_w = typ_w if typ_w > 3 else (cfg.get("noc_spotreba_W") or 30)
-    day_a = (day_w / 0.88 + idle) / 12.4 * 1.15
-    night_a, _ = night_load_a(data, cfg, now.timestamp())
+    # 6.548: odběr podle skutečnosti ve dvou stavech – klid (spím / pryč) a doma vzhůru; bez dat obvyklý denní / nastavený
+    S_ = spotreba_stavu(data, cfg, now)
+    klid, typ_w = S_["klid"], ((data.get("cons_cmp") or {}).get("day_typ_wh") or 0) / 24
+    w_k = S_["w_klid"] or cfg.get("noc_spotreba_W") or 30
+    w_d = S_["w_doma"] or (typ_w if typ_w > 3 else w_k)
+    pom_, nf_ = S_["pomer"] or max(1.0, w_d / w_k), (data.get("dfl") or {}).get("f") or 1.0
     preds = {p.get("d"): p.get("kwh") for p in ((data.get("wxo") or {}).get("preds") or [])}
     today = now.strftime("%Y-%m-%d")
     ratio = vyroba_pomer(data, now, *sun_times(cfg["sirka"], cfg["delka"], now.date()))
@@ -7907,32 +7928,15 @@ def energy_model(data, cfg, now):
         x = kwh * 0.8 * 1000 * max(0.0, frac(t + dt) - frac(t)) / 13.0 * 0.9
         return max(x, ba_now * dt / 3600) if ts <= t < ts + 3600 else x
 
-    nw_ = night_w(data, cfg, now.timestamp())
-    # 6.237 (Petr: „vlastní spotřeba, když nejsi na chatě“): v úsecích nepřítomnosti obvyklý odběr, když jsem pryč
-    aw_ = away_w(data, cfg, now.timestamp())
-    try:
-        AWm = [(a.timestamp(), b.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=8) if b > now] if aw_ is not None else []
-    except Exception:
-        AWm = []
-    away_ = lambda t: any(a <= t < b for a, b in AWm)
-    aw_a = ((aw_ or 0) / 0.88 + idle) / 12.4 * 1.1
-
-    def load_a(t):
-        if away_(t):
-            return aw_a
-        _, (r, z) = sun_of(t)
-        return day_a if r and z and r.timestamp() <= t < z.timestamp() else night_a
-
-    def load_w(t):                                    # 5.118: odběr chaty na 230 V (pro výdrž River)
-        if away_(t):
-            return aw_
-        _, (r, z) = sun_of(t)
-        return day_w if r and z and r.timestamp() <= t < z.timestamp() else nw_
+    load_ac = lambda t: w_k if klid(t) else w_d                       # odběr chaty na 230 V (W)
+    load_w = lambda t: w_k if klid(t) else w_k * pom_                 # co ubývá z River, v obvyklých W klidu (doma vzhůru × změřený poměr)
+    load_z = lambda t: (load_ac(t) / 0.88 + idle) / 12.4              # ze solární baterie (A) bez oprav – z toho se učí night_learn
+    load_a = lambda t: load_z(t) * nf_ * (1.0 if klid(t) else 1.15)   # s opravou z minulých nocí a rezervou, když jsem doma vzhůru
 
     # idle_a = co bere solární baterie, když chata jede z River. 6.239 (Petr: „měnič je při chatě na River vždy vypnutý“):
     # jen desulfátor (jako noční předpověď od 5.124), dřív i měnič naprázdno (6 W ≈ 150 Wh denně navíc)
     return {"cap": cap, "alarm_soc": alarm_soc, "idle_a": (cfg.get("desulfator_W") or 0) / 12.4, "prod_ah": prod_ah, "load_a": load_a, "load_w": load_w,
-            "away_w": aw_, "away": away_, "ratio": ratio, "day_w": day_w, "night_w": nw_,
+            "load_ac": load_ac, "load_z": load_z, "nf": nf_, "rv_h": S_["rv"], "pomer": pom_, "ratio": ratio, "day_w": w_d, "night_w": w_k,
             "ah_now": ((hq.get("pct") - alarm_soc) / 100 * cap) if hq.get("pct") is not None else None,
             "room": ((100 - hq["pct"]) / 100 * cap) if hq.get("pct") is not None else None}
 
@@ -7989,7 +7993,7 @@ def prubeh(krok, v0, t0, t1, step=600):
     """6.547: stav po krocích od t0 do t1 → [(konec kroku, stav)]."""
     out, v, t = [], v0, t0
     while t < t1:
-        dt = min(step, t1 - t)
+        dt = min(step - t % step or step, t1 - t)              # 6.548: kroky po celých 10 minutách hodin – odběr se mění v celý čas (spaní, odjezd)
         v = krok(v, t, dt)
         t += dt
         out.append((t, v))
@@ -10093,6 +10097,23 @@ def window_plan(data, st, now, topic, cfg):
                     return "panely už nevyrábějí a zítra by solární baterii nedoplnily – solár se šetří, chata jede z River"
                 fl_ = (min(floor, floor_aw) if away_seg[j] else min(floor, floor_dv)) if steps[j] and steps[j][0][0] > 0 else floor
                 return f"solární baterie by klesla pod {M['alarm_soc'] + fl_ / max(1.0, M['cap']) * 100:.0f} # – dál ji plán nevybíjí"
+
+            def kdyz_ne_(j, prev_):
+                """6.548 (Petr 28. 12.: „když přepnu na ČERV, do rána neklesne na 19, natož na 8 %“): co se stane s River, ze které chata jede,
+                když nepřepneš, a kolik zbude v té, na kterou přepneš (dřív číslo z jiného, nezvoleného plánu). None = nejde říct takhle."""
+                fx_ = sorted({p_[i] for i in range(len(p_)) if fixed[i] and p_[i] != "s"})
+                e_i = next((i for i in range(j, len(p_)) if fixed[i]), None)
+                if e_i is not None and not fx_:
+                    return "ať na spaní / odjezd jede chata ze soláru a River zůstanou na později"
+                if prev_ not in RV or runs_ or e_i is None or fx_ != [p_[j]] or mgb_ >= 100:
+                    return None
+                while e_i + 1 < len(p_) and fixed[e_i + 1]:
+                    e_i += 1
+                s_j = soc0[prev_] - sum(x[3] for i in range(j) if p_[i] == prev_ for x in steps[i]) / max(1.0, RV[prev_]["cap"]) * 100
+                P_j = prubeh(lambda v, t, dt: krok_rv(M, v, RV[prev_]["cap"], t, dt), s_j, segs[j][0], segs[e_i][1])
+                t_j = kdy_dojde(P_j, s_j, segs[j][0], float(res))
+                return (f"{nm_(prev_)} by " + (f"došla asi {vmd(t_j, now)}" if t_j else f"do {hmd(segs[e_i][1], now)} klesla asi na {P_j[-1][1]:.0f} %")
+                        + f", {nm_(p_[j])} vydrží a zbude v ní asi {mgb_:.0f} %")
             for j in range(len(p_)):
                 prev_ = p_[j - 1] if j else cur
                 if not prev_ or p_[j] == prev_:
@@ -10114,7 +10135,7 @@ def window_plan(data, st, now, topic, cfg):
                         wy_[j] = (f"méně energie z River (jinak o ~{amin_[(j, prev_)] - w_:.0f} Wh víc)" if (j, prev_) in amin_
                                   # 6.483 (Petr 22. 12.: „nesrozumitelné“): konkrétně, co by nevyšlo
                                   else sol_end_(j) if prev_ == "s"
-                                  else f"{nm_(prev_)} by nevydržela (došla by nebo klesla pod rezervu)")
+                                  else kdyz_ne_(j, prev_) or f"{nm_(prev_)} by nevydržela (došla by nebo klesla pod rezervu)")
                     continue
                 a_, _l = _pick_(alt_)                          # nejlepší plán bez toho přepnutí (stejné stupně)
                 k_ = None if a_[1][:2] != lim_["b0"] else ("dr" if a_[6] < lim_["dmax"] - 50 else "wh" if a_[0] > lim_["wmin"] + 50
@@ -10128,12 +10149,7 @@ def window_plan(data, st, now, topic, cfg):
                            + (RN_[k_] if isinstance(k_, int) and k_ < len(RN_) else str(k_))
                            + f" | zvolený {tuple(r_[:6])} {round(w_)} Wh, bez přepnutí {tuple(a_[1][:6])} {round(a_[0])} Wh")
                 if k_ in (0, 1):
-                    # 6.468: plán porovnává nejnižší stav River během spaní / odjezdu (mg), ne stav na konci plánu
-                    fx_ = sorted({p_[i] for i in range(len(p_)) if fixed[i] and p_[i] != "s"})
-                    # 6.480 (Petr 21. 12.: „nejníž ~100 % místo ~13 %“ – nesmysl): na spaní / odjezd River vůbec nejede (mg = 100)
-                    wy_[j] = (f"ať na spaní / odjezd jede chata ze soláru – jinak by River klesla až na ~{a_[5]:.0f} %" if not fx_
-                              else f"ať {nm_(fx_[0]) if len(fx_) == 1 else 'River'} na spaní / odjezd neklesne tak nízko "
-                              f"(nejníž ~{mgb_:.0f} % místo ~{a_[5]:.0f} %)")
+                    wy_[j] = kdyz_ne_(j, prev_) or f"na spaní / odjezd pak v River zbude aspoň asi {mgb_:.0f} %"
                 elif k_ == "dr":
                     wy_[j] = f"víc výroby panelů jde rovnou do spotřeby, bez ztrát v baterii (o ~{dr_b - a_[6]:.0f} Wh)"
                 elif k_ == "wh":
@@ -11365,7 +11381,7 @@ def away7(data, st, now, topic, cfg):
             if not in_quiet():
                 fakt(data, "setrime_od", dep=bad["a"])
     data["sol_save"] = {"dep": sv["dep"], "ret": sv["ret"], "from": sv["from"]} if sv else None
-    data["away7"] = {"t": int(now.timestamp()), "res": res_pct, "aw": M.get("away_w"), "blk": out}
+    data["away7"] = {"t": int(now.timestamp()), "res": res_pct, "aw": round(M["night_w"]) if M.get("night_w") else None, "blk": out}
     for e in out:
         print(f"  7 dní: {datetime.fromtimestamp(e['a'], TZ):%d.%m. %H:%M}–{datetime.fromtimestamp(e['b'], TZ):%H:%M} "
               f"potřeba ~{e['wh']} Wh – " + ("✓ " if e["ok"] else "⚠ nic nevydrží: ")
@@ -11383,7 +11399,7 @@ def battery_sim(data, st, now, cfg):
     typ_w = ((data.get("cons_cmp") or {}).get("day_typ_wh") or 0) / 24
     day_w = typ_w if typ_w > 3 else (cfg.get("noc_spotreba_W") or 30)
     q = [d["qc"]["cap"] for d in data.get("days", {}).values() if (d.get("qc") or {}).get("ok") and d["qc"].get("v2") == 3]
-    baterie.update(data, st, now, cfg, sun_times, pocasi.model_for, panely.label_panels, night_w(data, cfg, now.timestamp()), day_w,
+    baterie.update(data, st, now, cfg, sun_times, pocasi.model_for, panely.label_panels, energy_model(data, cfg, now)["night_w"], day_w,
                    cur_ah=eff_cap(data, cfg) if len(q) >= 2 else None)
     # 5.130: cena 1 kWh, kterou River dodá do chaty = cena kWh z generátoru × (kolik Wh se do River nabije na 100 %
     # ÷ kolik Wh River na 100 % dodá do chaty) – tj. i se ztrátami nabíjení a měniče River. Jen ze změřených hodnot.
@@ -11703,19 +11719,12 @@ def river_capacity(data, st, now, cfg):
         # 6.180 (večerní kontroly 27.–29. 11.: „výdrž River je nadsazená“ – ubývá ~6,8 %/h, hlídač počítal ~2,5 %/h): zásuvka
         # na výstupu River ukazuje míň, než River skutečně ztrácí (vlastní spotřeba měniče River). Pro výdrž a plán se proto
         # kapacita bere tak, aby obvyklý odběr chaty (load_w) vybíjel River přesně tak rychle, jak skutečně ubývala.
-        capm = []
-        try:
-            lw_ = M_cap["load_w"]
-            for x in last8:
-                if x["s0"] - x["s1"] >= 20 and x["t1"] > x["t0"]:
-                    wm_ = sum(lw_(t_) for t_ in range(int(x["t0"]), int(x["t1"]), 600)) * 600 / 3600
-                    capm.append(round(wm_ / ((x["s0"] - x["s1"]) / 100)))
-        except Exception as e_:
-            print("Kapacita River podle odběru:", e_)
-        capm.sort()
+        # 6.548: ze skutečného úbytku v klidu (% za hodinu), ne ze všech vybíjení dohromady – klid × doma vzhůru rozlišuje load_w
+        rh_ = (M_cap.get("rv_h") or {}).get(k6)
+        capm = M_cap["night_w"] / rh_ * 100 if rh_ else None
         out[k6] = {"name": r.get("name"), "nom": nom, "ses": last8, "bat": r.get("bat"), "chg": out_chg,
                    "cap": caps[len(caps) // 2] if caps else None, "n": len(caps),
-                   "capm": capm[len(capm) // 2] if len(capm) >= 2 else None, "capm_all": capm,
+                   "capm": round(capm, 1) if capm else None, "rh": round(rh_, 2) if rh_ else None,
                    "drop_sum": sum(x["s0"] - x["s1"] for x in last8), "live": lv}
     data["rv_cap"] = out
 
@@ -11796,7 +11805,7 @@ def river_supply(data, st, now, topic, cfg, rise, set_):
     h = (until - now.timestamp()) / 3600
     pph = (M_["load_w"](now.timestamp()) or 0) / use_wh * 100    # 5.123: %/h teď podle obvyklého odběru (web stejně)
     data["river_sup"] = {"name": r["name"], "soc": round(r["soc"]), "w": round(avg), "h": round(h, 1), "until": until, "pph": round(pph, 2),
-                         "capm": round(use_wh), "typ_w": round(M_["load_w"](now.timestamp()) or 0), "cap_est": not (rc_.get("cap") and (rc_.get("n") or 0) >= 2),
+                         "capm": round(use_wh), "typ_w": round(M_["load_ac"](now.timestamp()) or 0), "cap_est": not (rc_.get("cap") and (rc_.get("n") or 0) >= 2),
                          "soc_m": soc_m, "t_m": int(mor) if mor else None,
                          "cap": cap, "res": res, "sn": str(r.get("sn", ""))[-6:], **plug_extra}
     data["river_sup"]["lvl"], data["river_sup"]["ok_m"] = rv_lvl(data["river_sup"], st, cfg)   # 6.474: aplikace jen převezme
@@ -11832,14 +11841,16 @@ def river_runtimes(data, now, cfg):
         nx = next((g for g in ((data.get("wplan") or {}).get("segs") or []) if g.get("src") == r.get("sn") and g["a"] > ts_ + 300), None)
         if nx:
             plan_out[k6] = [int(nx["a"]), run_from(nx["a"])]
-        print(f"Výdrž River {r.get('name')}: {round(soc)} % (počítá s {use_wh:.0f} Wh obvyklého odběru na 100 %, podle úbytku {rc_.get('capm_all')}, zásuvka {rc_.get('cap')} Wh) → do {rel_day(out[k6], now)} {datetime.fromtimestamp(out[k6], TZ).strftime('%H:%M')}"
+        print(f"Výdrž River {r.get('name')}: {round(soc)} % (počítá s {use_wh:.0f} Wh obvyklého odběru na 100 %, v klidu ubývá {rc_.get('rh')} %/h, zásuvka {rc_.get('cap')} Wh) → do {rel_day(out[k6], now)} {datetime.fromtimestamp(out[k6], TZ).strftime('%H:%M')}"
               + (f", podle plánu od {datetime.fromtimestamp(nx['a'], TZ).strftime('%H:%M')} do {rel_day(plan_out[k6][1], now)} {datetime.fromtimestamp(plan_out[k6][1], TZ).strftime('%H:%M')}" if nx else ""))
     data["rv_run"], data["rv_run_plan"] = out, plan_out
     data["sm_run"] = vydrz_mala(data, cfg, now)          # 6.547: malá River – světla (aplikace jen ukáže)
     print("Výdrž malé River:", datetime.fromtimestamp(data["sm_run"], TZ).strftime("do %d.%m. %H:%M") if data["sm_run"] else "déle než 14 dní / neznámo")
     try:   # 6.12: obvyklý odběr chaty po hodinách (pro kontrolu výdrže)
         d0 = now.replace(minute=30, second=0, microsecond=0)
-        print("Obvyklý odběr chaty po hodinách:", ", ".join(f"{(d0 + timedelta(hours=i)).strftime('%H')}h {M_['load_w']((d0 + timedelta(hours=i)).timestamp()):.0f} W" for i in range(0, 18)))
+        print("Obvyklý odběr chaty po hodinách:", ", ".join(f"{(d0 + timedelta(hours=i)).strftime('%H')}h {M_['load_ac']((d0 + timedelta(hours=i)).timestamp()):.0f} W" for i in range(0, 18)))
+        print(f"Spotřeba ze skutečnosti: spím / pryč {M_['night_w']:.0f} W, doma vzhůru {M_['day_w']:.0f} W; River ubývá v klidu "
+              + ", ".join(f"{TODO_RVN.get(k_) or k_} {v_:.1f} %/h" for k_, v_ in M_["rv_h"].items()) + f", doma vzhůru {M_['pomer']:.2f}× rychleji")
     except Exception as e_:
         print("Odběr po hodinách:", e_)
 

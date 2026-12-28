@@ -28,6 +28,15 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.548 – 28. 12. 2026
+- Spotřeba ze skutečnosti ve dvou stavech (Petr: „když přepnu na ČERV, do rána neklesne na 19 … když nejsem doma nebo spím, je spotřeba nižší …
+  spím a jsem pryč je totéž, hlavní spotřebič je lednice … z průměru je to pitomost“). Jediné místo `spotreba_stavu`: klid (spím / pryč) a doma
+  vzhůru, posledních 14 dní – kolik % za hodinu opravdu ubývalo z každé velké River a kolik W chata brala. Bere z toho plán, výdrž i solár.
+  Zrušeno: denní průměr 24 h, medián 21–5 h (`night_w`), `away_w`, `night_load_a`, kapacita z průměru všech vybíjení.
+  - Změřeno 16.–28. 12.: klid ČERV 7,7 a ŽLUT 7,5 %/h, doma vzhůru 1,2× víc. Zpětně na 18 skutečných vybíjeních: chyba odhadu 10,3 → 6,9 %.
+- Důvod přepnutí před spaním / odjezdem: co se stane, když nepřepneš, a kolik zbude v druhé River (dřív číslo z jiného, nezvoleného plánu).
+- Kapacita River se počítá před výdrží, ať celý běh používá stejnou.
+
 ## 6.547 – 28. 12. 2026
 - Do kdy co vydrží, z jednoho místa (Petr: „po padesáté ti říkám, že vše má jít z jednoho místa“; aplikace „do rána nevydrží“ × hodinky
   „vydrží ✓“ pro stejnou River). Jediný krok `krok_sol` / `krok_rv`, jediný okamžik `kdy_dojde`, jediné ráno `rano_t` (hodina po východu).

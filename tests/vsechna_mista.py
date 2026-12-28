@@ -50,22 +50,23 @@ def nahrad():
 def run(tm,src,sol,rv,kwh,away):
     now=d(*tm); ts=now.timestamp(); clk[0]=ts
     H.away_list=lambda c,p,n,days=3:[(a,b,{}) for a,b in ([(d(17,0,29),d(20,0,29))] if away else []) if b>n]
-    H.sleep_ivs=lambda c,n:[(d(0,0,x).timestamp(),d(9,0,x).timestamp()) for x in (28,29,30,31) if d(9,0,x)>n]
+    H.sleep_ivs=lambda c,n:[((d(0,0,1)+timedelta(days=x)).timestamp(),(d(0,0,1)+timedelta(days=x,hours=9)).timestamp()) for x in range(0,45) if n < d(0,0,1)+timedelta(days=x,hours=9) <= n+timedelta(days=4)]
     H.PLAN={} if isinstance(H.PLAN,dict) else H.PLAN
-    pts=[]
+    pts, so_ = [], 95.0                                   # 6.548: % ubývá jako ve skutečnosti (klid 7,7 %/h, doma vzhůru 9 %/h), pak nabito
     t=ts-9*86400
     while t<=ts+1:
-        x=datetime.fromtimestamp(t,TZ); h=x.hour+x.minute/60; w=26.0 if h>=21 or h<6 else 34.0
+        x=datetime.fromtimestamp(t,TZ); h=x.hour+x.minute/60; kl_ = h < 9 or 17 <= h < 20 and x.day == 29 and away; w = 26.0 if kl_ else 45.0
         pv=max(0,1-abs(h-12)/3.2)*kwh*300; c=("s" if src=="s" else "r")
         k=src if src!="s" else None
-        p={"t":int(t),"cs":c,"bat_v":12.5,"pv_w":pv,"bat_a":pv/13.0 if c=="r" else pv/13.0-w/.88/12.4,"hq":70.0,"tp":{"1":w if c=="s" else 0,"2":w if k=="AAA111" else 0,"3":w if k=="BBB222" else 0},"rv":[{"k":q,"o":w if q==k else 0,"i":0,"s":60} for q in ("AAA111","BBB222")]}
+        p={"t":int(t),"cs":c,"bat_v":12.5,"pv_w":pv,"bat_a":pv/13.0 if c=="r" else pv/13.0-w/.88/12.4,"hq":70.0,"tp":{"1":w if c=="s" else 0,"2":w if k=="AAA111" else 0,"3":w if k=="BBB222" else 0},"rv":[{"k":q,"o":w if q==k else 0,"i":0,"s":round(so_) if q==k else 60} for q in ("AAA111","BBB222")]}
+        so_ = so_ - (7.7 if kl_ else 9.0) / 4 if so_ > 12 else 95.0
         if c=="s": p["mw"]=w
         pts.append(p); t+=900
     w=pts[-1]["tp"]; W=max(w.values())
     days={(now-timedelta(days=i)).strftime("%Y-%m-%d"):{"solar_kwh":kwh,"rv":{"SMALL1":{"s0":90,"s":60,"o":20,"i":0}},"tp":{"1":700}} for i in range(1,12)}
     days[now.strftime("%Y-%m-%d")]={"solar_kwh":kwh*max(0,min(1,(now.hour-8)/8))}
-    data={"points":pts,"days":days,"hq":{"pct":float(sol)},"soc_est":sol,"cons_cmp":{"day_typ_wh":31*24},"last_full":ts-3*86400,"rivers_t":int(ts),
-      "rv_cap":{"AAA111":{"capm":301,"chg":{"per100":992}},"BBB222":{"capm":364,"chg":{"per100":906}}},"last":{"pv_w":pts[-1]["pv_w"],"bat_v":12.5},
+    data={"points":pts,"days":days,"hq":{"pct":float(sol)},"soc_est":sol,"cons_cmp":{"day_typ_wh":36*24},"last_full":ts-3*86400,"rivers_t":int(ts),
+      "rv_cap":{},"last":{"pv_w":pts[-1]["pv_w"],"bat_v":12.5},
       "wxo":{"preds":[{"d":(now+timedelta(days=i)).strftime("%Y-%m-%d"),"kwh":kwh,"k1":kwh,"txt":"","code":3} for i in range(8)]},
       "inverter":{"t":int(ts),"mw":w["1"] or None,"rw":None if src=="s" else W,"tp":[{"ip":k,"w":v,"on":1} for k,v in w.items()]},
       "rivers":[{"sn":"RXSMALL1","name":"malá","wh":256,"soc":70,"in_w":0,"out_w":16 if tm[0]>=17 else 0,"online":True},
@@ -76,6 +77,8 @@ def run(tm,src,sol,rv,kwh,away):
         H.day_outlook(data,st,now,"t",cfg,rise,set_)                # pomer dneska z minuleho behu (jako naostro)
         data.pop("fakta_x",None); st.clear(); st["soc"]=sol
         data["forecast"]=H.forecast(data,now,cfg)
+        H.river_capacity(data,st,now,cfg)
+        for k_,v_ in (("AAA111",992),("BBB222",906)): data["rv_cap"][k_]["chg"]={"per100":v_}
         for n,f in (("vyhled",lambda:data["wxo"].__setitem__("ol",H.outlook(data,st,cfg,now,"zima",data["wxo"]["preds"]))),("sup",lambda:H.river_supply(data,st,now,"t",cfg,rise,set_)),("run",lambda:H.river_runtimes(data,now,cfg)),
           ("plan",lambda:H.window_plan(data,st,now,"t",cfg)),("den",lambda:H.day_outlook(data,st,now,"t",cfg,rise,set_)),("run2",lambda:H.river_runtimes(data,now,cfg)),("karta",lambda:H.plan_card(data,st,now,cfg,"t")),("todo",lambda:H.build_todo(data,st,now,cfg,"t")),
           ("sol",lambda:data.__setitem__("sol_out",H.sol_outlook(data,ts,cfg))),("tiles",lambda:H.view_tiles(data,now,cfg)),("hod",lambda:H.watch_publish(data,{"bat_v":12.5,"status":0,"pv_w":1},st,now,"t",cfg))):
@@ -90,8 +93,8 @@ def run(tm,src,sol,rv,kwh,away):
       "tile":data.get("view"),"hod":{"u":((b or {}).get("rv") or {}).get("u"),"ok":((b or {}).get("rv") or {}).get("ok"),"fc":(b or {}).get("fc")},"so":data.get("sol_out"),
       "ol":[(x["d"],x["lvl"],x["m"],x["e"],x["full"]) for x in ((data["wxo"].get("ol") or {}).get("days") or [])],
       "wtl":{k:W_.get(k) for k in ("t","src","sol","rv","g")},"M":[M["alarm_soc"],M["cap"]],"rady":[x["txt"] for x in (td.get("list") or [])+(td.get("later") or [])],"chk":data.get("todo_chk"),
-      "krok":{"s":[round(M["alarm_soc"]+v/M["cap"]*100,2) for _,v in H.prubeh(lambda v,t,dt:H.krok_sol(M,v,t,dt),M["ah_now"],ts,ts+86400)],
-          "AAA111":[v for _,v in H.prubeh(lambda v,t,dt:H.krok_rv(M,v,301,t,dt),rv[0],ts,ts+86400)],"BBB222":[v for _,v in H.prubeh(lambda v,t,dt:H.krok_rv(M,v,364,t,dt),rv[1],ts,ts+86400)]}}
+      "krok":{"s":[(t_,round(M["alarm_soc"]+v/M["cap"]*100,2)) for t_,v in H.prubeh(lambda v,t,dt:H.krok_sol(M,v,t,dt),M["ah_now"],ts,ts+86400)],
+          "AAA111":[(t_,v) for t_,v in H.prubeh(lambda v,t,dt:H.krok_rv(M,v,H.rv_use_wh(data["rv_cap"]["AAA111"],768),t,dt),rv[0],ts,ts+86400)],"BBB222":[(t_,v) for t_,v in H.prubeh(lambda v,t,dt:H.krok_rv(M,v,H.rv_use_wh(data["rv_cap"]["BBB222"],768),t,dt),rv[1],ts,ts+86400)]}}
 
 
 def rozdily(x):
@@ -115,11 +118,11 @@ def rozdily(x):
         for i, (t, c, v) in enumerate(zip(W["t"], W["src"], C)):       # dokud chata podle plánu jede z téhož zdroje a nenabíjí se
             if c != src or W["g"][i] or v <= 0 or i + 1 >= len(W["t"]):
                 break
-            q = (W["t"][i + 1] - clk[0]) / 600 - 1                        # konec kroku plánu v řadě výdrže (poměrně mezi kroky)
-            K = x["krok"][src]
-            if q < 0 or int(q) + 1 >= len(K):
+            te, K = W["t"][i + 1], x["krok"][src]                          # konec kroku plánu v řadě výdrže (poměrně mezi kroky)
+            z = next((n_ for n_, (t_, _) in enumerate(K) if t_ >= te), None)
+            if not z:
                 continue
-            k = K[int(q)] + (K[int(q) + 1] - K[int(q)]) * (q - int(q))
+            k = K[z - 1][1] + (K[z][1] - K[z - 1][1]) * (te - K[z - 1][0]) / (K[z][0] - K[z - 1][0])
             if abs(v - k) > 0.2:
                 b(False, f"{hm(t)} plán {v} × výdrž {k:.1f}")
                 break
