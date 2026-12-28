@@ -1876,6 +1876,27 @@ def d_rano_na_solar_misto_generatoru():
     assert c and min(c) >= d(18, 0, 20).timestamp(), [x["txt"] for x in data["todo_x"]]
 
 
+@pravidlo
+def d_brzke_vstavani_jen_s_rannim_odjezdem():
+    """6.539 (Petr 28. 12.: „v kalendáři nemám ranní vstávání, jako to v úterý obvykle bývá – brát, že vstávám v 9“)."""
+    from datetime import date
+    cfg = {**H.DEFAULTS, "vstavani": "po 9:00, út 5:30, st 9:00, čt 5:30, pá 9:00, so 9:00, ne 9:00"}
+    ut, st = date(2026, 12, 29), date(2026, 12, 30)
+    x = lambda h, m, h2: (H.datetime(2026, 12, 29, h, m, tzinfo=H.TZ), H.datetime(2026, 12, 29, h2, 0, tzinfo=H.TZ), False)
+    c0, p0 = H.CAL, H.PLAN
+    try:
+        H.PLAN = {}
+        H.CAL = {ut: [x(17, 0, 20)]}
+        assert H.wake_time(cfg, ut) == (9, 0), "odjezd až odpoledne → 9:00"
+        assert H.wake_time(cfg, st) == (9, 0)
+        H.CAL = {ut: [x(6, 20, 16)]}
+        assert H.wake_time(cfg, ut) == (5, 30), "ranní odjezd → podle nastavení"
+        H.CAL = None
+        assert H.wake_time(cfg, ut) == (5, 30), "kalendář nenačtený → nastavení"
+    finally:
+        H.CAL, H.PLAN = c0, p0
+
+
 # ================================================================ ostatní
 @pravidlo
 def x_verze_web_a_hlidac():

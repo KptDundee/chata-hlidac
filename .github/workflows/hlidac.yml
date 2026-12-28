@@ -118,7 +118,7 @@ jobs:
       - name: Zveřejnit web
         if: always() && steps.clk.outputs.skip != '1' && hashFiles('data.enc') != ''
         run: |
-          mkdir -p pub/docs && cp web/* data.enc pub/ && cp docs/*.md CHANGELOG.md pub/docs/ && touch pub/.nojekyll
+          mkdir -p pub/docs && cp web/* data.enc pub/ && { cp start.enc pub/ 2>/dev/null || true; } && cp docs/*.md CHANGELOG.md pub/docs/ && touch pub/.nojekyll
           cd pub && git init -q -b gh-pages && git add -A
           git -c user.name=hlidac-bot -c user.email=hlidac-bot@users.noreply.github.com commit -qm data
           ok=0

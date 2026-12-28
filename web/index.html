@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.538", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.539", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -555,8 +555,11 @@ const LV = (d, k, def="none") => (((d && d.lv) || {})[k] || [def])[0], LVT = (d,
 
 async function decrypt(enc, pw){
   const salt=b64(enc.salt), iv=b64(enc.iv), ct=b64(enc.ct);
-  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
-  const key = await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:200000,hash:"SHA-256"}, base, {name:"AES-GCM",length:256}, false, ["decrypt"]);
+  /* 6.539: malý i celý balíček mají stejnou sůl → klíč se počítá jen jednou */
+  const kid = enc.salt + "|" + pw;
+  if(!decrypt.k || decrypt.k[0] !== kid) decrypt.k = [kid, crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"])
+    .then(base => crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:200000,hash:"SHA-256"}, base, {name:"AES-GCM",length:256}, false, ["decrypt"]))];
+  const key = await decrypt.k[1];
   let pt = await crypto.subtle.decrypt({name:"AES-GCM",iv}, key, ct);
   if(enc.z) pt = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();   // 6.395: data jsou před šifrováním zkomprimovaná
   return JSON.parse(new TextDecoder().decode(pt));
@@ -794,25 +797,38 @@ async function liveRequest(){
 setInterval(liveRequest, 30000);
 document.addEventListener("visibilitychange", () => { if(!document.hidden){ liveRequest(); livePoll(true); } });
 let LOADED_AT = 0;          /* 6.318: kdy se naposledy povedlo načíst data (stará data z paměti po návratu nezobrazovat) */
-async function load(pw){ const d = await load0(pw); LOADED_AT = Date.now(); return d; }
-async function load0(pw){
+/* 6.539 (Petr 28. 12.: „základní údaje co nejdřív, zbytek se může dočíst během pár vteřin“): onStart = malý balíček jen pro super stránku
+   (start.enc, bez historie do grafů) se stahuje souběžně; když přijde dřív než celá data, ukáže se hned */
+async function load(pw, onStart){
+  let full = false;
+  if(onStart) load0(pw, "start.enc").then(s => { if(!full){ LOADED_AT = Date.now(); onStart(s); } }).catch(()=>{});
+  const d = await load0(pw, "data.enc"); full = true; LOADED_AT = Date.now(); return d; }
+async function load0(pw, file){
   // s tokenem rovnou z GitHubu (bez čekání na zveřejnění stránky, ~1 min rychlejší); jinak ze stránky
-  const tok = store.get("ghtok");
+  const tok = store.get("ghtok"), keep = e => { if(file === "data.enc") encCacheSet(e); };
   if(tok){
     try{
-      const g = await fetch("https://api.github.com/repos/KptDundee/chata-hlidac/contents/data.enc?ref=gh-pages&t="+Date.now(),
+      const g = await fetch(`https://api.github.com/repos/KptDundee/chata-hlidac/contents/${file}?ref=gh-pages&t=`+Date.now(),
         {headers:{Authorization:"Bearer "+tok, Accept:"application/vnd.github.raw"}, cache:"no-store"});
-      if(g.ok){ const e = await g.json(); const d = await decrypt(e, pw); encCacheSet(e); return liveMerge(d); }
+      if(g.ok){ const e = await g.json(); const d = await decrypt(e, pw); keep(e); return liveMerge(d); }
     }catch(e){}
   }
-  const r = await fetch("data.enc?"+Date.now(), {cache:"no-store"});
+  const r = await fetch(file+"?"+Date.now(), {cache:"no-store"});
   if(!r.ok) throw new Error("nodata");
-  const e = await r.json(); const d = await decrypt(e, pw); encCacheSet(e);
+  const e = await r.json(); const d = await decrypt(e, pw); keep(e);
   return liveMerge(d);
 }
+/* super stránka z malého balíčku; po návratu do aplikace zůstane historie z dřívějška, dokud nepřijdou celá data */
+function startShow(s){
+  if(DATA && !DATA.start){ const {points, days, start, ...x} = s; DATA = {...DATA, ...x}; } else DATA = s;
+  startDraw();
+}
+function startDraw(){
+  try{ cfgVolts(DATA); if(!SUPER_EDIT) superDraw(DATA, homeData(DATA)); $("super").classList.remove("loading");
+    if(!renderHome.sup){ renderHome.sup = 1; superShow(); } ltStart(); }catch(e){ console.error("start", e); } }
 /* 6.395: poslední stažená (stále zašifrovaná) data si telefon pamatuje – appka se po otevření vykreslí hned z nich
    a čerstvá se dotáhnou na pozadí */
-function encCacheSet(e){ try{ localStorage.setItem("enc_cache", JSON.stringify(e)); }catch(x){} }
+function encCacheSet(e){ try{ localStorage.setItem("enc_cache", JSON.stringify(e)); localStorage.setItem("enc_cache_t", Date.now()); }catch(x){} }
 async function encCacheGet(pw){ try{ const t = localStorage.getItem("enc_cache"); if(!t) return null; return await decrypt(JSON.parse(t), pw); }catch(x){ return null; } }
 
 /* ---------- stav baterie ---------- */
@@ -830,9 +846,11 @@ function batState(v, st, status, net, B){
   return {c:"--good",i:"✓",t:"V pořádku",a:"Napětí je v bezpečném pásmu."};
 }
 
+function cfgVolts(d){ if(d.cfg){WARN_V=d.cfg.baterie_slabne_V??WARN_V;CRIT_V=d.cfg.baterie_kriticka_V??CRIT_V;OFF_V=d.cfg.odpojeni_V??OFF_V;} }
 function render(){
+  if(DATA && DATA.start) return startDraw();      /* 6.539: zatím jen malý balíček → jen super stránka */
   const d = DATA, last = d.last || {}, pts = d.points || [];
-  if(d.cfg){WARN_V=d.cfg.baterie_slabne_V??WARN_V;CRIT_V=d.cfg.baterie_kriticka_V??CRIT_V;OFF_V=d.cfg.odpojeni_V??OFF_V;}
+  cfgVolts(d);
   const lp = pts[pts.length-1] || {};
   const bv = last.bat_v ?? lp.bat_v, soc = last.bat_soc ?? lp.bat_soc, status = last.status ?? lp.status;
   const gq = d.inverter, gqF = gq && Date.now()/1000 - gq.t < 1800 && gq.mw!=null, aq = last.bat_a ?? lp.bat_a;
@@ -7970,13 +7988,22 @@ async function checkWebVer(){
 }
 async function refresh(){
   checkWebVer();
-  try{DATA=await load(PW);render();}
+  try{DATA=await load(PW, $("super").classList.contains("loading") ? startShow : null);render();}
   catch(e){if(e.message==="nodata"){$("upd").textContent="Data zatím nejsou – počkej na první běh hlídače.";}}
 }
 async function unlock(pw, silent){
-  if(silent){ const c = await encCacheGet(pw); if(c){ DATA = liveMerge(c); PW = pw; $("login").classList.add("hide"); $("app").classList.remove("hide"); $("boot").classList.add("hide"); try{ render(); }catch(x){} } }
-  try{DATA=await load(pw);PW=pw;store.set("pw",pw);$("login").classList.add("hide");$("app").classList.remove("hide");render();return true;}
-  catch(e){if(!silent)$("lerr").textContent=e.message==="nodata"?"Data zatím neexistují – spusť hlídače na GitHubu.":"Špatné heslo.";$("login").classList.remove("hide");$("app").classList.add("hide");return false;}
+  /* 6.539 (Petr 28. 12.: „vždycky se mi na chvilku zobrazí něco starého“): data z paměti hned jen do 2 min stará (jako 6.318); jinak se čeká na malý
+     balíček a paměť se ukáže, až když nic nepřišlo do 5 s nebo načtení selhalo – s časem, ze kdy je */
+  const open_ = () => { PW = pw; $("login").classList.add("hide"); $("app").classList.remove("hide"); $("boot").classList.add("hide"); };
+  const mem = async note => { const c = await encCacheGet(pw); if(!c || DATA) return !!DATA; DATA = liveMerge(c); open_(); try{ render(); }catch(x){}
+    if(note){ const el = $("super"), n = document.createElement("div"); n.className = "sub"; n.style.cssText = "text-align:center;font-size:12.5px;margin:-4px 0 6px;color:var(--warn)";
+      n.textContent = `Čerstvá data se zatím nenačetla – údaje z ${hmT(c.checked || c.run_t)}`; el.insertBefore(n, el.children[1] || null); } return true; };
+  let tm = 0;
+  if(silent){ let ct = 0; try{ ct = +localStorage.getItem("enc_cache_t") || 0; }catch(_){}
+    if(Date.now() - ct < 120000) await mem(false); else tm = setTimeout(()=>mem(true), 5000); }
+  try{const F = await load(pw, silent ? s => { clearTimeout(tm); open_(); startShow(s); } : null); clearTimeout(tm); DATA=F;PW=pw;store.set("pw",pw);$("login").classList.add("hide");$("app").classList.remove("hide");render();return true;}
+  catch(e){clearTimeout(tm); if(silent && e.name !== "OperationError" && await mem(true)) return true;
+    if(!silent)$("lerr").textContent=e.message==="nodata"?"Data zatím neexistují – spusť hlídače na GitHubu.":"Špatné heslo.";$("login").classList.remove("hide");$("app").classList.add("hide");return false;}
 }
 $("lf").addEventListener("submit",async e=>{e.preventDefault();$("lerr").textContent="";$("lbtn").textContent="Odemykám…";await unlock($("pw").value.trim());$("lbtn").textContent="Odemknout";});
 $("refresh").addEventListener("click",refresh);
@@ -8023,7 +8050,7 @@ const SETTINGS = [
   ["Upozornění", [
     ["nabito","Baterie nabitá na 100 %","V souhrnu ve 22:00","","", "sw"],
     ["panely_nevyrabi","Panely nevyrábí přes den","Sníh, stín nebo vypadlý kabel","","", "sw"],
-    ["vstavani","Kdy ráno vstávám","Od spaní (Chladnutí – kdy chodím spát) do vstávání hlídač počítá, že nic nepřepneš ani nepustíš generátor – River na noc musí vydržet do té doby. Den bez času = podle „Chladnutí – ráno“.","",0,"week"],
+    ["vstavani","Kdy ráno vstávám","Od spaní (Chladnutí – kdy chodím spát) do vstávání hlídač počítá, že nic nepřepneš ani nepustíš generátor – River na noc musí vydržet do té doby. Dřívější čas platí, jen když máš ten den ráno v kalendáři odjezd; jinak se počítá obvyklé vstávání. Den bez času = podle „Chladnutí – ráno“.","",0,"week"],
     ["den_do","Výhled dne – vydržet do","Do kolika má chata na soláru vydržet ve dny bez času návratu (pak řeší noc jiná upozornění)","",0,"time"],
     ["ticho","Noční klid upozornění","Od–do (např. 0:00-5:45): chodí jen ohrožení chodu, doporučení počkají na ráno","",0,"str"],
     ["nutne_river_v","Před spaním: přepni na River","Od tohoto času, když zdroj do rána nevydrží; opakuje se po 10 min","",0,"timeopt"],

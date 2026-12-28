@@ -1366,6 +1366,22 @@ def load_data(passphrase):
         return {"state": {}, "points": [], "days": {}}
 
 
+# 6.539 (Petr 28. 12.: „chtěl bych, aby tam základní údaje byly co nejdřív, zbytek se může dočíst“): malý balíček start.enc jen pro super
+# stránku – celá data bez historie do grafů; aplikace ho stáhne souběžně s celými daty a ukáže první. Že super stránka vyjde stejně jako
+# z celých dat, ověřuje každý běh (hodinky_obrazek.py)
+START_FILE = "start.enc"
+START_DROP = ("state", "pi_pkts", "pi_ev", "kontrola", "log", "wdq", "wdrs", "wdav", "tp_hist", "fuel_runs", "nh", "gen_pts", "bsim")
+
+
+def start_data(data):
+    d = {k: v for k, v in data.items() if k not in START_DROP}
+    d["points"] = (data.get("points") or [])[-40:]
+    days = data.get("days") or {}
+    d["days"] = {k: days[k] for k in sorted(days)[-10:]}
+    d["start"] = 1
+    return d
+
+
 def save_data(passphrase, data):
     data.pop("_inv_msgs", None)
     data["run_t"] = int(time.time())     # 5.268: kdy hlídač naposledy běžel (web pozná „nepřišla data“ od „regulátor mlčí“)
@@ -1383,15 +1399,30 @@ def save_data(passphrase, data):
         print("Velikost dat:", e)
     import zlib
     zc = zlib.compressobj(6, zlib.DEFLATED, -15)   # 6.395: stejný „deflate-raw“, jaký umí prohlížeč (DecompressionStream)
-    ct = AESGCM(_key(passphrase, salt)).encrypt(iv, zc.compress(raw) + zc.flush(), None)
+    key_ = _key(passphrase, salt)
+    ct = AESGCM(key_).encrypt(iv, zc.compress(raw) + zc.flush(), None)
     b = lambda x: base64.b64encode(x).decode()
     json.dump({"v": 2, "z": 1, "salt": b(salt), "iv": b(iv), "ct": b(ct)}, open(DATA_FILE, "w"))
+    raw_s = None
+    try:                                           # stejná sůl = telefon počítá klíč jen jednou; iv je vždy nové
+        raw_s, iv_s = json.dumps(start_data(data), separators=(",", ":")).encode(), os.urandom(12)
+        zs = zlib.compressobj(6, zlib.DEFLATED, -15)
+        cs = AESGCM(key_).encrypt(iv_s, zs.compress(raw_s) + zs.flush(), None)
+        json.dump({"v": 2, "z": 1, "salt": b(salt), "iv": b(iv_s), "ct": b(cs)}, open(START_FILE, "w"))
+        print(f"Balíček pro super stránku: {os.path.getsize(START_FILE) // 1024} kB z {os.path.getsize(DATA_FILE) // 1024} kB")
+    except Exception as e:
+        print("Balíček pro super stránku:", type(e).__name__, e)
+        if os.path.exists(START_FILE):
+            os.remove(START_FILE)                  # radši žádný než starý
     # 6.333: kopie pro obrázek chaty do hodinek (hodinky_obrazek.py, další krok běhu) – jen v dočasné složce běhu,
     # nikam se nenahrává; ten krok ji hned po načtení smaže
     if os.environ.get("GITHUB_ACTIONS") and os.environ.get("RUNNER_TEMP"):
         try:
             with open(os.path.join(os.environ["RUNNER_TEMP"], "chata_scene.json"), "w", encoding="utf-8") as f:
                 json.dump(data, f, separators=(",", ":"))
+            if raw_s:
+                with open(os.path.join(os.environ["RUNNER_TEMP"], "chata_start.json"), "wb") as f:
+                    f.write(raw_s)
         except Exception as e:
             print("Obrázek pro hodinky – data:", e)
 
@@ -9757,8 +9788,8 @@ def asleep(cfg, now):
     return False
 
 
-def wake_time(cfg, d):
-    """5.262 (Petr): kdy ráno vstávám – po dnech (vstavani = „po 9:00, út 5:30, …“), jinak chladnuti_rano. (hodina, minuta)"""
+def wake_set(cfg, d):
+    """Vstávání z nastavení pro den d (vstavani = „po 9:00, út 5:30, …“), jinak chladnuti_rano. (hodina, minuta)"""
     for part in str(cfg.get("vstavani") or "").split(","):
         b = part.strip().split()
         if len(b) == 2 and b[0].lower()[:2] == WDAYS[d.weekday()]:
@@ -9772,6 +9803,21 @@ def wake_time(cfg, d):
         return h, m
     except ValueError:
         return 7, 0
+
+
+def wake_time(cfg, d):
+    """5.262 (Petr): kdy ráno vstávám. (hodina, minuta)
+    6.539 (Petr 28. 12.: „v kalendáři nemám ranní vstávání, jako to v úterý obvykle bývá – mělo by se brát, že vstávám v 9“): dřívější
+    vstávání (út, čt 5:30) platí, jen když ten den v kalendáři začíná odjezd před obvyklým vstáváním; jinak obvyklý čas = ten,
+    který je v nastavení nejčastěji. Bez načteného kalendáře platí nastavení."""
+    w = wake_set(cfg, d)
+    all_ = [wake_set(cfg, d + timedelta(days=i)) for i in range(7)]
+    us_ = max(set(all_), key=lambda x: (all_.count(x), x))
+    if w < us_ and (CAL is not None or d in PLAN):
+        lim = datetime(d.year, d.month, d.day, us_[0], us_[1], tzinfo=TZ)
+        if not any(a.date() == d and a < lim for a, b, f in plan_day(PLAN, d)[0]):
+            return us_
+    return w
 
 
 def window_plan(data, st, now, topic, cfg):

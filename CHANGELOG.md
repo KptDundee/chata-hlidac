@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.539 – 28. 12. 2026
+- **Dřívější vstávání (út, čt 5:30) jen s ranním odjezdem v kalendáři** (Petr: „nemám ranní vstávání, brát, že vstávám v 9“); jinak obvyklý
+  (nejčastější) čas z nastavení. Jedno místo `wake_time` → plán, topení i kamery. Nenačtený kalendář = nastavení.
+- **Aplikace po otevření neukazuje staré údaje** a super stránku ukáže jako první (Petr: „základní údaje co nejdřív, zbytek dočíst“): malý
+  balíček `start.enc` bez historie do grafů se stahuje souběžně s celými daty. Data z paměti jen do 2 min stará, nebo když se nic nenačte
+  do 5 s – pak s časem, ze kdy jsou. Každý běh ověří, že super stránka vyjde z malého balíčku stejně („Super stránka z malého balíčku: STEJNE“).
+
 ## 6.538 – 28. 12. 2026
 - **Ráno na solár místo generátoru** (Petr „ano“): odhad čekal hodinu od konce hlavního plánu, jako by to bylo přepnutí → solár až v 9:53,
   ŽLUT mezitím došla a rada zněla „nejpozději v 9:13 pusť generátor“. Teď se na solár čeká hodina od skutečného posledního přepnutí.

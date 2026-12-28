@@ -4,3 +4,4 @@ data.enc
 site/
 esp32/secrets.yaml
 esp32/.esphome/
+start.enc
