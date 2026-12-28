@@ -1690,6 +1690,16 @@ def r_svetlo_na_prijezd_podle_kamery():
     soukr = lambda x: cams.want(x)[0]["vchod"]
     assert not w.hit("pohyb", t(12)), "ve dne nic"
     assert not soukr(t(17)) and w.hit("pohyb", t(17)), "pryč za tmy → světlo"
+    # 0.69 (Petr 28. 12.): kamera → 5 min, telefon → 20 min
+    import time as _t
+    class Ta:
+        def set(self, *a): return 1
+    class Re:
+        def send_lights(self): pass
+    for tel, mi in ((False, 5), (True, 20)):
+        L_ = P.Lights({"sched": {"vit": {"light": "x", "po": 20, "po_cam": 5, "dark": [[0, 9e9]]}}}, Ta(), Re())
+        L_.welcome("t", phone=tel)
+        assert abs(L_.vit_off[0] - _t.time() - mi * 60) < 5, (tel, L_.vit_off)
     assert not soukr(t(20, 30)), "pozdní příjezd: kamera čeká i po plánovaném návratu"
     assert cams.want(t(20, 30))[0]["oko"], "ostatní kamery po návratu vypnuté"
     tp.light_t = t(20, 40); assert not w.hit("pohyb", t(20, 40) + 5), "přepnutí světla není pohyb"

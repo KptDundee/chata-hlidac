@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.544 – 28. 12. 2026 (Raspberry 0.69)
+- Terasa rozsvícená kamerou svítí 5 minut místo 20 (Petr: „kamera to zapíná přesně v tu chvíli“). Podle polohy telefonu dál 20 minut.
+
 ## 6.543 – 28. 12. 2026
 - Pojistka „zdroj dochází“ bere čas z průběhu plánu, ne z vlastního odhadu (Petr: „neznamená to, že rozhoduje i jiné místo?“). Odhad výdrže se
   použije, jen když plán není; solární baterie už teď pod alarmem hlásí vždy.

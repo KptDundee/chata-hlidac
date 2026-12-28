@@ -35,6 +35,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.69 (Petr 28. 12.: „bohatě stačí, když bude svítit 5 min“): světlo zapnuté kamerou svítí 5 min (vit.po_cam), podle telefonu dál vit.po
   - 0.68 (Petr 28. 12.: „udělej“): hláška „zásuvka 7 nenaskočila do 2 min“ se počítá od rozběhu motoru, ne od Startu; když motor stojí nebo
           zásuvka v tomhle nabíjení už naskočila, nepřijde; v záznamu „zap N s po rozběhu motoru“
   - 0.66 (Petr: „udělej ty kamery, ať se k tomu nemusíme vracet“): zkouška z aplikace – 5 min jako při příjezdu (CamWatch.test_to)
@@ -119,7 +120,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.68"
+VER = "0.69"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -4126,7 +4127,7 @@ GEN = None
 
 class Lights:
     """Rozvrh od hlídače: {"t", "sim": {"win": [[od, do]…], "lights": [jména], "dur": s},
-    "vit": {"light": jméno, "po": min, "dark": [[západ, východ]…]}}."""
+    "vit": {"light": jméno, "po": min (telefon), "po_cam": min (kamera), "dark": [[západ, východ]…]}}."""
 
     def __init__(self, st, tapo, relay):
         self.st, self.tapo, self.relay = st, tapo, relay
@@ -4156,7 +4157,7 @@ class Lights:
         if not any(a <= now < b for a, b in v.get("dark") or []):
             log("Příjezd za světla – světlo netřeba")
             return
-        po = int(v.get("po") or 20) * 60
+        po = int(v.get("po") or 20) * 60 if phone else int(v.get("po_cam") or 5) * 60      # kamera hlásí, až když tam jsem (0.69)
         # telefon hlásí příjezd i dlouho předem → do plánovaného příchodu; kamera až když tam jsem → jen vit.po
         plan_b = max([b for b in v.get("arr") or [] if now - 2 * 3600 < b < now + 2 * 3600], default=0) if phone else 0
         off_t = min(now + 3600, max(now + po, plan_b + po))

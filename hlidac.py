@@ -3164,7 +3164,7 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
         # 6.213 (Petr 3. 12.: „jsem doma, ale terasa nic“ – telefon ohlásil příjezd 21:28, terasa svítila do 21:48, Petr dorazil
         # ~21:54): zhasnout až 20 min po pozdějším z (příjezd podle telefonu, plánovaný příchod), nejdéle 60 min po příjezdu
         arr_ = [int(b.timestamp()) for a, b, f in away_list(cfg, PLAN, now, days=1) if a <= now + timedelta(hours=12) and b > now - timedelta(hours=2)]
-        vit = {"light": str(L[0].get("n") or ""), "po": int(po), "dark": dark, "arr": arr_[:3],
+        vit = {"light": str(L[0].get("n") or ""), "po": int(po), "po_cam": 5, "dark": dark, "arr": arr_[:3],
                "cam": str(cfg.get("svetla_vitani_kamera") or "VCHOD")}      # 6.529: kamera, která příjezd zachytí (Raspberry 0.65)
     S = {"sim": {"win": win if sim_on else [], "lights": lts, "dur": int(cfg.get("svetla_simulace_s") or 90)}, "vit": vit or None}
     # 6.233 (Raspberry krok 6 – rychlá upozornění): zásuvky River → chata (bez 230 V) a zásuvka generátoru
@@ -3250,7 +3250,7 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
               + ", ".join(f"{hm_(a)}–{hm_(b)}" for a, b in S["cam"]["sleep"]))
     print("Raspberry – rozvrh světel: zdání " + (", ".join(f"{hm_(a)}–{datetime.fromtimestamp(b, TZ).strftime('%H:%M')}" for a, b in win) or "nic")
           + f" ({', '.join(x.replace(' (TP)', '') for x in lts) or 'žádné světlo'}); vítání "
-          + (f"{vit['light'].replace(' (TP)', '')} při příjezdu za tmy (kamera {vit['cam']}, poloha), zhasne po {vit['po']} min" if vit else "vypnuto")
+          + (f"{vit['light'].replace(' (TP)', '')} při příjezdu za tmy (kamera {vit['cam']} – svítí {vit['po_cam']} min, telefon – {vit['po']} min)" if vit else "vypnuto")
           + ("" if pi_active(data) else " · Raspberry světla zatím neobstarává – dělá to hlídač"))
 
 

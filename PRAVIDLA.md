@@ -194,7 +194,7 @@ Kroky zatopení do plánu (karta Plán, animace, hodinky) počítá jen hlídač
 
 ## H. Světla, kamery, zdání přítomnosti
 Zdání přítomnosti jen večer (západ – půlnoc), první hodinu po odjezdu ne, terasa + chodba náhodně; terasa při příjezdu podle
-polohy, sama zhasne po ~20 min; kamery podle přítomnosti. Hlídač spočítá rozvrh, Raspberry provádí ✅.
+polohy, sama zhasne po 20 min (příjezd podle telefonu) nebo po 5 min (zachytila kamera – to už tam jsem; Petr 28. 12.); kamery podle přítomnosti. Hlídač spočítá rozvrh, Raspberry provádí ✅.
 
 ## I. Síť, router, Raspberry
 Raspberry: znovupřipojení Wi‑Fi, restart routeru, vlastní restart – pravidla jen v Raspberry ✅. Upozornění „Raspberry se

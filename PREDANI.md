@@ -1,4 +1,4 @@
-# PŘEDÁNÍ – chata-hlidac (stav 28. 12. 2026, hlídač 6.540, Raspberry 0.68)
+# PŘEDÁNÍ – chata-hlidac (stav 28. 12. 2026, hlídač 6.544, Raspberry 0.69)
 
 Tento soubor je pro **novou konverzaci s Claude**. Přečti ho celý, než cokoli uděláš. Pak `PRAVIDLA.md` (pravidla, katalog rad, testy).
 Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi jistý, jestli něco existuje, **hledej tam a v kódu**, netvrď z hlavy.
@@ -103,6 +103,8 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
 - Audit 23. 12. (Claude Doc „Chata – kde aplikace rozhoduje sama“): A a B hotové, z C nepřevedeno C24 (součet spotřeby), C25 (ikony
   počasí), B21 (napětí z Nastavení); mimo audit zbyly hranice v diagnostice Wi‑Fi a u vlhkosti.
 - Všechna pravidla (591) jsou v Claude Sheet „Chata – všechna pravidla k projití“ a v PDF – Petr je chce projít po oblastech.
+- 28. 12. nákup mimo kalendář: telefon odjezd nenahlásil (starší Chata poloha), kamera vypnutá → terasa nic. Petr instaluje 1.4; zkusit, jestli
+  odjezd zapne kamery. Když ne: návrh „kamera VCHOD zapnutá vždy za tmy“ (zatím nechce).
 - Terasa podle kamery VCHOD: ověřit na skutečných příjezdech (camw / vit v činnostech Raspberry); když kamera pohyb nehlásí, zbývá
   Bluetooth přívěsek. Po osvědčení zrušit rozsvícení podle telefonu.
 - **JEDNO ROZHODOVACÍ CENTRUM** (Petr 28. 12. „ano, udělej, co navrhuješ“): centrum = `plan_card` nad `wtl`. Po částech, každou porovnat na 1 680
