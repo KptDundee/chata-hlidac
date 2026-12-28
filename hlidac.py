@@ -9582,6 +9582,8 @@ def window_plan(data, st, now, topic, cfg):
     # nabíjí se s velkými (rozpočet generátoru ji odečte, gen_rates) a rada to řekne
     sm_g_ = gen_small(data, cfg)
     sm_and_ = f" a malou ({sm_g_['soc']:.0f} %)" if sm_g_ else ""
+    # 6.545 (Petr 28. 12.: „ano“): konec při první plné (6.508) – jediné místo textu pro všechny rady; dřív „dokud se nabíjejí obě“
+    first_txt_ = f", dokud nebude první {'velká' if sm_g_ else 'z nich'} plná"
     # 6.450 (Petr 19. 12.: „když jsem doma, ať se přepojuje z jedné River na druhou tak, aby při nabíjení měly cca stejně“):
     # plán přepíná jen na hranicích úseků – přidá se okamžik, kdy plnější River (kdyby jela sama) klesne na úroveň té druhé,
     # počítáno od teď a od chvíle, kdy přestane stačit solár (západ). Je to jen MOŽNOST přepnutí navíc; zda ji plán využije,
@@ -10847,7 +10849,7 @@ def window_plan(data, st, now, topic, cfg):
                        if why_e_[1] in RV else f"bez nabíjení by solární baterie do {hmd(why_e_[0], now)} klesla pod alarm")
                 if nm_e:
                     todo_add(data, 6, f"{'teď' if t0e_ <= ts + 300 else ('nejpozději ' if est_late_ else '') + hmv(t0e_, now)} pusť generátor a nabij {nm_e}"
-                             f"{('' if not fm_e_ else ', dokud se nabíjejí obě' if len(ks_) > 1 else goal_txt_(ks_[0], t0e_))} – {we_}", "warn", "rv",
+                             f"{('' if not fm_e_ else first_txt_ if len(ks_) > 1 else goal_txt_(ks_[0], t0e_))} – {we_}", "warn", "rv",
                              at=t0e_, act="charge", to="all" if len(ks_) > 1 else ks_[0], cat=2)
                     if i_e or charging_now_ or pre_ or (need and not found and (in_win or need.get("s0"))):
                         data["todo_x"][-1]["run"] = t0e_          # 6.517: další nabíjení – neslučovat s předchozím (build_todo)
@@ -11007,7 +11009,7 @@ def window_plan(data, st, now, topic, cfg):
                          f"nabíjení skončí samo (zásuvku vypne Raspberry) a generátor pak vypni", "warn", "rv", at=max(int(ts), int(sF_)),
                          act="charge", to=o1_[0], cat=2)
             else:
-              todo_add(data, 6, f"{s0w_} pusť generátor {fzw_} a nabíjej obě velké River{sm_and_}, dokud se nabíjejí obě velké"
+              todo_add(data, 6, f"{s0w_} pusť generátor {fzw_} a nabíjej obě velké River{sm_and_}{first_txt_}"
                      f"{fin_ or ' –'} nabíjení skončí (zásuvku vypne Raspberry) a generátor vypni, dál by se nabíjela jen jedna velká", "warn", "rv", at=max(int(ts), int(sF_)), act="charge",
                      to="all", cat=2)
         elif need.get("start") is not None and ts < late_u:
@@ -11031,7 +11033,7 @@ def window_plan(data, st, now, topic, cfg):
         # 6.524 (Petr 26. 12.): nabít v nejbližší kratší chvíli doma (ráno před odjezdem) – místo „Rozhodni“
         o1_ = one_need_()
         todo_add(data, 6, f"{hmv(need['c0'], now)} pusť generátor a nabij {rv_short(RV[o1_[0]]['name']) if o1_ else ' a '.join(rv_short(RV[k]['name']) for k in need['ks'])}{sm_and_}"
-                 f"{goal_txt_(*[o1_[0], need['c0']]) if o1_ else ', dokud se nabíjejí obě' if need.get('first') else ''} – "
+                 f"{goal_txt_(*[o1_[0], need['c0']]) if o1_ else first_txt_ if need.get('first') else ''} – "
                  + (f"bez nabíjení by River do {hmd(w1, now)} klesla nejníž asi na {need['mg0']:.0f} %, s nabíjením asi na {need['mg']:.0f} %"
                     if need.get("mg0") is not None and need.get("mg") is not None and need["mg"] > need["mg0"]
                     else f"bez nabíjení energie do {hmd(w1, now)} nevydrží"),
@@ -11040,7 +11042,7 @@ def window_plan(data, st, now, topic, cfg):
         # 6.519 (Petr 25. 12.: „takže tohle zapracuješ také“): generátor běží, ale plán potřebuje ještě jedno nabíjení → rada hned
         ks2_ = " a ".join(rv_short(RV[k]["name"]) for k in need["ks"])
         todo_add(data, 6, f"{'nejpozději ' if need.get('start') is None else ''}{hmv(need['c0'], now)} pusť generátor znovu a nabij {ks2_}{sm_and_}"
-                 f"{', dokud se nabíjejí obě' if need.get('first') else ''} – bez dalšího nabíjení energie v River do {rd(w1)} {hm(w1)} nevydrží",
+                 f"{first_txt_ if need.get('first') else ''} – bez dalšího nabíjení energie v River do {rd(w1)} {hm(w1)} nevydrží",
                  "warn", "rv", at=int(need["c0"]), act="charge", to="all" if len(need["ks"]) > 1 else need["ks"][0], cat=2)
         data["todo_x"][-1]["run"] = int(need["c0"])
         print(f"Další nabíjení po tom, které běží: {ks2_} od {hm(need['c0'])}")

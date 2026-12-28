@@ -222,7 +222,7 @@ def d_nabit_do_plna_v_jednom_behu():
     # 6.482: pryč 17–20 bez výroby jede z River (dřív ze soláru) → nabíjí se víc; začátek ve 21:00 do 22:00 ještě stihne do plna
     g, T = w.get("g") or [], w["t"]
     i = [k for k, x in enumerate(g) if x and datetime.fromtimestamp(T[k], TZ).day == 17]
-    if "dokud se nabíjejí obě" in rad[0]:
+    if "dokud nebude první" in rad[0]:
         # 6.515 (pravidlo 24. 12. „nabíjet obě, dokud se nabíjejí obě“, když je to stejně bezpečné): konec při první plné River,
         # začátek tak, aby se do 22:00 stihlo totéž
         assert m and int(m.group(1)) * 60 + int(m.group(2)) <= 21 * 60 + 30, rad[0]
@@ -680,7 +680,7 @@ def r_rada_rika_duvod_z_vypoctu():
     # důvod přepnutí se proto zkouší po konci okna (22:10)
     data, out, w = plan(karta=True, cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
                         pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))])
-    assert any(x.get("act") == "charge" and "dokud se nabíjejí obě" in x["txt"] for x in data["todo_x"]) or \
+    assert any(x.get("act") == "charge" and "dokud nebude první" in x["txt"] for x in data["todo_x"]) or \
         any(x.get("act") == "charge" for x in data["todo_x"]), [x["txt"] for x in data["todo_x"]]
     data, out, w = plan(karta=True, cas=d(22, 10, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
                         pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))])
@@ -1075,7 +1075,7 @@ def d_nabijet_obe_kolem_20():
     r = [x["txt"] for x in data["todo_x"]]
     # 6.508: když je to stejně bezpečné, nabíjí se obě, dokud se nabíjejí obě (začátek pořád při ~20 %)
     assert r and (r[0].startswith("v 11:50 pusť generátor na plyn a nabij obě do plna") and "obě budou mít asi 20 %" in r[0]
-                  or r[0].startswith("v 11:50 pusť generátor na plyn a nabíjej obě velké River, dokud se nabíjejí obě velké")), r
+                  or r[0].startswith("v 11:50 pusť generátor na plyn a nabíjej obě velké River, dokud nebude první z nich plná")), r
     # žádné tam a zpátky: před nabíjením se nepřepíná (rada přepnout až po nabití, nejvýš jedna)
     sw_ = [x for x in data["todo_x"] if x.get("act") == "switch"]
     assert len(sw_) <= 1 and all((x.get("at") or 0) > d(11, 50, den=23).timestamp() for x in sw_), r
@@ -1083,7 +1083,7 @@ def d_nabijet_obe_kolem_20():
     # 6.503 (Petr 24. 12.: „obě budou na ~20 %“, když byly na 5 a 3 % – oprava textu): už pod hranicí → skutečný stav
     data, out, w = plan(cas=d(8, 50, den=24), sol=80, rv=(5, 3), cur="r", zdroj="AAA111", slunce=0.0, karta=True)
     r2 = [x["txt"] for x in data["todo_x"] if x.get("act") == "charge"]
-    assert r2 and "obě budou" not in r2[0] and (" 5 %" in r2[0] and " 3 %" in r2[0] or "dokud se nabíjejí obě" in r2[0]), r2
+    assert r2 and "obě budou" not in r2[0] and (" 5 %" in r2[0] and " 3 %" in r2[0] or "dokud nebude první" in r2[0]), r2
 
 
 @pravidlo
@@ -1269,7 +1269,7 @@ def d_nabijet_dokud_se_nabiji_obe():
     data, out, w = plan(karta=True, cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
                         pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))])
     r = [x["txt"] for x in data["todo_x"] if x.get("act") == "charge"]
-    assert len(r) == 1 and r[0].startswith("teď pusť generátor") and "dokud se nabíjejí obě" in r[0], [x["txt"] for x in data["todo_x"]]
+    assert len(r) == 1 and r[0].startswith("teď pusť generátor") and "dokud nebude první" in r[0], [x["txt"] for x in data["todo_x"]]
     g, rv = w.get("g") or [], w["rv"]
     ch = [k for k, x in enumerate(g) if x]
     # 6.509 (Petr 24. 12.: rada 76 %, průběh 71 % – „musí to poslouchat hlavní plán“): čas a stav druhé River v radě = průběh plánu
@@ -1284,7 +1284,7 @@ def d_nabijet_dokud_se_nabiji_obe():
                     pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))],
                     data_navic={"rivers": [{"sn": "SMALL1", "name": "malá", "wh": 256, "soc": 20, "online": True}], "sm_need": {"need": True}})
     rm = [x["txt"] for x in dm["todo_x"] if x.get("act") == "charge"]
-    assert rm and "nabíjej obě velké River a malou (20 %), dokud se nabíjejí obě velké" in rm[0], rm
+    assert rm and "nabíjej obě velké River a malou (20 %), dokud nebude první velká plná" in rm[0], rm
     j = j9                                                    # krok, ve kterém je první plná a nabíjení skončilo
     assert ch and max(rv["AAA111"][j], rv["BBB222"][j]) >= 98.5 and min(rv["AAA111"][j], rv["BBB222"][j]) < 98.5, \
         (rv["AAA111"][j], rv["BBB222"][j])
@@ -1349,7 +1349,7 @@ def d_nabijeni_jen_s_radou():
     r = [x for x in data["todo_x"] if x.get("act") == "charge"]
     b = _behy(w)
     assert len(b) == 1 and len(r) == 1 and abs(b[0] - r[0]["at"]) <= 600, (b, [x["txt"] for x in r])
-    assert datetime.fromtimestamp(b[0], TZ).day == 20 and "dokud se nabíjejí obě" not in r[0]["txt"], r[0]["txt"]
+    assert datetime.fromtimestamp(b[0], TZ).day == 20 and "dokud nebude první" not in r[0]["txt"], r[0]["txt"]
     i = max(k for k, t in enumerate(w["t"]) if t <= d(22, 0, 20).timestamp())
     assert min(w["rv"]["AAA111"][i], w["rv"]["BBB222"][i]) >= 90, (w["rv"]["AAA111"][i], w["rv"]["BBB222"][i])
     lo = min(w["rv"][c][k] for k, c in enumerate(w["src"]) if c != "s" and w["st"][k] != "h")
@@ -1427,7 +1427,7 @@ def d_konec_nabijeni_raspberry_jako_rada():
             st = dict(pred)
             data, _, _ = plan(karta=True, stav=st, **k)
             r = sorted((x for x in data["todo_x"] if x.get("act") == "charge"), key=lambda x: x["at"])
-            prvni = "dokud se nabíjejí obě" in r[0]["txt"]
+            prvni = "dokud nebude první" in r[0]["txt"]
             assert bool(st.get("chg_first")) == prvni, (r[0]["txt"], st.get("chg_first"))
             vysl.add(prvni)
     assert vysl == {True, False}

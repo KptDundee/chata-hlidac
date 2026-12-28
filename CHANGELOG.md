@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.545 – 28. 12. 2026
+- Rada na nabíjení obou River: „dokud nebude první z nich plná“ místo „dokud se nabíjejí obě“ (Petr: „ano“ – věta se pletla s „dokud se
+  nenabijí obě“). S malou River „dokud nebude první velká plná“. Text je na jednom místě (`first_txt_`); chování nabíjení beze změny.
+
 ## 6.544 – 28. 12. 2026 (Raspberry 0.69)
 - Terasa rozsvícená kamerou svítí 5 minut místo 20 (Petr: „kamera to zapíná přesně v tu chvíli“). Podle polohy telefonu dál 20 minut.
 

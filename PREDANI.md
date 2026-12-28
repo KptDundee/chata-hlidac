@@ -78,7 +78,7 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
 - **6.527**: animace plánu od teď 24 h (`superDraw`, `planFrames`); kanystry se zapisují v Generátor → ⛽ Benzín.
 - **6.526**: River ze soláru se radí jen při předpovědi aspoň 200 W (`river_surplus` = jediný výpočet přebytku); varování „nevydrží“ pod 5 %
   jako plán; „přepni na solár teď“ ruší „nech chatu na River“. Zásuvka 8 na Raspberry beze změny (povolení od 30 W); doporučeno nechat a na jaře ověřit úbytek baterie na datech.
-- **Nabíjet obě River, dokud se nabíjejí obě** (24. 12.): konec při první plné River, když je to stejně bezpečné; jinak obě do plna.
+- **Nabíjet obě River, dokud se nabíjejí obě** (24. 12.; v radách od 6.545 „dokud nebude první z nich plná“): konec při první plné River, když je to stejně bezpečné; jinak obě do plna.
   Raspberry pak zásuvku 7 vypne (sched.gen.first). Generátor vypíná Petr.
 - **Zásuvka 7** (generátor → River): po zapojení VYPNUTÁ; zapíná ji Raspberry po Startu v aplikaci a 30 s zahřátí. 24. 12. se k ní
   Raspberry nepřihlásilo (jiné přihlašovací údaje) – Petr ji znovu přidal do Tapo, od 22:58 OK. Raspberry 0.63 testuje adresy
