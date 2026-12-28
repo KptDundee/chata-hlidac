@@ -61,8 +61,6 @@ den_do = 22:00                 # výhled dne: do kolika má chata na soláru vyd
 vstavani = po 9:00, út 5:30, st 9:00, čt 5:30, pá 9:00, so 9:00, ne 9:00   # kdy ráno vstávám (od spaní do vstávání se nic nepřepíná ani nenabíjí)
 nutne_river_v = 22:00          # od kdy naléhavě opakovat „TEĎ přepni chatu na River“ (po 5 min), když baterie do rána nevydrží a chata jede ze soláru; vypnuto = nikdy
 ticho = 0:00-5:45              # noční klid: v tu dobu chodí jen ohrožení chodu (baterie pod 12,0 V, River pod 15 %, lednice…); doporučení (přepni, nabij, odjezd) počkají na konec klidu
-# od kdy ráno panely reálně nabíjí (minut po východu slunce)
-nabijeni_od_vychodu_min = 90
 # kapacita solární baterie
 kapacita_Ah = 200
 kapacita_odhad_Ah = 76       # 6.179: kapacita, se kterou počítá # a předpovědi (podle Zdraví baterie; testy ji samy nemění)

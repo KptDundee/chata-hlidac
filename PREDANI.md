@@ -78,6 +78,7 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
 - **6.527**: animace plánu od teď 24 h (`superDraw`, `planFrames`); kanystry se zapisují v Generátor → ⛽ Benzín.
 - **6.526**: River ze soláru se radí jen při předpovědi aspoň 200 W (`river_surplus` = jediný výpočet přebytku); varování „nevydrží“ pod 5 %
   jako plán; „přepni na solár teď“ ruší „nech chatu na River“. Zásuvka 8 na Raspberry beze změny (povolení od 30 W); doporučeno nechat a na jaře ověřit úbytek baterie na datech.
+- **Jedna výdrž (6.547):** do kdy co vydrží, jen přes `krok_sol` / `krok_rv` / `kdy_dojde` / `rano_t`. Než řekneš „je to z jednoho místa“, pusť `VSE=1 python3 tests/test_pravidla.py` (756 situací, všechna místa proti sobě) a řekni výsledek; topení, voda a palivo takhle prověřené NEJSOU.
 - **Jedno centrum (6.546):** radu o zdroji a nabíjení smí dát jen `window_plan`, `plan_card`, `nouze`, `rady_centra`; konec běžícího nabíjení jen `chg_end`. Nová věc = `fakt(...)` + větev v `rady_centra`, nikdy vlastní `todo_add` / zpráva / výpočet v aplikaci (hlídá test).
 - **Nabíjet obě River, dokud se nabíjejí obě** (24. 12.; v radách od 6.545 „dokud nebude první z nich plná“): konec při první plné River, když je to stejně bezpečné; jinak obě do plna.
   Raspberry pak zásuvku 7 vypne (sched.gen.first). Generátor vypíná Petr.

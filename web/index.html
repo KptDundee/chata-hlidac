@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.546", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.547", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -885,8 +885,10 @@ function render(){
     const old = d.rivers_t && Date.now()/1000 - d.rivers_t > 3600;
     rvEl.innerHTML = rv.map(r=>{
       const soc = r.soc, low = r.lvl === "bad" || r.lvl === "warn", lc = r.lvl === "bad" ? "var(--crit)" : "var(--warn)";   /* 6.474: barva od hlídače */
-      const chg = (r.in_w||0) > 20, mins = chg ? r.chg_min : r.dsg_min;
-      const t = mins && mins < 6000 ? ` · ${chg?"plná za":"vydrží"} ${hmH(mins/60)}` : "";
+      const chg = (r.in_w||0) > 20, k6 = String(r.sn||"").slice(-6), GP = genLive(d);
+      /* 6.547: výdrž i konec nabíjení jen od hlídače (dřív vlastní odhad River) */
+      const u = chg ? ((GP && (GP.rv||[]).find(x=>k6.endsWith(String(x.sn||"?")))) || {}).fin : (r.out_w||0) > 1 ? ((r.wh||768) < 500 ? d.sm_run : (d.rv_run||{})[k6]) : null;
+      const t = u && u > Date.now()/1000 ? ` · ${chg?"plná":"vydrží do"} ${relDay(u)} ${hmT(u)}` : "";
       const st = !r.online ? "vypnutá / offline" : chg ? `⚡ nabíjí ${nf(r.in_w)} W` : (r.out_w||0) > 1 ? `odběr ${nf(r.out_w)} W` : "v klidu";
       return `<div class="card tile"><div class="l">🔋 ${r.name}</div><div class="v" ${low?`style="color:${lc}"`:""}>${nf(soc)}<small>%</small></div>
         <div class="socbar" style="margin-top:8px;height:6px"><div style="width:${Math.max(0,Math.min(100,soc||0))}%;background:${low?lc:"var(--s3)"}"></div></div>
@@ -1764,18 +1766,12 @@ function nightRows2(d, h){ const r = nightRow(d, h); return !r ? [] : Array.isAr
    upozornění a rad; dlaždice ukazuje to nejdůležitější, stejnými slovy */
 // 5.273 (Petr: „u soláru kdy přepnout na River, u River kdy nabít“): každá rada patří své dlaždici (x.tile: sol / rv)
 function todoRow(d, h, tile = "sol"){
-  const x = todoGet(d).now.find(y => (y.tile || "sol") === tile);   /* 6.504: přes todoGet */
-  if(!x){ if(tile !== "sol") return null;   // solár bez rady: kdy šetrně / večer přepnout (plán)
-    const r = planRow(d, h); return r ? [r[0], r[1], 0, "w"] : null; }   /* 6.501 (audit A5): vlastní večerní rada „přepni na River“ zrušena – radí jen plán */
+  const Q = todoGet(d);
+  let x = Q.now.find(y => (y.tile || "sol") === tile);   /* 6.504: přes todoGet */
+  if(!x && tile === "sol" && h.cs === "s") x = Q.later.find(y => y.act === "switch" && y.to && y.to !== "s");   /* 6.547: pozdější přepnutí na River = rada z centra (dřív vlastní text „šetrně na River v…“) */
+  if(!x) return null;
   const c = x.lvl==="crit" ? "--crit" : x.lvl==="ok" ? "--good" : "--warn";
   return ["➜", `<span style="color:var(${c})">${advHtml(x.co || x.txt, x.proc, x.opts)}</span>`, 0, "w"];   /* 6.506 */
-}
-/* 5.223 (Petr): plán počítá s přepnutím na River později – krátce kdy (šetrné k baterii; solár do té doby i déle vydrží) */
-function planRow(d, h){
-  const W = d.wplan; if(!W || !W.ok || h.now - W.t > 1800 || h.cs!=="s") return null;
-  const g = (W.segs||[]).find(x=>x.src!=="s" && x.a > h.now);
-  if(!g || (W.segs||[]).some(x=>x.src!=="s" && x.a <= h.now) || g.a - h.now > 18*3600) return null;
-  return ["➜", `<span style="color:var(--text2)">šetrně na River v ${hmT(g.a)}</span>`];
 }
 /* 4.78: barva dlaždice Solární baterie podle výhledu – stejné zdroje jako řádky „do 22:00“ a „do rána“ */
 // 6.63 (Petr): do kdy vydrží na spodní hranici 50 #. 6.64: i když chata jede z River („jedu pryč – vyplatí se přepnout,
@@ -6707,8 +6703,8 @@ function rcMinutes(pts){ let m = 0; for(let i=1;i<pts.length;i++){ const a = pts
 function small12(x){
   const e = x.ef; if(!e || !e.online || (e.wh||768) >= 500) return null;
   const ow = (e.out_w||0) - 0, iw = e.in_w||0; if(ow <= RU(DATA, "rv_idle_W") || iw > RU(DATA, "rv_in_W")) return null;
-  const left = e.soc!=null ? Math.max(0, e.soc - 5)/100 * (e.wh||256) * 0.9 : null, hrs = left!=null ? left / ow : null;
-  return `napájí 12 V (světla) · ${nf(ow)} W${hrs!=null ? ` · vydrží ~${hrs >= 48 ? `${nf(hrs/24,0)} dní` : `${relDay(Date.now()/1000 + hrs*3600)} ${hmT(Date.now()/1000 + hrs*3600)}`}` : ""}`;
+  const u = DATA.sm_run, now = Date.now()/1000;      /* 6.547: výdrž počítá jen hlídač (vydrz_mala) */
+  return `napájí 12 V (světla) · ${nf(ow)} W${u && u > now ? ` · vydrží ~${u - now >= 48*3600 ? `${nf((u - now)/86400,0)} dní` : `${relDay(u)} ${hmT(u)}`}` : ""}`;
 }
 /* 5.85: % nabití – teď od EcoFlow, jinak poslední známé (šedě, s časem) */
 /* 6.514: verdikt nabití River od hlídače (≤ hranice = problém); klíč = posledních 6 znaků sériového čísla */
@@ -8075,7 +8071,6 @@ const SETTINGS = [
     ["menic_vlastni_W","Vlastní spotřeba měniče","Victron v režimu On ~6 W","W",1,"num"],
     ["kapacita_Ah","Kapacita baterie","Štítek","Ah",10,"num"],
     ["kapacita_odhad_Ah","Kapacita pro výpočty","S ní počítá # a předpovědi (podle Zdraví baterie)","Ah",1,"num"],
-    ["nabijeni_od_vychodu_min","Panely začnou nabíjet","Minut po východu slunce","min",15,"num"],
   ]],
   ["EcoFlow River", [
     ["river_vymenit","River skoro vybitá","Upozornit, ať ji vyměníš","","", "sw"],
@@ -8227,7 +8222,6 @@ const SET_HELP = {
   menic_vlastni_W: "Kolik bere měnič Victron sám pro sebe, když je zapnutý. Přičítá se ke každému výpočtu odběru z baterie (předpověď do rána, výdrž). Vyšší = opatrnější předpovědi.",
   kapacita_Ah: "Jmenovitá kapacita solární baterie. Hlídač ji ale postupně nahrazuje skutečnou kapacitou naměřenou z posledních nocí (a v chladu ji zmenšuje). Ovlivňuje „vydrží do rána“ a výhled.",
   kapacita_odhad_Ah: "S jakou kapacitou solární baterie počítají # a předpovědi (6.179: pevné číslo – testy kapacity ve Zdraví baterie ho samy nemění; když se tam kapacita ustálí jinde, přepiš ji sem).",
-  nabijeni_od_vychodu_min: "Kolik minut po východu slunce začnou panely opravdu nabíjet. Do té doby se ještě počítá s vybíjením – „do rána“ = do východu + tento čas. Vyšší = opatrnější předpověď.",
   river_vymenit: "Upozornění, když River, ze které jede chata, klesne pod hranici „Vyměnit pod“ – ať včas přepojíš na jinou. Vypnuto = nehlásí se.",
   river_vymenit_pod: "Procenta River (podle EcoFlow), pod kterými přijde „vyměň River“. Vyšší = dřív, s větší rezervou.",
   river_Wh: "Kapacita jedné velké River (River 2 Pro = 768 Wh). Z ní a z % se počítá, kolik Wh v River zbývá a jak dlouho vydrží.",

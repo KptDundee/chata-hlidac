@@ -1291,6 +1291,46 @@ def a_zprava_o_konci_nabijeni_dnesni_vecer():
 
 
 @pravidlo
+def a_vydrz_vsude_stejna():
+    """6.547 (Petr 28. 12.: „po padesáté ti říkám, že vše má jít z jednoho místa“): plán, rada, aplikace, dlaždice, předpovědi, hodinky
+    i malá River říkají v každé situaci totéž (28. 12.: aplikace „do rána nevydrží“, hodinky „vydrží ✓“ pro stejnou River)."""
+    sys.path.insert(0, os.path.join(ROOT, "tests"))
+    import vsechna_mista as V
+    _reset()
+    spatne = []
+    with V.nahrad():
+        for sit in V.SITUACE[::9 if not os.environ.get("VSE") else 1]:
+            x = V.run(*sit)
+            r = V.rozdily(x)
+            if r:
+                spatne.append((sit, r))
+    assert not spatne, (len(spatne), spatne[:3])
+
+
+@pravidlo
+def a_vydrz_pocita_jen_jedno_misto():
+    """6.547: do kdy něco vydrží, smí počítat jen krok_sol / krok_rv (a plán, jehož průběh s nimi porovnává a_vydrz_vsude_stejna).
+    Odběr chaty a výrobu z energy_model proto nesmí číst žádná jiná funkce; aplikace nepočítá výdrž vůbec."""
+    import ast
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    smi = {"energy_model", "krok_sol", "krok_rv", "window_plan",
+           "strict_floor", "river_surplus", "sun_for_river", "sol_run_ok",           # přebytek výroby a hranice (ne výdrž)
+           "forecast", "day_outlook", "outlook", "river_supply", "river_runtimes",   # jen součty a W k zobrazení
+           "river_capacity"}                                                         # měření kapacity River ze skutečnosti
+    jine = set()
+    for f in ast.parse(src).body:
+        if isinstance(f, ast.FunctionDef) and f.name not in smi:
+            for n in ast.walk(f):
+                if isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant) and n.slice.value in ("load_w", "load_a", "prod_ah", "idle_a"):
+                    jine.add((f.name, n.lineno))
+    assert not jine, sorted(jine)
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    assert "dsg_min" not in web and "chg_min" not in web, "aplikace zase používá odhad River místo hlídače"
+    f12 = web[web.index("function small12("):]
+    assert "e.wh||256" not in f12[:f12.index("\n}")], "aplikace zase sama počítá výdrž malé River"
+
+
+@pravidlo
 def a_zdroj_a_nabijeni_radi_jen_centrum():
     """6.546 (Petr 28. 12.: „vše z jednoho místa, pokud neplatí výjimka“): radu, z čeho má chata jet a kdy nabíjet, smí dát jen centrum
     (plán, kroky plánu, nouze, rady_centra). Výjimky: porucha při běžícím nabíjení a palivo (okamžitá reakce), River bez spojení."""
@@ -1608,6 +1648,7 @@ def r_odhad_rika_duvod():
     """6.513 (Petr 25. 12.: rada „přepni na ČERV – odhad podle plánu“ neříkala proč; rada = co udělat + důvod): přepnutí z odhadu
     za plánem má důvod z téhož výpočtu, podle kterého odhad rozhodl."""
     P = [(d(17, 0, 20), d(20, 0, 20)), (d(7, 45, 21), d(19, 45, 21))]
+    # 6.547: 20:20 (dřív 20:23) – odhad navazuje přesně na konec plánu
     # 6.516: večer se nabíjí (dřív noc na solár) – přepnutí z odhadu před zítřejším odjezdem s důvodem z výpočtu
     data, _, _ = plan(karta=True, cas=d(17, 23, den=20), sol=100, rv=(80, 25), cur="r", zdroj="BBB222", pryc=P, spani=[(d(0, 0, 21), d(7, 15, 21))],
                       zatez_w=60.0)
@@ -1615,7 +1656,7 @@ def r_odhad_rika_duvod():
     assert r == ["kdykoli do zítra 07:45 (před odjezdem) přepni na River ČERV – ŽLUT by do zítra 19:45 klesla asi na 0 %, "
                  "ČERV vydrží (skončí asi na 20 %)"], r
     c = [x["txt"] for x in data["todo_x"] if x.get("act") == "charge"]
-    assert c and c[0].startswith("nejpozději v 20:23 pusť generátor a nabij ČERV a ŽLUT – bez nabíjení by ČERV do zítra 07:15 klesla"), c
+    assert c and c[0].startswith("nejpozději v 20:20 pusť generátor a nabij ČERV a ŽLUT – bez nabíjení by ČERV do zítra 07:15 klesla"), c
     return
     # 6.515 (Petr 25. 12. „a“ – odhad nabíjí jen když by bez nabíjení nevydržela rezerva): bez nabíjení na noc ČERV, důvod z odhadu
     assert r == ["kdykoli do zítra 00:00 (před spaním) přepni na River ČERV – ŽLUT by do zítra 07:15 klesla asi na 0 %, "

@@ -28,6 +28,18 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.547 – 28. 12. 2026
+- Do kdy co vydrží, z jednoho místa (Petr: „po padesáté ti říkám, že vše má jít z jednoho místa“; aplikace „do rána nevydrží“ × hodinky
+  „vydrží ✓“ pro stejnou River). Jediný krok `krok_sol` / `krok_rv`, jediný okamžik `kdy_dojde`, jediné ráno `rano_t` (hodina po východu).
+  - Smazané vlastní výpočty: River, ze které chata jede · ostatní River · noční předpověď · výhled dne · výhled na týden (+ `cabin_consumption`)
+    · „do rána“ na hodinkách · malá River v aplikaci a v upozornění · odhad River (`dsg_min`) v aplikaci · nastavení `nabijeni_od_vychodu_min`.
+  - Smazané rady mimo centrum: „Zítra můžeš chatu připojit na solární baterii“, „Připojit chatu … jde nejdřív“, „Zvaž přechod na River“,
+    řádek „šetrně na River v…“. „Chata je bez proudu“ bere, kam přepnout, z `nouze_kam`.
+  - Poměr dnešní výroby a naměřený proud první hodinu počítá jen `energy_model` (`vyroba_pomer`).
+  - Oprava plánu: odhad navazuje přesně na konec plánu (dřív vypadlo až 10 min spotřeby).
+  - Testy: `tests/vsechna_mista.py` – celý hlídač v 756 situacích, všechna místa musí říkat totéž (při vydání každá devátá, `VSE=1` všechny);
+    odběr a výrobu nesmí číst žádná nová funkce.
+
 ## 6.546 – 28. 12. 2026
 - Všechno o zdroji chaty a nabíjení z jednoho místa (Petr: na jednom obrázku „za 5 min vypni generátor“ a „do 21:39“ – „vše z jednoho místa,
   pokud neplatí výjimka“):
