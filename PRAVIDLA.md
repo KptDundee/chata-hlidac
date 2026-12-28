@@ -238,8 +238,9 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 - **Jediné místo pro rady na přepnutí z plánu = řetěz kroků (`plan_card`)** (Petr 20. 12., 6.468): teď / v HH:MM / do (před spaním,
   před odjezdem) / po návratu, probuzení; navíc „kdykoli do HH:MM“ (6.274 – plán chce teď jinou River, ale ta současná vydrží do
   spaní / odjezdu) a „přepni na X – mělo být před spaním“ (6.194 – plán na začátku spaní chce jiný zdroj; platí do přepnutí / vstávání).
-  Nic jiného rady na přepnutí nedává (6.541). Jediná výjimka je `nouze` v témže místě: zdroj dojde do 30 min a plán ho nevystřídá
-  (nebo plán není) → „přepni na X teď – Y dojde asi v …“. Pravidlo 6.68 („nepřepínat River → River, když vydrží“) zrušeno – platí plán
+  Nic jiného rady na přepnutí nedává (6.541). Pojistka `nouze` v témže místě: zdroj podle průběhu plánu klesne do 30 min pod
+  hranici (River 5 %, solár alarm) a plán ho nevystřídá → „přepni na X teď – …“. Odhad výdrže se použije, jen když plán není; solární baterie
+  už pod alarmem platí vždy (6.543, Petr 28. 12.). Pravidlo 6.68 („nepřepínat River → River, když vydrží“) zrušeno – platí plán
   (vyrovnání jen mezi bezpečnými plány; plán počítá do další skutečné možnosti nabít).
 - Aplikace (karta Plán, dlaždice, superstránka) jen zobrazují `data.plan_card`; nic nepočítají.
 - Karta Plán: **24 h** (bod po bodu) · **Týden** (dlouhý odjezd, šetření soláru, dobití do plna, když začíná do 7 dní) ·

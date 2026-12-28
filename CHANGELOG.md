@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.543 – 28. 12. 2026
+- Pojistka „zdroj dochází“ bere čas z průběhu plánu, ne z vlastního odhadu (Petr: „neznamená to, že rozhoduje i jiné místo?“). Odhad výdrže se
+  použije, jen když plán není; solární baterie už teď pod alarmem hlásí vždy.
+- Když se plán nespočítá, starý průběh z minulého běhu se zahodí.
+
 ## 6.542 – 28. 12. 2026
 - Jedno rozhodovací centrum, část 2–4 – nabíjení, topení, odjezd: smazán druhý výpočet „čím chata pojede, až budu pryč“ i s částí na stránce
   Plán, zprávy „nabij River“, „než odjedeš přepoj“, „můžeš jet“ a zpráva 70 min před odjezdem (asi 300 řádků).

@@ -9188,33 +9188,41 @@ def nouze_kam(data, cfg, src, soc=None):
 def nouze(data, cfg, now, chain, BLK_, W):
     """6.541 (Petr 28. 12.: „jedno rozhodovací centrum a to řídilo všechno“): NOUZE – zdroj, ze kterého chata jede, dojde dřív, než ho plán
     vystřídá (nebo plán vůbec není). Dřív to hlídalo 7 kontrol, každá s vlastním výpočtem i zprávou. Dojde za ≤ 30 min → teď;
-    bez plánu i: dojde ve spaní / pryč → před ním (5.280). Nabíjená River neubývá (6.433)."""
+    bez plánu i: dojde ve spaní / pryč → před ním (5.280). Nabíjená River neubývá (6.433).
+    6.543 (Petr 28. 12.: „neznamená to, že rozhoduje i jiné místo?“; „ano“): když plán je, čas dojití je z jeho průběhu; odhad výdrže se
+    použije, jen když plán není. Solární baterie už teď pod alarmem = skutečný stav, platí vždy."""
     ts = now.timestamp()
     srcN_ = cur_source(data, cfg, ts)
-    if srcN_ == "s":
-        alN_ = ocv_soc((cfg.get("baterie_kriticka_V") or 12.0) + 0.05)          # 5.201: pod alarmem → hned
-        pcN_ = (data.get("hq") or {}).get("pct")
-        uN_ = ts if pcN_ is not None and pcN_ < alN_ else (data.get("day_fc") or {}).get("t_empty") or (data.get("day_fc") or {}).get("t_empty_n")
-    elif srcN_ and srcN_ not in {str(r_.get('sn') or '')[-6:] for r_ in rivers_charging(data)}:
-        uN_ = (data.get("rv_run") or {}).get(srcN_) or ((data.get("river_sup") or {}).get("until") if (data.get("river_sup") or {}).get("sn") == srcN_ else None)
-    else:
+    alN_ = ocv_soc((cfg.get("baterie_kriticka_V") or 12.0) + 0.05)              # 5.201
+    pcN_ = (data.get("hq") or {}).get("pct")
+    T_, C_ = W.get("t") or [], W.get("src") or []
+    if not srcN_ or srcN_ in {str(r_.get('sn') or '')[-6:] for r_ in rivers_charging(data)}:
         uN_ = None
+    elif srcN_ == "s" and pcN_ is not None and pcN_ < alN_:
+        uN_ = ts
+    elif T_:
+        lv_, lim_ = (W.get("sol") or [], alN_) if srcN_ == "s" else ((W.get("rv") or {}).get(srcN_) or [], cfg.get("river_rezerva_pct") or 5)
+        uN_ = None
+        for t_, c_, v_ in zip(T_, C_, lv_):
+            if t_ < ts - 600:
+                continue
+            if c_ != srcN_:                                                    # plán ji vystřídá
+                break
+            if v_ is not None and v_ < lim_:
+                uN_ = max(ts, t_)
+                break
+    elif srcN_ == "s":
+        uN_ = (data.get("day_fc") or {}).get("t_empty") or (data.get("day_fc") or {}).get("t_empty_n")
+    else:
+        uN_ = (data.get("rv_run") or {}).get(srcN_) or ((data.get("river_sup") or {}).get("until") if (data.get("river_sup") or {}).get("sn") == srcN_ else None)
     # spaní a odjezd hlídá plán sám; tady jen když plán není
-    blN_ = next((b for b in BLK_ if b[0] > ts and uN_ and b[0] <= uN_ < b[1]), None) if not W and not any(b[0] <= ts < b[1] for b in BLK_) else None
+    blN_ = next((b for b in BLK_ if b[0] > ts and uN_ and b[0] <= uN_ < b[1]), None) if not T_ and not any(b[0] <= ts < b[1] for b in BLK_) else None
     dN_ = None if not uN_ else ts if uN_ <= ts + 1800 else blN_[0] if blN_ else None
-    # plán ji do té doby nabije → platí jeho rada o nabíjení; dojde-li do 30 min, je naléhavá (opakuje se)
-    gN_ = dN_ is not None and srcN_ != "s" and any(ts - 300 <= t_ <= uN_ and srcN_ in str(g_ or "").split(",") for t_, g_ in zip(W.get("t") or [], W.get("g") or []))
-    if gN_ and dN_ <= ts:
-        for x in data.get("todo_x") or []:
-            if x.get("act") == "charge" and x.get("lvl") == "warn" and (x.get("at") or 0) <= uN_:
-                x["lvl"] = "crit"
-                x.pop("_nt", None)
-                print(f"Nouze: River dojde asi v {hmd(uN_, now)} → naléhavě „{x['txt'][:60]}“")
-    if dN_ is not None and not gN_ and not any(c["to"] != srcN_ and (c["d"] or c["a"]) <= max(uN_, ts) + 600 for c in chain):
+    if dN_ is not None and not any(c["to"] != srcN_ and (c["d"] or c["a"]) <= max(uN_, ts) + 600 for c in chain):
         toN_, nmN_ = nouze_kam(data, cfg, srcN_)
         rN_ = (W.get("nm") or {}).get(srcN_) or next((r.get("name") for r in data.get("rivers") or [] if str(r.get("sn", ""))[-6:] == srcN_), "?")
         zN_ = "solární baterie" if srcN_ == "s" else f"River {rv_short(rN_)}"
-        wN_ = f"{zN_} je pod hranicí alarmu" if uN_ <= ts else f"{zN_} dojde asi v {hmd(uN_, now)}"
+        wN_ = f"{zN_} je {'pod hranicí alarmu' if srcN_ == 's' else 'skoro vybitá'}" if uN_ <= ts else f"{zN_} dojde asi v {hmd(uN_, now)}"
         nN_ = dN_ <= ts + 300
         if toN_:
             todo_add(data, 9, (f"přepni na {nmN_} teď" if nN_ else f"kdykoli do {hmd(dN_, now)} přepni na {nmN_}") + f" – {wN_}", "crit" if nN_ else "warn",
@@ -9479,13 +9487,13 @@ def window_plan(data, st, now, topic, cfg):
     návrat, západ / východ slunce). Když nějaké rozdělení vyjde → žádný poplach (rozpis pro web). Když ne → kterou River
     a na kolik % nabít a do kdy nejpozději začít, aby nabíjení skončilo v okně: zpráva 2 h předem, v nejpozdější čas
     (nejpozději ve 20:00) akutně. Mimo okno a při nabíjení nic. data["wplan"] pro web."""
-    (data.get("wplan") or {}).pop("sw_to", None)        # 6.273: rada s časem jen z tohoto běhu
+    data.pop("wplan", None)                              # 6.543: plán i průběh vždy jen z tohoto běhu (když výpočet spadne, starý neplatí)
+    data.pop("wtl", None)
     import math
     ts = now.timestamp()
     data.setdefault("todo_x", [])                        # 5.215: rady pro dlaždici (sbírá se během běhu; 6.390: od začátku běhu)
     M = energy_model(data, cfg, now)
     RV = river_models(data, cfg, now)
-    data.pop("wplan", None)
     keys = ("wp_none",)
     if M["ah_now"] is None:
         for k in keys:

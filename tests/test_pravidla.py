@@ -546,16 +546,18 @@ def x_animace_spotreba_a_z_baterie():
     assert "chata ${nf(f.ac)} W · z baterie ${nf(f.w)} W" in w
 
 
-def _nouze(src, minut, nabiji=(), rv=(8, 60), sol=60, chain=(), g=None, bez_planu=False, spi=()):
+def _nouze(src, minut, nabiji=(), rv=(8, 60), sol=60, chain=(), plan_min=None, spi=()):
     _reset()
     H.cur_source = lambda dd, c, t: src
     H.rivers_charging = lambda dd: [{"sn": k} for k in nabiji]
     now = d(15); ts = now.timestamp(); te = int(ts + minut * 60)
     data = {"rv_run": {"AAA111": te}, "day_fc": {"t_empty": te}, "hq": {"pct": sol}, "todo_x": [],
             "rivers": [{"sn": "AAA111", "name": "ČERV. VELKÁ ECFLW old", "soc": rv[0]}, {"sn": "BBB222", "name": "ŽLUT VELKÁ  ECFLW new", "soc": rv[1]}]}
-    W = {} if bez_planu else {"t": [ts + 600 * i for i in range(144)], "g": [g if g and i in (1, 2) else None for i in range(144)]}
-    if g:
-        H.todo_add(data, 6, "teď pusť generátor a nabij obě River – jinak dojdou", "warn", "rv", act="charge", to="all")
+    W = {}                                                    # plan_min = kdy zdroj dojde podle plánu (None = plán není, "ne" = nedojde)
+    if plan_min is not None:
+        T_ = [ts + 600 * i for i in range(144)]
+        lv = [3 if plan_min != "ne" and x >= ts + plan_min * 60 else 60 for x in T_]
+        W = {"t": T_, "src": [src] * 144, "sol": lv, "rv": {"AAA111": lv}, "g": [None] * 144}
     with contextlib.redirect_stdout(io.StringIO()):
         H.nouze(data, dict(H.DEFAULTS), now, [dict(d=ts + m * 60, a=ts + m * 60, to=k) for m, k in chain],
                 [(ts + a * 60, ts + b * 60) for a, b in spi], W)
@@ -575,11 +577,13 @@ def r_nouze_v_centru():
     assert "generátor" in _nouze("AAA111", 20, rv=(8, 10), sol=30)[0][0]
     assert "River ŽLUT" in _nouze("s", 20)[0][0] and "solární baterie dojde" in _nouze("s", 20)[0][0]
     assert "pod hranicí alarmu" in _nouze("s", 300, sol=5)[0][0]
-    r = _nouze("AAA111", 20, g="AAA111,BBB222")                # plán ji hned nabije → jen jeho rada, naléhavě
-    assert len(r) == 1 and "generátor" in r[0][0] and r[0][1] == "crit", r
-    r = _nouze("AAA111", 200, bez_planu=True, spi=[(120, 600)])       # bez plánu: dojde ve spaní → přepnout před ním
+    r = _nouze("AAA111", 200, spi=[(120, 600)])                # bez plánu: dojde ve spaní → přepnout před ním
     assert len(r) == 1 and r[0][0].startswith("kdykoli do 17:00") and r[0][1] == "warn", r
-    assert not _nouze("AAA111", 200, spi=[(120, 600)])
+    for z in ("AAA111", "s"):                                  # 6.543: když plán je, rozhoduje jeho průběh, ne odhad výdrže
+        assert not _nouze(z, 20, plan_min="ne"), z
+        assert not _nouze(z, 20, plan_min=200, spi=[(120, 600)]), z
+        assert len(_nouze(z, 300, plan_min=20)) == 1, z
+    assert "pod hranicí alarmu" in _nouze("s", 300, sol=5, plan_min="ne")[0][0]
     src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
     for f in ("def eve_plan", "def urgent_river", "def predict_empty", "def kroky_pozadi", "plan_ok_ and on_river"):
         assert f not in src, f

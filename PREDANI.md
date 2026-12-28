@@ -61,7 +61,7 @@ Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi ji
 - Rady: `todo_add`, `build_todo` (sloučení, rozpory jen ve stejnou dobu, upozornění k radám). Katalog rad v PRAVIDLA.md.
 - Upozornění: `alarm` (stupně `lvl` – zhoršení = nová zpráva), `check_river` (jen chata bez proudu, malá River), `pi_silence`
   („z chaty nechodí data“ = Raspberry není připojené k prostředníkovi – nic víc).
-- Zdroj dochází: jen `nouze` v `plan_card` (6.541).
+- Zdroj dochází: jen `nouze` v `plan_card` (6.541); čas z průběhu plánu, odhad jen bez plánu (6.543).
 
 ## Jedno místo pro rozhodování (Petr 21. 12., závazné)
 
