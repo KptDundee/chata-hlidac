@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.539", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.540", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -799,6 +799,10 @@ document.addEventListener("visibilitychange", () => { if(!document.hidden){ live
 let LOADED_AT = 0;          /* 6.318: kdy se naposledy povedlo načíst data (stará data z paměti po návratu nezobrazovat) */
 /* 6.539 (Petr 28. 12.: „základní údaje co nejdřív, zbytek se může dočíst během pár vteřin“): onStart = malý balíček jen pro super stránku
    (start.enc, bez historie do grafů) se stahuje souběžně; když přijde dřív než celá data, ukáže se hned */
+/* 6.540: jak dlouho trvá start aplikace na tomhle telefonu – poslední start v řádku Verze */
+const BOOTT = {};
+function bootT(k, end){ if(BOOTT.hotovo) return; BOOTT[k] = Math.round(performance.now());
+  if(end){ BOOTT.hotovo = 1; try{ store.set("boot_t", `start ${nf(BOOTT["ukázáno"]/1000,1)} s (stránka ${nf((BOOTT["stránka"]||0)/1000,1)} · data ${nf(((BOOTT["data"]||0) - (BOOTT["stránka"]||0))/1000,1)} · odemčení ${nf((BOOTT["ukázáno"] - (BOOTT["data"]||0))/1000,1)})`); }catch(_){} } }
 async function load(pw, onStart){
   let full = false;
   if(onStart) load0(pw, "start.enc").then(s => { if(!full){ LOADED_AT = Date.now(); onStart(s); } }).catch(()=>{});
@@ -810,16 +814,17 @@ async function load0(pw, file){
     try{
       const g = await fetch(`https://api.github.com/repos/KptDundee/chata-hlidac/contents/${file}?ref=gh-pages&t=`+Date.now(),
         {headers:{Authorization:"Bearer "+tok, Accept:"application/vnd.github.raw"}, cache:"no-store"});
-      if(g.ok){ const e = await g.json(); const d = await decrypt(e, pw); keep(e); return liveMerge(d); }
+      if(g.ok){ const e = await g.json(); if(file === "start.enc") bootT("data"); const d = await decrypt(e, pw); keep(e); return liveMerge(d); }
     }catch(e){}
   }
   const r = await fetch(file+"?"+Date.now(), {cache:"no-store"});
   if(!r.ok) throw new Error("nodata");
-  const e = await r.json(); const d = await decrypt(e, pw); keep(e);
+  const e = await r.json(); if(file === "start.enc") bootT("data"); const d = await decrypt(e, pw); keep(e);
   return liveMerge(d);
 }
 /* super stránka z malého balíčku; po návratu do aplikace zůstane historie z dřívějška, dokud nepřijdou celá data */
 function startShow(s){
+  bootT("ukázáno", 1);
   if(DATA && !DATA.start){ const {points, days, start, ...x} = s; DATA = {...DATA, ...x}; } else DATA = s;
   startDraw();
 }
@@ -1245,7 +1250,7 @@ function renderVers(d){
     : cmp(av, FLIP_VER) < 0 ? `<span class="vbad">Flip ${av} – nahraj ${FLIP_VER}</span>` : `Flip ${av}`;
   /* 6.262 (Petr: „proč je hlídač červeně?“): web bývá o běh napřed – červeně jen když hlídač zůstává pozadu přes 20 min */
   const hl = d.ver ? (d.ver !== WEB_VER && Date.now()/1000 - (d.checked || 0) > 1200 ? `<span class="vbad">hlídač ${d.ver}</span>` : `hlídač ${d.ver}`) : "hlídač ?";
-  $("vers").innerHTML = `Verze: web ${WEB_VER} · ${hl} · ${flip}`;
+  $("vers").innerHTML = `Verze: web ${WEB_VER} · ${hl} · ${flip}${store.get("boot_t") ? ` · ${escH(store.get("boot_t"))}` : ""}`;
   $("ver").textContent = "v" + WEB_VER;
   try{ $("sunhd").innerHTML = sunNextHtml(d); }catch(e){}         // 5.222: nejbližší západ / východ slunce v záhlaví
 }
@@ -1831,7 +1836,10 @@ function dayPhase(d){
   if(!r) return {ph:"day", now};
   return {ph: now < r ? "predawn" : now < st ? "day" : "evening", now, rise:r, set:st};
 }
-const dkey = t => new Date(t*1000).toLocaleDateString("sv-SE",{timeZone:"Europe/Prague"});
+/* 6.540: převod času na den si pamatuje po hodinách (posun Prahy je vždy celé hodiny) – bez toho se u tisíců bodů historie počítal znovu
+   a spolkl 97 % kreslení celé stránky */
+const DKEY = new Map();
+const dkey = t => { const h = Math.floor(t/3600); let k = DKEY.get(h); if(k === undefined){ k = new Date(t*1000).toLocaleDateString("sv-SE",{timeZone:"Europe/Prague"}); if(!(t > 0)) return k; DKEY.set(h, k); } return k; };
 function nightCorr(d){
   return {c:0, n:0};          // 5.101: bez opravy „±V z minulých nocí“ – učí se jen noční odběr (hlídač)
   const e = Object.keys(d.nlog||{}).sort().map(k=>d.nlog[k]).filter(x=>x.a!=null && x.raw!=null && !x.riv).slice(-10).map(x=>x.a-x.raw).sort((a,b)=>a-b);
@@ -8001,7 +8009,8 @@ async function unlock(pw, silent){
   let tm = 0;
   if(silent){ let ct = 0; try{ ct = +localStorage.getItem("enc_cache_t") || 0; }catch(_){}
     if(Date.now() - ct < 120000) await mem(false); else tm = setTimeout(()=>mem(true), 5000); }
-  try{const F = await load(pw, silent ? s => { clearTimeout(tm); open_(); startShow(s); } : null); clearTimeout(tm); DATA=F;PW=pw;store.set("pw",pw);$("login").classList.add("hide");$("app").classList.remove("hide");render();return true;}
+  try{const F = await load(pw, silent ? s => { clearTimeout(tm); open_(); startShow(s); } : null); clearTimeout(tm); if(DATA && DATA.start) await new Promise(r=>setTimeout(r, 50));   /* 6.540: nejdřív nechat vykreslit super stránku */
+    setTimeout(checkWebVer, 1500); DATA=F;PW=pw;store.set("pw",pw);$("login").classList.add("hide");$("app").classList.remove("hide");render();return true;}
   catch(e){clearTimeout(tm); if(silent && e.name !== "OperationError" && await mem(true)) return true;
     if(!silent)$("lerr").textContent=e.message==="nodata"?"Data zatím neexistují – spusť hlídače na GitHubu.":"Špatné heslo.";$("login").classList.remove("hide");$("app").classList.add("hide");return false;}
 }
@@ -8537,7 +8546,7 @@ document.addEventListener("click", e=>{
   addEventListener("popstate", ()=>{ if(skip){ skip--; return; }
     const id = [...open].pop(); if(id){ open.delete(id); closeOf(id)(); } });
 })();
-(async()=>{const s=store.get("pw"), bt=$("boot");
+(async()=>{const s=store.get("pw"), bt=$("boot"); bootT("stránka");
   if(s){ bt.classList.remove("hide"); const t0=Date.now(); const iv=setInterval(()=>{$("bootsec").textContent=Math.round((Date.now()-t0)/1000)+" s";},500);
     const ok=await unlock(s,true); clearInterval(iv); bt.classList.add("hide"); if(ok) return; }
   $("login").classList.remove("hide");})();

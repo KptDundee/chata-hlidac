@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.540 – 28. 12. 2026
+- **Rychlejší start aplikace podruhé** (Petr: „superstránka se rychleji nenačítá“): převod času na den se u každého bodu historie počítal
+  znovu (97 % kreslení) – teď si ho aplikace pamatuje, celá stránka se kreslí asi 25× rychleji. Stránka se otevírá hned z paměti telefonu
+  a nová verze se stáhne na pozadí (sw.js). V řádku Verze je, jak dlouho trval poslední start a kde čas zůstal.
+
 ## 6.539 – 28. 12. 2026
 - **Dřívější vstávání (út, čt 5:30) jen s ranním odjezdem v kalendáři** (Petr: „nemám ranní vstávání, brát, že vstávám v 9“); jinak obvyklý
   (nejčastější) čas z nastavení. Jedno místo `wake_time` → plán, topení i kamery. Nenačtený kalendář = nastavení.
