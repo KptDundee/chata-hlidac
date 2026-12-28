@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.541", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.542", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1973,7 +1973,7 @@ async function planSave(tok, P, sha, msg){
 /* úseky z hlídače (data.away = plán, dny mimo plán jako minulý týden) pro den k → [{a,b}] */
 function awayDay(d, k){ return (d.away||[]).filter(x=>dK(new Date(x[0]*1000))===k).map(x=>({a:hmT(x[0]), b:hmT(x[1]), btn:!!x[2]})); }
 function tilePlan(d, h){
-  const t = {k:"plan", icon:"🗓", label:"Jsem pryč a spím"}, A = d.away_plan, nxt = (d.away||[]).find(x=>x[1] > h.now);
+  const t = {k:"plan", icon:"🗓", label:"Jsem pryč a spím"}, nxt = (d.away||[]).find(x=>x[1] > h.now);
   if(!nxt) return {...t, cls:"na", v:"–", st:"Žádný odjezd v plánu", a:"Doplň plán na týden"};
   const away = nxt[0] <= h.now;
   /* 6.502 (audit A6): barvu a řádek dává hlídač (data.view.plan) – pořadí a texty tam */
@@ -2142,13 +2142,6 @@ function detPlan(body){
         <div><div class="plhome sub" style="padding-top:4px;${home?"":"display:none"}"></div>
           <div class="plivs" style="${home?"display:none":""}">${(ivs.length?ivs:[{a:"",b:""}]).map(iv).join("")}<button type="button" data-padd style="font:inherit;padding:2px 8px;font-size:13px">+ úsek</button></div></div>
         <label style="display:flex;flex-direction:column;align-items:center;font-size:11.5px;line-height:1.1"><input type="checkbox" data-home ${home?"checked":""} style="margin:2px 0">doma</label></div>`; };
-    const AP = d.away_plan, calc = !AP || !(AP.ivs||[]).length ? "" : `<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)"><b>Jak hlídač počítá nejbližší úseky</b>
-      <div class="sub" style="margin:4px 0 6px">Obvyklý odběr chaty: přes den ~${nf(AP.w_day)} W, v noci ~${nf(AP.w_night)} W. Doma mezi úseky jede chata ze zapojené River. River musí na konci úseku mít aspoň ${nf(AP.res)} %.</div>
-      ${AP.ivs.map(iv=>{ const W = iv.why||{}, R = AP.rv||{};
-        const rv = Object.entries(W.rv||{}).map(([k,x])=>`${escH(pn((R[k]||{}).name||k))}: na začátku ~${x.s0} %, spotřebuje ~${x.drop} % (kapacita ${R[k]&&R[k].cap?`~${R[k].cap} Wh do chaty${R[k].est?", ze štítku":""}`:"?"}) → ${x.ok?`zbude ~${x.s0-x.drop} % ✓`:`<b style="color:var(--crit)">nestačí</b>`}`).join("<br>");
-        const res = iv.src==="solar" ? "pojede solár" : iv.src==="river" ? `pojede ${escH(pn((R[iv.k]||{}).name||""))}` : `<b style="color:var(--crit)">nic nestačí</b>`;
-        return `<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px"><b>${relDay(iv.a)} ${hmT(iv.a)}–${hmT(iv.b)}</b> → ${res}<br>Solár: na začátku ~${W.sol?Math.max(0,W.sol.pct0):"?"} # → ${W.sol&&W.sol.ok?"vydrží ✓":"nevydrží"}<br>${rv}</div>`; }).join("")}
-      <div class="sub" style="margin-top:4px">Spočítáno ${relDay(AP.t)} ${hmT(AP.t)}.</div></div>`;
     const c = d.cfg||{}, WK = {}; for(const part of String(c.vstavani||"").split(",")){ const b = part.trim().split(/\s+/); if(b.length===2) WK[b[0].slice(0,2).toLowerCase()] = b[1]; }
     const DN = ["po","út","st","čt","pá","so","ne"], grp = {}; for(const x of DN){ const t = WK[x] || String(c.chladnuti_rano||"7:00"); (grp[t] = grp[t] || []).push(x); }
     const wtxt = Object.entries(grp).sort((a,b)=>a[1].length-b[1].length).map(([t,ds])=>`${ds.length===7?"každý den":ds.join(", ")} ${t}`).join(" · ");
@@ -2168,7 +2161,6 @@ function detPlan(body){
       ${det("Jak to funguje", `<div class="sub" style="line-height:1.5">
         <b>Co platí pro den</b> (první, co existuje): <b>✎ ruční</b> úprava tady → <b>🗓 kalendář</b> (TRENINK, TrSLEV, PRIVAT; událost ±1 h na cestu, volno do 2 h = pořád pryč) → <b>↺ jako minulý týden</b> → doma. Ruční úprava má tedy přednost před kalendářem. Ukládá se jen den, který změníš – ostatní jedou dál podle kalendáře.<br>
         <b>Úsek</b> od – do; „do“ dřív než „od“ = přes půlnoc. Uložit můžeš kdykoli, hlídač to načte do pár minut.</div>`)}
-      ${calc ? det("Jak hlídač počítá nejbližší úseky", calc) : ""}
       </div>
       <div id="pl_tab_spim"${vis("spim")}>
       <div style="font-size:14px;margin-bottom:6px">Kdy jdu spát a kdy vstávám – každou noc zvlášť.</div>

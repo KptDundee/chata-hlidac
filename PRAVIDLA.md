@@ -87,7 +87,8 @@ notifikace, záloha, odhad) berou výsledek plánu, resp. stejné podmínky.
 
 Kde se rozhoduje – **6.541 (Petr 28. 12.: „jedno rozhodovací centrum a to řídilo všechno“): o přepínání jen `plan_card`** (řetěz kroků + `nouze`).
 Staré výpočty `eve_plan`, `urgent_river`, `predict_empty`, rady z `day_outlook`, `window_plan` a varování v `check_river` jsou smazané i se zprávami
-(`STARE_UP`). `check_river` hlásí jen poruchu „chata je bez proudu“. Na řadě: nabíjení, topení, odjezd (`away_plan`, `rsol_rules`).
+(`STARE_UP`). `check_river` hlásí jen poruchu „chata je bez proudu“. 6.542: totéž nabíjení (`window_plan`), topení (`heat_plan`) a odjezd – druhé
+výpočty `away_plan`, `river_charge_hint`, `dep_confirm` smazané, zpráva k radě nemá vlastní text (nt = jen ikona a naléhavost).
 - aplikace: superstránka (`superHtml`), animace (`sceneTask` – vyčítá radu **z textu** regulárními výrazy), dlaždice River
   (`tileRiver`), stránka River (`riverOverview`, `detRiver`, `rvNight`), výhled dne (`dayFcRow`, `t50Row`, `planCovers`)
 
@@ -166,8 +167,8 @@ Staré výpočty `eve_plan`, `urgent_river`, `predict_empty`, rady z `day_outloo
 | Zátěž (zásuvka 7) až po zahřátí motoru: „Zahřátí motoru před zátěží“ (`gen_zahrati_s`, výchozí 30 s, mění se na stránce nabíjení) od naskočení motoru; pak klidový výkon a po 30 s plný. Stejná hodnota pro Raspberry i zálohu hlídače (`gen_warm_s`) | Petr 20. 12. |
 | Rychlý návrat výkonu po zakašlání motoru, opravdový start s rozehřátím | Petr |
 
-Kde se rozhoduje: **⚠ tři místa radí „nabij“** – `window_plan` (`wp_chg`, `wp_pre`, `wp_none`), `away_plan` (`chg`),
-`river_charge_hint` (`rvchg`, `rvchg20`). Řízení výkonu: Raspberry (`pi_gen_ctl`) ✅.
+Kde se rozhoduje: jen `window_plan` (6.542); zpráva = rada. Samostatně zůstává `wp_none` / `wp_fail` (plán nevychází) a porucha nabíjení.
+Řízení výkonu: Raspberry (`pi_gen_ctl`) ✅.
 
 ## E. Ochrana solární baterie (napětí)
 | Pravidlo | Zdroj |
@@ -220,9 +221,8 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 ### Doplněno 16. 12. 2026 odpoledne (Petr)
 - Nikde „doma → nic“: rada o přepnutí zdroje se hlídá vždy. Doma i při spaní / odjezdu stejné pravidlo, jen termín je buď okamžik v plánu, nebo začátek úseku (spaní / odjezd) – s předstihem, ne na poslední chvíli.
 - Vyrovnání River před nabíjením (Petr 19. 12.): když jsem doma, plán přepíná chatu mezi River tak, aby při začátku nabíjení z generátoru měly obě podobně (max. příkon 870 W – jinak se nakonec nabíjí jedna sama a generátor jede na půl). Jen mezi bezpečnými plány: rezervy na noc / odjezd mají přednost a solár se kvůli vyrovnání nebere. Žádné přelévání energie mezi River (velké ztráty).
-- Předpověď vybití (Petr 20. 12.): podle úbytku právě zapojeného zdroje (River → rezerva, solár → alarm) upozornění 30 min předem. Při jízdě z River měnič mlčí vždy – nepoužívá se.
 - River, ze které chata jede, dochází (6.541): jen rada centra – 30 min předem, naléhavá se opakuje; žádná samostatná informace při 15 %. Vybitá / offline a z chaty nic nechodí (Raspberry mlčí > 10 min) → hned „Chata je bez proudu“.
-- Upozornění na rady – jedno pravidlo pro všechny, i pro rady s vlastním textem upozornění: 30 min před termínem, naléhavé (bez termínu) hned, jen jednou, dokud rada trvá; žádné výjimky „dopředu“ (Petr 21. 12.: „já tohle nechci dopředu!“).
+- Upozornění na rady – jedno pravidlo pro všechny (přepnutí, nabíjení, topení, ostatní): text = rada z aplikace, 30 min před termínem, naléhavé (bez termínu) hned, jen jednou, dokud rada trvá; žádné výjimky „dopředu“ (Petr 21. 12. a 28. 12.). Zpráva 70 min před odjezdem a „můžeš jet“ zrušeny.
 - Změna rady v upozornění (Petr 20. 12.): „Dřívější rada … už neplatí“ jen když se změní, CO udělat (jiný zdroj / jiná River / jiná akce). Když se změní jen čas, zpráva ohlásí „Změnil se čas (dřív …)“. Jiný text téže rady se nehlásí. (`adv_supersede`)
 - Plánovací rezerva River = 15 % (`river_rezerva_noc_pct`): plán se nejdřív snaží držet obě River nad ní; když to nejde, platí minimum 5 % (`river_rezerva_pct`). Přepnutí na druhou River je v čase podle plánu (River se využije do 5 %), upozornění 30 min předem jako u všech rad – rada „při 15 %“ zrušena (Petr 20. 12.: „při 5 % stačí, aby naběhla lednice a River se vypne – info s předstihem; 30 min, nebudeme dávat víc pravidel“). „Hrozící vybití“ je už varování.
 - Nabíjení z generátoru zůstává co nejpozději před odjezdem (6.344 platí, s hranicí 15 %).
@@ -295,9 +295,7 @@ Odkud rada je: **plán** = z výpočtu plánu (řetěz kroků, nabíjení); **z�
 | Aplikace, animace, hodinky, dlaždice, stránka River jen přebírají `data.todo` | ✅ 6.381 |
 | Výdrž River – jeden model (`energy_model` + `rv_use_wh`) pro plán, odhad i „vydrží do“ | ✅ ověřeno 6.382 |
 | Kategorie pravidel (`RULE_CAT`) a rozhodnutí rozporů u přepnutí zdroje (`build_todo`) | ✅ 6.382 |
-| Upozornění na přepnutí zdroje jen z výsledné rady, 30 min před termínem (`ADVICE_ALARMS`) | ✅ 6.383 |
-| Upozornění na nabíjení z generátoru (wp_chg, wp_chg1, wp_pre) z výsledné rady – 6.388 | ✅ |
-| Upozornění na nabíjení z away_plan (chg), rvchg, rvchg20 | ⏳ |
+| Upozornění na přepnutí, nabíjení, topení a odjezd jen z výsledné rady, stejný text (6.541, 6.542) | ✅ |
 | Upozornění k radám jen z výsledného seznamu rad (přepni teď, nabídka soláru, zatop, zapoj nabíjení ze soláru) – 6.392 | ✅ |
 | Úplný průchod všemi `ntfy()` / `alarm()` v hlídači (6.393): rada ⇒ upozornění jen z výsledného seznamu; bezpečnostní hlášení generátoru okamžitě, ale rada je i v seznamu | ✅ |
 | Web: texty stavu z dat hlídače (`batAcute`, dlaždice „eve“ při neaktuálním plánu, nápověda dlaždice předpovědi) zatím skládá aplikace – časy ale nerozhoduje | ⏳ (jen text) |

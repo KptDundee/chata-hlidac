@@ -502,7 +502,7 @@ def u_upozorneni_30_min_a_jednou():
     def beh(cas):
         data = {"wplan": {}, "todo_x": []}
         H.todo_add(data, 7, "v 21:40 vypni generátor – ČERV ~80 %, ŽLUT ~77 %", "warn", "gen", at=int(d(21, 40).timestamp()), cat=1,
-                   nt={"title": "⛽ Vypni generátor – ČERV ~80 %, ŽLUT ~77 %", "msg": "Večerní nabíjení končí schválně dřív.", "prio": 4})
+                   nt={"ico": "⛽", "prio": 4})
         with contextlib.redirect_stdout(io.StringIO()):
             H.build_todo(data, st, cas, {}, "t")
     beh(d(11, 24))
@@ -511,6 +511,20 @@ def u_upozorneni_30_min_a_jednou():
     beh(d(21, 10))
     beh(d(21, 20))
     assert len(sent) == 1, f"čekám 1 upozornění ve 21:10, poslané: {sent}"
+    assert "21:40 vypni generátor" in sent[0], sent            # 6.542: text zprávy = rada
+
+
+@pravidlo
+def u_zprava_je_rada():
+    """6.542 (Petr 28. 12.: „jedno rozhodovací centrum“): zpráva k radě nemá vlastní text ani vlastní výpočet – je to rada z aplikace. Druhý
+    výpočet „čím pojede, až budu pryč“ (away_plan), „můžeš jet“ a zpráva 70 min před odjezdem neexistují."""
+    import re as _r
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    for f in ("def away_plan", "def dep_confirm", "def river_charge_hint", "Můžeš jet", "ADVICE_ALARMS"):
+        assert f not in src, f
+    assert not _r.findall(r'nt(?:_?\w*)?\s*=\s*\{"title"', src), "rada s vlastním textem zprávy"
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    assert "away_plan" not in web
 
 
 @pravidlo

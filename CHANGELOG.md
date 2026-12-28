@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.542 – 28. 12. 2026
+- Jedno rozhodovací centrum, část 2–4 – nabíjení, topení, odjezd: smazán druhý výpočet „čím chata pojede, až budu pryč“ i s částí na stránce
+  Plán, zprávy „nabij River“, „než odjedeš přepoj“, „můžeš jet“ a zpráva 70 min před odjezdem (asi 300 řádků).
+- Zpráva má vždy stejný text jako rada v aplikaci a chodí 30 min předem – i zatopení (dřív až v termínu).
+- Porovnáno na 1 680 situacích: plán i rady beze změny.
+
 ## 6.541 – 28. 12. 2026
 - Jedno rozhodovací centrum, část 1 – přepínání zdrojů (Petr: „jedno rozhodovací centrum a to řídilo všechno“): kam a kdy přepnout, určuje jen
   řetěz kroků plánu. Smazány staré výpočty i jejich zprávy: večer na River, před spaním přepni, solární baterie dojde, zdroj dojde za 30 min,

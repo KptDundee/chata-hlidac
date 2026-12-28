@@ -106,7 +106,7 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
 - Terasa podle kamery VCHOD: ověřit na skutečných příjezdech (camw / vit v činnostech Raspberry); když kamera pohyb nehlásí, zbývá
   Bluetooth přívěsek. Po osvědčení zrušit rozsvícení podle telefonu.
 - **JEDNO ROZHODOVACÍ CENTRUM** (Petr 28. 12. „ano, udělej, co navrhuješ“): centrum = `plan_card` nad `wtl`. Po částech, každou porovnat na 1 680
-  situacích a starý výpočet hned smazat: 1. přepínání ✅ 6.541 · 2. nabíjení · 3. topení · 4. odjezd / „můžeš jet“. Zprávy = text a krok z aplikace.
+  situacích a starý výpočet hned smazat: 1. přepínání ✅ 6.541 · 2. nabíjení, 3. topení, 4. odjezd ✅ 6.542. Zprávy = text a krok z aplikace.
   Zůstávají poruchy: bez proudu, plán nevychází, benzín, průběh nabíjení, výpadek dat, mráz, lednice, kamery, souhrn. Raspberry: zásuvka 7, konec
   nabíjení, světla.
 - Hodinky: jas světel (L900) – Petr odložil.
