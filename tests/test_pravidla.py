@@ -1864,6 +1864,18 @@ def d_zasuvka7_hlaska_od_rozbehu_motoru():
     assert g.p7_t0() == 1000, "stav motoru neznámý → jako dřív od Startu"
 
 
+@pravidlo
+def d_rano_na_solar_misto_generatoru():
+    """6.538 (Petr 28. 12.: „ano“): konec hlavního plánu není přepnutí – ráno po probuzení na solár hned, ne až za hodinu; generátor až večer
+    (dřív „nejpozději v 09:13 pusť generátor“ a solár v 09:53)."""
+    data, _, w = plan(karta=True, cas=d(6, 3, 20), sol=90, rv=(83, 29), cur="r", zdroj="BBB222", pryc=[],
+                      spani=[(d(0, 0, 20), d(9, 0, 20)), (d(0, 0, 21), d(5, 30, 21))], zatez_w=66, slunce=2.0)
+    k = kroky(w)
+    assert k[1][1] == "s" and k[1][0] <= d(9, 10, 20).timestamp(), kroky_txt(w)
+    c = [x["at"] for x in data["todo_x"] if x.get("act") == "charge"]
+    assert c and min(c) >= d(18, 0, 20).timestamp(), [x["txt"] for x in data["todo_x"]]
+
+
 # ================================================================ ostatní
 @pravidlo
 def x_verze_web_a_hlidac():

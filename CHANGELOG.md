@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.538 – 28. 12. 2026
+- **Ráno na solár místo generátoru** (Petr „ano“): odhad čekal hodinu od konce hlavního plánu, jako by to bylo přepnutí → solár až v 9:53,
+  ŽLUT mezitím došla a rada zněla „nejpozději v 9:13 pusť generátor“. Teď se na solár čeká hodina od skutečného posledního přepnutí.
+  1 680 situací: startů 1 326 → 1 317 (nikde víc), rozpory 40 → 38, River pod 15 % beze změny, přepnutí 3 416 → 3 450.
+  Totéž i pro River → River vyzkoušeno a zamítnuto (rozpory 72, o 10 startů víc).
+- Kontrola rad: krok přesně na konci plánu je už odhad, nehlásí se jako rozpor.
+
 ## 6.537 – 28. 12. 2026 (Raspberry 0.68)
 - **Zpráva „Rezerva River nestačí … zvaž nabití z generátoru“ zrušena** (Petr: „vůbec tomu nerozumím, tohle nepotřebuju“). Co dělat, je
   v radách; naléhavá „Plán nevychází – hrozí vybití“ (pod 5 %) zůstává.

@@ -9648,7 +9648,7 @@ def build_todo(data, st, now, cfg, topic):
         end_ = max([sg["b"] for sg in (data.get("wplan") or {}).get("segs", [])] or [0])     # rady za koncem plánu (odhad) se s plánem nesrovnávají
         sw_ = [x for x in now_ + later_ if x.get("act") == "switch" and x.get("to") is not None]
         for x in sw_:
-            if src_ and x["to"] not in src_ and (x.get("at") or 0) <= end_:
+            if src_ and x["to"] not in src_ and (x.get("at") or 0) < end_:      # 6.538: přesně na konci plánu už je první krok odhadu
                 chk_.append(f"rada „{x['txt']}“ vede na zdroj, který plán nepoužívá")
         for i_, x in enumerate(sw_):
             for y in sw_[i_ + 1:]:
@@ -10864,16 +10864,19 @@ def window_plan(data, st, now, topic, cfg):
             set_ = float(cfg.get("baterie_setrna_pct") or 50)
             c_ = C_[-1] if C_ else (cur if cur == "s" or cur in RV else "s")
             lsw_ = T_[-1] if T_ else ts
+            # 6.538 (Petr 28. 12.: „nejpozději v 9:13 pusť generátor“, přitom stačilo přejít na solár): konec plánu není přepnutí – na solár
+            # se čeká 1 h od skutečného posledního přepnutí (jede-li se celý plán z téhož zdroje, hned po něm)
+            lsr_ = next((T_[i] for i in range(len(C_) - 1, -1, -1) if C_[i] != (C_[i - 1] if i else cur)), ts - 3600) if T_ else ts
             est_runs_ = []                                       # 6.517: nabíjení v odhadu [{t, ks, lv0, tf, done}] – každé má svou radu
             n0_ = len(T_)
-            snap_ = (L_, dict(s_), c_, lsw_, set(chg_))
+            snap_ = (L_, dict(s_), c_, lsw_, set(chg_), lsr_)
 
             nor_ = []
 
             def run_est_(starts_, verb_):
                 """starts_ = [(nejdřív od, dokud se nabíjejí obě)] – která nabíjení odhad smí pustit (6.517: jen vyjmenovaná; kolik jich
                 je potřeba, určí hledání níž – žádné „jednou za den“)."""
-                nonlocal L_, c_, lsw_, chg_
+                nonlocal L_, c_, lsw_, lsr_, chg_
                 nor_.clear()
                 est_runs_.clear()
                 left_, fm_ = list(starts_), False
@@ -10959,7 +10962,7 @@ def window_plan(data, st, now, topic, cfg):
                         # Zdroj na minimu (River 5 %, solár pod alarmem) se přepne vždy
                         soon_ = nx2 and nx2[0] - 600 - t_ < 3600
                         low_ = L_ <= 0 if c_ == "s" else s_.get(c_, 0) <= res
-                        if want != c_ and (last_ or low_ or (t_ - lsw_ >= 3600 and not soon_)):
+                        if want != c_ and (last_ or low_ or (t_ - (lsr_ if want == "s" else lsw_) >= 3600 and not soon_)):
                             # 6.514 (Petr 25. 12.: „jak to, že vždy má být důvod a on tam není?“): každé přepnutí v odhadu má důvod
                             if not ew_ and want == "s":
                                 ew_ = (f"panely vyrábějí a solární baterie má asi {solp:.0f} # (hranice "
@@ -10968,7 +10971,7 @@ def window_plan(data, st, now, topic, cfg):
                             elif not ew_ and c_ == "s" and want in RV:
                                 ew_ = (f"solární baterie klesne asi na {solp:.0f} # – dál ji odhad nevybíjí, chata pojede z River "
                                        f"{rv_short(RV[want]['name'])} (asi {s_[want]:.0f} %)")
-                            c_, lsw_ = want, t_
+                            c_, lsw_, lsr_ = want, t_, t_
                             if ew_ and verb_:
                                 data.setdefault("wplan", {}).setdefault("est_why", []).append([int(t_), ew_])   # 6.513
                     charge(t_, lambda t: stv(t) == "h" and gen_ok(t), fm_)
@@ -10989,12 +10992,12 @@ def window_plan(data, st, now, topic, cfg):
                 return None
 
             def undo_est_():
-                nonlocal L_, c_, lsw_, chg_
+                nonlocal L_, c_, lsw_, lsr_, chg_
                 for a_ in (T_, C_, SOL_, ST_, PV_, G_):
                     del a_[n0_:]
                 for k_ in RVS_:
                     del RVS_[k_][n0_:]
-                L_, c_, lsw_, chg_ = snap_[0], snap_[2], snap_[3], set(snap_[4])
+                L_, c_, lsw_, chg_, lsr_ = snap_[0], snap_[2], snap_[3], set(snap_[4]), snap_[5]
                 s_.clear(); s_.update(snap_[1])
 
             # 6.385 (Petr 16. 12.: „proč zrovna 9:08? vydrží déle“): nejdřív odhad s nabíjením hned, jak to jde; když vychází,

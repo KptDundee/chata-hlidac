@@ -147,6 +147,7 @@ Kde se rozhoduje – **stav 20. 12. (6.468): rady na přepnutí z plánu jen ře
 | **Výjimka z „aspoň 1 h“:** odhad dalších hodin přejde na **solár jen na ≥ 2 h**; River a hlavní plán zůstávají na 1 h (2 h všude vyzkoušeno a zamítnuto – River by klesla na 5 %) (6.534) | Petr 27. 12. („ano“) |
 | **Nabíjení v odhadu se radí jen kvůli nedostatku po svém začátku** (dřívějšímu nezabrání); „Co teď udělat“ i „Později“ podle času, naléhavé první (6.536) | Petr 27. 12. („můžeš nasadit“) |
 | **Úplně stejné možnosti → pozdější přepnutí** (před spaním / odjezdem) – až poslední kritérium výběru plánu v `_pick_` (6.535) | Petr 27. 12. („udělej“) |
+| **Přechod na solár v odhadu:** hodina se počítá od skutečného posledního přepnutí, ne od konce plánu; River → River beze změny (6.538) | Petr 28. 12. („ano“) |
 | Pravidlo „každý zdroj aspoň 1 h“ (5.218) platí pro přepnutí, ne pro zůstání na tom, z čeho chata jede – první úsek na současném zdroji smí být kratší (6.487) | Petr 22. 12. |
 | River, která při běžícím generátoru přes 2 min nic nebere, je nezapojená – nepočítá se (podíl výkonu, poplach „jen na ~200 W“), **i když zbyla sama**; plné + nezapojené = nabíjení skončilo („vypni generátor“). Hlídač 6.481 i Raspberry 0.58 | Petr 22. 12. |
 | Výkon River při nabíjení řídí Raspberry (hlídač jen jako záloha, když Raspberry neřídí). Jiný odběr z generátoru = generátor − co berou nabíjené River – hlídač i Raspberry stejně (6.483) | Petr 22. 12. |
