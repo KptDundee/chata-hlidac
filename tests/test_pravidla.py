@@ -65,7 +65,7 @@ def plan(cas=d(11), sol=60, rv=(50, 50), cur="r", zdroj="AAA111", slunce=0.0, za
     H.sleep_ivs = lambda c, n: [(a.timestamp(), b.timestamp()) for a, b in sp]
     H.asleep = lambda c, n: any(a <= n < b for a, b in sp)
     H.inv_src = lambda inv, c: "s" if cur == "s" else "r"
-    H.rivers_charging = lambda dd: [{"sn": k} for k in nabiji]
+    H.rivers_charging = lambda dd: [{"sn": k, "name": RVm[k]["name"], "soc": RVm[k]["soc"], "wh": 768, "in_w": RVm[k]["chg_w"]} for k in nabiji]
     H.cur_source = lambda dd, c, t: "s" if cur == "s" else zdroj
     cfg = {"sirka": 50.0, "delka": 14.4, "baterie_setrna_pct": 50, "solar_pryc_pct": 25, "river_rezerva_noc_pct": 15,
            "river_rezerva_pct": 5, "desulfator_W": 0, "den_do": "22:00"}
@@ -1188,16 +1188,125 @@ def a_plan_dlazdice_a_prehravani_z_hlidace():
          "chain": [{"txt": "v 11:10 přepni na ČERV", "to": "AAA111", "a": ts + 4200}]},
          "wtl": {"t": T, "st": st, "g": ["", "AAA111", "AAA111"] + [""] * 9, "nm": {"AAA111": "ČERV. VELKÁ"}},
          "heat": {"steps": [{"t": ts + 1300, "txt": "zatop do 10:25 – podle křivky chladnutí bude…"}]}}
+    D["todo"] = {"list": [], "later": [{"act": "charge", "at": ts + 600, "txt": "nejpozději v 10:10 pusť generátor na benzín a nabij ČERV do plna – jinak plán nevyjde"}]}
     H.view_tiles(D, n, cfg)
     assert D["view"]["plan"] == {"cls": "ok", "a": "teď ŽLUT, od 10:50 ČERV"}, D["view"]["plan"]
     A = D["wtl"]["acts"]
     # přepnutí v 11:10 je mimo domov → poslední krok doma (5); nabíjení v prvním kroku nabíjení (1); zatopení v kroku 3 (10:30)
     assert [5, {"src": "AAA111", "txt": "⇄ v 11:10 přepni na ČERV"}] in A, A
-    assert any(j == 1 and a.get("gen") and a["txt"] == "⛽ 10:10 nabij ČERV do plna" for j, a in A), A
+    assert any(j == 1 and a.get("gen") and a["txt"] == "⛽ nejpozději v 10:10 pusť generátor na benzín a nabij ČERV do plna" for j, a in A), A
     assert [3, {"kind": "heat", "txt": "🔥 zatop do 10:25"}] in A, A
     D["wplan"] = {"t": ts, "ok": False, "need": {"name": "ČERV. VELKÁ", "target": 60, "latest": ts + 5400}, "segs": []}
     H.view_tiles(D, n, cfg)
-    assert D["view"]["plan"] == {"cls": "warn", "a": "nabij ČERV (min. 60 %) do 11:30", "act": "charge"}, D["view"]["plan"]
+    assert D["view"]["plan"] ["act"] == "charge" and "pusť generátor" in D["view"]["plan"]["a"].lower(), D["view"]["plan"]      # 6.546: text jen z rady
+
+
+@pravidlo
+def a_konec_nabijeni_z_jednoho_mista():
+    """6.546 (Petr 28. 12.: na jednom obrázku „za 5 min vypni generátor“ a „do 21:39“; „vše z jednoho místa“): konec běžícího nabíjení
+    počítá jen chg_end – malá River ho neurčuje, „dokud nebude první plná“ = první velká, jinak poslední; rada i stránka mají stejný čas;
+    pravidlo je stejné jako v Raspberry (Pwr.end_why)."""
+    _reset()
+    t = d(21, 1, den=28); ts = t.timestamp(); cfg = dict(H.DEFAULTS)
+    rv = [{"sn": "XSMALL1", "name": "malá", "wh": 256, "soc": 98, "in_w": 100, "online": True},
+          {"sn": "XAAA111", "name": "ČERV. VELKÁ", "wh": 768, "soc": 62, "in_w": 776, "online": True},
+          {"sn": "XBBB222", "name": "ŽLUT VELKÁ", "wh": 768, "soc": 45, "in_w": 852, "online": True}]
+    D = {"rivers": rv, "rv_cap": {"AAA111": {"chg": {"per100": 958}}, "BBB222": {"chg": {"per100": 906}}}}
+    st = {"chg_first": ts - 60, "gen_ctl": {"first": ts - 1200}}
+    H.rivers_charging = lambda dd: [r for r in rv if r["in_w"] > 20]
+    E = H.chg_end(D, st, cfg, ts)
+    assert E["k"] == "AAA111" and 25 * 60 < E["t"] - ts < 30 * 60, E
+    assert "ČERV bude plná" in H.chg_end_txt(E)[1] and "min" not in H.chg_end_txt(E)[0], H.chg_end_txt(E)
+    E2 = H.chg_end(D, {"gen_ctl": {"first": ts - 1200}}, cfg, ts)
+    assert E2["k"] == "BBB222" and E2["t"] > E["t"], E2                         # obě do plna → poslední
+    E3 = H.chg_end(dict(D, pig={"keep": 1, "t": ts}), st, cfg, ts)
+    assert E3["k"] == "BBB222", E3                                              # „Nabíjet dál až do plna“
+    rv[2]["in_w"] = 0
+    E4 = H.chg_end(D, dict(st, chg_tgt=["AAA111", 80]), cfg, ts)
+    assert E4["k"] == "AAA111" and E4["goal"] == 80, E4                         # jedna River → cíl
+    rv[2]["in_w"], rv[1]["soc"] = 852, 96
+    D["gen_plan"], D["todo_x"] = {"t": ts}, []
+    H.rady_centra(D, st, t, cfg)
+    x = [y for y in D["todo_x"] if y["tile"] == "gen"]
+    assert len(x) == 1 and x[0]["at"] == H.chg_end(D, st, cfg, ts)["t"], D["todo_x"]
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    assert src.count('"fin": E["t"] if E else None') == 1 and "max(fins)" not in src and "min(fins)" not in src
+    assert "asi 5 min vypni" not in src + web
+
+
+@pravidlo
+def a_zprava_o_konci_nabijeni_dnesni_vecer():
+    """6.546 (Petr 28. 12. 21:03: „teď má plnější River 64 %!“ – zpráva „za 5 min vypni“ kvůli malé s 98 %): celý večer krok po kroku –
+    zpráva přijde jednou, až zbývá asi 5 minut do plné velké River, a její čas je týž, jaký ukazuje stránka (gen_plan.fin)."""
+    import types
+    _reset()
+    t0 = d(20, 42, den=28).timestamp(); clk = [t0]; msgs = []
+    real_t = H.time
+    fake = types.SimpleNamespace(**{k: getattr(real_t, k) for k in dir(real_t) if not k.startswith("_")})
+    fake.time = lambda: clk[0]
+    class Konec(Exception):
+        pass
+
+    def sl(s_):                                                             # jen první krok smyčky, další krok pustí test sám
+        raise Konec
+    fake.sleep = sl
+    H.ntfy = lambda tp, title, msg, *a, **k: msgs.append((clk[0], title, msg))
+    puv = {f: getattr(H, f) for f in ("pig_poll", "live_push", "pi_sched", "geo_poll", "read_ecoflow_app")}
+    for f in puv:
+        setattr(H, f, lambda *a, **k: None)
+    cfg = dict(H.DEFAULTS, gen_rizeni=True, gen_palivo="benzin", gen_max_benzin_W=1800, gen_rezerva_W=100)
+    st = {"chg_first": t0 - 60}; cap = {"AAA111": {"chg": {"per100": 958}}, "BBB222": {"chg": {"per100": 906}}}
+    D = {"rv_cap": cap, "ef_gens": [{"gen": True, "online": True, "sn": "GEN", "gd": {"w": 1720, "motor": 1}}], "inverter": {"t": t0}}
+    H.time = fake
+    try:
+        c, z, fins = 34.0, 12.0, []
+        for i in range(60):
+            now = datetime.fromtimestamp(clk[0], TZ); t1 = clk[0]
+            m_on = (i // 3) % 2                                             # malá kolísá 98/99 % a chvílemi bere 100 W jako ve skutečnosti
+            D["rivers"] = [{"sn": "RXSMALL1", "name": "malá", "wh": 256, "soc": 98 + m_on, "in_w": 100 if m_on else 0, "out_w": 4, "online": True, "src": "app"},
+                           {"sn": "RXAAA111", "name": "ČERV. VELKÁ", "model": "River 2 Pro", "wh": 768, "soc": round(c), "in_w": 780, "out_w": 40, "online": True},
+                           {"sn": "RXBBB222", "name": "ŽLUT VELKÁ", "model": "River 2 Pro", "wh": 768, "soc": round(z), "in_w": 856, "out_w": 0, "online": True}]
+            D["inverter"]["t"] = t1
+            try:
+                H.gen_charge_ctl(D, st, now, "t", cfg)
+            except Konec:
+                pass
+            fins.append((t1, D["gen_plan"].get("fin")))
+            clk[0] = t1 + 60
+            c, z = c + 780 / 958 * 100 / 60, z + 856 / 906 * 100 / 60
+            if c >= 99:
+                break
+        konec = clk[0]
+        m = [x for x in msgs if "vypni generátor" in x[1] and "skončilo" not in x[1]]
+        assert len(m) == 1, msgs
+        assert 180 <= konec - m[0][0] <= 420, (konec - m[0][0], m)
+        f = next(v for t, v in fins if t == m[0][0])
+        assert datetime.fromtimestamp(f, TZ).strftime("%H:%M") in m[0][1] and "ČERV" in m[0][2], (m, f)
+        assert all(abs(v - konec) <= 240 for t, v in fins[3:]), [(round((t - t0) / 60), round((v - konec) / 60)) for t, v in fins]   # odhad celou dobu sedí
+    finally:
+        H.time = real_t
+        for f, v in puv.items():
+            setattr(H, f, v)
+
+
+@pravidlo
+def a_zdroj_a_nabijeni_radi_jen_centrum():
+    """6.546 (Petr 28. 12.: „vše z jednoho místa, pokud neplatí výjimka“): radu, z čeho má chata jet a kdy nabíjet, smí dát jen centrum
+    (plán, kroky plánu, nouze, rady_centra). Výjimky: porucha při běžícím nabíjení a palivo (okamžitá reakce), River bez spojení."""
+    import ast
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read(); tree = ast.parse(src)
+    smi = {"window_plan", "plan_card", "nouze", "rady_centra", "gen_charge_ctl", "read_ecoflow", "lpg_bottle", "water_remind", "todo_add"}
+    spatne = []
+    for f in tree.body:
+        if not isinstance(f, ast.FunctionDef) or f.name in smi:
+            continue
+        for n in ast.walk(f):
+            if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "todo_add":
+                a = [ast.get_source_segment(src, x) or "" for x in n.args[3:]] + [ast.get_source_segment(src, k.value) or "" for k in n.keywords]
+                if any(t in a for t in ('"rv"', '"sol"', '"gen"', '"charge"', '"switch"')) or len(n.args) < 5:
+                    spatne.append((f.name, n.lineno))
+    assert not spatne, spatne
 
 
 @pravidlo

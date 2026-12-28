@@ -28,6 +28,18 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.546 – 28. 12. 2026
+- Všechno o zdroji chaty a nabíjení z jednoho místa (Petr: na jednom obrázku „za 5 min vypni generátor“ a „do 21:39“ – „vše z jednoho místa,
+  pokud neplatí výjimka“):
+  - **Konec běžícího nabíjení** počítá jen `chg_end` – stejné pravidlo, podle kterého Raspberry vypíná zásuvku 7. Bere z něj plán, rada, zpráva,
+    animace, dlaždice, pruh nahoře i karta Plán. Malá River ho neurčuje (28. 12. 21:03: malá s 98 % → „za 5 min vypni“, velké měly 62 a 45 %).
+    Čas = co chybí ÷ kolik River opravdu bere. V textu je hodina, ne „za 5 min“ (na stránce zestárla).
+  - Řádky „nabíjí se – minimum … splněno“ zrušeny (druhá rada vedle hlavní).
+  - Výpočty mimo centrum (šetření soláru, dobití do plna, přebytek, zásuvka 8, dlouhé odjezdy) už neradí, jen ohlásí fakt (`fakt`); radu dává
+    `rady_centra`. Dlouhý odjezd: stejná hranice jako plán; když úsek utáhne solár, rada se nedává (dřív „nabij River“ i „šetříme solár“ zároveň).
+  - Dlaždice „Jsem pryč a spím“, přehrávání plánu a „Jak plán počítá“ berou text rady, žádný vlastní.
+  - Testy: celý dnešní večer krok po kroku; radu o zdroji a nabíjení nesmí dát žádná jiná funkce.
+
 ## 6.545 – 28. 12. 2026
 - Rada na nabíjení obou River: „dokud nebude první z nich plná“ místo „dokud se nabíjejí obě“ (Petr: „ano“ – věta se pletla s „dokud se
   nenabijí obě“). S malou River „dokud nebude první velká plná“. Text je na jednom místě (`first_txt_`); chování nabíjení beze změny.

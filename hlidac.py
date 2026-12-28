@@ -7059,9 +7059,7 @@ def full_charge_plan(data, st, now, topic, cfg):
         fp["start"] = d.isoformat()
     if d == today + timedelta(days=1) and 19 <= now.hour < 22 and fp.get("eve") != d.isoformat():
         rise_f_ = sun_times(cfg["sirka"], cfg["delka"], d)[0]
-        todo_add(data, 3, "zítra nech chatu na River – zítra je dobití solární baterie do plna", "warn", "sol",
-                 at=int(rise_f_.timestamp()) if rise_f_ else None, cat=2,
-                 nt={"ico": "🔋", "prio": 3, "tags": "battery", "done": lambda: fp.__setitem__("eve", d.isoformat())})
+        fakt(data, "plna_zitra", at=int(rise_f_.timestamp()) if rise_f_ else None, done=lambda: fp.__setitem__("eve", d.isoformat()))
 
 
 def topi_se(c):
@@ -7629,9 +7627,7 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     sv_ = st.get("sol_save") or {}
     save_ = bool(sv_) and ts < sol_cut(st, cfg, now)          # 6.339: do začátku úseku pryč + spaní
     if save_:                                             # jen informace, proč se solár nepoužívá
-        _dep = datetime.fromtimestamp(sv_["dep"], TZ)
-        todo_add(data, 2, f"nezapojuj solár – šetříme solár na dlouhý odjezd ({('po', 'út', 'st', 'čt', 'pá', 'so', 'ne')[_dep.weekday()]} "
-                 f"{_dep.day}. {_dep.month}. {_dep:%H:%M})", "ok", "sol")
+        fakt(data, "setrime", dep=sv_["dep"])
     # 6.75 (Petr: plán počítal s přepnutím, rada zněla „můžeš“): když plán s solárem TEĎ počítá, je to rada, ne nabídka
     plan_s_ = ((wp_now(data, now) or {}).get("cur") == "s") and on_river and home_
     # 6.77 (Petr: „doma přes den na solár i pod 90 # – panely krmí chatu přímo, při 50 # přepnu“): rada podle plánu
@@ -7643,7 +7639,7 @@ def day_outlook(data, st, now, topic, cfg, rise, set_):
     sun_ = bool(rise and set_ and rise <= now < set_) and (pv_ or 0) >= 10
     full_offer = on_river and home_ and ((day_ok_ and plan_s_) or (sun_ and hq["pct"] >= den_pct)) and not fullchg_ and not save_
     if on_river and home_ and fullchg_:
-        todo_add(data, 2, "nech chatu na River – dnes je dobití solární baterie do plna", "warn", "sol", act="full")   # 6.437; 6.497: act – superstránka ji má jako stálý řádek
+        fakt(data, "plna_dnes")
     data["sol_full"] = {"offer": 1 if full_offer else 0, "back": back_pct, "back2": back2_pct, "chg": 1 if fullchg_ else 0, "t": int(ts)}
 
 
@@ -8099,6 +8095,55 @@ def rv_use_wh(rc_, nom):
     return nom * 0.9
 
 
+def rv_per100(data, r):
+    """Wh nabíjení na 100 % River (naměřené, jinak ze štítku)."""
+    c = (data.get("rv_cap") or {}).get(str(r.get("sn", ""))[-6:]) or {}
+    return (c.get("chg") or {}).get("per100") or (r.get("wh") or 768) / 0.9
+
+
+def chg_end(data, st, cfg, ts):
+    """6.546 (Petr 28. 12.: „vše z jednoho místa“; na jednom obrázku „za 5 min vypni“ a „do 21:39“): JEDINÉ místo, které říká, kdy skončí
+    nabíjení z generátoru, které běží. Bere z něj plán, rada, zpráva, animace, dlaždice i karta Plán.
+    Pravidlo je totéž, podle kterého Raspberry vypíná zásuvku 7 (Pwr.end_why): počítají se velké River, které měly na začátku pod 95 %;
+    „Nabíjet dál až do plna“ → poslední plná; jen jedna → její cíl (nebo plná); „dokud nebude první plná“ → první; jinak poslední.
+    Malá rozhoduje, jen když se nabíjí sama. Čas = co chybí (naměřené Wh na 1 %) ÷ kolik River opravdu bere; první minutu výpočet plánu.
+    → {t, k, name, goal, first, soc: {konec SN: % na konci}, at: {konec SN: kdy plná}, w: {konec SN: W}} nebo None."""
+    gs = (st or {}).get("gen_ctl") or {}
+    s0_ = lambda k: ((gs.get("rs") or {}).get(k) or {}).get("s0") or 0
+    lst_ = data.get("rv_last") or {}
+    con = {}
+    for r_ in rivers_charging(data):
+        k = str(r_.get("sn") or "")[-6:]
+        v_ = r_.get("soc") if r_.get("soc") is not None else (lst_.get(k) or {}).get("soc")
+        if v_ is not None:
+            con[k] = dict(r_, soc=float(v_))
+    big = {k: r_ for k, r_ in con.items() if (r_.get("wh") or 768) >= 500}
+    con = {k: r_ for k, r_ in big.items() if s0_(k) < 95} or big or con
+    if not con:
+        return None
+    gt_ = st.get("chg_tgt") or []
+    keep = pi_keep(data, ts)
+    goal = float(gt_[1]) if not keep and len(con) == 1 and gt_ and gt_[0] in con and con[gt_[0]]["soc"] < gt_[1] else 100.0
+    first = not keep and len(con) >= 2 and (st.get("chg_first") or 0) > ts - 6 * 3600
+    miss = {k: max(0.0, min(goal, 99.0) - r_["soc"]) / 100 * rv_per100(data, r_) for k, r_ in con.items()}       # plná = 99 % (6.244)
+    calc = gen_rates(cfg, st, data, miss) if big and gs.get("first") and ts - gs["first"] < 60 else {}
+    w = {k: float(calc.get(k) or (r_.get("ac_in_w") if r_.get("ac_in_w") is not None else r_.get("in_w")) or 0) for k, r_ in con.items()}
+    at = {k: ts + miss[k] / max(20.0, w[k]) * 3600 for k in con}
+    k_ = (min if first else max)(at, key=at.get)
+    soc = {k: min(100.0, r_["soc"] + w[k] * max(0.0, at[k_] - ts) / 3600 / max(1.0, rv_per100(data, r_)) * 100) for k, r_ in con.items()}
+    soc[k_] = goal
+    return {"t": int(at[k_]), "k": k_, "name": rv_short(con[k_].get("name") or k_), "goal": goal, "first": first, "soc": soc,
+            "at": {k: int(v) for k, v in at.items()}, "w": w}
+
+
+def chg_end_txt(E):
+    """6.546: jediný text o konci nabíjení (rada i zpráva) → (co udělat a kdy, proč). Vždy hodina, ne „za 5 min“ – ta by na stránce zestárla."""
+    hm_ = datetime.fromtimestamp(E["t"], TZ).strftime("%H:%M")
+    why = f"{E['name']} bude mít {E['goal']:.0f} %, to stačí do přepnutí na druhou" if E["goal"] < 100 else \
+        f"{E['name']} bude plná, dál by se nabíjela jen jedna velká" if E["first"] else "River budou plné" if len(E["soc"]) > 1 else f"{E['name']} bude plná"
+    return f"asi v {hm_} vypni generátor", why
+
+
 def river_models(data, cfg, now):
     """5.118: velké River (malá chatu nenapájí) pro plán: {konec SN: {name, soc, cap (Wh do chaty na 100 %), per100
     (Wh nabíjení na 100 %), chg_w (W při nabíjení), est (kapacita jen ze štítku)}}. % vypnuté River = poslední známé."""
@@ -8119,7 +8164,7 @@ def river_models(data, cfg, now):
         TODO_RV[rv_short(r.get("name") or k6).lower()] = k6       # 6.381: rada „přepni na ŽLUT“ → komu patří
         TODO_RVN[k6] = rv_short(r.get("name") or k6)               # 6.500: konec SN → krátké jméno (bublina)
         out[k6] = {"name": r.get("name") or k6, "soc": float(soc), "cap": cap, "est": est,
-                   "per100": (c.get("chg") or {}).get("per100") or nom / 0.9,
+                   "per100": rv_per100(data, r),
                    "chg_w": ws[len(ws) // 2] if ws else 600}
     return out
 
@@ -8579,25 +8624,26 @@ def view_tiles(data, now, cfg):
         else:
             WP = data.get("wplan") if data.get("wplan") and ts - (data["wplan"].get("t") or 0) < 3600 else None
             A7_ = data.get("away7") or {}
-            A7 = next((e for e in (A7_.get("blk") or []) if not e.get("ok") and e.get("b", 0) > ts), None) if ts - (A7_.get("t") or 0) < 6 * 3600 else None
+            A7 = next((e for e in (A7_.get("blk") or []) if e.get("nic") and e.get("b", 0) > ts), None) if ts - (A7_.get("t") or 0) < 6 * 3600 else None
             SV = data.get("sol_save") if (data.get("sol_save") or {}).get("dep", 0) > ts else None
             away_ = nxt[0] <= ts
             SU = data.get("away_sur") if not away_ and data.get("away_sur") and ts - (data["away_sur"].get("t") or 0) < 3600 \
                 and data["away_sur"].get("dep") == nxt[0] else None
-            su_t = next((y["txt"] for y in ((data.get("todo") or {}).get("list") or []) + ((data.get("todo") or {}).get("later") or [])
-                         if y.get("by") == "away_surplus"), None) if SU else None
+            adv_ = ((data.get("todo") or {}).get("list") or []) + ((data.get("todo") or {}).get("later") or [])
+            su_t = next((y["txt"] for y in adv_
+                         if y.get("k") == "prebytek"), None) if SU else None
             seq = lambda W: ", ".join(f"{'teď' if i == 0 and g['a'] <= W['t'] + 600 else 'od ' + hm(g['a'])} {rv_short(g.get('name')) or g.get('name')}"
                                       for i, g in enumerate(W.get("segs") or []))
             if su_t:
                 a_ = todo_sup_tx(su_t)
-            elif WP and not WP.get("ok"):
-                nd = WP.get("need")
-                a_ = f"nabij {rv_short(nd.get('name'))} (min. {nd.get('target')} %) do {hm(nd['latest'])}" if nd and nd.get("latest") else "nevydrží – omez spotřebu"
-                act_p = "charge" if nd and nd.get("latest") else None
+            elif WP and not WP.get("ok"):                 # 6.546: text jen z rady (dřív si dlaždice skládala vlastní)
+                ch_ = next((y for y in adv_ if y.get("act") == "charge"), None)
+                a_ = todo_sup_tx(ch_["txt"]) if ch_ else "nevydrží – omez spotřebu"
+                act_p = "charge" if ch_ else None
             elif SV:
                 a_ = f"☀️ šetříme solár na {wd(SV['dep'])} {hm(SV['dep'])} – nezapojuj ho"
             elif A7:
-                a_ = f"⚠ {wd(A7['a'])} {hm(A7['a'])}–{hm(A7['b'])}: žádná River nevydrží"
+                a_ = f"⚠ {wd(A7['a'])} {hm(A7['a'])}–{hm(A7['b'])}: plně nabitá River nevydrží"
             elif WP:
                 a_ = seq(WP)
             else:
@@ -8637,21 +8683,17 @@ def view_tiles(data, now, cfg):
                     add(j, {"src": c.get("to"), "txt": "⇄ " + c["txt"]})
             if W_.get("nok"):
                 add(0, {"src": None, "kind": "warn", "txt": "⚠ plán nevychází – ukazuju, co se stane"})
-            nd = WP_.get("need")
+            advA_ = ((data.get("todo") or {}).get("list") or []) + ((data.get("todo") or {}).get("later") or [])
             if any(G_):
                 for i in range(len(T_)):
                     if not G_[i] or (i > 0 and G_[i - 1]) or ST_[i] != "h":
                         continue
-                    nn = " + ".join(nm(k) for k in G_[i])
-                    tail = f" (aspoň {nd.get('target')} %, když to jde do plna)" if nd and not est_i(i) and i == 0 else " do plna"
-                    add(i, {"src": None, "gen": True, "txt": f"⛽ {'teď ' if i == 0 and not est_i(i) else hm(T_[i]) + ' '}nabij {nn}{tail}"})
-            elif nd and nd.get("latest"):
-                j = first(nd["latest"])
-                j = len(T_) - 1 if j is None else j
-                while j > 0 and ST_[j] != "h":
-                    j -= 1
-                if ST_[j] == "h":
-                    add(j, {"src": None, "gen": True, "txt": f"⛽ nabij {str(nd.get('name') or 'River').replace('.', ' ').split()[0]} na {nd.get('target')} %"})
+                    # 6.546: text z rady (dřív si přehrávání skládalo vlastní „nabij … do plna“); běžící nabíjení = konec z chg_end
+                    ch_ = min((y for y in advA_ if y.get("act") == "charge" and abs((y.get("at") or ts) - T_[i]) <= 1800),
+                              key=lambda y: abs((y.get("at") or ts) - T_[i]), default=None)
+                    run_ = (data.get("gen_plan") or {}).get("fin") if i == 0 and not (data.get("gen_plan") or {}).get("end") else None
+                    add(i, {"src": None, "gen": True, "txt": "⛽ " + (ch_["txt"].split(" – ")[0] if ch_ else
+                            f"nabíjí se {' + '.join(nm(k) for k in G_[i])}" + (f" do {hm(run_)}" if run_ else ""))})
 
             def put(t, a):
                 j = first(t)
@@ -8819,9 +8861,7 @@ def todo_act(txt):
 RULE_CAT = [   # 6.382 (Petr 16. 12., PRAVIDLA.md): kategorie pravidla – 1 bezpečnost, 2 zdraví solární baterie, 3 úspora, 4 pohodlí
     # (funkce, kus textu rady, kategorie) – první shoda platí; při rozporu vyhraje nižší číslo
     ("window_plan", "", 1),             # plán: přepnutí kvůli úspoře volá s cat=3 výslovně
-    ("day_outlook", "šetříme solár na dlouhý odjezd", 1), ("day_outlook", "dobití", 2), ("day_outlook", "zpátky na", 2),
-    ("day_outlook", "šetrně", 2), ("day_outlook", "", 3),
-    ("eve_plan", "", 2), ("away_surplus", "", 3), ("wifi_room", "", 4), ("water_remind", "", 4),
+    ("wifi_room", "", 4), ("water_remind", "", 4),
 ]
 
 
@@ -8885,10 +8925,44 @@ def adv_supersede(st, x, now_ts):
     return note
 
 
-def todo_replace(data, txt_start, *a, **k):
-    """6.393: rada, která má i upozornění, nahradí slabší stejnou radu z jiné části (ať nese upozornění a je „warn“)."""
-    data["todo_x"] = [y for y in (data.get("todo_x") or []) if not str(y.get("txt", "")).startswith(txt_start)]
-    todo_add(data, *a, **k)
+def fakt(data, k, **v):
+    """6.546 (Petr 28. 12.: „vše z jednoho místa, až na dohodnuté výjimky“): výpočet mimo centrum zdroje a nabíjení neradí – jen ohlásí, co
+    zjistil; radu z toho udělá rady_centra."""
+    data.setdefault("fakta_x", []).append(dict(v, k=k))
+
+
+def rady_centra(data, st, now, cfg):
+    """6.546: JEDINÉ místo rad o zdroji chaty a nabíjení mimo kroky plánu (ty dává plan_card / window_plan / nouze): z ohlášených faktů
+    (fakt) a z konce běžícího nabíjení (chg_end)."""
+    ts, F = now.timestamp(), data.pop("fakta_x", None) or []
+    nt_ = lambda f, ico, tags: {"ico": ico, "prio": 3, "tags": tags, "done": f["done"]} if f.get("done") else None
+    od_ = {f["k"] for f in F}
+    for f in F:
+        k = f["k"]
+        if k == "plna_zitra":
+            todo_add(data, 3, "zítra nech chatu na River – zítra je dobití solární baterie do plna", "warn", "sol", at=f["at"], cat=2, nt=nt_(f, "🔋", "battery"))
+        elif k == "plna_dnes":                              # 6.437; 6.497: act – superstránka ji má jako stálý řádek
+            todo_add(data, 2, "nech chatu na River – dnes je dobití solární baterie do plna", "warn", "sol", act="full", cat=2)
+        elif k in ("setrime", "setrime_od") and not (k == "setrime" and "setrime_od" in od_):
+            d_ = datetime.fromtimestamp(f["dep"], TZ)
+            todo_add(data, 2, f"nezapojuj solár – šetříme solár na dlouhý odjezd ({('po', 'út', 'st', 'čt', 'pá', 'so', 'ne')[d_.weekday()]} "
+                     f"{d_.day}. {d_.month}. {d_:%H:%M})", "warn" if k == "setrime_od" else "ok", "sol", cat=1,
+                     nt={"ico": "☀️", "prio": 3, "tags": "sunny,battery"} if k == "setrime_od" else None)
+        elif k == "rv_solar":
+            todo_add(data, 3, f"zítra zapoj River na zásuvku {f['p8']} – ze soláru půjde nabít ~{f['wh'] / 1000:.1f} kWh navíc", "warn", "rv", at=f["at"], cat=3,
+                     nt=nt_(f, "☀️", "sunny,battery"))
+        elif k == "prebytek":
+            todo_add(data, 4, f"před odjezdem zapoj nabíjení River ze soláru – jinak propadne asi {fmt(f['kwh'], 1)} kWh výroby", "warn", "rv", cat=3,
+                     nt=nt_(f, "☀️", "sunny"))
+            data["todo_x"][-1]["k"] = k
+        elif k == "dlouhy":
+            a_, b_ = (datetime.fromtimestamp(f[x], TZ).strftime("%H:%M") for x in ("a", "b"))
+            todo_add(data, 3, f"uprav plán na {rel_day(f['a'], now)} od {a_} do {'' if f['b'] - f['a'] < 86400 and b_ > a_ else rel_day(f['b'], now) + ' '}{b_} – chata bude potřebovat asi {f['wh']} Wh a plně nabitá River dá jen asi {f['use']} Wh",
+                     "warn", "rv", at=f["a"], act="info", cat=1, nt=nt_(f, "📅", "calendar,warning"))
+    E = chg_end(data, st, cfg, ts) if (data.get("gen_plan") or {}).get("t", 0) > ts - 900 and not (data.get("gen_plan") or {}).get("end") else None
+    if E and 0 < E["t"] - ts <= 330:
+        co_, why_ = chg_end_txt(E)
+        todo_add(data, 7, f"{co_} – {why_}", "warn", "gen", at=E["t"], act="info", cat=1)
 
 
 def next_block(cfg, now):
@@ -8912,6 +8986,7 @@ def plan_card(data, st, now, cfg, topic):
       2) data["plan_card"] = {t, h24, week, d14} pro kartu Plán v aplikaci (24 h bod po bodu, týden, 14 dní).
     Rady „přepni teď“ (bez termínu) se nemění."""
     ts = now.timestamp()
+    rady_centra(data, st, now, cfg)                        # 6.546
     W = data.get("wtl") or {}
     T_, C_ = W.get("t") or [], W.get("src") or []
     nm = W.get("nm") or {}
@@ -9027,7 +9102,8 @@ def plan_card(data, st, now, cfg, topic):
                     j = i
                 if (not on or i == len(T_) - 1) and j is not None:
                     rvs_ = sorted({k for x in G_[j:i] if x for k in str(x).split(",")})
-                    ev.append({"t": int(T_[j]), "t1": int(T_[i]), "k": "gen",
+                    Eg_ = chg_end(data, st, cfg, ts) if j == i0 else None      # 6.546: běžící nabíjení končí všude ve stejný čas
+                    ev.append({"t": int(T_[j]), "t1": Eg_["t"] if Eg_ else int(T_[i]), "k": "gen", "run": 1 if Eg_ else 0,
                                "txt": "Nabíjení z generátoru: " + ", ".join("River " + rv_short(nm.get(k, k)) for k in rvs_)})
                     j = None
         fl_ = (data.get("wplan") or {}).get("fl")
@@ -9151,7 +9227,7 @@ def plan_card(data, st, now, cfg, topic):
     try:
         A7 = data.get("away7") or {}
         for e in A7.get("blk") or []:
-            card["week"].append({"k": "away", "a": e["a"], "b": e["b"], "ok": e["ok"], "sol": e.get("sol"),
+            card["week"].append({"k": "away", "a": e["a"], "b": e["b"], "ok": not e.get("nic"), "sol": e.get("sol"),
                                  "rv": [{"n": rv_short(v["name"]), "ok": v["ok"], "h": v["h"]} for v in (e.get("rv") or {}).values()]})
         sv = data.get("sol_save")
         if sv:
@@ -9800,7 +9876,7 @@ def window_plan(data, st, now, topic, cfg):
         g_, b_ = chg_goal(k, t), min((a for a, b in BLK if a > t), default=None)
         return f" asi na {g_:.0f} %, ať vydrží do {hmd(b_, now)}" if b_ and g_ < 100 else " do plna"
 
-    def chg_step(t, soc, act, start, ok, first=False, tgt=100.0, goal=None):
+    def chg_step(t, soc, act, start, ok, first=False, tgt=100.0, goal=None, real=None):
         """Jeden krok: soc = stav River (změní se), act = které se nabíjejí, start = od kdy, ok(t) = smí běžet generátor.
         Plná = 99 % (6.244); first = konec, jakmile je první plná (6.508) – přírůstek v posledním kroku dostanou obě (6.512).
         Vrací, které se nabíjejí dál."""
@@ -9813,6 +9889,8 @@ def window_plan(data, st, now, topic, cfg):
         full = min(tgt, 99.0)
         act = frozenset(k for k in act if soc[k] < full)
         rt = gen_rates(cfg, st, data, {k: (full - soc[k]) / 100 * RV[k]["per100"] for k in sorted(act)})   # 6.464
+        if real and act <= set(real):                      # 6.546: nabíjení, které běží – kolik River opravdu berou (chg_end)
+            rt = real
         for k in act:
             soc[k] = min(tgt, soc[k] + rt.get(k, 0) / 6 / max(1.0, RV[k]["per100"]) * 100)
         left = frozenset(k for k in act if soc[k] < full)
@@ -9828,7 +9906,8 @@ def window_plan(data, st, now, topic, cfg):
             act, q = frozenset(k for k in runs[q][0] if soc[k] < 95 or len(runs[q]) != 4 or not runs[q][3]), q + 1
         if act:
             c = runs[q - 1]
-            act = chg_step(t, soc, act, c[1], ok, len(c) > 3 and bool(c[3]), c[2], c[4] if len(c) > 4 else None)
+            act = chg_step(t, soc, act, c[1], ok, len(c) > 3 and bool(c[3]), c[2], c[4] if len(c) > 4 else None,
+                           c[5] if len(c) > 5 else None)
         return act, q
 
     def _search(soc0, floor=0.0, sun=False, minrun=True, dis=None, st0=True, chg=None, res_=None):
@@ -10248,16 +10327,12 @@ def window_plan(data, st, now, topic, cfg):
     # když se aspoň jedna velká River nabíjí, nabíjejí se od teď všechny velké River pod 95 % do plna (doma, 6–22 h).
     rc_ = {str(r_.get("sn") or "")[-6:] for r_ in rivers_charging(data)} & set(RV)
     run_chg = (rc_ | {k for k in RV if soc0[k] < 95}, ts, 100.0) if rc_ else None
-    # 6.508: nabíjení „dokud se nabíjejí obě“ (rada ho zvolila – st["chg_first"]) – plán počítá s koncem při první plné
-    if rc_ and pi_keep(data, ts):
-        run_chg = run_chg + (False, None)
-    elif rc_ and len(run_chg[0]) == 1:                           # 6.532: nabíjí se jen jedna → cíl, který dostalo Raspberry (jinak do plna)
-        gt_ = st.get("chg_tgt") or []
-        run_chg = run_chg + (True, float(gt_[1]) if gt_ and gt_[0] in run_chg[0] else 100.0)
-    elif rc_ and (st.get("chg_first") or 0) > ts - 6 * 3600:
-        run_chg = run_chg + (True, None)
-    elif rc_:
-        run_chg = run_chg + (False, None)
+    # 6.546: jak a kdy běžící nabíjení skončí, říká jediné místo chg_end – plán počítá se stejným pravidlem a s tím, kolik River opravdu berou
+    if rc_:
+        E_ = chg_end(data, st, cfg, ts) or {"first": False, "goal": 100.0, "soc": {}, "w": {}}
+        one_ = len(run_chg[0]) == 1
+        run_chg = run_chg + (one_ or E_["first"] or (len(E_["soc"]) == 1 and not pi_keep(data, ts) and (st.get("chg_first") or 0) > ts - 6 * 3600),
+                             E_["goal"] if one_ else None, {k: w_ for k, w_ in E_["w"].items() if k in RV and w_ >= PRO_CHG_W[0]})
     if not rc_ and (st.get("chg_first") or 0) and (st.get("chg_first") or 0) < ts - 1800:
         st.pop("chg_first", None)
     if run_chg:
@@ -11057,27 +11132,12 @@ def window_plan(data, st, now, topic, cfg):
     # 6.78 (večerní kontrola 24. 11.: plán chtěl nabíjení, „Co teď udělat“ ukazovalo „nic“; Petr: „rada nabij aspoň na X %,
     # když to jde, nabíjím do plna; když dojde benzín a už je nad potřebnou hranicí, generátor hned nepouštím – pak jen info,
     # ne hlavní rada“): hlavní rada jen dokud River není na minimu; nabíjí se / minimum splněno → informace
-    day_ = now.strftime("%Y-%m-%d")
-    if in_win and need and not found:
-        st["wp_need"] = {"k": need["k"], "name": need["name"], "target": need["target"], "d": day_}
-    wn_ = st.get("wp_need") or {}
-    if wn_ and wn_.get("d") != day_:
-        st.pop("wp_need", None)
-        wn_ = {}
+    st.pop("wp_need", None)                               # 6.546: řádek „nabíjí se – minimum … splněno“ zrušen (druhá rada vedle hlavní)
     if in_win and need and not found and not charging and not (act and need.get("start") is not None and ts < late_u) \
             and not (act and need.get("first")):   # 6.494 / 6.508: rada výš
         todo_add(data, 7, f"nejpozději {hmv(late_u, now)} pusť generátor a " + (f"nabij {rv_short(need['name'])}{sm_and_} do plna" if need["target"] >= 100 else
                            f"nabij {rv_short(need['name'])}{sm_and_} aspoň na {need['target']} % (když to jde, do plna)") + " – jinak plán nevyjde",
                  "warn", "rv")
-    elif wn_ and wn_.get("k") in RV:
-        s_ = RV[wn_["k"]]["soc"]
-        if charging and s_ < 100:
-            todo_add(data, 1, f"nabíjí se – {rv_short(wn_['name'])} minimum {wn_['target']} %"
-                     + (" splněno, dál jen do plna (není nutné)" if s_ >= wn_["target"] else f", teď {fmt(s_)} %"), "ok", "rv")
-        elif s_ >= wn_["target"] and s_ < 100:
-            todo_add(data, 1, f"{rv_short(wn_['name'])} {fmt(s_)} % – minimum {wn_['target']} % splněno, dobít do plna můžeš, ale není to nutné", "ok", "rv")
-        elif s_ >= 100:
-            st.pop("wp_need", None)
     # 6.489 (Petr 22. 12.: „15 % a více – standardní plán; 5–15 % jen když neexistuje lepší – výrazně upozornit na nedostatečnou
     # rezervu; pod 5 % plán nepovolit – když bezpečný plán neexistuje, jasně oznámit problém a potřebu zásahu“)
     try:
@@ -11125,9 +11185,7 @@ def rsol_rules(data, st, now, topic, cfg):
             if 18 <= now.hour < 21 and wh_ >= 200 and not (sv_ and ts + 86400 < sv_.get("dep", 0)) \
                     and st.get("rsol_rem") != tom_ and not in_quiet():
                 rise_t_ = sun_times(cfg["sirka"], cfg["delka"], now.date() + timedelta(days=1))[0]
-                todo_add(data, 3, f"zítra zapoj River na zásuvku {p8_} – ze soláru půjde nabít ~{wh_ / 1000:.1f} kWh navíc", "warn", "rv",
-                         at=int(rise_t_.timestamp()) if rise_t_ else None, cat=3,
-                         nt={"ico": "☀️", "prio": 3, "tags": "sunny,battery", "done": lambda: st.__setitem__("rsol_rem", tom_)})
+                fakt(data, "rv_solar", at=int(rise_t_.timestamp()) if rise_t_ else None, p8=p8_, wh=wh_, done=lambda: st.__setitem__("rsol_rem", tom_))
             print(f"Nabíjení ze soláru: zítra po dobití baterie navíc ~{max(0.0, wh_):.0f} Wh")
     except Exception as e:
         print("Nabíjení ze soláru – předpověď:", e)
@@ -11193,10 +11251,8 @@ def away_surplus(data, st, now, topic, cfg):
         return
     data["away_sur"] = {"t": int(ts), "dep": int(a), "ret": int(b), "kwh": round(kwh, 2)}
     hr = now.hour + now.minute / 60
-    nt_s = {"ico": "☀️", "prio": 3, "tags": "sunny",
-            "done": lambda: st.__setitem__("sur_dep", int(a))} \
-        if st.get("sur_dep") != int(a) and (hr >= 18 or a - ts <= 12 * 3600) and not in_quiet() else None
-    todo_add(data, 4, f"před odjezdem zapoj nabíjení River ze soláru – jinak propadne asi {fmt(kwh, 1)} kWh výroby", "warn", "rv", nt=nt_s)       # 6.392
+    fakt(data, "prebytek", kwh=kwh, done=(lambda: st.__setitem__("sur_dep", int(a)))
+         if st.get("sur_dep") != int(a) and (hr >= 18 or a - ts <= 12 * 3600) and not in_quiet() else None)
 
 
 def away_days(data, now, cfg):
@@ -11235,7 +11291,7 @@ def away7(data, st, now, topic, cfg):
     RV = river_models(data, cfg, now)
     if not RV:
         return
-    res_pct = (cfg.get("river_rezerva_pct") or 5) + 5
+    res_pct = cfg.get("river_rezerva_pct") or 5           # 6.546: stejná hranice jako plán (dřív vlastní o 5 % vyšší)
     t30, t7 = now + timedelta(hours=30), now + timedelta(days=7)
     blocks = [(a, b) for a, b, f in away_list(cfg, PLAN, now, days=8)
               if t30 <= a < t7 and (b - a).total_seconds() >= 4 * 3600]
@@ -11279,12 +11335,10 @@ def away7(data, st, now, topic, cfg):
              "c": curve[::3] + ([curve[-1]] if curve and len(curve) % 3 != 1 else [])}
         out.append(e)
         if not ok:
-            best = max(rv.values(), key=lambda x: x["use"])
-            nt7_ = None
-            if e["a"] not in sent:                     # 6.393: upozornění pošle build_todo, až když rada v seznamu zůstane
-                nt7_ = {"ico": "📅", "prio": 3, "tags": "calendar,warning", "done": lambda a_=e["a"]: st.setdefault("away7_sent", []).append(a_)}
-            todo_add(data, 3, f"nabij River, nebo uprav plán – {rel_day(e['a'], now)} {hm(a)}–{hm(b)} by žádná River nevydržela", "warn", "rv",
-                     at=e["a"], cat=1, nt=nt7_)
+            nic_ = e["nic"] = not (sol and sol["ok"] and sol["fc"])        # 6.546: utáhne to solár → řeší šetření soláru, ne další rada
+            if nic_:
+                fakt(data, "dlouhy", a=e["a"], b=e["b"], wh=e["wh"], use=max(x["use"] for x in rv.values()),
+                     done=(lambda a_=e["a"]: st.setdefault("away7_sent", []).append(a_)) if e["a"] not in sent else None)
     st["away7_sent"] = [x for x in sent if x > now.timestamp() - 86400][-20:]
     # 6.240 (Petr: „základní funkce – nezapojovat solár, když bude potřeba na dlouhý odjezd, aby se stihl doplnit; rezerva
     # i na změnu počasí, ale ne neadekvátně dlouhá“): dlouhý odjezd, kterému žádná River nestačí → šetření soláru.
@@ -11324,8 +11378,7 @@ def away7(data, st, now, topic, cfg):
             print(f"Šetření soláru začíná – odjezd {datetime.fromtimestamp(bad['a'], TZ):%d.%m. %H:%M} (s rezervou by se jinak "
                   f"nestihl nabít, jen ~{round(M['alarm_soc'] + L / M['cap'] * 100)} #)")
             if not in_quiet():
-                todo_replace(data, "šetříme solár", 2, f"šetříme solár na {rel_day(bad['a'], now)} {hm(datetime.fromtimestamp(bad['a'], TZ))} – nezapojuj ho", "warn", "sol",
-                             nt={"ico": "☀️", "prio": 3, "tags": "sunny,battery"})
+                fakt(data, "setrime_od", dep=bad["a"])
     data["sol_save"] = {"dep": sv["dep"], "ret": sv["ret"], "from": sv["from"]} if sv else None
     data["away7"] = {"t": int(now.timestamp()), "res": res_pct, "aw": M.get("away_w"), "blk": out}
     for e in out:
@@ -12697,15 +12750,15 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 ntfy(topic, "✓ River zase nabíjejí plným výkonem", "Nastavení výkonu zase funguje.", 2, "white_check_mark")
             for k_ in ("w200_t", "w200_al", "w200_rs"):
                 gs.pop(k_, None)
-        rv, fins = [], []
+        E = chg_end(data, st, cfg, tnow)                    # 6.546: jediné místo – kdy a proč nabíjení skončí
+        rv = []
         for r in con:
             w = sets.get(r["sn"]) or plan.get(r["sn"])
             if gs.get("manual") and acw(r) > 20:
                 w = round(acw(r))                       # 5.197: ruční výkon – čas podle toho, co River opravdu bere
-            fin = tnow + need[r["sn"]] / max(50.0, w * 0.9 - outw.get(r["sn"], 0.0)) * 3600 if w and need[r["sn"]] > 0 else tnow
-            fins.append(fin)
+            k6_ = str(r["sn"])[-6:]
             rv.append({"n": r.get("name"), "sn": r["sn"][-4:], "soc": round(soc_(r)), "need": round(need[r["sn"]]),
-                       "w": w, "in": round(acw(r)), "fin": int(fin)})
+                       "w": w, "in": round(acw(r)), "fin": E["at"].get(k6_) if E else None, "end": round(E["soc"][k6_]) if E and k6_ in E["soc"] else None})
         # 4.101: kolik dodal do River za toto nabíjení (součet příjmů River × čas, z EcoFlow – nezávisle na Flipu)
         tot_in = round(sum(acw(r) for r in con) + small_w)
         # 5.85: kolik dostala každá River za toto nabíjení (příjem z EcoFlow à ~30 s) a % na začátku / konci
@@ -12805,35 +12858,16 @@ def gen_charge_ctl(data, st, now, topic, cfg):
         gp_ = data.setdefault("gen_pts", [])                # 5.06: výkon generátoru po 30 s (graf i bez Flipu)
         gp_.append([tnow, round(gw) if gw is not None else None, tot_in])
         gp_[:] = [x for x in gp_ if x[0] >= tnow - 7 * 86400][-3000:]
-        # 6.60: ~5 min předem „za chvíli hotovo“ (odhad, kdy budou všechny River plné)
-        # 6.508: nabíjení „dokud se nabíjejí obě“ – konec, když je plná první River
-        fm_ = (st.get("chg_first") or 0) > tnow - 6 * 3600
-        # 6.532: nabíjí se jen jedna velká a má cíl → konec na cíli
-        gt_ = [] if pi_keep(data, tnow) else st.get("chg_tgt") or []
-        r1_ = next((r for r in con if gt_ and str(r["sn"]).endswith(str(gt_[0]))), None)
-        if r1_ and len([r for r in con if (r.get("wh") or 768) >= 500]) == 1 and (soc_(r1_) or 0) < gt_[1] and need.get(r1_["sn"]):
-            f1_ = next((x["fin"] for x in rv if x["sn"] == str(r1_["sn"])[-4:]), None)
-            fe1_ = tnow + (f1_ - tnow) * (gt_[1] - soc_(r1_)) / max(1.0, 100 - soc_(r1_)) if f1_ else None
-        else:
-            fe1_ = None
-        fm_ = fm_ and not pi_keep(data, tnow) and len([r for r in con if (r.get("wh") or 768) >= 500]) >= 2
-        fe_ = fe1_ or ((min(fins) if fm_ else max(fins)) if fins else None)
-        if fins and gs.get("first") and tnow - gs["first"] > 300 and not gs.get("soon") and 0 < fe_ - tnow <= 330:
+        # 6.60: ~5 min předem „za chvíli hotovo“ – okamžitá zpráva ze smyčky; čas i text z chg_end, radu do seznamu dává centrum (rady_centra)
+        if E and gs.get("first") and tnow - gs["first"] > 300 and not gs.get("soon") and 0 < E["t"] - tnow <= 330:
             gs["soon"] = tnow
-            hfe_ = datetime.fromtimestamp(fe_, TZ).strftime('%H:%M')
-            todo_add(data, 7, (f"za asi 5 min vypni generátor – v {hfe_} bude mít {pn_(r1_.get('name'))} {gt_[1]} %, to stačí do přepnutí na druhou" if fe1_ else
-                               f"za asi 5 min vypni generátor – v {hfe_} bude jedna River plná, dál by se nabíjela jen jedna" if fm_ else
-                               f"za asi 5 min vypni generátor – River budou plné v {hfe_}"), "warn", "gen", at=int(fe_), cat=1)
-            ntfy(topic, "⛽ Za asi 5 min vypni generátor",
-                 (f"Asi v {hfe_} bude mít {pn_(r1_.get('name'))} {gt_[1]} %, to stačí do přepnutí na druhou. Nabíjení pak skončí samo (zásuvku vypne Raspberry)." if fe1_ else
-                  f"Asi v {hfe_} bude jedna River plná. Nabíjení pak skončí (zásuvku vypne Raspberry), dál by se nabíjela jen jedna." if fm_ else
-                  f"River budou plné asi v {hfe_}. Až budou, přijde „Nabíjení skončilo – vypni generátor“."),
-                 3, "fuelpump")
+            co_, why_ = chg_end_txt(E)
+            ntfy(topic, f"⛽ {co_[:1].upper()}{co_[1:]}", f"{why_[:1].upper()}{why_[1:]}. Nabíjení skončí samo (zásuvku vypne Raspberry), pak vypni generátor.", 3, "fuelpump")
         data["gen_plan"] = {"t": tnow, "fuel": fuel, "tot_in": tot_in, "wh": round(gs.get("wh", 0.0)), "gmax": gmax_eff, "gmax_set": gmax, "gmax_gen": gm if gm and 1400 <= gm <= 2500 else None, "budget": budget_eff, "gw": round(gw) if gw is not None else None,
                             "jine": gs.get("jine") or 0, "manual": bool(gs.get("manual")), "man_w": gs.get("man_w"),
                             "off": [{"sn": k[-6:], "n": pn_(byid(k).get("name")), "w": round(v)} for k, v in (gs.get("off_map") or {}).items()], "xwh": round(gs.get("xwh") or 0), "x_w": round(gs.get("x_w") or 0),
                             "small": round(small_w), "small_soc": round(small["soc"]) if small and small.get("soc") is not None else None,
-                            "avail": round(avail), "rv": rv, "fin": int(max(fins)) if fins else None, "t_on": gs.get("t_on"),
+                            "avail": round(avail), "rv": rv, "fin": E["t"] if E else None, "t_on": gs.get("t_on"),
                             "btn": bool(gs.get("btn")), "wait": bool(con) and tnow - gs["first"] < 30,
                             "set": out or (data.get("gen_plan") or {}).get("set"), "gd": gd or None, "fwh": round(gs.get("fwh") or 0)}
         # konec relace: tlačítko, nebo 10 min nic nenabíjí (po tlačítku bez nabíjení až po 30 min)

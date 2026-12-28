@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.545", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.546", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2018,7 +2018,8 @@ function detPlanCard(body){
       ${L.t1 ? `<span class="sub">při odpojení ${pcDay(L.t1)}${hmT(L.t1)}</span>` : ""}${e.hr ? `<span class="sub">hranice ${escH(e.hr)}</span>` : ""}</div>`; };
   /* 6.445 (Petr: „přepnu na žlutou a ona se tím dobije?“): když se River během úseku nabíjí z generátoru, je to vidět:
      „74 % → 46 % v 19:50 · ⛽ nabití → 89 %“ */
-  const row = e => { const t1 = e.t1 && e.k !== "now" ? `–${hmT(e.t1)}` : "", sol = e.k === "sw" && e.to === "s";
+  const row = e => { const GPr = e.run ? genLive(d) : null; if(GPr && GPr.fin) e = {...e, t1:GPr.fin};   /* 6.546: běžící nabíjení – stejný konec jako všude */
+    const t1 = e.t1 && e.k !== "now" ? `–${hmT(e.t1)}` : "", sol = e.k === "sw" && e.to === "s";
     return `<div style="display:grid;grid-template-columns:78px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.35">
       <div style="font-variant-numeric:tabular-nums;font-weight:700">${e.k==="now" ? "teď" : `${pcDay(e.t)}${hmT(e.t)}${t1}`}</div>
       <div>${sol ? "☀️" : ic[e.k]||""} ${escH(e.txt)}${lvRow(e)}</div></div>`; };
@@ -2052,7 +2053,6 @@ const solA7 = S => { if(!S) return "";
   const c = !S.fc ? "var(--text2)" : S.full ? "var(--good)" : "var(--warn)";
   const txt = !S.fc ? "předpověď na ten den ještě není" : (S.full ? `plný ${wdD(S.full)} ${hmT(S.full)}` : `při odjezdu jen ~${S.dep} #`) + (S.ok ? " · úsek utáhne ✓" : " · úsek neutáhne");
   return `<div style="display:grid;grid-template-columns:76px 1fr;gap:6px;align-items:center;font-size:12.5px;margin:2px 0"><span><span style="color:${c}">■</span> solár</span><span class="sub">${txt}</span></div>`; };
-const a7bad = (d, now) => { const A = d.away7; return A && now - A.t < 6*3600 ? (A.blk||[]).find(e => !e.ok && e.b > now) : null; };
 function away7Html(d){
   const A = d.away7, SV = d.sol_save && d.sol_save.dep > Date.now()/1000 ? d.sol_save : null;
   if(!A || (!(A.blk||[]).length && !SV)) return "";
@@ -2070,16 +2070,17 @@ function away7Html(d){
 /* 5.203 (Petr): co pojede do příští možnosti pustit generátor – rozpis z hlídače (window_plan) */
 const rvN = n => { const x = pn(n||""); return x==="solár" ? x : (x.split(/\s+/)[0]||x).replace(/\.$/,""); };   // 5.213: „ŽLUT. VELKÁ ECFLW new“ → „ŽLUT“
 const wpSeq = (W, short) => (W.segs||[]).map((g,i)=>`${i===0 && g.a <= W.t + 600 ? "teď" : (short || relDay(g.a)==="dnes" ? "" : relDay(g.a)+" ") + hmT(g.a)} ${escH(short ? rvN(g.name) : pn(g.name))}`).join(" → ");
-const wplanShort = W => W.ok ? wpSeq(W, true) : W.need ? `nabij ${escH(rvN(W.need.name))} (min. ${W.need.target} %) do ${hmT(W.need.latest)}` : "nevydrží – omez spotřebu";
 function wplanHtml(d){
   const W = d.wplan; if(!W || Date.now()/1000 - W.t > 3600) return "";
   const nx = `${relDay(W.w1)} ${hmT(W.w1)}`;
-  const head = W.ok ? `<b style="color:var(--good)">Vyjde bez nabíjení</b>` : W.need ? `<b style="color:var(--warn)">Nabij ${escH(pn(W.need.name))}</b> – nejlépe do plna, minimum ~${W.need.target} % (~${hmH(W.need.dur/3600)}); začni nejpozději v <b>${hmT(W.need.latest)}</b>` : `<b style="color:var(--crit)">Nevyjde ani s nabitím River</b> – omez spotřebu nebo uprav plán`;
+  /* 6.546 (Petr: „vše z jednoho místa“): rada jen z hlídače, žádný vlastní text */
+  const TD = todoGet(d), chA = [...TD.now, ...TD.later].find(x => x.act === "charge");
+  const head = W.ok ? `<b style="color:var(--good)">Vyjde bez nabíjení</b>` : chA ? `<b style="color:var(--warn)">${escH(chA.txt)}</b>` : genLive(d) ? `<b style="color:var(--good)">Nabíjí se z generátoru</b>` : `<b style="color:var(--crit)">Plán nevychází</b>`;
   return `<div class="card"><h2 style="margin:0 0 6px">⛽ Do příští možnosti pustit generátor</h2>
     <div style="font-size:14px">Další okno (doma a 6:00–22:00): <b>${nx}</b></div>
     <div style="font-size:15px;margin:6px 0">${head}</div>
     ${(W.segs||[]).length ? `<div style="font-size:14px;line-height:1.6">${W.ok ? "Čím pojede chata" : "Pak pojede"}: ${wpSeq(W)}</div>` : ""}
-    <div class="sub" style="margin-top:6px;line-height:1.45">Hlídač zkouší všechna rozdělení solár / River, která jdou udělat – zdroj přepneš jen doma (teď, když solár přestane stačit, při odjezdu, po návratu, při západu a východu slunce, ve 22:00 a před spaním). Jednu River drží co nejplnější na noc a odjezd (kdy přepnout nejde) – mezitím jede z té načaté. Nepřepíná na méně než hodinu. Solár jede, dokud panely kryjí aspoň polovinu spotřeby; pak baterii vybíjí jen tolik, kolik zítra panely doplní navíc nad spotřebu. Když nic nevyjde, poradí, kterou River nabít (méně používanou) a do kdy, aby nabíjení skončilo v okně. Upozornění: 2 h před nejpozdějším začátkem, v nejpozdější čas (nejpozději ve 20:00) akutně. Mimo okno a při nabíjení nic.</div></div>`;
+    <div class="sub" style="margin-top:6px;line-height:1.45">Hlídač zkouší všechna rozdělení solár / River, která jdou udělat – zdroj přepneš jen doma (teď, když solár přestane stačit, při odjezdu, po návratu, při západu a východu slunce, ve 22:00 a před spaním). Jednu River drží co nejplnější na noc a odjezd (kdy přepnout nejde) – mezitím jede z té načaté. Nepřepíná na méně než hodinu. Solár jede, dokud panely kryjí aspoň polovinu spotřeby; pak baterii vybíjí jen tolik, kolik zítra panely doplní navíc nad spotřebu. Když nic nevyjde, poradí nabíjení z generátoru a do kdy s ním začít. Upozornění: 2 h před nejpozdějším začátkem, v nejpozdější čas (nejpozději ve 20:00) akutně. Mimo okno a při nabíjení nic.</div></div>`;
 }
 /* 5.241 (Petr): přehled kalendářů pro kontrolu – týden × hodiny 6–22, barva = kalendář, šedě cesta a volno do 2 h */
 const CAL_C = [["TRENINK","#2563eb"],["TrSLEV","#7cc4f5"],["PRIVAT","#f5a623"]];
@@ -5450,7 +5451,7 @@ function genPlanHtml(d){
       + rowI("Pro River nastaveno", `${nf(P.man_w || P.budget || P.gmax)} W${P.man_w ? " (ručně)" : ` (automaticky, ${P.fuel==="lpg" ? "plyn" : "benzín"})`}`)
       + rowI("Palivo", `${P.fuel==="lpg" ? "plyn" : "benzín"}${P.gd && P.gd.fuel!=null && P.fuel==="benzin" ? ` · v nádrži ${nf(P.gd.fuel)} %` : ""}`)
       + (P.small ? rowI("Malá River (neovládaná)", `bere ~${nf(P.small)} W${P.small_soc!=null?` · ${nf(P.small_soc)} %`:""}`) : "")
-      + P.rv.map(r=>rowI(`<b>${escH(r.n||"River")}</b>`, `${nf(r.soc)} % · ${r.w?`nastaveno ${nf(r.w)} W`:"200 W"} (bere ${nf(r.in)} W) · plná ${relDay(r.fin)} ~${hmT(r.fin)}`)).join("")
+      + P.rv.map(r=>rowI(`<b>${escH(r.n||"River")}</b>`, `${nf(r.soc)} % · ${r.w?`nastaveno ${nf(r.w)} W`:"200 W"} (bere ${nf(r.in)} W) ${r.fin && P.fin && r.fin <= P.fin + 60 ? ` · plná ~${hmT(r.fin)}` : r.end != null ? ` · na konci nabíjení asi ${nf(r.end)} %` : ""}`)).join("")
       + rowI("Celkem do River", `${nf(P.tot_in)} W · za toto nabíjení ${kWh(P.wh)} (od ${hmT(P.t_on)})`)
       // 6.53 (Petr: „48 h pro W je na nic – potřebuju průběh jen tohoto nabíjení“): graf od začátku nabíjení po 30 s
       + `<div class="cs" style="margin-top:8px">W od ${hmT(P.t_on)} · <span style="color:var(--s7)">━</span> generátor dává · <span style="color:var(--s1)">┅</span> do River · po 30 s</div><div id="gp_ser"></div>`
