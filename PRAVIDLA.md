@@ -18,7 +18,7 @@ Výhled solární baterie – odpověď „přepnout na solár?“ (z rad hlída
 
 Solární baterie – stav podle napětí (slábne pod 12,2 V do 12,5 V, kritická pod 12,0 V do 12,2 V, měnič odpojuje pod odpojeni_V; chata na River → bez rady „přepni na River“) počítá jen hlídač (`bat_state` → `data.bat`) pro upozornění, aplikaci (stav baterie, hlavní stránka, dlaždice, přehled) i hodinky (Petr 21. 12.). Barvení starých hodnot a předpovědí v grafech a tabulkách jsou jen orientační hranice z nastavení. Rada „omez spotřebu“ u slábnoucí baterie jen když podle plánu solár nevydrží (výhled soláru warn / bad); když plán se solárem počítá, zůstane jen stav „Baterie slábne“ (6.481, Petr 22. 12.).
 
-Napájecí River – barva a „vydrží do rána“ počítá hlídač (`rv_lvl` → `river_sup.lvl`, `ok_m`; seznam River `rivers[].lvl`): 🔴 běží varování „River dojde“ / bez proudu, 🟠 ≤ 15 % nebo do rána nevydrží, 🟢 jinak (Petr 21. 12.). Aplikace nic nedopočítává; rada na dlaždici jen z rad hlídače.
+Napájecí River – barva a „vydrží do rána“ počítá hlídač (`rv_lvl` → `river_sup.lvl`, `ok_m`; seznam River `rivers[].lvl`): 🔴 dojde do 30 min / bez proudu, 🟠 ≤ 15 % nebo do rána nevydrží, 🟢 jinak (Petr 21. 12.). Aplikace nic nedopočítává; rada na dlaždici jen z rad hlídače.
 
 ## A. Přítomnost – doma / pryč / spím
 | Pravidlo | Zdroj |
@@ -85,10 +85,9 @@ notifikace, záloha, odhad) berou výsledek plánu, resp. stejné podmínky.
 | Každá rada říká, CO udělat (ne jen čas) | Petr |
 | Každá rada na přepnutí říká skutečný důvod z výpočtu plánu (v čem je plán lepší než nejlepší plán bez toho přepnutí – např. „ať ŽLUT na spaní / odjezd neklesne tak nízko (nejníž ~11 % místo ~7 %)“ – nejnižší stav během spaní / odjezdu, 6.468), ne „plán s tím počítá“ (`_search` → `WHY_`, `wp_merge` „why“) | Petr 20. 12. |
 
-Kde se rozhoduje – **stav 20. 12. (6.468): rady na přepnutí z plánu jen řetěz kroků (`plan_card`)**; níže starý seznam – zbylé části hlídače jsou zálohy (mlčí, když plán běží) nebo bezpečnost; aplikace ⚠ (otevřené body):
-- hlídač: `window_plan` (plán + `wp_sw`, `wp_sw2`, odhad podle plánu), `day_outlook` (solár přes den: `sol_low`, `sol_back`,
-  `sol_back2`, `sol_soft`, `day` + 10 rad), `eve_plan` (`eve` – večer na River), `urgent_river` (`night`), `away_plan`
-  (`dep`, `short`), `rsol_rules`, `check_river` (River dochází)
+Kde se rozhoduje – **6.541 (Petr 28. 12.: „jedno rozhodovací centrum a to řídilo všechno“): o přepínání jen `plan_card`** (řetěz kroků + `nouze`).
+Staré výpočty `eve_plan`, `urgent_river`, `predict_empty`, rady z `day_outlook`, `window_plan` a varování v `check_river` jsou smazané i se zprávami
+(`STARE_UP`). `check_river` hlásí jen poruchu „chata je bez proudu“. Na řadě: nabíjení, topení, odjezd (`away_plan`, `rsol_rules`).
 - aplikace: superstránka (`superHtml`), animace (`sceneTask` – vyčítá radu **z textu** regulárními výrazy), dlaždice River
   (`tileRiver`), stránka River (`riverOverview`, `detRiver`, `rvNight`), výhled dne (`dayFcRow`, `t50Row`, `planCovers`)
 
@@ -176,7 +175,7 @@ Kde se rozhoduje: **⚠ tři místa radí „nabij“** – `window_plan` (`wp_c
 | Raději občas planý poplach než pozdní upozornění | Petr |
 | Upozornění při odběru navíc za měničem | Petr |
 
-Kde: hlídač `check` (`bat_low`), `day_outlook` (`sol_low`), aplikace `batAcute` (prahy z nastavení ✅, ale vlastní text rady ⚠).
+Kde: hlídač `check` (`bat_low`), aplikace `batAcute` (prahy z nastavení ✅, ale vlastní text rady ⚠).
 
 ## F. Palivo
 Platí novější údaj (generátor / ruční tankování), ≤ 2 % = prázdná, upozornění na dolití podle generátoru. `gen_tank_est` ✅.
@@ -222,7 +221,7 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 - Nikde „doma → nic“: rada o přepnutí zdroje se hlídá vždy. Doma i při spaní / odjezdu stejné pravidlo, jen termín je buď okamžik v plánu, nebo začátek úseku (spaní / odjezd) – s předstihem, ne na poslední chvíli.
 - Vyrovnání River před nabíjením (Petr 19. 12.): když jsem doma, plán přepíná chatu mezi River tak, aby při začátku nabíjení z generátoru měly obě podobně (max. příkon 870 W – jinak se nakonec nabíjí jedna sama a generátor jede na půl). Jen mezi bezpečnými plány: rezervy na noc / odjezd mají přednost a solár se kvůli vyrovnání nebere. Žádné přelévání energie mezi River (velké ztráty).
 - Předpověď vybití (Petr 20. 12.): podle úbytku právě zapojeného zdroje (River → rezerva, solár → alarm) upozornění 30 min předem. Při jízdě z River měnič mlčí vždy – nepoužívá se.
-- Upozornění na River, ze které chata jede (Petr 19. 12., změna 21. 12.): ≤ 15 % jedna tichá informace „ℹ️ River … má … % – vydrží do ~…“ → 30 min před tím, než River dojde (výdrž z hlídače), varování „🚨 … dojde ~HH:MM – přepoj …“ (opakuje se do vyřešení), ale jen když plán do té doby nepřepíná jinam (jeho rada přijde 30 min předem); bez výdrže záloha ≤ 5 % → vybitá / offline a z chaty nic nechodí (Raspberry mlčí > 10 min) hned „Chata je bez proudu“. Každé zhoršení = nová zpráva s nejvyšší prioritou, i když bylo předchozí potvrzené nebo odložené.
+- River, ze které chata jede, dochází (6.541): jen rada centra – 30 min předem, naléhavá se opakuje; žádná samostatná informace při 15 %. Vybitá / offline a z chaty nic nechodí (Raspberry mlčí > 10 min) → hned „Chata je bez proudu“.
 - Upozornění na rady – jedno pravidlo pro všechny, i pro rady s vlastním textem upozornění: 30 min před termínem, naléhavé (bez termínu) hned, jen jednou, dokud rada trvá; žádné výjimky „dopředu“ (Petr 21. 12.: „já tohle nechci dopředu!“).
 - Změna rady v upozornění (Petr 20. 12.): „Dřívější rada … už neplatí“ jen když se změní, CO udělat (jiný zdroj / jiná River / jiná akce). Když se změní jen čas, zpráva ohlásí „Změnil se čas (dřív …)“. Jiný text téže rady se nehlásí. (`adv_supersede`)
 - Plánovací rezerva River = 15 % (`river_rezerva_noc_pct`): plán se nejdřív snaží držet obě River nad ní; když to nejde, platí minimum 5 % (`river_rezerva_pct`). Přepnutí na druhou River je v čase podle plánu (River se využije do 5 %), upozornění 30 min předem jako u všech rad – rada „při 15 %“ zrušena (Petr 20. 12.: „při 5 % stačí, aby naběhla lednice a River se vypne – info s předstihem; 30 min, nebudeme dávat víc pravidel“). „Hrozící vybití“ je už varování.
@@ -239,8 +238,8 @@ neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 - **Jediné místo pro rady na přepnutí z plánu = řetěz kroků (`plan_card`)** (Petr 20. 12., 6.468): teď / v HH:MM / do (před spaním,
   před odjezdem) / po návratu, probuzení; navíc „kdykoli do HH:MM“ (6.274 – plán chce teď jinou River, ale ta současná vydrží do
   spaní / odjezdu) a „přepni na X – mělo být před spaním“ (6.194 – plán na začátku spaní chce jiný zdroj; platí do přepnutí / vstávání).
-  `window_plan` rady na přepnutí nedává; zbylo jen bezpečnostní varování „kdykoli do … – Y dojde“, když River dojde během spaní /
-  odjezdu a průběh plánu do té doby nepřepne jinam. Pravidlo 6.68 („nepřepínat River → River, když vydrží“) zrušeno – platí plán
+  Nic jiného rady na přepnutí nedává (6.541). Jediná výjimka je `nouze` v témže místě: zdroj dojde do 30 min a plán ho nevystřídá
+  (nebo plán není) → „přepni na X teď – Y dojde asi v …“. Pravidlo 6.68 („nepřepínat River → River, když vydrží“) zrušeno – platí plán
   (vyrovnání jen mezi bezpečnými plány; plán počítá do další skutečné možnosti nabít).
 - Aplikace (karta Plán, dlaždice, superstránka) jen zobrazují `data.plan_card`; nic nepočítají.
 - Karta Plán: **24 h** (bod po bodu) · **Týden** (dlouhý odjezd, šetření soláru, dobití do plna, když začíná do 7 dní) ·
@@ -262,7 +261,7 @@ Odkud rada je: **plán** = z výpočtu plánu (řetěz kroků, nabíjení); **z�
 | „nabij … z generátoru – začni nejpozději v …“, „nabij obě do plna“, „minimum … % splněno“ | plán | kdy pustit generátor, aby River vydržely přes noc / odjezd; generátor jen 6–22 h |
 | „⚠ ani tak to nevydrží: dojde …“ | plán | varování, že ani s nabitím plán nevychází (krizovka) |
 | „kdykoli do … přepni na X – Y vydrží do ~…“ | plán (řetěz) | plán chce jinou River, stačí do spaní / odjezdu |
-| „kdykoli do … přepni na River X – Y dojde ~…“ | bezpečnost | napájecí River dojde během spaní / odjezdu a plán to neřeší |
+| „přepni na X teď – Y dojde asi v …“, „pusť generátor teď a nabij obě River – … není na co přepnout“ | bezpečnost (centrum, `nouze`) | zdroj dojde do 30 min a plán ho nevystřídá, nebo plán není |
 | „přepni na X – mělo být před spaním“ | plán (řetěz) | nesplněná rada před spaním – ještě jde napravit |
 | „dnes dobití solární baterie do plna – nech chatu na River“ | info (z plánu dobití) | den dobití (zdraví baterie) – solár jen nabíjí, chata na River |
 | „zítra nech chatu na River – dobití do plna“ (večer 19–22 h) | info | předem upozorní na zítřejší den dobití |
@@ -274,8 +273,7 @@ Odkud rada je: **plán** = z výpočtu plánu (řetěz kroků, nabíjení); **z�
 | „… bez spojení s EcoFlow – oprav hned“ | technická | River nekomunikuje |
 | „zatop teď / zatop do …“, „ve … mít … °C“, „dej na kamna hrnec“ | info (teplo) | teplota v chatě, suchý vzduch |
 | „je voda puštěná?“ | info | mráz a voda |
-| Upozornění „River dojde ~… / chata je bez proudu“ (≤ 15 % jen tichá informace), „Z chaty nechodí data“ | technická – bezpečnost | výpadek proudu nebo dat, každé zhoršení nová zpráva |
-| „přepni na solár – vyrábí víc, než chata bere“, „můžeš přepnout na solár – vydrží do …“, „šetrně přepni na River …“, „přepni na solár – plán s tím počítá“, „po … přepni na River“, „přepni na River – šetrnější než solár“, „dnes dobití – přepni na River“ (pojistka) | záloha | staré rady pro případ, že plán chybí; když plán běží, mlčí (6.298, 6.458) |
+| Upozornění „chata je bez proudu“, „Z chaty nechodí data“ | technická – bezpečnost | výpadek proudu nebo dat, každé zhoršení nová zpráva |
 
 ## Testy pravidel (Petr 20. 12., 6.455)
 - Každé pravidlo, které jde ověřit výpočtem, má test v `tests/test_pravidla.py` (smyšlená situace s pevnými čísly a očekávaný výsledek podle pravidla).

@@ -1,4 +1,4 @@
-# PŘEDÁNÍ – chata-hlidac (stav 26. 12. 2026, hlídač 6.540, Raspberry 0.68)
+# PŘEDÁNÍ – chata-hlidac (stav 28. 12. 2026, hlídač 6.540, Raspberry 0.68)
 
 Tento soubor je pro **novou konverzaci s Claude**. Přečti ho celý, než cokoli uděláš. Pak `PRAVIDLA.md` (pravidla, katalog rad, testy).
 Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi jistý, jestli něco existuje, **hledej tam a v kódu**, netvrď z hlavy.
@@ -59,8 +59,9 @@ Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi ji
   `gen_small` / `small_plan` (malá River), `full_charge_plan` (dobití solární baterie do plna, co nejpozději do 14. dne).
 - Skutečnost: `cur_source` (z čeho chata teď jede), `rivers_charging`, `is_away`, `sup_forget`.
 - Rady: `todo_add`, `build_todo` (sloučení, rozpory jen ve stejnou dobu, upozornění k radám). Katalog rad v PRAVIDLA.md.
-- Upozornění: `alarm` (stupně `lvl` – zhoršení = nová zpráva), `check_river` (River ≤15 / ≤5 % / bez proudu), `pi_silence`
-  („z chaty nechodí data“ = Raspberry není připojené k prostředníkovi – nic víc), `predict_empty` (30 min předem podle úbytku zdroje).
+- Upozornění: `alarm` (stupně `lvl` – zhoršení = nová zpráva), `check_river` (jen chata bez proudu, malá River), `pi_silence`
+  („z chaty nechodí data“ = Raspberry není připojené k prostředníkovi – nic víc).
+- Zdroj dochází: jen `nouze` v `plan_card` (6.541).
 
 ## Jedno místo pro rozhodování (Petr 21. 12., závazné)
 
@@ -104,9 +105,9 @@ rozdělení výkonu generátoru (`rozdel_vykon` v pi/chata_pi.py, hlídač ho na
 - Všechna pravidla (591) jsou v Claude Sheet „Chata – všechna pravidla k projití“ a v PDF – Petr je chce projít po oblastech.
 - Terasa podle kamery VCHOD: ověřit na skutečných příjezdech (camw / vit v činnostech Raspberry); když kamera pohyb nehlásí, zbývá
   Bluetooth přívěsek. Po osvědčení zrušit rozsvícení podle telefonu.
-- **JEDEN SEZNAM KROKŮ** (Petr 26. 12. „ano, začni“; příčina rozporů: rady vznikají na 48 místech v 15 funkcích): krok 1 běží na pozadí
-  (`kroky.py`, `kroky_pozadi`, v logu „Seznam kroků“ a „srovnání s radami“) – jen přepínání zdrojů. Dál: několik dní sbírat rozdíly z logů,
-  každý vysvětlit, pak s Petrovým „ano“ přepnout aplikaci na seznam (přepínání), potom totéž nabíjení, potom zbytek. Starý způsob
-  nechat v záloze. Do té doby jednotlivé rozpory neopravovat (kromě bezpečnosti).
+- **JEDNO ROZHODOVACÍ CENTRUM** (Petr 28. 12. „ano, udělej, co navrhuješ“): centrum = `plan_card` nad `wtl`. Po částech, každou porovnat na 1 680
+  situacích a starý výpočet hned smazat: 1. přepínání ✅ 6.541 · 2. nabíjení · 3. topení · 4. odjezd / „můžeš jet“. Zprávy = text a krok z aplikace.
+  Zůstávají poruchy: bez proudu, plán nevychází, benzín, průběh nabíjení, výpadek dat, mráz, lednice, kamery, souhrn. Raspberry: zásuvka 7, konec
+  nabíjení, světla.
 - Hodinky: jas světel (L900) – Petr odložil.
 - Rada drží (6.487–6.491), kdykoli do odjezdu / spaní (6.489–6.490), rezerva 15/5 % (6.489), dva kroky rozhodování – viz PRAVIDLA.

@@ -28,6 +28,13 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.541 – 28. 12. 2026
+- Jedno rozhodovací centrum, část 1 – přepínání zdrojů (Petr: „jedno rozhodovací centrum a to řídilo všechno“): kam a kdy přepnout, určuje jen
+  řetěz kroků plánu. Smazány staré výpočty i jejich zprávy: večer na River, před spaním přepni, solární baterie dojde, zdroj dojde za 30 min,
+  „River má jen X %“ a záložní rady o soláru (asi 470 řádků). Zůstává „chata je bez proudu“ a „plán nevychází“.
+- Nouze přímo v centru: když zdroj dojde do 30 min a plán ho nevystřídá, jedna naléhavá rada, kam přepnout (nebo nabít).
+- Porovnáno na 1 680 situacích: plán i rady beze změny.
+
 ## 6.540 – 28. 12. 2026
 - **Rychlejší start aplikace podruhé** (Petr: „superstránka se rychleji nenačítá“): převod času na den se u každého bodu historie počítal
   znovu (97 % kreslení) – teď si ho aplikace pamatuje, celá stránka se kreslí asi 25× rychleji. Stránka se otevírá hned z paměti telefonu

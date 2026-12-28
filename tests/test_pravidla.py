@@ -321,16 +321,12 @@ def _river_alarmy(seq, pi_mlci=False, prio=None):
 
 @pravidlo
 def u_river_stupne():
-    """Upozornění (Petr 21. 12.: „na 15 % info a 30 min už varování“; „ano“ – varování ne, když plán už radí přepnout): ≤ 15 % →
-    jedna tichá informace; 30 min před tím, než River dojde → varování (opakuje se); vybitá → „chata je bez proudu“. Stupeň ≤ 5 % zrušen."""
+    """Upozornění (Petr 21. 12.: „na 15 % info a 30 min už varování“; „ano“ – varování ne, když plán už radí přepnout): vybitá
+    River → „chata je bez proudu“; že dochází, hlásí jen centrum (6.541)."""
     pr = []
     s = _river_alarmy([(12, 40, True, 180), (11, 40, True, 150), (6, 40, True, 25), (5, 0, False)], pi_mlci=True, prio=pr)
-    assert len(s) == 3, s
-    assert "12 %" in s[0] and pr[0] <= 2, (s, pr)
-    assert "dojde" in s[1] and pr[1] >= 4, (s, pr)
-    assert "bez proudu" in s[2], s
-    s = _river_alarmy([(5, 40, True, 120)])                  # 5 %, ale vydrží 2 h → jen informace, žádné varování
-    assert len(s) == 1 and "dojde" not in s[0], s
+    assert len(s) == 1 and "bez proudu" in s[0], s            # 6.541: docházení hlásí centrum (nouze), tady jen porucha
+    assert not _river_alarmy([(5, 40, True, 120)])
 
 
 @pravidlo
@@ -394,13 +390,14 @@ def a_stav_baterie_z_hlidace():
 @pravidlo
 def a_dlazdice_river_z_hlidace():
     """Aplikace (Petr 21. 12.: „všechna rozhodování mají jít z jednoho místa“; barvy „sedí“): barvu napájecí River a „vydrží do rána“
-    počítá hlídač – 🔴 běží varování „dojde“ / bez proudu, 🟠 ≤ 15 % nebo do rána nevydrží, 🟢 jinak. Aplikace nic nedopočítává
+    počítá hlídač – 🔴 dojde do 30 min / bez proudu, 🟠 ≤ 15 % nebo do rána nevydrží, 🟢 jinak. Aplikace nic nedopočítává
     a vlastní rady („Přepoj chatu na druhou River…“, „Vyměň / nabij River“) nemá."""
-    cfg = {"river_vymenit_pod": 15}
-    rs = {"sn": "AAA111", "soc": 40, "until": 2000, "t_m": 1000}
+    cfg, n_ = {"river_vymenit_pod": 15}, datetime.now(TZ).timestamp()
+    rs = {"sn": "AAA111", "soc": 40, "until": n_ + 20000, "t_m": n_ + 10000}
     assert H.rv_lvl(rs, {}, cfg) == ("ok", True)
     assert H.rv_lvl(dict(rs, soc=14), {}, cfg) == ("warn", True)
-    assert H.rv_lvl(dict(rs, until=900), {}, cfg) == ("warn", False)
+    assert H.rv_lvl(dict(rs, until=n_ + 9000), {}, cfg) == ("warn", False)
+    assert H.rv_lvl(dict(rs, until=n_ + 1200), {}, cfg)[0] == "bad"
     assert H.rv_lvl(dict(rs, t_m=None), {}, cfg) == ("ok", None)
     assert H.rv_lvl(rs, {"al": {"rv_AAA111": {"lvl": 2}}}, cfg)[0] == "bad"
     web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
@@ -408,14 +405,6 @@ def a_dlazdice_river_z_hlidace():
     assert "pph" not in rm and "86400" not in rm, "aplikace si „do rána“ dopočítává sama"
     tr = web[web.index("function tileRiver"):web.index("function genSummary")]
     assert "Přepoj chatu na druhou River" not in tr and "Vyměň / nabij River" not in tr and "river_vymenit_pod" not in tr, "vlastní rada / práh v dlaždici"
-
-
-@pravidlo
-def u_river_varovani_ne_kdyz_plan_radi():
-    """Upozornění (Petr 21. 12.: „ano“): varování „River dojde“ neodejde, když plán už radí přepnout z té River dřív, než dojde
-    (jeho rada přijde 30 min předem)."""
-    s = _river_alarmy([(12, 40, True, 180, [(20, "BBB222")]), (6, 40, True, 25, [(15, "BBB222")])])
-    assert len(s) == 1 and "dojde" not in s[0], s
 
 
 @pravidlo
@@ -537,54 +526,49 @@ def u_ticho_je_v_aplikaci():
 
 
 @pravidlo
-def r_solar_zpet_jen_z_planu():
-    """Rady (Petr 20. 12.): rada o přepnutí ze soláru zpátky na River je jen z plánu – stará „zpátky na River při 50 #“ ne."""
-    src = open(os.path.join(ROOT, "hlidac.py")).read()
-    assert 'alarm(st, topic, "sol_back", False' in src and 'alarm(st, topic, "sol_back2", False' in src
-    assert "    if False:\n        todo_add(data, 1 if hq[\"pct\"] > back_pct else 6," in src
-
-
-@pravidlo
 def x_animace_spotreba_a_z_baterie():
     """6.457 (Petr 20. 12.: animace 80 W, spotřeba 65 W): šipka baterie → chata ukazuje spotřebu chaty i odběr z baterie."""
     w = open(os.path.join(ROOT, "web", "index.html")).read()
     assert "chata ${nf(f.ac)} W · z baterie ${nf(f.w)} W" in w
 
 
-@pravidlo
-def r_zalozni_rady_mlci_s_planem():
-    """Rady (Petr 20. 12.): staré rady o přepnutí jsou jen záloha – když plán běží, mlčí (katalog rad v PRAVIDLA.md)."""
-    src = open(os.path.join(ROOT, "hlidac.py")).read()
-    assert "if on_solar and home_ and fullchg_ and rise and set_ and rise <= now < set_ and not plan_ok_:" in src
-    for t in ("přepni na solár – panely vyrábějí víc, než chata bere\", \"ok\")", "můžeš přepnout na solár – vydrží do"):
-        i = src.index(t)
-        ln = src.rfind("\n    if ", 0, i)
-        blk = src[ln:i]
-        assert "not plan_ok_" in blk or "if plan_ok_:" in src[src.rfind("\n    if plan_ok_", 0, i):i], f"záloha bez podmínky plánu: {t}"
-
-
-def _pred(src, minut, nabiji=False):
+def _nouze(src, minut, nabiji=(), rv=(8, 60), sol=60, chain=(), g=None, bez_planu=False, spi=()):
     _reset()
-    sent = []
-    H.ntfy = lambda topic, title, *a, **k: sent.append(title)
-    H.in_quiet = lambda *a, **k: False
     H.cur_source = lambda dd, c, t: src
-    H.rivers_charging = lambda dd: [{"sn": "AAA111"}] if nabiji else []
-    now = datetime.now(TZ)
-    t_e = int(now.timestamp() + minut * 60)
-    data = {"rv_run": {"AAA111": t_e}, "day_fc": {"t_empty": t_e}, "rivers": [{"sn": "AAA111", "name": "ČERV. VELKÁ ECFLW old"}]}
+    H.rivers_charging = lambda dd: [{"sn": k} for k in nabiji]
+    now = d(15); ts = now.timestamp(); te = int(ts + minut * 60)
+    data = {"rv_run": {"AAA111": te}, "day_fc": {"t_empty": te}, "hq": {"pct": sol}, "todo_x": [],
+            "rivers": [{"sn": "AAA111", "name": "ČERV. VELKÁ ECFLW old", "soc": rv[0]}, {"sn": "BBB222", "name": "ŽLUT VELKÁ  ECFLW new", "soc": rv[1]}]}
+    W = {} if bez_planu else {"t": [ts + 600 * i for i in range(144)], "g": [g if g and i in (1, 2) else None for i in range(144)]}
+    if g:
+        H.todo_add(data, 6, "teď pusť generátor a nabij obě River – jinak dojdou", "warn", "rv", act="charge", to="all")
     with contextlib.redirect_stdout(io.StringIO()):
-        H.predict_empty(data, {}, now, "t", {})
-    return sent
+        H.nouze(data, dict(H.DEFAULTS), now, [dict(d=ts + m * 60, a=ts + m * 60, to=k) for m, k in chain],
+                [(ts + a * 60, ts + b * 60) for a, b in spi], W)
+    return [(x["txt"], x["lvl"], x["to"]) for x in data["todo_x"]]
 
 
 @pravidlo
-def u_predpoved_vybiti_30_min():
-    """Upozornění (Petr 20. 12.): podle úbytku PRÁVĚ zapojeného zdroje 30 min předem „River / solár dojde ~HH:MM“; nabíjená River ne."""
-    assert _pred("AAA111", 20) and "dojde" in _pred("AAA111", 20)[0]
-    assert not _pred("AAA111", 45)
-    assert not _pred("AAA111", 20, nabiji=True)
-    assert _pred("s", 20) and "Solární" in _pred("s", 20)[0]
+def r_nouze_v_centru():
+    """6.541 (Petr 28. 12.: „jedno rozhodovací centrum a to řídilo všechno“): že zdroj za ≤ 30 min dojde a plán ho nevystřídá, řekne centrum
+    jednou naléhavou radou; nabíjená River, plánované přepnutí ani dostatek času nic nehlásí. Staré kontroly přepnutí neexistují."""
+    r = _nouze("AAA111", 20)
+    assert len(r) == 1 and "ŽLUT teď" in r[0][0] and "dojde asi v" in r[0][0] and r[0][1:] == ("crit", "BBB222"), r
+    assert not _nouze("AAA111", 45)
+    assert not _nouze("AAA111", 20, nabiji=["AAA111"])
+    assert not _nouze("AAA111", 20, chain=[(10, "BBB222")])
+    assert _nouze("AAA111", 20, rv=(8, 10))[0][2] == "s", _nouze("AAA111", 20, rv=(8, 10))
+    assert "generátor" in _nouze("AAA111", 20, rv=(8, 10), sol=30)[0][0]
+    assert "River ŽLUT" in _nouze("s", 20)[0][0] and "solární baterie dojde" in _nouze("s", 20)[0][0]
+    assert "pod hranicí alarmu" in _nouze("s", 300, sol=5)[0][0]
+    r = _nouze("AAA111", 20, g="AAA111,BBB222")                # plán ji hned nabije → jen jeho rada, naléhavě
+    assert len(r) == 1 and "generátor" in r[0][0] and r[0][1] == "crit", r
+    r = _nouze("AAA111", 200, bez_planu=True, spi=[(120, 600)])       # bez plánu: dojde ve spaní → přepnout před ním
+    assert len(r) == 1 and r[0][0].startswith("kdykoli do 17:00") and r[0][1] == "warn", r
+    assert not _nouze("AAA111", 200, spi=[(120, 600)])
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    for f in ("def eve_plan", "def urgent_river", "def predict_empty", "def kroky_pozadi", "plan_ok_ and on_river"):
+        assert f not in src, f
 
 
 # ================================================================ rady
@@ -1696,28 +1680,6 @@ def r_svetlo_na_prijezd_podle_kamery():
     assert not soukr(t(1, 0, 28)) and not w.hit("pohyb", t(1, 0, 28)), "spaní: kamera zapnutá, jen zápis"
     w.test_to = t(21, 5); assert not soukr(t(21, 1)) and w.hit("pohyb", t(21, 2)) and soukr(t(21, 6)), "zkouška z aplikace: 5 min jako příjezd"
     li.vit_off = (t(23), "x"); st["arr"] = 0; assert not w.hit("pohyb", t(18)), "už svítí"
-
-
-@pravidlo
-def k_seznam_kroku_na_pozadi():
-    """6.531 (Petr 26. 12.: „ano, začni“): jeden seznam kroků – zatím jen na pozadí: správné časy kroků a v datech nic nemění."""
-    import copy, kroky as K
-    h = lambda x: d(0, den=20).timestamp() + x * 3600
-    T = [h(16) + 600 * i for i in range(145)]
-    C = ["A" if t < h(22) else "B" if t < h(33) else "s" for t in T]
-    sp, aw = [(h(24), h(33))], [(h(41), h(44))]
-    assert [(k["to"], k["d"], k["kdy"]) for k in K.kroky(T, C, h(16), "A", aw, sp)] == [("B", h(22), "v"), ("s", h(33), "v")]
-    C2 = ["A" if t < h(26) else "B" if t < h(42) else "A" for t in T]          # změna ve spaní / pryč patří před ně
-    assert [(k["to"], k["d"], k["kdy"]) for k in K.kroky(T, C2, h(16), "A", aw, sp)][0] == ("B", h(24), "do")
-    C3 = ["A" if t < h(23.7) else "B" for t in T]                              # těsně před spaním → „do“ začátku spaní
-    assert K.kroky(T, C3, h(16), "A", aw, sp)[0]["d"] == h(24)
-    C4 = ["A" if t < h(25) else "B" if t < h(27) else "A" for t in T]          # tam a zpátky ve spaní → žádný krok
-    assert K.kroky(T, C4, h(16), "A", aw, sp) == []
-    data, _, _ = plan(karta=True, cas=d(16, den=20), sol=99, rv=(50, 100), cur="r", zdroj="AAA111", spani=[(d(0, den=21), d(9, den=21))])
-    pred = copy.deepcopy({k: v for k, v in data.items()})
-    with contextlib.redirect_stdout(io.StringIO()):
-        H.kroky_pozadi(data, d(16, den=20), dict(H.DEFAULTS))
-    assert data == pred, "běh na pozadí nesmí nic změnit"
 
 
 @pravidlo
