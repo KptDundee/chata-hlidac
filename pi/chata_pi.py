@@ -35,6 +35,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.68 (Petr 28. 12.: „udělej“): hláška „zásuvka 7 nenaskočila do 2 min“ se počítá od rozběhu motoru, ne od Startu; když motor stojí nebo
+          zásuvka v tomhle nabíjení už naskočila, nepřijde; v záznamu „zap N s po rozběhu motoru“
   - 0.66 (Petr: „udělej ty kamery, ať se k tomu nemusíme vracet“): zkouška z aplikace – 5 min jako při příjezdu (CamWatch.test_to)
   - 0.65 (Petr 26. 12.: „terasa se nerozsvítila … spolehlivě, žádná záplata“; „jakmile kamera zachytí, rozsvítit“): světlo na příjezd
           podle kamery u vchodu (třída CamWatch) – za tmy, když jsem pryč, pohyb → terasa hned; bez telefonu a internetu
@@ -117,7 +119,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.67"
+VER = "0.68"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1730,6 +1732,13 @@ class Gen:
                 return
             time.sleep(5)
 
+    def p7_t0(self):
+        """0.68: odkdy má zásuvka 7 proud = rozběh motoru (hlásí generátor); motor stojí → None; stav neznámý → od Startu"""
+        st_ = getattr(self, "start_t", 0) or 0
+        if self.motor == 0:
+            return None
+        return max(st_, self.motor_t or 0) if self.motor == 1 else st_
+
     def p7_ext(self, name, on):
         """0.67: zásuvku 7 někdo přepnul povelem (rukou z aplikace, hlídač – dochází benzín): vypnutou Raspberry samo znovu nezapne
         (dokud ji povel nezapne nebo nezačne nové nabíjení)"""
@@ -1808,7 +1817,10 @@ class Gen:
                     self.st.pop("p7_ip", None)
         if not up:
             self.p7_hunt_start(p7)
-        if not up and not getattr(self, "p7_warned", False) and now - (getattr(self, "start_t", 0) or now) > 120:
+        # 0.68 (Petr 28. 12.: „udělej“ – 27. 12. hláška přišla, když motor po Startu ještě stál (dolévání benzínu), a pak, když se zastavil):
+        # 2 min od rozběhu motoru; motor stojí nebo zásuvka v tomhle nabíjení už naskočila → bez hlášky
+        t0_ = self.p7_t0()
+        if not up and t0_ and not getattr(self, "p7_warned", False) and not getattr(self, "p7_seen_run", False) and now - t0_ > 120:
             self.p7_warned = True
             ev("gen7", False, f"({p7}) nenaskočila do 2 min – " + self.p7_why_txt(p7))
         if up:
@@ -1846,8 +1858,9 @@ class Gen:
                 if now - self.up_t < wm_:
                     return
                 r = self.tapo.set(p7, True, f"zásuvka generátoru naskočila, motor {wm_} s zahřátý")
-                el = int(now - (getattr(self, "start_t", 0) or now))
-                ev("gen7", r == 1, f"({p7}) zap {el} s po Startu (po {wm_} s zahřátí)")
+                mot_ = self.motor == 1 and self.motor_t
+                el = int(now - ((self.motor_t if mot_ else getattr(self, "start_t", 0)) or now))
+                ev("gen7", r == 1, f"({p7}) zap {el} s po {'rozběhu motoru' if mot_ else 'Startu'} (po {wm_} s zahřátí)")
                 self.p7_done = r == 1
                 self.relay.send_lights()
         else:

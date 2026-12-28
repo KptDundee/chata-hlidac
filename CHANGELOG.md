@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.537 – 28. 12. 2026 (Raspberry 0.68)
+- **Zpráva „Rezerva River nestačí … zvaž nabití z generátoru“ zrušena** (Petr: „vůbec tomu nerozumím, tohle nepotřebuju“). Co dělat, je
+  v radách; naléhavá „Plán nevychází – hrozí vybití“ (pod 5 %) zůstává.
+- **Hláška „zásuvka 7 nenaskočila do 2 min“ od rozběhu motoru**, ne od Startu; nepřijde, když motor stojí nebo zásuvka už naskočila.
+
 ## 6.536 – 27. 12. 2026
 - **Nabíjení v odhadu jen kvůli tomu, co přijde po jeho začátku** (Petr „můžeš nasadit“): dřív „nejpozději zítra v 12:20 nabij – bez nabíjení
   by ČERV do zítra 08:50 klesla asi na 18 %“. 1 679 situací: 72 zbytečných nabíjení pryč, žádná River nově pod 15 %. Vyzkoušeno a zamítnuto:

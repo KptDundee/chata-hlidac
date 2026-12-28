@@ -11442,18 +11442,16 @@ def window_plan(data, st, now, topic, cfg):
     try:
         sh_ = bool(found and found[0][1] > 0)
         mg_r = float(cfg.get("river_rezerva_noc_pct") or 15)
-        fx_r = sorted({c_ for i_, c_ in enumerate(found[1]) if fixed[i_] and c_ != "s" and c_ in RV}) if sh_ else []
         mg_x = max(0, -found[0][2] * 5) if sh_ else None
-        alarm(st, topic, "wp_rezerva", sh_,
-              f"⚠️ Rezerva River nestačí – na spaní / odjezd jen ~{mg_x:.0f} % (méně než {mg_r:.0f} %)" if sh_ else "",
-              (f"Nejlepší plán, který vychází, nechá {' / '.join(rv_short(RV[k]['name']) for k in fx_r) or 'River'} na spaní / odjezd "
-               f"jen ~{mg_x:.0f} %. Lepší plán není – zvaž nabití z generátoru." if sh_ else ""), 4, "warning,battery", ok_title=False, cat=2)
+        # 6.537 (Petr 28. 12.: „vůbec tomu nerozumím, tohle nepotřebuju“): zpráva „Rezerva River nestačí“ zrušena – co dělat, je v radách;
+        # naléhavá „Plán nevychází“ (pod 5 %) zůstává
+        alarm(st, topic, "wp_rezerva", False)
         alarm(st, topic, "wp_fail", bool(not found and not need and RV),
               "🚨 Plán nevychází – hrozí vybití" if not found and not need else "",
               ("Žádný plán zdrojů nevychází ani s nabitím z generátoru – River by klesla pod 5 % nebo solární baterie pod alarm. "
                "Je potřeba zásah: nabít River, omezit spotřebu nebo změnit odjezd." if not found and not need else ""), 5, cat=1)
         if sh_:
-            print(f"Plán – rezerva: nejlepší plán nechá na spaní / odjezd jen ~{mg_x:.0f} % (méně než {mg_r:.0f} %) → upozornění")
+            print(f"Plán – rezerva: nejlepší plán nechá na spaní / odjezd jen ~{mg_x:.0f} % (méně než {mg_r:.0f} %)")
     except Exception as e_:
         print("Plán – rezerva:", type(e_).__name__, e_)
     alarm(st, topic, "wp_sw", False)                   # 6.383: upozornění posílá build_todo z výsledné rady (klíč jen uklidit)

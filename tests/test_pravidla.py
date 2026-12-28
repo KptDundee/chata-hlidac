@@ -1847,6 +1847,23 @@ def r_co_ted_podle_casu():
     assert [x["at"] for x in data["todo"]["list"]] == [at(15, 30), at(16, 5), at(16, 15)], [x["txt"][:30] for x in data["todo"]["list"]]
 
 
+@pravidlo
+def d_zasuvka7_hlaska_od_rozbehu_motoru():
+    """Raspberry 0.68 (Petr 28. 12.: „udělej“): „nenaskočila do 2 min“ od rozběhu motoru; motor stojí / už naskočila → nic."""
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("pi_m", os.path.join(ROOT, "pi", "chata_pi.py"))
+    P = importlib.util.module_from_spec(sp); sp.loader.exec_module(P)
+    g = P.Gen.__new__(P.Gen)
+    g.start_t, g.motor, g.motor_t = 1000, 0, 900
+    assert g.p7_t0() is None, "motor stojí (dolévá se benzín)"
+    g.motor, g.motor_t = 1, 1250
+    assert g.p7_t0() == 1250
+    g.motor, g.motor_t = 1, 700
+    assert g.p7_t0() == 1000, "motor běžel už před Startem → od Startu"
+    g.motor = None
+    assert g.p7_t0() == 1000, "stav motoru neznámý → jako dřív od Startu"
+
+
 # ================================================================ ostatní
 @pravidlo
 def x_verze_web_a_hlidac():
