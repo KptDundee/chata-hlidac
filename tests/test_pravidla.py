@@ -2135,6 +2135,53 @@ def d_brzke_vstavani_jen_s_rannim_odjezdem():
 
 # ================================================================ ostatní
 @pravidlo
+def a_jeden_seznam_problemu():
+    """7.02 (Petr 29. 12.: „lednice není vidět není na superstránce – jak to?“, „všechno z jednoho zdroje – nikde si samo nic nevypočítává,
+    nerozhoduje“): každé běžící upozornění je v data.prob a na superstránce (rady tam jsou jako rady) se stejným textem jako ve zprávě;
+    aplikace žádný problém sama neposuzuje (jen „nepřišla data“ a vlastní verzi)."""
+    _reset()
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    KL = sorted(set(re.findall(r'alarm\(st, topic, "(\w+)"', src)) - set(H.STARE_UP) - {"wroom", "wp_rezerva"})
+    assert len(KL) >= 20 and "plugs" in KL, KL
+    now, H.away_bounds = d(12, 0), (lambda n: (None, None))
+    puv, st = H.ntfy, {}
+    zpr = {}
+    H.ntfy = lambda t_, ti, m="", *a, **k: zpr.__setitem__(ti, m)
+    try:
+        for k in KL + ["rv_AAA111", "todo_s"]:
+            H.alarm(st, "t", k, True, f"nadpis {k}", f"důvod {k}", cat=1)
+        data = {"todo": {"sup": {"rows": [{"txt": "rada", "lvl": "crit"}]}}, "lv": {"th_deaf": ["warn", "2"], "pi_sig": ["warn", ""]}, "pi": {"t": 1}}
+        for _ in (1, 2):                                   # druhý běh nic nezdvojí
+            with contextlib.redirect_stdout(io.StringIO()):
+                H.problemy(data, st, now, {})
+        S = {x["txt"]: x["proc"] for x in data["todo"]["sup"]["rows"] if x.get("k")}
+        rady = {"rv_AAA111", "todo_s", "pi_ticho", "wp_none"}
+        for k in KL + sorted(rady - set(KL)):
+            x = next(x for x in data["prob"] if x["k"] == k)
+            assert zpr[x["txt"]] == x["proc"], k
+            assert x["tile"] != "alerts", f"{k}: chybí karta v PROB_KAM"
+            assert bool(x.get("rada")) == (k in rady) and (x["txt"] in S) == (k not in rady), k
+        assert len(data["todo"]["sup"]["rows"]) == 1 + len(KL) - len(rady & set(KL)) + 1, "rada + upozornění + teploměry, nic dvakrát"
+        assert "2 teploměry neslyší" in S and not any("signál" in x for x in S), S
+        H.alarm(st, "t", "plugs", True, "nadpis plugs", "nový důvod", cat=1)
+        assert st["al"]["plugs"]["msg"] == "nový důvod"
+        H.alarm(st, "t", "plugs", False)
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.problemy(data, st, now, {})
+        assert not any(x["k"] == "plugs" for x in data["prob"])
+    finally:
+        H.ntfy = puv
+        _reset()
+    sup = web[web.index("function superHtml("):web.index("function superOrder(")]
+    for zak in ("piProblems", "tileFridge(", "plug_miss", '"router_b"', '"data_sup"', 'LVT(d, "room_cold")'):
+        assert zak not in sup, f"superstránka si {zak} posuzuje sama"
+    assert "d.alarms" not in web and "plug_miss" not in web, "druhý seznam v aplikaci"
+    assert set(re.findall(r"pb\.(?:push|unshift)\(\[([^,]+),", sup)) == {"x.lvl", "L[0][0]", '"warn"'}, "nový vlastní problém na superstránce"
+    assert "prob" not in getattr(H, "START_DROP", ()), "superstránka se načítá z malého balíčku"
+
+
+@pravidlo
 def a_opakuje_se_jen_nalehave():
     """7.00 (Petr 29. 12.): naléhavé se opakuje po 10 min, obyčejný pokyn jen jednou; po „Za 30 min“ ještě jednou; zhoršení na naléhavé hned."""
     _reset()

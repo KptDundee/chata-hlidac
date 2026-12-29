@@ -28,6 +28,14 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.02 – 29. 12. 2026
+- Jeden seznam toho, co není v pořádku (Petr: „lednice není vidět není na superstránce – jak to?“; „všechno z jednoho zdroje – nikde si samo
+  nic nevypočítává, nerozhoduje“). Dřív: zprávy do telefonu × vlastní kontroly superstránky × dlaždice Systém × Chata × Raspberry. Teď
+  `problemy` v hlídači (data.prob): každé běžící upozornění se stejným textem jako zpráva + verdikty, ke kterým se zpráva neposílá.
+  Superstránka, „K řešení“, Systém, Chata online, Chata a Raspberry ho jen ukážou. „Řeším“ ho ze superstránky neodstraní, zmizí s příčinou.
+- Zrušeno: vlastní kontroly aplikace (lednice, regulátor, ticho Raspberry, router, zásuvky, teploměry), druhé pravidlo „zásuvka lednice ≥ 1 h“.
+- Aplikace sama pozná jen, že nepřišla nová data a že je stará. Test `a_jeden_seznam_problemu`.
+
 ## 7.01 / Raspberry 0.70 – 29. 12. 2026
 - Zásuvka Tapo, která je na Wi‑Fi, ale odmítá místní spojení (29. 12. od 11:49 zásuvka 4 lednice, „Connection refused“; Petr: „Raspberry se
   ji musí naučit číst“): novější software P110 po startu port 80 sám neotevře a čeká na oslovení v síti. Raspberry ji osloví (UDP 20002, jako

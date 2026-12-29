@@ -1310,8 +1310,11 @@ def alarm(st, topic, key, active, title="", msg="", prio=5, tags="rotating_light
     btn = [act("Řeším", "ok"), act("Za 30 min", "30"), act("Za 1 h", "60")]
     if not e:
         ntfy(topic, title, msg, prio, tags, actions=btn, view=False)
-        al[key] = {"t0": ts, "last": ts, "title": title[:80], "lvl": lvl}
+        al[key] = {"t0": ts, "last": ts, "title": title[:80], "msg": msg, "lvl": lvl}
         return
+    e["msg"] = msg                                         # 7.02: v aplikaci stejný a čerstvý text jako ve zprávě (problemy)
+    if lvl == (e.get("lvl") or 0):
+        e["title"] = title[:80]
     # 6.440 (Petr 19. 12.: „River se vybila, chata bez proudu – nic nepřišlo“; upozornění „má jen 10 %“ už běželo a vypnutí
     # jen tiše změnilo text): zhoršení (vyšší stupeň) = nová zpráva hned, i když bylo potvrzené („Řeším“) nebo odložené
     if lvl > (e.get("lvl") or 0):
@@ -2393,12 +2396,10 @@ def main():
                          ("Co teď udělat", lambda: build_todo(data, st, now, cfg, topic)),
                          ("Výhled soláru pro aplikaci", lambda: (data.__setitem__("sol_out", sol_outlook(data, now.timestamp(), cfg)),   # 6.477
                                                                  bat_advice(data))),                                                   # 6.481
-                         ("Upozornění pro web", lambda: data.__setitem__("alarms", [{"k": k_, "title": e_.get("title", k_), "t0": e_.get("t0"),
-                                                                                     "ack": bool(e_.get("ack")), "snz": e_.get("snz")}
-                                                                                    for k_, e_ in (st.get("al") or {}).items()])),
                          ("Z čeho chata jede", lambda: data.__setitem__("cabin", cabin_state(data, st, cfg, now))),
                          ("Dlaždice pro aplikaci", lambda: view_tiles(data, now, cfg)),                                      # 6.501
                          ("Verdikty pro aplikaci", lambda: levels(data, now, cfg)),                                          # 6.514
+                         ("Problémy – jeden seznam", lambda: problemy(data, st, now, cfg)),                                  # 7.02
                          ("Hodinky", lambda: watch_publish(data, v, st, now, topic, cfg))):
             try:
                 fn()
@@ -6606,7 +6607,7 @@ def fridge_check(data, st, now, topic, cfg):
     • stojí déle než max(lednice_ticho_h, 1,5× nejdelší stání za 7 dní) → porucha / bez proudu → jídlo se kazí
       (přizpůsobí se zimě: ve studené chatě stojí kompresor déle)
     • běží déle než max(lednice_bezi_h, 1,5× nejdelší běh za 7 dní) → otevřené dveře / námraza / porucha
-    • zásuvka lednice nedostupná ≥ 1 h, když Flip posílá (ostatní zásuvky jdou) → lednice bez proudu
+    • zásuvku, která nejde přečíst, hlásí jen plug_watch (7.02; dřív tu bylo druhé pravidlo „≥ 1 h“)
     Každý stav jednou, při návratu do normálu zpráva „zase v pořádku“."""
     if not cfg.get("lednice_hlidat", True):
         return
@@ -6672,17 +6673,6 @@ def fridge_check(data, st, now, topic, cfg):
     lim_on = max((cfg.get("lednice_bezi_h") or 2) * 3600, 1.5 * max_on)
     fs = st.setdefault("fridge", {})
     state, info = "ok", {}
-    inv = data.get("inverter") or {}
-    flip_ok = inv and ts - inv.get("t", 0) < 1800
-    if flip_ok:
-        fp = next((p for p in inv.get("tp", []) if str(p.get("ip")) == fid), None)
-        others = [p for p in inv.get("tp", []) if str(p.get("ip")) != fid and p.get("w") is not None]
-        if (fp is None or fp.get("off") or fp.get("err") or fp.get("w") is None) and others:
-            fs.setdefault("na_t", int(ts))
-            if ts - fs["na_t"] >= 3600:
-                state, info = "na", {"od": fs["na_t"]}
-        else:
-            fs.pop("na_t", None)
     if state == "ok" and cur and ts - cur[2] < 1800 and len(smp) >= 6:
         dur = cur[2] - cur[1]
         if not cur[0] and dur >= lim_off:
@@ -8365,6 +8355,77 @@ def lv_rules(cfg):
             "reg_old_s": 1800, "pi_old_s": 1500, "pi_old_long_s": 3600, "pi_old_hdr_s": 2400, "plug_old_s": 480,
             "pi_mem_crit": 60, "pi_mem_warn": 120, "pi_hot_C": 80, "pi_warm_C": g("pi_teplota_max", 75), "pi_sig_warn": -70, "pi_sig_good": -60,
             "full_days": g("plne_nabiti_dni", 14), "pv_day_W": 20, "rv_in_W": 20, "rv_idle_W": 2, "gen_run_W": 5, "flow_W": 3, "cool_err_C": 0.4}
+
+
+PROB_KAM = {  # upozornění → karta aplikace (a záložka), kde je k němu víc
+    "bat_low": "bat|bt_tab:now", "inv_al": "bat|bt_tab:now", "inv_riv": "bat|bt_tab:now", "frost": "bat|bt_tab:now", "gen_off": "gen|gn_tab:start",
+    "wp_none": "river|rv_tab:now", "wp_fail": "river|rv_tab:now", "rsol_idle": "river|rv_tab:now", "pi_ticho": "sys", "reg": "sys", "gw": "sys", "wifi": "sys",
+    "plugs": "sys", "cloud": "sys", "victron": "sys", "flip_low": "flip", "flip_hot": "flip", "router": "flip", "data_sup": "flip|df_tab:wifi",
+    "fridge": "fridge", "wire": "wire", "pv": "pan", "fuse": "pan", "room_cold": "temps", "th_deaf": "temps"}
+PROB_ON = ("reg", "gw", "wifi", "plugs", "cloud", "victron", "router")   # + pi_*: patří do dlaždice „Chata online“
+
+
+def problemy(data, st, now, cfg):
+    """7.02 (Petr 29. 12.: „lednice není vidět není na superstránce – jak to?“; „všechno z jednoho zdroje – nikde si samo nic nevypočítává,
+    nerozhoduje“): JEDINÝ seznam toho, co není v pořádku – data["prob"]. Superstránka, pruh „K řešení“, dlaždice Systém, Chata online,
+    Chata i Raspberry ho jen ukážou. Je v něm každé běžící upozornění (st["al"], stejný text jako ve zprávě) a verdikty, ke kterým se
+    zpráva neposílá (levels, hlášení Raspberry). Pole:
+      lvl crit / warn · txt, proc = nadpis a text zprávy · tile, tab = karta · t0 od kdy · ack = „Řeším“
+      rada = už je na superstránce jako rada (neopakovat) · on = patří do „Chata online“ · m = drobnost jen do dlaždice."""
+    ts, P, L = now.timestamp(), [], data.get("lv") or {}
+
+    def add(k, lvl, txt, proc="", **kw):
+        kam, _, tab = (PROB_KAM.get(k) or ("flip|df_tab:pi" if k.startswith("pi_") else "gen|gn_tab:start" if k.startswith("todo_c")
+                                           else "river|rv_tab:now" if k.startswith(("rv_", "todo_")) else "alerts")).partition("|")
+        x = {"k": k, "lvl": lvl, "txt": txt, "proc": proc, "tile": kam, **{a: b for a, b in kw.items() if b}}
+        if tab:
+            x["tab"] = tab
+        if k in PROB_ON or (k.startswith("pi_") and k != "pi_ticho"):
+            x["on"] = 1
+        P.append(x)
+
+    al = st.get("al") or {}
+    for k, e in al.items():
+        add(k, "warn" if e.get("ack") else "crit", str(e.get("title") or k), str(e.get("msg") or ""), t0=e.get("t0"), ack=bool(e.get("ack")),
+            rada=k.startswith(("todo_", "rv_")) or k in ("pi_ticho", "wp_none"))
+    lv = lambda k: (L.get(k) or ["ok", ""])
+    if lv("room_cold")[0] == "crit" and away_bounds(now)[0]:
+        add("room_cold", "crit", lv("room_cold")[1])
+    if lv("data_sup")[0] == "crit":
+        add("data_sup", "crit", lv("data_sup")[1])
+    if lv("th_deaf")[0] == "warn":
+        n = int(lv("th_deaf")[1] or 0)
+        add("th_deaf", "warn", f"{n} {'teploměr neslyší' if n == 1 else 'teploměry neslyší' if n < 5 else 'teploměrů neslyší'}")
+    if lv("router_b")[0] == "crit" and "router" not in al:
+        add("router", "crit", f"Router {(((data.get('inverter') or {}).get('rt') or {}).get('b') or 0):.0f} %")
+    # Raspberry – co samo hlásí (podpětí, přehřátí a ticho mají vlastní upozornění výš)
+    pi = data.get("pi") or {}
+    if pi and "pi_down" not in al:
+        if lv("pi_temp")[0] in ("warn", "crit") and "pi_hot" not in al:
+            add("pi_temp", lv("pi_temp")[0], "Raspberry se přehřívá" if lv("pi_temp")[0] == "crit" else "Raspberry je moc teplé", m=int(lv("pi_temp")[0] == "warn"))
+        if lv("pi_sig")[0] == "warn":
+            add("pi_sig", "warn", "Raspberry má slabý signál Wi‑Fi", m=1)
+        if pi.get("miss"):
+            add("pi_miss", "warn", "Raspberry něco chybí (viz Technické údaje)", m=1)
+        b_ = next((x for x in reversed(data.get("pi_ev") or []) if str(x[1]) == "ble" and x[2] is not None), None)
+        if b_ and b_[2] == 0:
+            add("pi_ble", "warn", "Bluetooth Raspberry něco neslyší", m=1)
+        thr = next((x["thr"] for x in reversed(data.get("pi_pkts") or []) if isinstance(x, dict) and x.get("thr") is not None), 0)
+        if thr & 0x10000 and not thr & 1:
+            add("pi_volt0", "warn", "Raspberry mělo od startu podpětí", m=1)
+    if (st.get("err_n") or 0) >= 3:
+        add("cloud", "crit", "Údaje regulátoru z internetu nejdou přečíst", m=1)
+    inv = data.get("inverter") or {}
+    if inv.get("t") and ts - inv["t"] < 1800 and inv.get("v") is None and (data.get("cabin") or {}).get("cs") == "s":
+        add("victron", "warn", "Měnič (Victron) neposílá údaje", m=1)
+    P.sort(key=lambda x: (x["lvl"] != "crit", -(x.get("t0") or 0)))
+    data["prob"] = P
+    data.pop("alarms", None)
+    sup = (data.get("todo") or {}).get("sup")
+    if sup is not None:                                    # superstránka: rady + všechno ostatní, co platí
+        sup["rows"] = [y for y in sup.get("rows") or [] if not y.get("k")] + \
+            [{"k": x["k"], "lvl": x["lvl"], "txt": x["txt"], "proc": x["proc"], "tile": x["tile"], "act": None} for x in P if not x.get("rada") and not x.get("m")]
+    print("Problémy (jeden seznam): " + (" | ".join(f"{x['txt']}{' (rada)' if x.get('rada') else ' (jen dlaždice)' if x.get('m') else ''}" for x in P) or "nic"))
 
 
 def levels(data, now, cfg):
@@ -12057,6 +12118,8 @@ def plug_watch(data, st, now, topic, cfg):
                     for x in ready) + "\nZkontroluj, jestli má proud a Wi-Fi (v aplikaci Tapo je online?).",
           4, "electric_plug,warning", ok_title="✓ Zásuvky jsou zase vidět")
     data["plug_miss"] = miss
+    if data.get("fridge") and any(x["id"] == str(cfg.get("zasuvka_lednice") or "") for x in ready):
+        data["fridge"]["state"] = "na"                     # 7.02: dlaždice lednice podle téhož upozornění
 
 PRO_CHG_W = (200, 870)     # River 2 Pro: rozsah nabíjecího výkonu ze sítě (AC) – 6.226 (Petr): strop 870 W jako v aplikaci EcoFlow (EU verze; 940 W je US)
 SMALL_CHG_W = (100, 360)   # River 2 (malá): rozsah nabíjecího výkonu ze sítě (AC) – ovládá se přes aplikaci

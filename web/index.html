@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "7.01", WEB_DEN = "29. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "7.02", WEB_DEN = "29. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1641,12 +1641,15 @@ function riverBands(pts, ids){ const B=[]; let cur=null, prev=null;
     if(on && (!cur || p.t-prev > 2400)){ if(cur) B.push(cur); cur=[p.t,p.t]; } else if(on) cur[1]=p.t; else if(cur){ B.push(cur); cur=null; } prev=p.t; }
   if(cur) B.push(cur); return B.map(b=>[b[0]-300, b[1]+300]); }
 /* regulátor mlčí? (poslední čerstvé údaje starší než regulator_offline_min) */
+/* 7.02 (Petr 29. 12.: „všechno z jednoho zdroje – nikde si samo nic nevypočítává, nerozhoduje“): co není v pořádku, říká jen hlídač
+   (data.prob, funkce problemy). Aplikace sama pozná jediné: že hlídač neposílá nová data (norun) a že je sama stará. */
+const probs = (d, f) => ((d && d.prob) || []).filter(f || (() => true));
 function regStale(d){
   const lim = d.cfg?.regulator_offline_min ?? 30, t = d.updated, min = t ? (Date.now()/1000 - t)/60 : null;
   // 5.268 (Petr: „Regulátor mlčí 34 min“, přitom regulátor posílal – hlídač 35 min neběžel, Flip data neposlal):
   // regulátor mlčí jen když byl jeho údaj starý už při posledním běhu hlídače; jinak nepřišla data vůbec
   const nr = d.run_t && t && (d.run_t - t)/60 <= lim;
-  return {t, min, lim, stale: !t || min > lim, norun: !!nr, who: nr ? "Data nepřišla" : "Regulátor mlčí"};
+  return {t, min, lim, stale: !t || (nr ? min > lim : probs(d, x=>x.k === "reg").length > 0), norun: !!nr && min > lim, who: nr ? "Data nepřišla" : "Regulátor mlčí"};
 }
 const durTxt = m => m < 90 ? `${Math.round(m)} min` : m < 48*60 ? hmH(m/60) : `${Math.round(m/1440)} dní`;
 function tileBat(d, h){
@@ -3630,19 +3633,12 @@ async function utilPrice(y){
 }
 function tileSystem(d, h){
   const t = {k:"sys", icon:"📡", label:"Systém"};
-  const probs = [], warns = [];
-  const regAge = d.updated ? (h.now - d.updated)/60 : 9999;
-  if(regAge > (d.cfg?.regulator_offline_min ?? 30)) probs.push(`regulátor mlčí ${ago(d.updated)}`);
-  if(d.state && d.state.err_n >= 3) probs.push("cloud nejde číst");
-  /* 6.265 (Petr: „Systém – nahraj novou verzi; Flip je zbytečný“): data z Raspberry → hlídá se Raspberry, verze Flipu ne */
+  const bad = [], warns = [], RS = regStale(d);
   const piS = !!(h.inv && h.inv.src_pi) || (!h.inv && d.pi);
-  if(!h.inv || h.now - h.inv.t > RU(d, "pi_old_long_s")) probs.push(piS ? "Raspberry mlčí" : "Flip (brána) mlčí");
-  else if(h.inv.v==null && !h.rvOn && !h.menicOff) warns.push("Victron neposílá");   // na River je měnič vypnutý
-  const cmp = (a,b) => { const x=String(a).split(".").map(Number), y=String(b).split(".").map(Number); return (x[0]-y[0]) || ((x[1]||0)-(y[1]||0)) || ((x[2]||0)-(y[2]||0)); };
-  if(!piS && h.inv && (!h.inv.av || cmp(h.inv.av, FLIP_VER) < 0)) warns.push(`nahraj Flip ${FLIP_VER}`);
+  if(RS.norun) bad.push(`${RS.who} ${durTxt(RS.min)}`);
+  for(const x of probs(d, x=>x.on)) (x.lvl === "crit" ? bad : warns).push(escH(x.txt));   /* 7.02: jen seznam hlídače */
   if(d.ver && d.ver !== WEB_VER) warns.push("obnov stránku");
-  for(const m of (d.plug_miss||[])) if(h.now - m.since >= (d.cfg?.zasuvky_stale_min ?? 8)*60) probs.push(`${escH(m.n)} není vidět od ${hmT(m.since)}`);   // 4.72
-  if(probs.length) return {...t, cls:"bad", v:`<span style="font-size:18px">Problém</span>`, st: probs[0], a: probs.slice(1).concat(warns).join(" · ")};
+  if(bad.length) return {...t, cls:"bad", v:`<span style="font-size:18px">Problém</span>`, st: bad[0], a: bad.slice(1).concat(warns).join(" · ")};
   if(warns.length) return {...t, cls:"warn", v:`<span style="font-size:18px">Skoro vše</span>`, st: warns[0], a: warns.slice(1).join(" · ")};
   return {...t, cls:"ok", v:`<span style="font-size:18px">Vše běží</span>`, st:`${piS ? "Raspberry" : "Flip"} · Victron · cloud`, a:""};
 }
@@ -4386,18 +4382,10 @@ function piNow(d){
     /* 6.514: verdikty – živě z Raspberry (podle pravidel od hlídače), jinak z hlídače; aplikace sama nerozhoduje */
     lv: Df && D.lv ? D.lv : {temp: LV(d, "pi_temp", "none"), dbm: LV(d, "pi_sig", "none"), dbm_q: LVT(d, "pi_sig")}};
 }
-function piProblems(S){
-  const L = [], M = S.mem;
-  if(S.age > RU(DATA, "pi_old_s")) L.push(["crit", `Neozývá se ${piDur(S.age)}`]);
-  if(S.thr!=null && S.thr & 1) L.push(["crit", "Slabé napájení (podpětí)"]);
+function piProblems(S){                                       /* 7.02: seznam hlídače; navíc jen to, co živě hlásí samo Raspberry */
+  const L = probs(DATA, x=>/^pi_/.test(x.k) && x.k !== "pi_ticho").map(x=>[x.lvl, x.txt]), m = S.Df && S.lv ? S.lv.mem : "";
   if(S.net === false) L.push(["crit", "Nejde internet"]);
-  const lv = S.lv || {};                                  /* 6.514: verdikty Raspberry / hlídače */
-  if(lv.mem === "crit") L.push(["crit", "Dochází paměť"]); else if(lv.mem === "warn") L.push(["warn", "Málo volné paměti"]);
-  if(lv.temp === "crit") L.push(["crit", "Přehřívá se"]); else if(lv.temp === "warn") L.push(["warn", "Je moc teplé"]);
-  if(lv.dbm === "warn") L.push(["warn", "Slabý signál Wi‑Fi"]);
-  if(S.P.miss) L.push(["warn", "Něco mu chybí (viz Technické údaje)"]);
-  if(S.ble && S.ble[2] === 0) L.push(["warn", "Bluetooth něco neslyší"]);
-  if(S.thr!=null && !(S.thr & 1) && S.thr & 0x10000) L.push(["warn", "Od startu bylo podpětí"]);
+  if(m === "crit") L.push(["crit", "Dochází paměť"]); else if(m === "warn") L.push(["warn", "Málo volné paměti"]);
   return L.sort((a,b)=>(a[0]==="crit"?0:1) - (b[0]==="crit"?0:1));
 }
 /* pruhy za 24 h po hodinách: "b" chyba > "c" kamery hlídají > "o" v pořádku > "" bez záznamu */
@@ -4676,12 +4664,12 @@ function chataOverview(d, h){
       [live(out) ? `venku ${nf(out.t,1)} °C` : "", heat ? heat[1].toLowerCase() : hs === "heat" ? "topí se" : "", deaf ? `${deaf}× neslyší` : ""].filter(Boolean).join(" · ") || `${th.length} teploměrů`)); }
   /* lednice */
   { const tf = tileFridge(d, h);
-    if(tf){ if(tf.cls !== "ok") pb.push([tf.cls, cap1(ovTx(tf.st)) || "Lednice"]);
+    for(const x of probs(d, x=>x.k === "fridge")) pb.push([x.lvl, x.txt]);   /* 7.02 */
+    if(tf){
       T.push(piTile("snow", "Lednice", live(frT) ? `${nf(frT.t,1)} °C` : tf.cls === "ok" ? "V pořádku" : "Pozor", tf.cls, tf.cls === "ok" ? `kompresor ${(fridgeStats(d, 24)||{last:{}}).last.w > 20 ? "běží" : "stojí"}` : ovTx(tf.st))); } }
   /* Raspberry a Wi‑Fi */
-  if(d.pi || d.inverter){ const S = piNow(d), P_ = d.pi ? piProblems(S) : [], rt = (d.inverter||{}).rt || {}, WR = d.wroom && now - d.wroom.t < 3600 ? d.wroom : null;
-    const W_ = []; if(LV(d, "router_b", "ok") === "crit") W_.push(["crit", `Router ${nf(rt.b)} %`]);
-    const L = [...P_, ...W_].sort((a,b)=>(a[0]==="crit"?0:1)-(b[0]==="crit"?0:1)), t0 = L[0];
+  if(d.pi || d.inverter){ const S = piNow(d), WR = d.wroom && now - d.wroom.t < 3600 ? d.wroom : null;
+    const L = probs(d, x=>x.on).map(x=>[x.lvl, x.txt]), t0 = L[0];   /* 7.02 */
     if(t0) pb.push([t0[0], t0[1]]);
     T.push(piTile("wifi", "Raspberry a Wi‑Fi", t0 ? (t0[0] === "crit" ? "Problém" : "Pozor") : "V pořádku", t0 ? t0[0] : "ok",
       t0 ? escH(t0[1]) : [S.last ? `ozvalo se před ${agoS(S.last) === "teď" ? "chvílí" : agoS(S.last)}` : "", WR ? `síť ${WR.r[0]}/${WR.r[2]} · opak. ${WR.x[0]}/${WR.x[2]}` : ""].filter(Boolean).join(" · "))); }
@@ -4838,7 +4826,6 @@ function superHtml(d, h){
       /* pryč: místo Tepla hlídání – kamery, zdání přítomnosti, teplota v chatě (mráz), kdy přijedeš */
       const B = d.pi_ble || {}, C = B.cams || [], rec = C.filter(c=>c.priv === false).length, P = d.psim_st, ps = P && now - P.t < 1800 && P.active;
       const cold = LV(d, "room_cold", "ok") === "crit", lvH = cold ? "crit" : C.length && !rec ? "warn" : "ok";   /* 6.514: mráz = verdikt hlídače */
-      if(cold) pb.push(["crit", LVT(d, "room_cold"), "temps"]);
       T.push(supTile("home", "Hlídání", C.length ? (rec ? "Kamery hlídají" : "Kamery vypnuté") : "Jsi pryč", lvH,
         [ps ? "zdání přítomnosti běží" : "", room && room.t != null ? `v chatě ${nf(room.t,1)} °C` : "", `přijedeš ${relDay(AWAY[1]) !== "dnes" ? relDay(AWAY[1]) + " " : ""}${hmT(AWAY[1])}`].filter(Boolean).join(" · "),
         room && room.t != null ? ovThermo(room.t, -5, 25, OV_C(cold ? "crit" : "ok")) : ""));
@@ -4860,14 +4847,8 @@ function superHtml(d, h){
     T.push(supTile("fuel", "Generátor", GP ? `${nf(GP.gw ?? GP.tot_in)} W` : "Neběží", GP ? "ok" : LV(d, "fuel", "") === "warn" ? "warn" : "",
       `${GP ? "nabíjí · " : ""}benzín v nádrži ${pct != null ? `~${nf(pct)} %` : "?"}`, pct != null ? ovFuel(pct, LV(d, "fuel", "ok") === "warn" ? "warn" : "ok") : "")); }
   /* Chata online – Raspberry, Wi‑Fi, data */
-  { const S = piNow(d), P_ = d.pi ? piProblems(S) : [], rt = (d.inverter||{}).rt || {}, Q = d.dq;
-    const L = [...P_]; if(LV(d, "router_b", "ok") === "crit") L.push(["crit", `Router ${nf(rt.b)} %`]);
-    /* 6.341 (Petr: „na superstránce vše v pořádku, na stránce pod regulátor neposílá data – jak to, že jsou to jiné údaje“):
-       stejná kontrola jako dlaždice baterie (regStale) */
-    { const RS = regStale(d); if(RS.stale) L.push(["crit", `${RS.who} ${durTxt(RS.min)}`]); }
-    if(Q && LV(d, "data_sup", "ok") === "crit") pb.push(["crit", LVT(d, "data_sup"), "flip"]);     /* 6.313: data mají vlastní dlaždici */
-    L.sort((a,b)=>(a[0]==="crit"?0:1)-(b[0]==="crit"?0:1));
-    if(L[0] && L[0][0] === "crit") pb.push([L[0][0], L[0][1], "flip"]);
+  { const S = piNow(d), RS = regStale(d), L = probs(d, x=>x.on).map(x=>[x.lvl, x.txt]);   /* 7.02: co není v pořádku, říká jen hlídač (sup.rows) */
+    if(RS.norun){ L.unshift(["crit", `${RS.who} ${durTxt(RS.min)}`]); pb.push([L[0][0], L[0][1], "flip"]); }
     T.push(piTile("wifi", "Chata online", L[0] ? (L[0][0] === "crit" ? "Problém" : "Pozor") : "V pořádku", L[0] ? L[0][0] : "ok",
       L[0] ? escH(L[0][1]) : `Raspberry ${S.last ? (agoS(S.last) === "teď" ? "právě teď" : `před ${agoS(S.last)}`) : "?"}`)); }
   /* 6.313 (Petr vybral): Výroba a spotřeba dnes, Data, Světla, Venku a počasí */
@@ -4890,10 +4871,6 @@ function superHtml(d, h){
     const w = d.wxo, pr = w && (w.preds||[]).find(x=>x.d === dkey(now)), prT = w && (w.preds||[]).find(x=>x.d === dkey(now + 86400));
     T.push(supTile("temp", "Venku", o && o.t != null ? `${nf(o.t,1)} °C` : "?", "", [pr && pr.txt ? `dnes ${escH(pr.txt)}` : "", prT && prT.txt ? `zítra ${escH(prT.txt)}` : ""].filter(Boolean).join(" · ") || "bez předpovědi",
       o && o.t != null ? ovThermo(o.t, -15, 30, o.t <= 0 ? "var(--s1)" : "var(--s2)") : "")); }
-  /* věci bez vlastní dlaždice → do semaforu */
-  { const tf = tileFridge(d, h); if(tf && (tf.cls === "bad" || tf.cls === "warn")) pb.push([tf.cls, cap1(ovTx(tf.st)) || "Lednice", "fridge"]); }
-  { const th = (d.inverter && d.inverter.th) || [], deaf = th.filter(x=>LV(d, "th:" + x.n) === "none").length;
-    if(deaf) pb.push(["warn", `${deaf} ${deaf === 1 ? "teploměr neslyší" : "teploměry neslyší"}`, "temps"]); }
   /* 6.439 (Petr: „mám v telefonu 6.424 a nejde nahrát novou – neupozorňuješ“): hlídač má novější verzi než tahle aplikace */
   { const cv = (a,b) => { const x=String(a).split(".").map(Number), y=String(b).split(".").map(Number); return (x[0]-y[0]) || ((x[1]||0)-(y[1]||0)); };
     if(d.ver && cv(d.ver, WEB_VER) > 0) pb.unshift(["warn", `Aplikace je stará (${WEB_VER}, hlídač ${d.ver}) – zavři ji úplně a otevři znovu`, "sys"]); }
@@ -5059,7 +5036,7 @@ document.addEventListener("visibilitychange", () => {
 function piDiagHtml(){
   const d = DATA || {}, S = piNow(d), D = S.D, now = Date.now(), live = RL_WS && RL_WS.readyState === 1;
   if(!d.pi && !D) return "";
-  const pb = piProblems(S), off = S.age > RU(DATA, "pi_old_s"), top = pb[0], lv = top ? top[0] : "ok";
+  const pb = piProblems(S), off = probs(d, x=>x.k === "pi_down").length > 0, top = pb[0], lv = top ? top[0] : "ok";
   /* semafor */
   const heroC = {ok:"var(--good)", warn:"var(--warn)", crit:"var(--crit)"}[lv];
   const hero = `<div class="card" style="display:flex;flex-direction:column;gap:14px;${lv === "crit" ? "border:2px solid var(--crit)" : ""}">
@@ -7061,15 +7038,10 @@ function alertItems(d, h){
   /* 6.175 (Petr: „klepnu na bublinu v pruhu → do příslušné karty na správné místo“): každé upozornění má kartu
      (k), případně záložku (tab = klíč:záložka) a River (rv). Nabij River = Generátor ▶️ Start (tam se nabíjení spouští),
      přepni na River / River dochází = River ⏱ Teď, solární baterie = Solární baterie ⏱ Teď. */
-  const NAV = {bat_low:"bat|bt_tab:now", day:"bat|bt_tab:now", inv_al:"bat|bt_tab:now", frost:"bat|bt_tab:now",
-    sol_low:"bat|bt_tab:now", sol_back:"bat|bt_tab:now", sol_back2:"bat|bt_tab:now", sol_soft:"bat|bt_tab:now",
-    eve:"river|rv_tab:now", dep:"river|rv_tab:now", wp_sw:"river|rv_tab:now", wp_sw2:"river|rv_tab:now",
-    chg:"gen|gn_tab:start", short:"gen|gn_tab:start", wp_chg:"gen|gn_tab:start", wp_chg1:"gen|gn_tab:start", rvchg:"gen|gn_tab:start", rvchg20:"gen|gn_tab:start", gen_off:"gen|gn_tab:start",
-    reg:"sys", gw:"sys", wifi:"sys", plugs:"sys", flip_low:"flip", flip_hot:"flip", pi_down:"flip|df_tab:pi", pi_hot:"flip|df_tab:pi", router:"flip", fridge:"fridge", wire:"wire", pv:"pan", fuse:"pan", night:"night"};
   let RR = null; const rvId = sn => { try{ RR = RR || rivModel(d, h).R; }catch(_){ RR = []; } const r = RR.find(x=>x.sn && x.sn===sn); return r ? r.id : null; };
-  const K = k => { if(/^rv_/.test(k)) return {k:"river", tab:"rv_tab:now", rv:rvId(k.slice(3))};
-    const [a, tab] = String(NAV[k] || "alerts").split("|"); return {k:a, tab}; };
-  const A = (d.alarms||[]).map(x=>({s: x.ack ? 1 : 2, t:`${x.title}${x.ack ? " – řešíš" : ""} (od ${relDay(x.t0)} ${hmT(x.t0)})`, ...K(x.k)}));
+  /* 7.02: stejný seznam jako superstránka (data.prob); kartu i text dává hlídač */
+  const A = probs(d, x=>!x.m).map(x=>({s: x.lvl === "crit" ? 2 : 1, t:`${escH(x.txt)}${x.ack ? " – řešíš" : ""}${x.t0 ? ` (od ${relDay(x.t0)} ${hmT(x.t0)})` : ""}`,
+    k: x.tile, tab: x.tab, ...(/^rv_/.test(x.k) ? {rv: rvId(x.k.slice(3))} : {})}));
   [tileHealth(d,h)].filter(x=>x.cls==="bad").forEach(x=>A.push({s:0, q:true, t:`${x.label}: ${x.st}`, k:x.k}));
   if(LV(d, "full", "ok") === "warn") A.push({s:0, q:true, t:LVT(d, "full"), k:"health"});   /* 6.514: verdikt hlídače */
   // 6.95 (Petr: „🔴 z večerní kontroly dej do pruhu“): úkoly pro Petra z poslední kontroly (do 36 h), dokud je neodškrtne
