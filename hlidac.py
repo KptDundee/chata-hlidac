@@ -2882,6 +2882,25 @@ def wd_merge(data, L):
     wd_dedupe(A)
 
 
+def wd_mac(e):
+    """skutečná MAC zařízení: od Tapa, jinak vlastní (ne ta, za kterou ho schoval opakovač)"""
+    return str(e.get("tmac") or (e.get("mac") if not e.get("rep") else "") or "").upper()
+
+
+def wd_sit(data, ts):
+    """7.04 (Petr 29. 12.: zásuvky 5, 9 a světla přepnuté na hlavní Wi‑Fi; tabulka v Raspberry mezi hlavní a opakovačem přeskakovala): koho
+    má router ve svém seznamu pod jeho vlastní MAC, ten je na hlavní síti – za opakovačem router vidí jen MAC opakovače."""
+    D = data.get("rt_devs") or {}
+    if ts - (D.get("t") or 0) > 3600:
+        return
+    rm = {str(x.get("mac") or "").upper() for x in D.get("l") or [] if x.get("mac")}
+    for e in ((data.get("wdav") or {}).get("d") or {}).values():
+        if wd_mac(e) and wd_mac(e) in rm and e.get("net") != "m":
+            e["net"] = "m"
+            if e.get("nh"):
+                e["nh"] = e["nh"][:-1] + "m"
+
+
 def wd_dedupe(A):
     """6.485 (Petr 22. 12.: „v připojených zařízeních je spousta duplicit – některé způsobuje opakovač; připrav to na to, že se
     spotřebiče budou přesouvat z opakovače na hlavní, ať se načtou správně“): jedno zařízení = jeden záznam.
@@ -2910,7 +2929,7 @@ def wd_dedupe(A):
             if not K.get(f_) and X.get(f_):
                 K[f_] = X[f_]
 
-    ident = lambda e: str(e.get("tmac") or (e.get("mac") if not e.get("rep") else "") or "").upper()
+    ident = wd_mac
     groups = {}
     for k, e in D.items():
         if ident(e):
@@ -4196,6 +4215,7 @@ def wifi_room(data, st, now, topic, cfg):
     nabít, nebo Start a generátor ještě není na Wi‑Fi) → upozornění s tím, co jde odpojit. data["wroom"] pro web."""
     ts = now.timestamp()
     data.pop("wroom", None)
+    wd_sit(data, ts)
     A = data.get("wdav") or {}
     D = data.get("rt_devs") or {}
     if not A.get("d") or ts - D.get("t", 0) > 3600:
@@ -4215,7 +4235,8 @@ def wifi_room(data, st, now, topic, cfg):
         k_, _, v_ = part.partition("=")
         if v_.strip():
             own[k_.strip().upper()] = v_.strip()
-    nm = lambda e: own.get(str(e.get("ip") if e.get("rep") else e.get("mac") or "").upper()) or own.get(str(e.get("ip") or "")) or str(e.get("n") or "").replace(" (TP)", "") or f"neznámé .{str(e.get('ip') or '').rsplit('.', 1)[-1]}"
+    # 7.04 (Petr 29. 12.: přepojení na hlavní Wi‑Fi změnilo adresy – .110 byl S1, teď S3): jméno podle adresy jen tam, kde není známá MAC
+    nm = lambda e: own.get(wd_mac(e)) or ("" if wd_mac(e) else own.get(str(e.get("ip") or ""))) or str(e.get("n") or "").replace(" (TP)", "") or f"neznámé .{str(e.get('ip') or '').rsplit('.', 1)[-1]}"
     ext = [(k, e) for k, e in A["d"].items() if now_ok(e) and not on_r(e) and not str(e.get("ip") or "").endswith(".1")]
     r_now = (data.get("net") or {}).get("dev")
     if r_now is None:
@@ -5046,6 +5067,10 @@ def read_tp_history(data, topic, cfg):
         tpd_ = (data["days"].get(today) or {}).get("tp") or {}
         print("Zásuvky teď: " + ", ".join(f"({p_.get('ip')}) {str(p_.get('n') or '')[:22]} {fmt(p_.get('w'))} W{'' if p_.get('on') != 0 else ' vyp'}"
                                           for p_ in (data.get("inverter") or {}).get("tp") or [] if not p_.get("lt")))
+        nej_ = [f"{str(p_.get('n') or p_.get('ip'))[:24]} .{p_.get('a')} – {p_.get('ow') or p_.get('err') or 'bez důvodu'}"
+                for p_ in (data.get("inverter") or {}).get("tp") or [] if p_.get("off") or p_.get("err")]
+        if nej_:                                           # 7.04: proč se zásuvka / světlo nepřečetlo
+            print("Tapo – nejde přečíst: " + " | ".join(nej_))
         print("Zásuvky River dnes: " + ", ".join(f"({i}) {fmt((tpd_.get(i) or 0) / 1000, 2)} kWh, historie zásuvky "
               f"{fmt(sum(x for x in ((th.get(i) or {}).get(today) or []) if x) / 1000, 2)} kWh" for i in ips(cfg.get("zasuvky_river"))))
     except Exception as e:

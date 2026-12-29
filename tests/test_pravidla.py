@@ -2140,6 +2140,21 @@ def d_brzke_vstavani_jen_s_rannim_odjezdem():
 
 # ================================================================ ostatní
 @pravidlo
+def i_prepnuti_na_hlavni_wifi():
+    """7.04 (Petr 29. 12.: zásuvky a světla přepnuté z opakovače na hlavní Wi‑Fi): síť říká seznam routeru (vlastní MAC = hlavní), za opakovačem
+    zůstane opakovač; staré jméno podle adresy se nepřenese na jiné zařízení, které tu adresu dostalo."""
+    D = {"a": {"ip": "192.168.0.110", "mac": "24-2F-D0-ED-97-FD", "tmac": "24-2F-D0-ED-97-FD", "net": "x", "n": "(S3) chodba (R)", "nh": "xx"},
+         "b": {"ip": "192.168.0.112", "mac": "AA-42-A1-05-73-3B", "tmac": "3C-52-A1-D8-FA-9B", "net": "x", "n": "(4) Lednice"},
+         "c": {"ip": "192.168.0.108", "mac": "AA-42-A1-05-73-3B", "rep": 1, "net": "x"}}
+    data = {"rt_devs": {"t": 1000, "l": [{"mac": "24-2F-D0-ED-97-FD"}, {"mac": "AA-42-A1-05-73-3B"}]}, "wdav": {"d": D}}
+    H.wd_sit(data, 1100)
+    assert [D[k]["net"] for k in "abc"] == ["m", "x", "x"] and D["a"]["nh"] == "xm"
+    D["a"]["net"] = "x"; H.wd_sit(data, 9999)
+    assert D["a"]["net"] == "x", "starý seznam routeru nerozhoduje"
+    assert H.wd_mac(D["c"]) == "" and H.wd_mac(D["b"]) == "3C-52-A1-D8-FA-9B"
+
+
+@pravidlo
 def a_jeden_seznam_problemu():
     """7.02 (Petr 29. 12.: „lednice není vidět není na superstránce – jak to?“, „všechno z jednoho zdroje – nikde si samo nic nevypočítává,
     nerozhoduje“): každé běžící upozornění je v data.prob a na superstránce (rady tam jsou jako rady) se stejným textem jako ve zprávě;

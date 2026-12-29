@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.04 – 29. 12. 2026
+- Přepnutí zásuvek a světel na hlavní Wi‑Fi (Petr): síť zařízení určuje seznam routeru (`wd_sit`), dřív přeskakovala. Jméno podle staré adresy
+  jen u zařízení bez známé MAC – jinak platí MAC, potom jméno z Tapa. Do záznamu důvod, proč se zásuvka / světlo nepřečetlo.
+
 ## 7.03 / Raspberry 0.71 – 29. 12. 2026
 - Zásuvka 4 (lednice): po 0.70 místo odmítnutí mlčela („timed out“ 12:40) a oslovení se nespustilo → teď se osloví i mlčící zařízení (bez
   čekání). Od 12:54 zásuvka zase odpovídá. Verze softwaru zásuvek a její změna jde do záznamu (aktualizace = pravděpodobná příčina).
