@@ -3636,9 +3636,11 @@ class Pkt:
             model = str(inf.get("model") or d.get("model") or "")
             p["m"] = model
             fw = str(inf.get("fw_ver") or "").split(" Rel")[0]
-            if fw and d.get("fw") != fw:                       # 0.71: aktualizace softwaru zásuvky (po ní se zásuvka restartuje) do záznamu
-                ev("scan", None, f"{str(d.get('name'))[:20]}: software {d.get('fw') or '?'} → {fw}")
-                d["fw"] = fw
+            with LOCK:
+                F_ = self.st.setdefault("tapo_fw", {})         # 0.71: podle čísla zásuvky – přežije prohledání sítě i restart
+                fw0, F_[pid] = F_.get(pid), fw or F_.get(pid)
+            if fw and fw0 != fw:                               # aktualizace softwaru zásuvky (po ní se zásuvka restartuje) do záznamu
+                ev("scan", None, f"{str(d.get('name'))[:20]}: software {fw0 or '?'} → {fw}")
             if inf.get("mac"):                                 # 0.34: skutečná MAC od Tapa
                 d["mac"] = str(inf["mac"]).upper().replace(":", "-")
             if "device_on" in inf:
