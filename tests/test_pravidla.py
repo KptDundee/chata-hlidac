@@ -2140,6 +2140,21 @@ def d_brzke_vstavani_jen_s_rannim_odjezdem():
 
 # ================================================================ ostatní
 @pravidlo
+def i_povel_nikdy_podle_adresy():
+    """7.05 / Raspberry 0.72 (29. 12.: adresu .112 mělo světlo S1, po přepojení lednice): povel zařízení najde jen podle čísla nebo jména."""
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("pi_n", os.path.join(ROOT, "pi", "chata_pi.py"))
+    P = importlib.util.module_from_spec(sp); sp.loader.exec_module(P)
+    T = P.Tapo({"tapo": {"4": {"ip": "192.168.0.112", "name": "(4) Lednice"}, "s4": {"ip": "192.168.0.111", "name": "(S4) terasa svetlo (R)"}}})
+    assert T.find("112") is None and T.find("4")["name"] == "(4) Lednice" and T.find("(S4) terasa svetlo (TP)")["ip"].endswith(".111")
+    puv, ven = (H.send_cmd, H.relay_light, H.wake_flip), []
+    H.send_cmd, H.relay_light, H.wake_flip = (lambda t, ip, on, w: ven.append(ip)), (lambda *a: None), (lambda *a: None)
+    try: H.light_cmd({}, "t", "(S1) pokoj svetlo", "112", False, "x")
+    finally: H.send_cmd, H.relay_light, H.wake_flip = puv
+    assert ven == ["(S1) pokoj svetlo"], ven
+
+
+@pravidlo
 def i_prepnuti_na_hlavni_wifi():
     """7.04 (Petr 29. 12.: zásuvky a světla přepnuté z opakovače na hlavní Wi‑Fi): síť říká seznam routeru (vlastní MAC = hlavní), za opakovačem
     zůstane opakovač; staré jméno podle adresy se nepřenese na jiné zařízení, které tu adresu dostalo."""

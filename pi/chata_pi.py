@@ -35,6 +35,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.72 (Petr 29. 12.: přepojení na hlavní Wi‑Fi změnilo adresy – .112 bylo světlo S1, teď lednice): povel jen podle čísla nebo jména
   - 0.71 (Petr 29. 12.: „tu zásuvku lednice oprav“): osloví i zařízení, které mlčí (nejen odmítá); verze softwaru zásuvek do záznamu
   - 0.70 (Petr 29. 12.: „zásuvku se Raspberry musí naučit číst, je na Wi‑Fi“): zařízení Tapo, které odmítá místní spojení, se osloví
           (UDP 20002, jako aplikace Tapo) a po otevření spojení se hned přečte – tapo_oslov / tapo_probud, platí i pro hledání zásuvky 7
@@ -124,7 +125,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.71"
+VER = "0.72"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1155,11 +1156,7 @@ class Tapo:
             self.lock.release()
 
     def find(self, name_or_id):
-        k = dev_key(name_or_id)
-        d = self.dev.get(k)
-        if d is None and str(name_or_id).isdigit():         # starší povel: konec IP adresy („157“)
-            d = next((x for x in self.dev.values() if x["ip"].endswith("." + str(name_or_id))), None)
-        return d
+        return self.dev.get(dev_key(name_or_id))           # 0.72: jen podle čísla / jména, nikdy podle konce adresy (adresy se mění)
 
     def set(self, name_or_id, on, why=""):
         """Zapne / vypne zařízení a vrátí skutečný stav (1/0) nebo None (nejde). Víc zařízení se stejnou značkou

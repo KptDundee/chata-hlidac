@@ -2587,7 +2587,7 @@ def light_cmd(data, topic, raw, ip, on, why):
     ok = relay_light(data, raw, on) if raw else None
     if ok:
         return True
-    send_cmd(topic, ip, on, why)
+    send_cmd(topic, raw or ip, on, why)                    # 7.05: světlo podle jména, ne podle zapamatované adresy
     wake_flip(topic, 0)
     return None
 

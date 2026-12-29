@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.05 / Raspberry 0.72 – 29. 12. 2026
+- Povel pro světlo / zásuvku jen podle čísla nebo jména, nikdy podle konce adresy: po přepojení na hlavní Wi‑Fi má lednice adresu, kterou
+  dřív mělo světlo S1 – záložní povel hlídače by mohl přepnout jiné zařízení. Test `i_povel_nikdy_podle_adresy`.
+
 ## 7.04 – 29. 12. 2026
 - Přepnutí zásuvek a světel na hlavní Wi‑Fi (Petr): síť zařízení určuje seznam routeru (`wd_sit`), dřív přeskakovala. Jméno podle staré adresy
   jen u zařízení bez známé MAC – jinak platí MAC, potom jméno z Tapa. Do záznamu důvod, proč se zásuvka / světlo nepřečetlo.
