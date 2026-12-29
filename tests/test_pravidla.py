@@ -2203,10 +2203,13 @@ def i_nove_prihlaseni_tapo():
         except IOError as e: assert "403" in str(e), e
     assert z.n["share"] == 1, "špatné heslo jen jednou"
     assert [a[1] for a in ZAZ if "10.0.1" or a].count(False) >= 1
-    z = Zar("tajne", None)
-    try: klap(z, "10.0.2.1", kod=500).call("get_device_info")
-    except IOError: pass
-    assert z.n["disc"] == 0, "jiná chyba než odmítnutí → nové přihlášení se nezkouší"
+    k = klap(Zar("tajne", None), "10.0.2.1"); k._post = lambda *a, **kw: (200, b"x" * 48, None)
+    assert k.call("get_device_info")["error_code"] == 0, "nesedí heslo postaru → nové přihlášení"
+    z = Zar("tajne", None); k = klap(z, "10.0.2.2")
+    def mlci(*a, **kw): raise P.urllib.error.URLError(TimeoutError("timed out"))
+    k._post, P.tapo_oslov = mlci, (lambda *a: None)
+    try: k.call("get_device_info"); assert False
+    except P.urllib.error.URLError: assert z.n["disc"] == 0, "zařízení neodpovídá → nové přihlášení se nezkouší"
 
 
 @pravidlo

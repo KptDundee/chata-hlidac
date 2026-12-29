@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.07 / Raspberry 0.74 – 29. 12. 2026
+- Nové přihlášení Tapo se zkusí při každém odmítnutí dosavadního (nejen 403); důvod, proč se zařízení nepřihlásí, jde do záznamu hlídače.
+
 ## 7.06 / Raspberry 0.73 – 29. 12. 2026
 - Nové přihlášení Tapo (TPAP: SPAKE2+ P-256, AES-128-CCM) – světla S1 a S2 po přepojení na hlavní Wi‑Fi odmítají dosavadní (HTTP 403), i když
   je v Tapu zapnutá „Kompatibilita s třetími stranami“ (Petr: „Ano“). Zkouší se jen, když zařízení dosavadní přihlášení odmítne. Odmítnuté heslo

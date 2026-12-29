@@ -35,6 +35,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.74: nové přihlášení se zkusí při každém odmítnutí (i „nesedí heslo“), důvod neúspěchu do záznamu hlídače
   - 0.73 (Petr 29. 12.: „Ano“): nové přihlášení Tapo (TPAP) – jen když zařízení odmítne dosavadní (světla S1, S2: HTTP 403)
   - 0.72 (Petr 29. 12.: přepojení na hlavní Wi‑Fi změnilo adresy – .112 bylo světlo S1, teď lednice): povel jen podle čísla nebo jména
   - 0.71 (Petr 29. 12.: „tu zásuvku lednice oprav“): osloví i zařízení, které mlčí (nejen odmítá); verze softwaru zásuvek do záznamu
@@ -127,7 +128,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.73"
+VER = "0.74"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1221,25 +1222,22 @@ class Klap:
             if not ok:
                 raise ConnectionRefusedError(f"odmítá spojení, {odp}")
             code, body, ck = self._post("/app/handshake1", local, timeout=5)
-        if code == 403:                                     # 0.73: dosavadní přihlášení odmítá → nové
+        remote, server_hash = body[:16], body[16:48]
+        auth = next((a for a in self.hashes if _sha256(local + remote + a) == server_hash), None) if code == 200 and len(body) >= 48 else None
+        if auth is None:                                    # 0.74: dosavadní přihlášení odmítlo (403, jiný kód, nesedí heslo) → nové
+            stare = "nesedí e-mail / heslo" if code == 200 and len(body) >= 48 else f"HTTP {code}"
             try:
-                self.tpap, txt = Tpap(self.host, *self.ucet).login(), "nové přihlášení funguje"
+                self.tpap, txt = Tpap(self.host, *self.ucet).login(), f"nové přihlášení funguje (dosavadní: {stare})"
                 return
             except Exception as e:
-                txt = f"odmítá i nové přihlášení ({type(e).__name__} {str(e)[:90]})" if not isinstance(e, IOError) else str(e)[:110]
-                raise IOError(f"handshake1 HTTP 403, {txt}")
+                txt = f"dosavadní přihlášení: {stare}, nové: {type(e).__name__ if not isinstance(e, IOError) else ''} {str(e)[:110]}"
+                raise IOError(txt)
             finally:
                 if TPAP_EV.get(self.host) != txt.split(" do ")[0]:
                     TPAP_EV[self.host] = txt.split(" do ")[0]
                     log(f"Tapo .{self.host.rsplit('.', 1)[-1]}: {txt}")
                     ev("scan", self.tpap is not None, f".{self.host.rsplit('.', 1)[-1]} {txt}")
-        if code != 200 or len(body) < 48:
-            raise IOError(f"handshake1 HTTP {code}")
         self.cookie = ck
-        remote, server_hash = body[:16], body[16:48]
-        auth = next((a for a in self.hashes if _sha256(local + remote + a) == server_hash), None)
-        if auth is None:
-            raise IOError("špatný e-mail nebo heslo k účtu Tapo")
         code, _, _ = self._post("/app/handshake2", _sha256(remote + local + auth), self.cookie)
         if code != 200:
             raise IOError(f"handshake2 HTTP {code}")
@@ -1353,6 +1351,8 @@ class Tapo:
             if pe.get(ip, ("", 0))[0] != err or time.time() - pe[ip][1] > 1800:
                 pe[ip] = (err, time.time())
                 log(f"Tapo .{ip.rsplit('.', 1)[-1]}: odpovídá, ale přihlášení nejde ({err})")
+                if ip not in TPAP_EV:                       # 0.74: důvod i do záznamu hlídače (odmítnuté přihlášení zapsal už Klap)
+                    ev("scan", False, f".{ip.rsplit('.', 1)[-1]} {err}")
             return None
         nick = r.get("nickname") or ""
         try:
