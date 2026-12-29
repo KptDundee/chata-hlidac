@@ -42,7 +42,7 @@ Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi ji
 
 ## Pracovní postup (vždy)
 
-1. Nová verze **jen** přes `python3 tools/bump.py X.YYY` – nastaví VERSION i WEB_VER a spustí testy; když neprojdou, verze se nevydá.
+1. Nová verze **jen** přes `python3 tools/bump.py` (další číslo si vezme sám: nejvýš X.99, pak (X+1).00; doplní datum) – nastaví VERSION i WEB_VER a spustí testy; když neprojdou, verze se nevydá.
 2. `CHANGELOG.md` – nahoru `## X.YYY – D. M. 2026` + co a proč (s citací Petra).
 3. Nové / změněné pravidlo: **nejdřív test** v `tests/test_pravidla.py` (musí na starém kódu selhat), zápis do `PRAVIDLA.md`, pak kód.
 4. Commit: `git -c user.name=Claude -c user.email=noreply@anthropic.com commit` (zpráva končí řádky Co-Authored-By / Claude-Session).

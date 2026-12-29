@@ -1283,8 +1283,10 @@ def in_quiet(t=None):
     return bool(QUIET_CFG) and asleep(QUIET_CFG, datetime.fromtimestamp(t or time.time(), TZ))
 
 
-def alarm(st, topic, key, active, title="", msg="", prio=5, tags="rotating_light,warning", ok_title=None, ok_msg="", cat=1, lvl=0):
-    """Kategorie 1 a 2: upozornění s tlačítky, opakuje se, dokud trvá, není potvrzené ani odložené.
+def alarm(st, topic, key, active, title="", msg="", prio=5, tags="rotating_light,warning", ok_title=None, ok_msg="", cat=1, lvl=0, opak=None):
+    """Kategorie 1 a 2: upozornění s tlačítky. 7.00 (Petr 29. 12.: „na něco naléhavého upozorňovat opakovaně; obyčejný pokyn, kdy nehrozí
+    průšvih, stačí jednou“): po 10 min se opakuje jen kategorie 1 (opak=False = ani ta), dokud trvá, není potvrzené ani odložené;
+    ostatní přijde jednou (a znovu jen po tlačítku „Za 30 min / Za 1 h“).
     5.131: kategorie 2 (doporučení) v nočním klidu nic neposílá – ani poprvé, ani opakování; když to po skončení klidu
     pořád platí, přijde normálně."""
     al = st.setdefault("al", {})
@@ -1318,6 +1320,8 @@ def alarm(st, topic, key, active, title="", msg="", prio=5, tags="rotating_light
         print(f"Upozornění {key}: zhoršení na stupeň {lvl} – posláno znovu: {title[:80]}")
         return
     if e.get("ack") or ts < (e.get("snz") or 0) or ts - e.get("last", 0) < ALARM_REPEAT_S:
+        return
+    if not (cat == 1 if opak is None else opak) and (e.get("snz") or 0) <= e.get("last", 0):    # obyčejný pokyn: jednou, znovu jen po odložení
         return
     ntfy(topic, title, msg + "\nPřipomínám – trvá od " + datetime.fromtimestamp(e["t0"], TZ).strftime("%H:%M") + ".", prio, tags, actions=btn, view=False)
     e["last"], e["title"] = ts, title[:80]
@@ -9440,7 +9444,7 @@ def build_todo(data, st, now, cfg, topic):
         hned_ = x["lvl"] == "crit" and not (vzb_ and x.get("at") and x["at"] >= vzb_ - 60)
         # 6.506: zpráva = co udělat + proč (stejně jako v aplikaci)
         alarm(st, topic, k_, True, f"{'🔋' if ch_ else '🔄'} {t_}", f"{co_}\n{pr_}" + adv_supersede(st, x, tsn),
-              5 if x["lvl"] == "crit" else 4, "battery" if ch_ else "arrows_counterclockwise", ok_title=False, cat=1 if hned_ else 2)
+              5 if x["lvl"] == "crit" else 4, "battery" if ch_ else "arrows_counterclockwise", ok_title=False, cat=1 if hned_ else 2, lvl=1 if hned_ else 0)
         print(f"Upozornění z rady: {t_}" if hned_ or not in_quiet(tsn) else f"Upozornění až po probuzení: {t_}")
     for k_ in [k_ for k_ in (st.get("al") or {}) if k_.startswith("todo_") and k_ not in want_]:
         alarm(st, topic, k_, False, ok_title=False)
@@ -13219,7 +13223,7 @@ def check(v, st, now, topic, cfg, rise, set_, data_ref=None):
         vv = f"\nNapětí teď podle Victronu: {fmt(inv.get('v'), 2)} V." if flip_ok and inv.get("v") is not None else ""
     alarm(st, topic, "reg", stale, "📡 Regulátor neposílá data",
           f"Poslední údaje {since} (před {v['age_min'] or 0:.0f} min). {why}{vv}", 4, "warning",
-          ok_title="✓ Regulátor zase posílá data", ok_msg=line)
+          ok_title="✓ Regulátor zase posílá data", ok_msg=line, opak=False)      # 7.00: jednou (11× za sebou 29. 12.)
     st["stale"] = stale
     if stale or bv is None:
         if data_ref is not None:

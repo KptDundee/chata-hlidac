@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.552", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "7.00", WEB_DEN = "29. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1252,8 +1252,8 @@ function renderVers(d){
     : cmp(av, FLIP_VER) < 0 ? `<span class="vbad">Flip ${av} – nahraj ${FLIP_VER}</span>` : `Flip ${av}`;
   /* 6.262 (Petr: „proč je hlídač červeně?“): web bývá o běh napřed – červeně jen když hlídač zůstává pozadu přes 20 min */
   const hl = d.ver ? (d.ver !== WEB_VER && Date.now()/1000 - (d.checked || 0) > 1200 ? `<span class="vbad">hlídač ${d.ver}</span>` : `hlídač ${d.ver}`) : "hlídač ?";
-  $("vers").innerHTML = `Verze: web ${WEB_VER} · ${hl} · ${flip}${store.get("boot_t") ? ` · ${escH(store.get("boot_t"))}` : ""}`;
-  $("ver").textContent = "v" + WEB_VER;
+  $("vers").innerHTML = `Verze: web ${WEB_VER} (${WEB_DEN}) · ${hl} · ${flip}${store.get("boot_t") ? ` · ${escH(store.get("boot_t"))}` : ""}`;
+  $("ver").textContent = "v" + WEB_VER + " · " + WEB_DEN;   /* 7.00 (Petr): u verze i datum vydání */
   try{ $("sunhd").innerHTML = sunNextHtml(d); }catch(e){}         // 5.222: nejbližší západ / východ slunce v záhlaví
 }
 

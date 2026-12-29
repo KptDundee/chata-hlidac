@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.00 – 29. 12. 2026
+- Opakovaně (po 10 min) jen naléhavé; obyčejný pokyn jednou (Petr). Po „Za 30 min / Za 1 h“ přijde ještě jednou, a když se z něj stane naléhavý,
+  hned a pak opakovaně. „Regulátor neposílá data“ taky jen jednou (29. 12. dopoledne chodil každých 10 min).
+- Číslování verzí nejvýš X.99, potom (X+1).00 (Petr); u verze je i datum vydání.
+
 ## 6.552 – 29. 12. 2026
 - Když spím, rady nechodí (Petr: „posílat mi upozornění, že až se probudím, je pekná pitomost“; 8:33, 8:43 a 8:53 „Po probuzení (09:00) přepni
   na solár“). Ticho se řídí stejným spaním jako plán, pevný klid 0:00–5:45 (nastavení `ticho`) zrušen. Rada přijde až po probuzení; vzbudí

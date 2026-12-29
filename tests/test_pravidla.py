@@ -2106,11 +2106,38 @@ def d_brzke_vstavani_jen_s_rannim_odjezdem():
 
 # ================================================================ ostatní
 @pravidlo
+def a_opakuje_se_jen_nalehave():
+    """7.00 (Petr 29. 12.): naléhavé se opakuje po 10 min, obyčejný pokyn jen jednou; po „Za 30 min“ ještě jednou; zhoršení na naléhavé hned."""
+    _reset()
+    H.in_quiet, ven, cas = (lambda *a, **k: False), [], [1000000]
+    H.ntfy = lambda t_, ti, *a, **k: ven.append(cas[0] - 1000000)
+    H.time = types.SimpleNamespace(**{**{k: getattr(time, k) for k in dir(time) if not k.startswith("_")}, "time": lambda: cas[0]})
+    try:
+        def beh(kroky, **k):
+            ven.clear()
+            st = {}
+            for m in range(0, 61, 10):
+                cas[0] = 1000000 + m * 60
+                kw = dict(k, **(kroky.get(m) or {}))
+                if kw.pop("odloz", None):
+                    st["al"]["x"]["snz"] = cas[0] + 1800
+                H.alarm(st, "t", "x", True, "rada", "text", **kw)
+            return [v // 60 for v in ven]
+        assert beh({}, cat=2) == [0] and beh({}, cat=1) == [0, 10, 20, 30, 40, 50, 60] and beh({}, cat=1, opak=False) == [0]
+        assert beh({10: {"odloz": 1}}, cat=2) == [0, 40]
+        assert beh({40: {"cat": 1, "lvl": 1}, 50: {"cat": 1, "lvl": 1}, 60: {"cat": 1, "lvl": 1}}, cat=2) == [0, 40, 50, 60]
+    finally:
+        H.time = time
+        _reset()
+
+
+@pravidlo
 def x_verze_web_a_hlidac():
     """6.439: aplikace a hlídač mají stejnou verzi (jinak se aplikace v telefonu neaktualizuje)."""
     v = open(os.path.join(ROOT, "VERSION")).read().strip()
     w = re.search(r'const WEB_VER = "([\d.]+)"', open(os.path.join(ROOT, "web", "index.html")).read())
     assert w and w.group(1) == v, f"VERSION {v}, WEB_VER {w and w.group(1)}"
+    assert re.fullmatch(r"\d+\.\d\d", v), f"verze {v}: nejvýš X.99, pak další celé číslo (Petr 29. 12.)"
 
 
 @pravidlo
