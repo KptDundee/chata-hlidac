@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.551 – 29. 12. 2026
+- Hodinky „🏠 19 W · od … · … kWh“: čas i energie od skutečného přepnutí na River (Petr), dřív jen poslední 3 hodiny. Jedno místo `od_prepnuti`
+  pro EcoFlow i zásuvky. Rady, plán ani výdrž se nemění.
+
 ## 6.550 – 29. 12. 2026
 - Spotřeba jen ve Wh (Petr: „na spotřebu je jedno, z čeho jela chata … vypočítat to ze spotřeby ve Wh“): `spotreba_stavu` = W ze zásuvek zvlášť
   v klidu (spím / pryč) a doma vzhůru, bez ohledu na zdroj; na % River se převádí jen kapacitou „kolik Wh River do chaty dodá“ (`rv_use_wh`,

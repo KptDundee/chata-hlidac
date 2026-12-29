@@ -11735,27 +11735,15 @@ def river_supply(data, st, now, topic, cfg, rise, set_):
     else:
         i, r = max(act, key=lambda x: x[1].get("out_w") or 0)
         cur = (r.get("out_w") or 0) - (r.get("in_w") or 0)
-        # 5.39: průměr jen od chvíle, kdy River chatu napájí (souvislý úsek s výstupem > 3 W, nejvýš 3 h). Dřív se
-        # brali celé 3 h – po přepnutí ze soláru na River se do průměru počítaly i nuly („🏠 4 W“ místo 19 W
-        # a moc optimistická výdrž).
-        ts_ = now.timestamp()
-        seg, t0, wh, nxt = [], ts_, 0.0, (ts_, cur)
+        # 6.551: od skutečného přepnutí (dřív nejvýš 3 h zpátky – „od“ se pořád posouvalo); průměr W jen z posledních 3 h (5.39)
         k6 = str(r.get("sn", ""))[-6:]
-        for p in reversed(data.get("points", [])):
-            if p["t"] < ts_ - 3 * 3600:
-                break
-            e_ = next((x for x in p.get("rv") or [] if x.get("k") == k6), None) if k6 else None
-            if e_ is None and len(p.get("rv") or []) > i and not k6:
-                e_ = p["rv"][i]
-            if e_ is None:
-                continue                                 # v tomhle bodě EcoFlow nepřečtený
-            o = e_.get("o")
-            if o is None or o <= 3:
-                break
-            seg.append(o)
-            wh += (nxt[1] + o) / 2 * min(nxt[0] - p["t"], 1800) / 3600
-            t0, nxt = p["t"], (p["t"], o)
-        avg = sum(seg) / len(seg) if len(seg) >= 3 else cur
+        big_ = {str(x.get("sn", ""))[-6:] for x in rv if (x.get("wh") or 768) >= 500}
+
+        def vystup(p):
+            o_ = {x.get("k"): x.get("o") for x in p.get("rv") or []}
+            return o_.get(k6), max([o_.get(k) or 0 for k in big_ if k != k6] or [0])
+        t0, wh, vals = od_prepnuti(data.get("points", []), now.timestamp(), cur, vystup)
+        avg = sum(vals) / len(vals) if len(vals) >= 3 else cur
         plug_extra = {"now": round(cur), "t0": int(t0), "wh": round(wh)}
     if avg < 3:
         data.pop("river_sup", None)
@@ -11821,6 +11809,29 @@ def river_runtimes(data, now, cfg):
         print("Odběr po hodinách:", e_)
 
 
+def od_prepnuti(points, ts, cur, vystup):
+    """6.551 (Petr 29. 12.: „2“ – počítat od skutečného přepnutí): od kdy chata jede z téhle River bez přerušení a kolik Wh z ní za tu
+    dobu vzala. vystup(bod) = (W z téhle River | None, W z ostatních velkých). Konec zpátky v čase: dodává jiná River, nebo tahle aspoň 20 min nic
+    (chvilka bez odběru přepnutí není). Dodávají-li obě (starý údaj odpojené River), bod nerozhoduje.
+    → (od kdy, Wh, [W za poslední 3 h])"""
+    t0, wh, w0, vals, nic = ts, 0.0, cur, [], None
+    for p in reversed(points):
+        w, jina = vystup(p)
+        if w is None or p["t"] > ts or (w > 3 and jina > 3):
+            continue
+        if w <= 3:
+            nic = nic or p["t"]
+            if jina > 3 or nic - p["t"] >= 1200:
+                break
+            continue
+        nic = None
+        wh += (w0 + w) / 2 * min(t0 - p["t"], 1800) / 3600
+        t0, w0 = p["t"], w
+        if p["t"] >= ts - 3 * 3600:
+            vals.append(w)
+    return t0, wh, vals
+
+
 def river_supply_plugs(data, now, cfg):
     """Záloha, když z EcoFlow nic nepřichází: kterou River chata právě tahne, se pozná ze zásuvky Tapo
     na jejím výstupu (zasuvky_river). data["river_sup"] = {name, w, t0, wh, plug: True} – bez % a výdrže."""
@@ -11837,17 +11848,10 @@ def river_supply_plugs(data, now, cfg):
     pid = str(p["ip"])
     import re as _re
     name = _re.sub(r"^\s*(\([^)]*\)\s*)+", "", str(p.get("n") or "")).strip() or f"River ({pid})"
-    # od kdy napájí (souvislý úsek bodů s odběrem > 3 W) a kolik za tu dobu dodala
-    pts = [q for q in data.get("points", []) if q["t"] >= ts - 36 * 3600]
-    t0, wh, nxt = ts, 0.0, (ts, p.get("w") or 0)
-    for q in reversed(pts):
-        w = (q.get("tp") or {}).get(pid)
-        if w is None or w <= 3:
-            break
-        wh += (nxt[1] + w) / 2 * min(nxt[0] - q["t"], 1800) / 3600
-        t0, nxt = q["t"], (q["t"], w)
-    vals = [(q.get("tp") or {}).get(pid) for q in pts if q["t"] >= max(t0, ts - 3 * 3600)]
-    vals = [x for x in vals if x is not None]
+    def vystup(q):
+        tp_ = q.get("tp") or {}
+        return tp_.get(pid), max([tp_.get(i) or 0 for i in ids if i != pid] or [0])
+    t0, wh, vals = od_prepnuti(data.get("points", []), ts, p.get("w") or 0, vystup)
     avg = sum(vals) / len(vals) if len(vals) >= 3 else (p.get("w") or 0)
     data["river_sup"] = {"name": name, "w": round(avg), "now": round(p.get("w") or 0), "t0": int(t0),
                          "wh": round(wh), "id": pid, "plug": True}

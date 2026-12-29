@@ -1340,6 +1340,23 @@ def a_spotreba_klid_a_doma():
 
 
 @pravidlo
+def a_od_kdy_jede_z_river():
+    """6.551 (Petr 29. 12.: hodinky „od 04:43 · 0,07 kWh“, přitom přepnul o půlnoci): „od“ i kWh od skutečného přepnutí, průměr W z 3 h."""
+    now = d(7, 43, den=29).timestamp(); od = d(0, 3, den=29).timestamp()
+    P, t = [], d(20, 3, den=28).timestamp()
+    while t <= now:
+        i = round((t - od) / 600)
+        P.append({"t": t, "a": 0 if t < od else 2 if i == 20 else 24, "b": 30 if t < od else 34 if i < 2 else 0})   # první 2 body starý údaj ŽLUT, jednou lednice nebere
+        P.append({"t": t + 60})
+        t += 600
+    f = lambda p: (p.get("a"), p.get("b") or 0)
+    t0, wh, vals = H.od_prepnuti(P, now, 24, f)
+    assert abs(t0 - od) <= 1200 and abs(wh - 24 * (now - t0) / 3600) < 3 and 17 <= len(vals) <= 19, (t0 - od, wh, len(vals))
+    P += [{"t": now - 60 * m, "a": 0, "b": 0} for m in range(30, -1, -5)]
+    assert H.od_prepnuti(sorted(P, key=lambda p: p["t"]), now + 60, 24, lambda p: (p.get("a") if p["t"] < now - 1800 or p.get("a") == 0 else None, 0))[0] > now - 1800
+
+
+@pravidlo
 def a_vydrz_pocita_jen_jedno_misto():
     """6.547: do kdy něco vydrží, smí počítat jen krok_sol / krok_rv (a plán, jehož průběh s nimi porovnává a_vydrz_vsude_stejna).
     Odběr chaty a výrobu z energy_model proto nesmí číst žádná jiná funkce; aplikace nepočítá výdrž vůbec."""
