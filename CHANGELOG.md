@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.08 / Raspberry 0.75 – 29. 12. 2026
+- Regulátor a opakovač (odpovídají HTTP 401, nejsou Tapo) se novým přihlášením neoslovují.
+- Zjištěno: S1 a S2 po přepojení neznají správný účet („nesedí e-mail / heslo“) – pomůže odebrat a znovu přidat v aplikaci Tapo.
+
 ## 7.07 / Raspberry 0.74 – 29. 12. 2026
 - Nové přihlášení Tapo se zkusí při každém odmítnutí dosavadního (nejen 403); důvod, proč se zařízení nepřihlásí, jde do záznamu hlídače.
 

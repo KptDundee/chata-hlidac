@@ -35,6 +35,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.75: zařízení, která nejsou Tapo (regulátor, opakovač), se novým přihlášením neoslovují
   - 0.74: nové přihlášení se zkusí při každém odmítnutí (i „nesedí heslo“), důvod neúspěchu do záznamu hlídače
   - 0.73 (Petr 29. 12.: „Ano“): nové přihlášení Tapo (TPAP) – jen když zařízení odmítne dosavadní (světla S1, S2: HTTP 403)
   - 0.72 (Petr 29. 12.: přepojení na hlavní Wi‑Fi změnilo adresy – .112 bylo světlo S1, teď lednice): povel jen podle čísla nebo jména
@@ -128,7 +129,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.74"
+VER = "0.75"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1222,6 +1223,8 @@ class Klap:
             if not ok:
                 raise ConnectionRefusedError(f"odmítá spojení, {odp}")
             code, body, ck = self._post("/app/handshake1", local, timeout=5)
+        if code == 401:                                     # 0.75: regulátor (Wi‑Fi modul) a opakovač – není to Tapo, nic dalšího nezkoušet
+            raise IOError("není to Tapo (HTTP 401)")
         remote, server_hash = body[:16], body[16:48]
         auth = next((a for a in self.hashes if _sha256(local + remote + a) == server_hash), None) if code == 200 and len(body) >= 48 else None
         if auth is None:                                    # 0.74: dosavadní přihlášení odmítlo (403, jiný kód, nesedí heslo) → nové
@@ -1351,7 +1354,7 @@ class Tapo:
             if pe.get(ip, ("", 0))[0] != err or time.time() - pe[ip][1] > 1800:
                 pe[ip] = (err, time.time())
                 log(f"Tapo .{ip.rsplit('.', 1)[-1]}: odpovídá, ale přihlášení nejde ({err})")
-                if ip not in TPAP_EV:                       # 0.74: důvod i do záznamu hlídače (odmítnuté přihlášení zapsal už Klap)
+                if ip not in TPAP_EV and "není to Tapo" not in err:                       # 0.74: důvod i do záznamu hlídače (odmítnuté přihlášení zapsal už Klap)
                     ev("scan", False, f".{ip.rsplit('.', 1)[-1]} {err}")
             return None
         nick = r.get("nickname") or ""
