@@ -1914,6 +1914,11 @@ def r_zasuvka_odmita_spojeni_oslovit():
     n.clear(); P.tapo_probud = lambda ip: (False, "na oslovení neodpověděla")
     try: kl._handshake(); assert False
     except ConnectionRefusedError as e: assert "odmítá spojení" in str(e)
+    osl = []; P.tapo_oslov = lambda ip, s=None: osl.append(ip)            # 0.71: mlčí → oslovit bez čekání
+    def mlci(*a, **k): raise urllib.error.URLError(TimeoutError("timed out"))
+    kl._post = mlci
+    try: kl._handshake(); assert False
+    except urllib.error.URLError: assert osl == ["192.0.2.1"], osl
     src = open(f, encoding="utf-8").read()
     assert len(re.findall(r"create_connection\(\(\w+, 80\)", src)) == 2, "port 80 se zkouší jen přes tapo_port"
 

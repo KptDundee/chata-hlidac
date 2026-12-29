@@ -35,6 +35,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.71 (Petr 29. 12.: „tu zásuvku lednice oprav“): osloví i zařízení, které mlčí (nejen odmítá); verze softwaru zásuvek do záznamu
   - 0.70 (Petr 29. 12.: „zásuvku se Raspberry musí naučit číst, je na Wi‑Fi“): zařízení Tapo, které odmítá místní spojení, se osloví
           (UDP 20002, jako aplikace Tapo) a po otevření spojení se hned přečte – tapo_oslov / tapo_probud, platí i pro hledání zásuvky 7
   - 0.69 (Petr 28. 12.: „bohatě stačí, když bude svítit 5 min“): světlo zapnuté kamerou svítí 5 min (vit.po_cam), podle telefonu dál vit.po
@@ -123,7 +124,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.70"
+VER = "0.71"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -950,6 +951,7 @@ class Klap:
             code, body, ck = self._post("/app/handshake1", local, timeout=5)
         except urllib.error.URLError as e:                  # 0.70: port 80 zavřený → oslovit, počkat a ještě jednou
             if not isinstance(e.reason, ConnectionRefusedError):
+                tapo_oslov(self.host)                       # 0.71: mlčí (29. 12. 12:40) → taky oslovit, jen bez čekání (může být bez proudu)
                 raise
             ok, odp = tapo_probud(self.host)
             if not ok:
@@ -3633,6 +3635,10 @@ class Pkt:
                 p["d"] = did[-6:]
             model = str(inf.get("model") or d.get("model") or "")
             p["m"] = model
+            fw = str(inf.get("fw_ver") or "").split(" Rel")[0]
+            if fw and d.get("fw") != fw:                       # 0.71: aktualizace softwaru zásuvky (po ní se zásuvka restartuje) do záznamu
+                ev("scan", None, f"{str(d.get('name'))[:20]}: software {d.get('fw') or '?'} → {fw}")
+                d["fw"] = fw
             if inf.get("mac"):                                 # 0.34: skutečná MAC od Tapa
                 d["mac"] = str(inf["mac"]).upper().replace(":", "-")
             if "device_on" in inf:
