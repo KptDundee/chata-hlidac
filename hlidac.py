@@ -1926,46 +1926,27 @@ def klid_fn(cfg, now, zpet=14, dopr=8):
 
 
 def spotreba_stavu(data, cfg, now):
-    """6.548: JEDINÉ místo, kolik chata obvykle bere – zvlášť v klidu (spím / jsem pryč) a doma vzhůru, ze skutečnosti za 14 dní.
-    w = odběr chaty ve W (zásuvky), rv = kolik % za hodinu opravdu ubývalo z každé velké River, ze které chata jela v klidu, pomer =
-    kolikrát rychleji River ubývají doma vzhůru než v klidu (obě dohromady). Stav, kde je méně než 6 h dat = None."""
+    """6.550 (Petr 29. 12.: „na spotřebu je jedno, z čeho jela chata … vypočítat to ze spotřeby ve Wh“): JEDINÉ místo, kolik chata obvykle
+    bere (W na 230 V ze zásuvek, ať jede z čehokoli) – zvlášť v klidu (spím / jsem pryč) a doma vzhůru, ze skutečnosti za 14 dní.
+    Na % River se převádí jen kapacitou „kolik Wh River do chaty dodá“ (rv_use_wh). Málo dat (< 6 h) → poslední naměřené, jinak None."""
     ts, rids, klid = now.timestamp(), ips(cfg.get("zasuvky_river")), klid_fn(cfg, now)
     mip = str(cfg.get("zasuvka_menic") or "1")
-    W, RV = {True: [0.0, 0.0], False: [0.0, 0.0]}, {}
-    P = [p for p in data.get("points", []) if ts - 14 * 86400 <= p["t"] <= ts and (p.get("rv") or p.get("tp") or p.get("mw") is not None)]
-    pw = pr = None
-    for p in P:
+    W, pw = {True: [0.0, 0.0], False: [0.0, 0.0]}, None
+    for p in data.get("points", []):
+        if not ts - 14 * 86400 <= p["t"] <= ts:
+            continue
         cs_ = pt_src(p, cfg)
         w_ = (p.get("mw") if p.get("mw") is not None else (p.get("tp") or {}).get(mip)) if cs_ == "s" else river_w(p.get("tp") or {}, rids) if cs_ == "r" else None
-        if w_ is not None:
-            if pw and p["t"] - pw[0] <= 3600:
-                e = W[klid((p["t"] + pw[0]) / 2)]
-                e[0] += (p["t"] - pw[0]) / 3600
-                e[1] += (w_ + pw[1]) / 2 * (p["t"] - pw[0]) / 3600
-            pw = (p["t"], w_)
-        if p.get("rv"):
-            now_ = {x["k"]: x["s"] for x in p["rv"] if x.get("k") and x.get("s") is not None and (x.get("o") or 0) > 3 and (x.get("i") or 0) <= 5} if cs_ == "r" else {}
-            if pr and p["t"] - pr[0] <= 3600:
-                for k, s_ in now_.items():
-                    if k in pr[1] and pr[1][k] >= s_:
-                        e = RV.setdefault(k, {True: [0.0, 0.0], False: [0.0, 0.0]})[klid((p["t"] + pr[0]) / 2)]
-                        e[0] += (p["t"] - pr[0]) / 3600
-                        e[1] += pr[1][k] - s_
-            pr = (p["t"], now_)
-    big = {str(r_.get("sn", ""))[-6:] for r_ in data.get("rivers") or [] if (r_.get("wh") or 768) >= 500}
-    rv = {k: e[True][1] / e[True][0] for k, e in RV.items() if k in big and e[True][0] >= 6 and e[True][1] > 0}
-    hd, dd = sum(RV[k][False][0] * v for k, v in rv.items()), sum(RV[k][False][1] for k in rv)
-    pomer = dd / hd if hd and sum(RV[k][False][0] for k in rv if k in RV) >= 6 else None
-    w = {k: e[1] / e[0] if e[0] >= 6 else None for k, e in W.items()}
-    # bez čerstvých dat (např. v létě chata z River dlouho nejela) platí poslední naměřené; River, která nemá nic, jako druhá
-    mem = data.get("spotr") or {}
-    now_rv = set(rv)
-    rv = {**{k: v for k, v in (mem.get("rv") or {}).items() if k in big}, **rv}
-    if rv:
-        for k in big - set(rv):
-            rv[k] = sum(rv.values()) / len(rv)
-    out = {"w_klid": w[True] or mem.get("w_klid"), "w_doma": w[False] or mem.get("w_doma"), "rv": rv, "pomer": pomer or mem.get("pomer")}
-    data["spotr"] = dict(out, n=sorted(now_rv))
+        if w_ is None:
+            continue
+        if pw and p["t"] - pw[0] <= 3600:
+            e = W[klid((p["t"] + pw[0]) / 2)]
+            e[0] += (p["t"] - pw[0]) / 3600
+            e[1] += (w_ + pw[1]) / 2 * (p["t"] - pw[0]) / 3600
+        pw = (p["t"], w_)
+    mem, w = data.get("spotr") or {}, {k: e[1] / e[0] if e[0] >= 6 else None for k, e in W.items()}
+    out = {"w_klid": w[True] or mem.get("w_klid"), "w_doma": w[False] or mem.get("w_doma")}
+    data["spotr"] = dict(out, h=[round(W[True][0]), round(W[False][0])])
     return dict(out, klid=klid)
 
 
@@ -2359,7 +2340,6 @@ def main():
                          ("Kontrola upozornění", lambda: check(v, st, now, topic, cfg, rise, set_, data)),
                          ("Automatika River", lambda: river_auto(v, st, now, topic, cfg, rise, set_, data, inv)),
                          ("Kapacita River", lambda: river_capacity_safe(data, st, now, cfg)),                 # 6.548: před výdrží – všechno v běhu počítá se stejnou
-                         ("Kontrola spotřeby", lambda: spotreba_kontrola(data, cfg, now)),          # 6.549: jen výpis
                          ("River napájí chatu", lambda: river_supply(data, st, now, topic, cfg, rise, set_)),
                          ("Výdrž River", lambda: river_runtimes(data, now, cfg)),
                          ("Nabití #", lambda: hash_soc(data, st, now, cfg)),
@@ -4022,7 +4002,7 @@ def outlook(data, st, cfg, now, mode, preds):
         if r_:
             lh.append((z_ - r_).total_seconds() / 3600)
     den_h = _stt.median(lh) if lh else 10
-    ac_day = sum(Mo["load_ac"](now.timestamp() + 600 * i_) for i_ in range(144)) / 6                      # Wh AC za 24 h
+    ac_day = sum(Mo["load_w"](now.timestamp() + 600 * i_) for i_ in range(144)) / 6                      # Wh AC za 24 h
     dc_day = ac_day / 0.88 + ((cfg.get("menic_vlastni_W") or 6) + (cfg.get("desulfator_W") or 0)) * 24    # Wh z baterie za 24 h
     need_full = dc_day / 1000 / 0.9
     need_day = need_full * den_h / 24
@@ -7883,41 +7863,6 @@ def vyroba_pomer(data, now, rise, set_):
     return ratio
 
 
-def spotreba_kontrola(data, cfg, now):
-    """6.549 (Petr 29. 12.: „ano“ – jen výpis, nic nemění): které úseky vybíjení River spotreba_stavu nepočítá a proč."""
-    ts, klid = now.timestamp(), klid_fn(cfg, now)
-    P = [p for p in data.get("points", []) if ts - 14 * 86400 <= p["t"] <= ts and p.get("rv")]
-    big = {str(r_.get("sn", ""))[-6:]: ("ČERV" if "ČERV" in str(r_.get("name")).upper().replace("CERV", "ČERV") else "ŽLUT")
-           for r_ in data.get("rivers") or [] if (r_.get("wh") or 768) >= 500}
-    S, D, V = {}, {}, []
-    for k, nm in big.items():
-        pr = None
-        for p in P:
-            x = next((e for e in p["rv"] if e.get("k") == k and e.get("s") is not None), None)
-            if not x:
-                continue
-            cur = (p["t"], x["s"], x.get("o") or 0, x.get("i") or 0, pt_src(p, cfg))
-            if pr:
-                h, u = (cur[0] - pr[0]) / 3600, pr[1] - cur[1]
-                du = ("mezera v datech" if h > 1 else "nabíjí se" if max(cur[3], pr[3]) > 5 else "přibylo" if u < 0
-                      else f"zdroj {pr[4]}→{cur[4]}" if (pr[4], cur[4]) != ("r", "r") else "výstup do 3 W" if min(cur[2], pr[2]) <= 3 else "POČÍTÁ SE")
-                q = "klid" if klid((cur[0] + pr[0]) / 2) else "doma"
-                if u > 0 or du == "POČÍTÁ SE":
-                    e = S.setdefault((nm, q, du), [0.0, 0.0])
-                    e[0] += h
-                    e[1] += u
-                    e = D.setdefault((datetime.fromtimestamp(cur[0], TZ).strftime("%d.%m."), q), [0.0, 0.0, 0.0])
-                    e[0 if du == "POČÍTÁ SE" else 2] += h if du == "POČÍTÁ SE" else u
-                    e[1] += u if du == "POČÍTÁ SE" else 0
-                if du != "POČÍTÁ SE" and u >= 2:
-                    V.append((pr[0], f"{datetime.fromtimestamp(pr[0], TZ):%d.%m. %H:%M}+{h * 60:.0f}m {nm} −{u:.0f} % {q}: {du}, výstup {pr[2]:.0f}/{cur[2]:.0f} W, vstup {pr[3]:.0f}/{cur[3]:.0f} W"))
-            pr = cur
-    print(f"Kontrola spotřeby: bodů {len(P)}")
-    for (nm, q, du), (h, u) in sorted(S.items()):
-        print(f"  KS {nm} {q} – {du}: {h:.1f} h, −{u:.0f} %, {u / max(0.01, h):.1f} %/h")
-    print("  KS dny: " + " | ".join(f"{d_} {q} {e[0]:.1f} h {e[1] / max(0.01, e[0]):.1f} %/h, vynecháno −{e[2]:.0f} %" for (d_, q), e in sorted(D.items())))
-    for _, t_ in sorted(V)[:70]:
-        print("  KS vynecháno " + t_)
 
 
 def energy_model(data, cfg, now):
@@ -7935,7 +7880,7 @@ def energy_model(data, cfg, now):
     klid, typ_w = S_["klid"], ((data.get("cons_cmp") or {}).get("day_typ_wh") or 0) / 24
     w_k = S_["w_klid"] or cfg.get("noc_spotreba_W") or 30
     w_d = S_["w_doma"] or (typ_w if typ_w > 3 else w_k)
-    pom_, nf_ = S_["pomer"] or max(1.0, w_d / w_k), (data.get("dfl") or {}).get("f") or 1.0
+    nf_ = (data.get("dfl") or {}).get("f") or 1.0
     preds = {p.get("d"): p.get("kwh") for p in ((data.get("wxo") or {}).get("preds") or [])}
     today = now.strftime("%Y-%m-%d")
     ratio = vyroba_pomer(data, now, *sun_times(cfg["sirka"], cfg["delka"], now.date()))
@@ -7966,15 +7911,14 @@ def energy_model(data, cfg, now):
         x = kwh * 0.8 * 1000 * max(0.0, frac(t + dt) - frac(t)) / 13.0 * 0.9
         return max(x, ba_now * dt / 3600) if ts <= t < ts + 3600 else x
 
-    load_ac = lambda t: w_k if klid(t) else w_d                       # odběr chaty na 230 V (W)
-    load_w = lambda t: w_k if klid(t) else w_k * pom_                 # co ubývá z River, v obvyklých W klidu (doma vzhůru × změřený poměr)
-    load_z = lambda t: (load_ac(t) / 0.88 + idle) / 12.4              # ze solární baterie (A) bez oprav – z toho se učí night_learn
+    load_w = lambda t: w_k if klid(t) else w_d                        # odběr chaty na 230 V (W), ať jede z čehokoli
+    load_z = lambda t: (load_w(t) / 0.88 + idle) / 12.4              # ze solární baterie (A) bez oprav – z toho se učí night_learn
     load_a = lambda t: load_z(t) * nf_ * (1.0 if klid(t) else 1.15)   # s opravou z minulých nocí a rezervou, když jsem doma vzhůru
 
     # idle_a = co bere solární baterie, když chata jede z River. 6.239 (Petr: „měnič je při chatě na River vždy vypnutý“):
     # jen desulfátor (jako noční předpověď od 5.124), dřív i měnič naprázdno (6 W ≈ 150 Wh denně navíc)
     return {"cap": cap, "alarm_soc": alarm_soc, "idle_a": (cfg.get("desulfator_W") or 0) / 12.4, "prod_ah": prod_ah, "load_a": load_a, "load_w": load_w,
-            "load_ac": load_ac, "load_z": load_z, "nf": nf_, "rv_h": S_["rv"], "pomer": pom_, "ratio": ratio, "day_w": w_d, "night_w": w_k,
+            "load_z": load_z, "nf": nf_, "ratio": ratio, "day_w": w_d, "night_w": w_k,
             "ah_now": ((hq.get("pct") - alarm_soc) / 100 * cap) if hq.get("pct") is not None else None,
             "room": ((100 - hq["pct"]) / 100 * cap) if hq.get("pct") is not None else None}
 
@@ -8104,10 +8048,7 @@ def pn_(n):
 
 
 def rv_use_wh(rc_, nom):
-    """6.180: s kolika Wh obvyklého odběru chaty River na 100 % počítat (výdrž, plán): podle skutečného úbytku % (capm),
-    jinak podle zásuvky na výstupu (cap), jinak štítek × 0,9."""
-    if rc_.get("capm"):
-        return float(rc_["capm"])
+    """6.550: kolik Wh River do chaty dodá na 100 % – měřeno zásuvkou na jejím výstupu při vybíjení (river_capacity), jinak štítek × 0,9."""
     if rc_.get("cap") and (rc_.get("n") or 0) >= 2:
         return float(rc_["cap"])
     return nom * 0.9
@@ -8176,7 +8117,7 @@ def river_models(data, cfg, now):
         if soc is None:
             continue
         c = rc.get(k6) or {}
-        cap, est = rv_use_wh(c, nom), not (c.get("capm") or (c.get("cap") and (c.get("n") or 0) >= 2))
+        cap, est = rv_use_wh(c, nom), not (c.get("cap") and (c.get("n") or 0) >= 2)
         ses = [x for x in (c.get("chg") or {}).get("ses") or [] if x.get("t1", 0) > x.get("t0", 0)]
         ws = sorted(x["wh"] / ((x["t1"] - x["t0"]) / 3600) for x in ses if x.get("wh"))
         TODO_RV[rv_short(r.get("name") or k6).lower()] = k6       # 6.381: rada „přepni na ŽLUT“ → komu patří
@@ -11604,11 +11545,6 @@ def river_capacity(data, st, now, cfg):
     data["rv_cap"] = {}
     if not rivers:
         return
-    try:
-        M_cap = energy_model(data, cfg, now)
-    except Exception as e_:
-        M_cap = {}
-        print("Kapacita River: model odběru nejde", e_)
     if st.get("rv_ses_v") != 3:                       # 5.72: díry do 3 h, historie zásuvky; 5.89: dělení po stání → přepočítat
         st["rv_ses"], st["rv_ses_v"] = {}, 3
     names = data.get("plug_names") or {}
@@ -11754,15 +11690,8 @@ def river_capacity(data, st, now, cfg):
         if ser:
             st["rv_bins_t"][k6] = max(seen_t, ser[-1][0])
         out_chg["bins"] = {b_: round(v_[0] / v_[1], 1) for b_, v_ in bins.items() if v_[1] >= 5}
-        # 6.180 (večerní kontroly 27.–29. 11.: „výdrž River je nadsazená“ – ubývá ~6,8 %/h, hlídač počítal ~2,5 %/h): zásuvka
-        # na výstupu River ukazuje míň, než River skutečně ztrácí (vlastní spotřeba měniče River). Pro výdrž a plán se proto
-        # kapacita bere tak, aby obvyklý odběr chaty (load_w) vybíjel River přesně tak rychle, jak skutečně ubývala.
-        # 6.548: ze skutečného úbytku v klidu (% za hodinu), ne ze všech vybíjení dohromady – klid × doma vzhůru rozlišuje load_w
-        rh_ = (M_cap.get("rv_h") or {}).get(k6)
-        capm = M_cap["night_w"] / rh_ * 100 if rh_ else None
         out[k6] = {"name": r.get("name"), "nom": nom, "ses": last8, "bat": r.get("bat"), "chg": out_chg,
                    "cap": caps[len(caps) // 2] if caps else None, "n": len(caps),
-                   "capm": round(capm, 1) if capm else None, "rh": round(rh_, 2) if rh_ else None,
                    "drop_sum": sum(x["s0"] - x["s1"] for x in last8), "live": lv}
     data["rv_cap"] = out
 
@@ -11843,7 +11772,7 @@ def river_supply(data, st, now, topic, cfg, rise, set_):
     h = (until - now.timestamp()) / 3600
     pph = (M_["load_w"](now.timestamp()) or 0) / use_wh * 100    # 5.123: %/h teď podle obvyklého odběru (web stejně)
     data["river_sup"] = {"name": r["name"], "soc": round(r["soc"]), "w": round(avg), "h": round(h, 1), "until": until, "pph": round(pph, 2),
-                         "capm": round(use_wh), "typ_w": round(M_["load_ac"](now.timestamp()) or 0), "cap_est": not (rc_.get("cap") and (rc_.get("n") or 0) >= 2),
+                         "typ_w": round(M_["load_w"](now.timestamp()) or 0), "cap_est": not (rc_.get("cap") and (rc_.get("n") or 0) >= 2),
                          "soc_m": soc_m, "t_m": int(mor) if mor else None,
                          "cap": cap, "res": res, "sn": str(r.get("sn", ""))[-6:], **plug_extra}
     data["river_sup"]["lvl"], data["river_sup"]["ok_m"] = rv_lvl(data["river_sup"], st, cfg)   # 6.474: aplikace jen převezme
@@ -11879,16 +11808,15 @@ def river_runtimes(data, now, cfg):
         nx = next((g for g in ((data.get("wplan") or {}).get("segs") or []) if g.get("src") == r.get("sn") and g["a"] > ts_ + 300), None)
         if nx:
             plan_out[k6] = [int(nx["a"]), run_from(nx["a"])]
-        print(f"Výdrž River {r.get('name')}: {round(soc)} % (počítá s {use_wh:.0f} Wh obvyklého odběru na 100 %, v klidu ubývá {rc_.get('rh')} %/h, zásuvka {rc_.get('cap')} Wh) → do {rel_day(out[k6], now)} {datetime.fromtimestamp(out[k6], TZ).strftime('%H:%M')}"
+        print(f"Výdrž River {r.get('name')}: {round(soc)} % (počítá s {use_wh:.0f} Wh do chaty na 100 %, z {rc_.get('n')} vybíjení) → do {rel_day(out[k6], now)} {datetime.fromtimestamp(out[k6], TZ).strftime('%H:%M')}"
               + (f", podle plánu od {datetime.fromtimestamp(nx['a'], TZ).strftime('%H:%M')} do {rel_day(plan_out[k6][1], now)} {datetime.fromtimestamp(plan_out[k6][1], TZ).strftime('%H:%M')}" if nx else ""))
     data["rv_run"], data["rv_run_plan"] = out, plan_out
     data["sm_run"] = vydrz_mala(data, cfg, now)          # 6.547: malá River – světla (aplikace jen ukáže)
     print("Výdrž malé River:", datetime.fromtimestamp(data["sm_run"], TZ).strftime("do %d.%m. %H:%M") if data["sm_run"] else "déle než 14 dní / neznámo")
     try:   # 6.12: obvyklý odběr chaty po hodinách (pro kontrolu výdrže)
         d0 = now.replace(minute=30, second=0, microsecond=0)
-        print("Obvyklý odběr chaty po hodinách:", ", ".join(f"{(d0 + timedelta(hours=i)).strftime('%H')}h {M_['load_ac']((d0 + timedelta(hours=i)).timestamp()):.0f} W" for i in range(0, 18)))
-        print(f"Spotřeba ze skutečnosti: spím / pryč {M_['night_w']:.0f} W, doma vzhůru {M_['day_w']:.0f} W; River ubývá v klidu "
-              + ", ".join(f"{TODO_RVN.get(k_) or k_} {v_:.1f} %/h" for k_, v_ in M_["rv_h"].items()) + f", doma vzhůru {M_['pomer']:.2f}× rychleji")
+        print("Obvyklý odběr chaty po hodinách:", ", ".join(f"{(d0 + timedelta(hours=i)).strftime('%H')}h {M_['load_w']((d0 + timedelta(hours=i)).timestamp()):.0f} W" for i in range(0, 18)))
+        print(f"Spotřeba ze skutečnosti: spím / pryč {M_['night_w']:.0f} W, doma vzhůru {M_['day_w']:.0f} W (hodin měření {(data.get('spotr') or {}).get('h')})")
     except Exception as e_:
         print("Odběr po hodinách:", e_)
 

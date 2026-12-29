@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.550 – 29. 12. 2026
+- Spotřeba jen ve Wh (Petr: „na spotřebu je jedno, z čeho jela chata … vypočítat to ze spotřeby ve Wh“): `spotreba_stavu` = W ze zásuvek zvlášť
+  v klidu (spím / pryč) a doma vzhůru, bez ohledu na zdroj; na % River se převádí jen kapacitou „kolik Wh River do chaty dodá“ (`rv_use_wh`,
+  měřeno zásuvkou při vybíjení, ~420 Wh). Zrušeno: měření % za hodinu, násobek pro čas doma (`pomer`), `capm`, výpis 6.549.
+  - Příčina chyby 6.548: zápisy jen z River (bez zásuvek) neměly „z čeho chata jede“ a skoro polovina měření se zahodila (hlavně velký odběr doma).
+
 ## 6.549 – 29. 12. 2026
 - Jen kontrolní výpis do záznamu běhu (`spotreba_kontrola`): které úseky vybíjení River se do spotřeby nepočítají a proč. Rady, plán ani čísla se nemění.
 

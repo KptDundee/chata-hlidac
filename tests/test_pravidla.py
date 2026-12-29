@@ -1309,30 +1309,34 @@ def a_vydrz_vsude_stejna():
 
 @pravidlo
 def a_spotreba_klid_a_doma():
-    """6.548 (Petr 28. 12.: „když nejsem doma nebo spím, je spotřeba nižší … spím a jsem pryč je z hlediska spotřeby totéž“; „noc/jsem pryč
-    počítat z průměru je pitomost“): odběr i úbytek River zvlášť v klidu a doma vzhůru, ze skutečnosti; bez čerstvých dat platí poslední."""
-    _reset()
+    """6.548 / 6.550 (Petr 28.–29. 12.: „noc/jsem pryč počítat z průměru je pitomost“; „na spotřebu je jedno, z čeho jela chata … vypočítat
+    to ze spotřeby ve Wh“): odběr ze zásuvek zvlášť v klidu a doma vzhůru, stejně ze soláru i z River; na % jen přes Wh, které River dodá."""
     now = d(22, 0, den=28); ts = now.timestamp()
+    _reset()
     H.sleep_ivs = lambda c, n: [((d(0, 0, 1) + timedelta(days=x)).timestamp(), (d(9, 0, 1) + timedelta(days=x)).timestamp()) for x in range(0, 40)]
     H.away_list = lambda c, p, n, days=3, **k: [(d(17, 0, x), d(20, 0, x), 0) for x in range(10, 31)]
-    P, s, t = [], 95.0, ts - 10 * 86400
-    while t <= ts:
-        x = datetime.fromtimestamp(t, TZ); kl = x.hour < 9 or 17 <= x.hour < 20
-        P.append({"t": t, "cs": "r", "tp": {"2": 25 if kl else 60}, "rv": [{"k": "AAA111", "s": s, "o": 20, "i": 0}, {"k": "BBB222", "s": 80, "o": 0, "i": 0}]})
-        s, t = (s - (7.5 if kl else 9.0) / 6 if s > 12 else 95.0), t + 600
-    D = {"points": P, "rivers": [{"sn": "RXAAA111", "wh": 768}, {"sn": "RXBBB222", "wh": 768}], "days": {}}
-    cfg = dict(H.DEFAULTS, sirka=50.1, delka=14.5, zasuvky_river="2, 3, 6")
-    S = H.spotreba_stavu(D, cfg, now)
-    assert abs(S["rv"]["AAA111"] - 7.5) < 0.2 and abs(S["pomer"] - 1.2) < 0.04 and S["rv"]["BBB222"] == S["rv"]["AAA111"], S
-    assert abs(S["w_klid"] - 25) < 2 and abs(S["w_doma"] - 60) < 3, S
+    cfg = dict(H.DEFAULTS, sirka=50.1, delka=14.5, zasuvky_river="2, 3, 6", zasuvka_menic="1")
+    vys = []
+    for zdroj in ("s", "r", "střídavě"):
+        P, t = [], ts - 10 * 86400
+        while t <= ts:
+            x = datetime.fromtimestamp(t, TZ)
+            w = 32 if x.hour < 9 or 17 <= x.hour < 20 else 60
+            c = zdroj if zdroj != "střídavě" else ("s" if x.day % 2 else "r")
+            P.append({"t": t, "cs": c, "tp": {"1": w} if c == "s" else {"2": w}})
+            P.append({"t": t + 120, "rv": [{"k": "AAA111", "s": 50, "o": w}]})          # zápis jen z River (bez zásuvek) nic nepokazí
+            t += 600
+        D = {"points": P, "rivers": [], "days": {}}
+        S = H.spotreba_stavu(D, cfg, now)
+        vys.append((round(S["w_klid"]), round(S["w_doma"])))
+    assert set(vys) == {(32, 60)}, vys
     M = H.energy_model(D, cfg, now)
     noc, vecer, pryc = d(3, 0, 29).timestamp(), d(22, 30, 28).timestamp(), d(18, 0, 29).timestamp()
-    assert M["load_w"](noc) == M["load_w"](pryc) < M["load_w"](vecer) and M["load_ac"](noc) == M["load_ac"](pryc) < M["load_ac"](vecer)
-    cap = M["night_w"] / S["rv"]["AAA111"] * 100                    # ČERV 99 % o půlnoci → v 9:00 asi 31 % (skutečné noci 27–36 %)
-    assert 29 <= H.prubeh(lambda v, t_, dt: H.krok_rv(M, v, cap, t_, dt), 99, d(0, 0, 29).timestamp(), d(9, 0, 29).timestamp())[-1][1] <= 33
+    assert M["load_w"](noc) == M["load_w"](pryc) < M["load_w"](vecer)
+    cap = H.rv_use_wh({"cap": 420, "n": 8}, 768)                    # 99 % o půlnoci, 9 h × 32 W z 420 Wh → v 9:00 asi 30 %
+    assert 29 <= H.prubeh(lambda v, t_, dt: H.krok_rv(M, v, cap, t_, dt), 99, d(0, 0, 29).timestamp(), d(9, 0, 29).timestamp())[-1][1] <= 32
     D["points"] = []
-    S2 = H.spotreba_stavu(D, cfg, now)
-    assert S2["rv"] == S["rv"] and S2["w_klid"] == S["w_klid"], S2
+    assert H.spotreba_stavu(D, cfg, now)["w_klid"] == S["w_klid"]
 
 
 @pravidlo
@@ -1343,13 +1347,12 @@ def a_vydrz_pocita_jen_jedno_misto():
     src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
     smi = {"energy_model", "krok_sol", "krok_rv", "window_plan",
            "strict_floor", "river_surplus", "sun_for_river", "sol_run_ok",           # přebytek výroby a hranice (ne výdrž)
-           "forecast", "day_outlook", "outlook", "river_supply", "river_runtimes",   # jen součty a W k zobrazení
-           "river_capacity"}                                                         # měření kapacity River ze skutečnosti
+           "forecast", "day_outlook", "outlook", "river_supply", "river_runtimes"}   # jen součty a W k zobrazení
     jine = set()
     for f in ast.parse(src).body:
         if isinstance(f, ast.FunctionDef) and f.name not in smi:
             for n in ast.walk(f):
-                if isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant) and n.slice.value in ("load_w", "load_a", "load_ac", "load_z", "prod_ah", "idle_a"):
+                if isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant) and n.slice.value in ("load_w", "load_a", "load_z", "prod_ah", "idle_a"):
                     jine.add((f.name, n.lineno))
     assert not jine, sorted(jine)
     web = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()

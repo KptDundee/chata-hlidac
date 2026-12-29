@@ -55,11 +55,11 @@ def run(tm,src,sol,rv,kwh,away):
     pts, so_ = [], 95.0                                   # 6.548: % ubývá jako ve skutečnosti (klid 7,7 %/h, doma vzhůru 9 %/h), pak nabito
     t=ts-9*86400
     while t<=ts+1:
-        x=datetime.fromtimestamp(t,TZ); h=x.hour+x.minute/60; kl_ = h < 9 or 17 <= h < 20 and x.day == 29 and away; w = 26.0 if kl_ else 45.0
+        x=datetime.fromtimestamp(t,TZ); h=x.hour+x.minute/60; kl_ = h < 9 or 17 <= h < 20 and x.day == 29 and away; w = 32.0 if kl_ else 38.0
         pv=max(0,1-abs(h-12)/3.2)*kwh*300; c=("s" if src=="s" else "r")
         k=src if src!="s" else None
         p={"t":int(t),"cs":c,"bat_v":12.5,"pv_w":pv,"bat_a":pv/13.0 if c=="r" else pv/13.0-w/.88/12.4,"hq":70.0,"tp":{"1":w if c=="s" else 0,"2":w if k=="AAA111" else 0,"3":w if k=="BBB222" else 0},"rv":[{"k":q,"o":w if q==k else 0,"i":0,"s":round(so_) if q==k else 60} for q in ("AAA111","BBB222")]}
-        so_ = so_ - (7.7 if kl_ else 9.0) / 4 if so_ > 12 else 95.0
+        so_ = so_ - (8.0 if kl_ else 9.4) / 4 if so_ > 12 else 95.0
         if c=="s": p["mw"]=w
         pts.append(p); t+=900
     w=pts[-1]["tp"]; W=max(w.values())
@@ -78,7 +78,7 @@ def run(tm,src,sol,rv,kwh,away):
         data.pop("fakta_x",None); st.clear(); st["soc"]=sol
         data["forecast"]=H.forecast(data,now,cfg)
         H.river_capacity(data,st,now,cfg)
-        for k_,v_ in (("AAA111",992),("BBB222",906)): data["rv_cap"][k_]["chg"]={"per100":v_}
+        for k_,v_ in (("AAA111",992),("BBB222",906)): data["rv_cap"][k_].update(cap=420, n=8, chg={"per100":v_})
         for n,f in (("vyhled",lambda:data["wxo"].__setitem__("ol",H.outlook(data,st,cfg,now,"zima",data["wxo"]["preds"]))),("sup",lambda:H.river_supply(data,st,now,"t",cfg,rise,set_)),("run",lambda:H.river_runtimes(data,now,cfg)),
           ("plan",lambda:H.window_plan(data,st,now,"t",cfg)),("den",lambda:H.day_outlook(data,st,now,"t",cfg,rise,set_)),("run2",lambda:H.river_runtimes(data,now,cfg)),("karta",lambda:H.plan_card(data,st,now,cfg,"t")),("todo",lambda:H.build_todo(data,st,now,cfg,"t")),
           ("sol",lambda:data.__setitem__("sol_out",H.sol_outlook(data,ts,cfg))),("tiles",lambda:H.view_tiles(data,now,cfg)),("hod",lambda:H.watch_publish(data,{"bat_v":12.5,"status":0,"pv_w":1},st,now,"t",cfg))):
