@@ -35,6 +35,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.76 (Petr 29. 12.): start generátoru → všem třem River hned povel na nejmenší výkon (vždy, i když ho hlásí); příjezd na chatu →
+          hlídač se spustí hned a s čerstvými daty
   - 0.75: zařízení, která nejsou Tapo (regulátor, opakovač), se novým přihlášením neoslovují
   - 0.74: nové přihlášení se zkusí při každém odmítnutí (i „nesedí heslo“), důvod neúspěchu do záznamu hlídače
   - 0.73 (Petr 29. 12.: „Ano“): nové přihlášení Tapo (TPAP) – jen když zařízení odmítne dosavadní (světla S1, S2: HTTP 403)
@@ -129,7 +131,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.75"
+VER = "0.76"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -819,11 +821,11 @@ def count_data(st, now):
 
 
 # ---------- hodiny ----------
-def dispatch(c, st):
+def dispatch(c, st, wake=False):
     tok = c.get("GH_TOKEN")
     if not tok:
         return
-    body = json.dumps({"ref": "main", "inputs": {"test": "false", "wake": "false"}}).encode()
+    body = json.dumps({"ref": "main", "inputs": {"test": "false", "wake": "true" if wake else "false"}}).encode()
     st["disp_last"] = int(time.time())                 # i nepovedený pokus – v tu minutu už znovu ne
     try:
         s, _ = http(f"https://api.github.com/repos/{REPO}/actions/workflows/hlidac.yml/dispatches", body,
@@ -1739,6 +1741,12 @@ class Orders:
                 with LOCK:                                  # 0.16: kamery podle příjezdu / odjezdu
                     if float(t or time.time()) >= float((self.st.get("geo_ev") or {}).get("t") or 0):
                         self.st["geo_ev"] = {"ev": "prijezd" if "prij" in m else "odjezd", "t": float(t or time.time())}
+            if "prij" in m and time.time() - float(t or time.time()) < 10 * 60 and self.st.get("geo_disp") != float(t or 0):
+                # 0.76 (Petr 29. 12.: „příjezd ať je povel zjistit aktuální stav a hláška přijde rychle a aktuální“): hlídač hned,
+                # s čerstvým balíkem dat (wake) – nečeká se na :03, :13 …
+                with LOCK:
+                    self.st["geo_disp"] = float(t or 0)
+                threading.Thread(target=dispatch, args=(conf(), self.st, True), daemon=True).start()
             if self.lights and time.time() - float(t or time.time()) < 10 * 60:
                 if "prij" in m:
                     self.lights.arrive()
@@ -2302,6 +2310,8 @@ class Pwr:
 
     def reset(self):
         self.first = None                   # od kdy se nabíjí
+        self.nul = set()                    # 0.76: River, které po startu generátoru potvrdily nejmenší výkon
+        self.rych = False                   # 0.76: některá ještě ne → smyčka po 2 s
         self.dip = None
         self.sig = None
         self.plan_t = 0
@@ -2525,7 +2535,7 @@ class Pwr:
                 self.step()
             except Exception as e:
                 log("Výkon River:", type(e).__name__, str(e)[:120])
-            time.sleep(10)
+            time.sleep(2 if self.cl and self.rych else 10)
 
     def step(self):
         now = time.time()
@@ -2547,12 +2557,13 @@ class Pwr:
             time.sleep(4)
         if not self.cl:
             return
-        if now - self.last_ask > 30:
+        if now - self.last_ask > (6 if self.rych else 30):
             self.ask()
         V = {sn: self.val(sn) for sn in R}
         G = self.val(gsn)
         ctl = [sn for sn in R if V[sn]["fresh"] and V[sn]["soc"] is not None]
         if not act:
+            self.rych = False
             # konec relace: všem klidový výkon, pak odpojit
             back = {sn: R[sn]["safe"] for sn in ctl if self.cur(sn, V[sn]) not in (None, R[sn]["safe"])}
             if back and not C.get("man"):
@@ -2563,6 +2574,18 @@ class Pwr:
                 self.disconnect()
             return
         man = bool(C.get("man"))
+        # 0.76 (Petr 29. 12.: „jakmile naběhne generátor, dát hned povel všem třem River na minimum“ – ŽLUT začala na 700 W, i když hlásila
+        # nastavených 200 W): povel se pošle vždy, ať River hlásí cokoli; která není ve spojení, dostane ho hned, jak se ozve
+        if not man and not (self.first and now - self.first >= 30):
+            for sn in [x for x in ctl if x not in self.nul]:
+                ok = self.put(sn, R[sn]["safe"])
+                if ok:
+                    self.nul.add(sn)
+                    with self.lk:                           # hlášený výkon už neplatí – platí potvrzený povel
+                        (self.q.get(sn) or {}).get("q", {}).pop("mppt.cfgChgWatts", None)
+                ev("genw", ok, f"start: {R[sn]['nm']} na minimum {R[sn]['safe']} W")
+            now = time.time()
+        self.rych = not man and bool(set(R) - self.nul) and now - self.start_t < 600 and not (self.first and now - self.first >= 30)
         fuel = self.fuel or ("lpg" if C.get("fuel") == "lpg" else "benzin")
         bud = float((C.get("bud") or {}).get(fuel) or 0)
         gw = G["gw"] if G["fresh"] else None

@@ -2140,6 +2140,62 @@ def d_brzke_vstavani_jen_s_rannim_odjezdem():
 
 # ================================================================ ostatní
 @pravidlo
+def r_start_vsem_minimum():
+    """Raspberry 0.76 (Petr 29. 12.: „jakmile naběhne generátor, dát povel všem River (3 ks) na minimum“): po startu dostane povel každá River,
+    i když minimum už hlásí; která se ozve později, hned potom; plný výkon až 30 s po začátku nabíjení; ručně zadaný výkon se nemění."""
+    import importlib.util, time as T
+    sp = importlib.util.spec_from_file_location("pi_m", os.path.join(ROOT, "pi", "chata_pi.py"))
+    P = importlib.util.module_from_spec(sp); sp.loader.exec_module(P)
+    P.log = P.ev = lambda *a, **k: None
+    class Re:
+        def send(s, *a, **k): pass
+    def novy(man=0):
+        rv = [[sn, sn, m, 100, 870, w, None, 420] for sn, m, w in (("CERV", 0, 200), ("ZLUT", 0, 200), ("MALA", 1, 100))]
+        st = {"sched": {"t": T.time(), "gen": {"on": 0, "sn": "GEN", "c": {"rv": rv, "bud": {"benzin": 1700, "lpg": 1500}, "fuel": "benzin", "man": man}}}}
+        w = P.Pwr(st, Re()); w.ven = []
+        w.connect = lambda sns: False
+        w.put = lambda sn, x: (w.ven.append((sn, x)), w.sets.__setitem__(sn, x), True)[-1]
+        w.cmd("start"); w.cl, w.ask = object(), lambda *a: None
+        return w
+    def data(w, sn, ac=0, cfg=200, soc=40):
+        w.q[sn] = {"q": {"inv.inputWatts": ac, "mppt.cfgChgWatts": cfg, "pd.soc": soc, "bmsMaster.soc": soc}, "t": T.time(), "on": 1}
+    w = novy(); data(w, "ZLUT"); data(w, "MALA", cfg=100)
+    w.step(); w.step()
+    assert sorted(w.ven) == [("MALA", 100), ("ZLUT", 200)], w.ven
+    assert w.rych, "ČERV se ještě neozvala → rychlá smyčka"
+    data(w, "CERV", ac=600, cfg=760); w.step()
+    assert w.ven[-1] == ("CERV", 200) and len(w.ven) == 3 and not w.rych, w.ven
+    w.first = T.time() - 31
+    for sn in ("CERV", "ZLUT"): data(w, sn, ac=200, cfg=200)
+    w.step()
+    assert any(x > 500 for sn, x in w.ven[3:]), "po 30 s plný výkon"
+    w = novy(man=1); data(w, "ZLUT"); w.step()
+    assert not w.ven, "ručně zadaný výkon"
+
+
+@pravidlo
+def a_prijezd_z_cerstvych_rad():
+    """7.09 (Petr 29. 12.: ve stejnou chvíli „Přijíždíš – nic naléhavého“ i „Teď pusť generátor“): zprávu při příjezdu posílá build_todo z právě
+    přepočítaných rad; totéž nepřijde podruhé, naléhavé se po 10 min dál opakuje; Raspberry při příjezdu spustí hlídače hned."""
+    src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+    geo = src[src.index("def geo_poll("):src.index("def presence_sim(")]
+    assert "ntfy(topic" not in geo and 'st["geo_msg"] = t' in geo
+    assert src.count("🏠 Přijíždíš na chatu") == 1 and src.index("🏠 Přijíždíš na chatu") > src.index("def build_todo(")
+    puv, ven, st = H.ntfy, [], {}
+    H.ntfy = lambda t_, ti, m="", *a, **k: ven.append(ti)
+    try:
+        H.alarm(st, "t", "todo_cx", True, "nabij", "d", cat=1, lvl=1, tise=True)
+        assert not ven and "todo_cx" in st["al"]
+        st["al"]["todo_cx"]["last"] -= 700
+        H.alarm(st, "t", "todo_cx", True, "nabij", "d", cat=1, lvl=1)
+        assert ven == ["nabij"], ven
+    finally:
+        H.ntfy = puv
+    pi = open(os.path.join(ROOT, "pi", "chata_pi.py"), encoding="utf-8").read()
+    assert "target=dispatch, args=(conf(), self.st, True)" in pi
+
+
+@pravidlo
 def i_nove_prihlaseni_tapo():
     """Raspberry 0.73 (Petr 29. 12.: světla S1 a S2 odmítají dosavadní přihlášení): při odmítnutí (403) se zkusí nové (TPAP); vypršelá relace se
     obnoví; špatné heslo se zkusí jen jednou (zařízení se zamyká); kdo funguje postaru, k novému se vůbec nedostane."""

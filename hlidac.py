@@ -1283,7 +1283,7 @@ def in_quiet(t=None):
     return bool(QUIET_CFG) and asleep(QUIET_CFG, datetime.fromtimestamp(t or time.time(), TZ))
 
 
-def alarm(st, topic, key, active, title="", msg="", prio=5, tags="rotating_light,warning", ok_title=None, ok_msg="", cat=1, lvl=0, opak=None):
+def alarm(st, topic, key, active, title="", msg="", prio=5, tags="rotating_light,warning", ok_title=None, ok_msg="", cat=1, lvl=0, opak=None, tise=False):
     """Kategorie 1 a 2: upozornění s tlačítky. 7.00 (Petr 29. 12.: „na něco naléhavého upozorňovat opakovaně; obyčejný pokyn, kdy nehrozí
     průšvih, stačí jednou“): po 10 min se opakuje jen kategorie 1 (opak=False = ani ta), dokud trvá, není potvrzené ani odložené;
     ostatní přijde jednou (a znovu jen po tlačítku „Za 30 min / Za 1 h“).
@@ -1309,7 +1309,8 @@ def alarm(st, topic, key, active, title="", msg="", prio=5, tags="rotating_light
     act = lambda lb, b: {"action": "http", "label": lb, "url": f"https://ntfy.sh/{topic}-ack", "method": "POST", "body": f"{b}:{key}", "clear": True}
     btn = [act("Řeším", "ok"), act("Za 30 min", "30"), act("Za 1 h", "60")]
     if not e:
-        ntfy(topic, title, msg, prio, tags, actions=btn, view=False)
+        if not tise:                                       # 7.09: poprvé už řekla zpráva „Přijíždíš na chatu“ (opakování beze změny)
+            ntfy(topic, title, msg, prio, tags, actions=btn, view=False)
         al[key] = {"t0": ts, "last": ts, "title": title[:80], "msg": msg, "lvl": lvl}
         return
     e["msg"] = msg                                         # 7.02: v aplikaci stejný a čerstvý text jako ve zprávě (problemy)
@@ -3399,10 +3400,7 @@ def geo_poll(data, st, now, topic, cfg):
                     vs.update(ip=ip, nm=nm, raw=str(Lt[0].get("n") or ""), off_at=int(off_), b=int(b_.timestamp()) if b_ else vs.get("b"))
                     psim_log(data, nm, ok_, po * 60, None, ip)
                     print(f"Poloha telefonu: příjezd → {nm} rozsvíceno" + (f" – {gw_name(cfg)} potvrdil ✓" if ok_ else " (bez potvrzení – i přes ntfy)"))
-        # okamžitý pokyn: co teď udělat (z posledního výpočtu)
-        T = (data.get("todo") or {}).get("list") or []
-        todo = [x.get("txt") or "" for x in T if x.get("lvl") in ("warn", "crit")][:3] or [x.get("txt") or "" for x in T][:2]
-        ntfy(topic, "🏠 Přijíždíš na chatu", ("Co udělat:\n• " + "\n• ".join(t_ for t_ in todo if t_)) if any(todo) else "Nic naléhavého.", 4, "house")   # 6.166: vyšší priorita – dřív došla až po 5 min
+        st["geo_msg"] = t                                  # 7.09: zprávu „Přijíždíš“ pošle build_todo – až z přepočítaných rad
 
 
 def presence_sim(data, st, now, topic, cfg):
@@ -9483,6 +9481,13 @@ def build_todo(data, st, now, cfg, topic):
         print("Kontrola rad:", type(e_).__name__, e_)
     # 6.383 (Petr 16. 12.): upozornění z výsledné rady – jedno pravidlo: 30 min před termínem, naléhavé (bez termínu) hned
     tsn, want_ = now.timestamp(), {}
+    # 7.09 (Petr 29. 12.: „Přijíždíš – nic naléhavého“ × „teď pusť generátor“ ve stejnou chvíli): zpráva při příjezdu ze stejného,
+    # právě přepočítaného seznamu; co je v ní, už v tomhle běhu nepřijde podruhé
+    prij_, prij_ids = st.pop("geo_msg", None), set()
+    if prij_ and tsn - prij_ < 1800:
+        ted_ = [x for x in now_ if x["lvl"] in ("warn", "crit")][:3] or now_[:2]
+        prij_ids = {id(x) for x in ted_}
+        ntfy(topic, "🏠 Přijíždíš na chatu", "\n\n".join(f"{x.get('co') or x['txt']}\n{x.get('proc') or ''}".strip() for x in ted_) or "Nic naléhavého.", 4, "house")
     nt_ids = {id(x) for x, _ in NT_}
     # 6.471 (Petr 21. 12.: „já tohle nechci dopředu!“ – „⛽ Vypni generátor“ s termínem 21:40 chodilo od 11:00 každých 10 min):
     # i rada s vlastním textem upozornění má stejné pravidlo – 30 min před termínem (bez termínu hned) a jen jednou, dokud rada
@@ -9504,7 +9509,8 @@ def build_todo(data, st, now, cfg, topic):
             if x["lvl"] != "crit" and in_quiet(tsn):                       # 6.552: spím → až po probuzení
                 print(f"Upozornění až po probuzení: {t_}")
                 continue
-            ntfy(topic, t_, m_ + adv_supersede(st, x, now.timestamp()), nt.get("prio", 3), nt.get("tags", ""), **nt.get("kw", {}))
+            if id(x) not in prij_ids:
+                ntfy(topic, t_, m_ + adv_supersede(st, x, now.timestamp()), nt.get("prio", 3), nt.get("tags", ""), **nt.get("kw", {}))
             sent_[k_n] = int(tsn)
             if nt.get("done"):
                 nt["done"]()
@@ -9530,7 +9536,8 @@ def build_todo(data, st, now, cfg, topic):
         hned_ = x["lvl"] == "crit" and not (vzb_ and x.get("at") and x["at"] >= vzb_ - 60)
         # 6.506: zpráva = co udělat + proč (stejně jako v aplikaci)
         alarm(st, topic, k_, True, f"{'🔋' if ch_ else '🔄'} {t_}", f"{co_}\n{pr_}" + adv_supersede(st, x, tsn),
-              5 if x["lvl"] == "crit" else 4, "battery" if ch_ else "arrows_counterclockwise", ok_title=False, cat=1 if hned_ else 2, lvl=1 if hned_ else 0)
+              5 if x["lvl"] == "crit" else 4, "battery" if ch_ else "arrows_counterclockwise", ok_title=False, cat=1 if hned_ else 2, lvl=1 if hned_ else 0,
+              tise=id(x) in prij_ids)
         print(f"Upozornění z rady: {t_}" if hned_ or not in_quiet(tsn) else f"Upozornění až po probuzení: {t_}")
     for k_ in [k_ for k_ in (st.get("al") or {}) if k_.startswith("todo_") and k_ not in want_]:
         alarm(st, topic, k_, False, ok_title=False)

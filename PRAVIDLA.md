@@ -167,6 +167,7 @@ výpočty `away_plan`, `river_charge_hint`, `dep_confirm` smazané, zpráva k ra
 | Rozdělení výkonu generátoru mezi River – jediný výpočet `rozdel_vykon` (pi/chata_pi.py): rozpočet (strop − rezerva − jiný spotřebič − malá River) podle toho, kolik které chybí (skončí spolu → generátor běží nejkratší dobu), + co River dodává chatě, v mezích River (velká 200–870 W, malá 100–360 W), po 10 W. Používá ho Raspberry, záloha v hlídači i model nabíjení v plánu | Petr 21. 12. |
 | Nabíjení, které už běží, počítá plán všude stejně (hledání plánu i průběh na 24 h): od teď se nabíjejí všechny velké River pod 95 % do plna (6.430) | Petr 20. 12. |
 | Start bez zátěže, zásuvka (7) až když je na Wi‑Fi | Petr |
+| **Start generátoru → hned povel všem River na nejmenší výkon** (velké 200 W, malá 100 W), vždy, i když ho River hlásí; River bez spojení hned, jak se ozve (Raspberry 0.76) | Petr 29. 12. („tím eliminujeme, že tam zůstala hodnota z minulého nabíjení“) |
 | Zátěž (zásuvka 7) až po zahřátí motoru: „Zahřátí motoru před zátěží“ (`gen_zahrati_s`, výchozí 30 s, mění se na stránce nabíjení) od naskočení motoru; pak klidový výkon a po 30 s plný. Stejná hodnota pro Raspberry i zálohu hlídače (`gen_warm_s`) | Petr 20. 12. |
 | Rychlý návrat výkonu po zakašlání motoru, opravdový start s rozehřátím | Petr |
 
