@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.552 – 29. 12. 2026
+- Když spím, rady nechodí (Petr: „posílat mi upozornění, že až se probudím, je pekná pitomost“; 8:33, 8:43 a 8:53 „Po probuzení (09:00) přepni
+  na solár“). Ticho se řídí stejným spaním jako plán, pevný klid 0:00–5:45 (nastavení `ticho`) zrušen. Rada přijde až po probuzení; vzbudí
+  jen to, co do probuzení nepočká. Po návratu beze změny (30 min předem).
+
 ## 6.551 – 29. 12. 2026
 - Hodinky „🏠 19 W · od … · … kWh“: čas i energie od skutečného přepnutí na River (Petr), dřív jen poslední 3 hodiny. Jedno místo `od_prepnuti`
   pro EcoFlow i zásuvky. Rady, plán ani výdrž se nemění.

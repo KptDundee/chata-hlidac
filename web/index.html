@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "6.551", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "6.552", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -524,7 +524,7 @@ document.addEventListener("click", e => { const c = e.target.closest(".cfgv"); i
 const DETCFG = {
   svetla: ["svetla_simulace","svetla_simulace_svetla","svetla_simulace_s","svetla_simulace_od_h","svetla_simulace_po_odjezdu_min","svetla_vitani","svetla_vitani_svetlo","svetla_vitani_pred_min","svetla_vitani_po_min","kamery","kamery_noc"],
   bat: ["baterie_slabne_V","baterie_kriticka_V","baterie_setrna_pct","solar_doma_vyroba_pct","odpojeni_V","noc_spotreba_W","menic_vlastni_W","kapacita_Ah","nutne_river_v","plne_nabiti_od_dni","plne_nabiti_dni","odber_hlidat","odber_z_baterie_A"],
-  night: ["nutne_river_v","baterie_kriticka_V","noc_spotreba_W","menic_vlastni_W","ticho"],
+  night: ["nutne_river_v","baterie_kriticka_V","noc_spotreba_W","menic_vlastni_W"],
   wx: ["pocasi","rezim","panely_pocet","sezona_upozornit"],
   gen: ["gen_rizeni","gen_rizeni_pi","gen_palivo","gen_max_lpg_W","gen_max_benzin_W","gen_nadrz_l","gen_rezerva_W","gen_zahrati_s","river_nabit_od_pct","gen_po_behu_W","gen_mala_po_behu_W"],
   temps: ["chladnuti_min_C","chladnuti_predstih_min","chladnuti_spat","chladnuti_cil_C","chladnuti_rano","chladnuti_teplomer","chladnuti_venku_teplomer","chladnuti_vyjimky","teplomery","teplomery_ticho_min","mraz_hlidat","mraz_C","vlhkost_hlidat","vlhkost_min"],
@@ -534,8 +534,8 @@ const DETCFG = {
   fridge: ["lednice_hlidat","lednice_ticho_h","lednice_bezi_h","lednice_max_C","zasuvka_lednice","teplomer_lednice"],
   health: ["kapacita_Ah","kapacita_odhad_Ah","plne_nabiti_od_dni","plne_nabiti_dni"],
   pan: ["panely_pocet","panely_doporucit","pojistka_A","panel_Wp","panely_min_W"],
-  plan: ["vstavani","den_do","ticho"],
-  sys: ["zdroj_dat","vecerni_souhrn_hodina","ticho","regulator_offline_min","brana_hlidat"],
+  plan: ["vstavani","den_do"],
+  sys: ["zdroj_dat","vecerni_souhrn_hodina","regulator_offline_min","brana_hlidat"],
   bsim: ["kapacita_Ah","noc_spotreba_W","menic_vlastni_W"],
 };
 /* 5.151 (Petr): hodiny všude jako hod:min */
@@ -8050,7 +8050,6 @@ const SETTINGS = [
     ["panely_nevyrabi","Panely nevyrábí přes den","Sníh, stín nebo vypadlý kabel","","", "sw"],
     ["vstavani","Kdy ráno vstávám","Od spaní (Chladnutí – kdy chodím spát) do vstávání hlídač počítá, že nic nepřepneš ani nepustíš generátor – River na noc musí vydržet do té doby. Dřívější čas platí, jen když máš ten den ráno v kalendáři odjezd; jinak se počítá obvyklé vstávání. Den bez času = podle „Chladnutí – ráno“.","",0,"week"],
     ["den_do","Výhled dne – vydržet do","Do kolika má chata na soláru vydržet ve dny bez času návratu (pak řeší noc jiná upozornění)","",0,"time"],
-    ["ticho","Noční klid upozornění","Od–do (např. 0:00-5:45): chodí jen ohrožení chodu, doporučení počkají na ráno","",0,"str"],
     ["nutne_river_v","Před spaním: přepni na River","Od tohoto času, když zdroj do rána nevydrží; opakuje se po 10 min","",0,"timeopt"],
     ["vecerni_souhrn_hodina","Večerní souhrn (každý večer)","Hodina, kdy každý večer přijde přehled dneška","h",1,"opt"],
   ]],
@@ -8335,7 +8334,7 @@ function timeSel(attr, val){
 }
 const timeOf = el => `${el.querySelector("[data-hh]").value}:${String(el.querySelector("[data-mm]").value).padStart(2,"0")}`;
 /* 5.179: co znamená prázdné pole (aby prázdné okno nepůsobilo jako chyba) */
-const EMPTY_TXT = {river_sn:"prázdné = páruje se podle jména zásuvky", chladnuti_vyjimky:"žádné – zatím nic neoznačeno", ticho:"prázdné = bez nočního klidu"};
+const EMPTY_TXT = {river_sn:"prázdné = páruje se podle jména zásuvky", chladnuti_vyjimky:"žádné – zatím nic neoznačeno"};
 function renderSettings(){
   const v = SET.vals; let html="";
   const only = SET_OPT.keys ? new Set(SET_OPT.keys) : null;   // 5.176: jen nastavení k jedné kartě

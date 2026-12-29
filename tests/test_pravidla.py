@@ -14,6 +14,7 @@ import re
 import sys
 import time
 import traceback
+import types
 from datetime import datetime, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1795,10 +1796,28 @@ def b_verdikty_z_hlidace():
 
 @pravidlo
 def a_nocni_klid():
-    """A: 0:00–5:45 noční klid – jen opravdu nutná upozornění (Petr)."""
-    assert H.in_quiet(d(3).timestamp()) and H.in_quiet(d(5, 44).timestamp())
-    assert not H.in_quiet(d(5, 46).timestamp()) and not H.in_quiet(d(23, 59).timestamp())
-
+    """6.552 (Petr 29. 12.: „posílat mi upozornění, že až se probudím, je pekná pitomost“): ticho = spaní z plánu (dřív pevně 0:00–5:45)."""
+    _reset()
+    H.asleep, H.in_quiet, H.sleep_ivs = _ORIG["asleep"], _ORIG["in_quiet"], _ORIG["sleep_ivs"]
+    H.away_list = lambda c, p, n, days=3, **k: []
+    puv, wk = H.QUIET_CFG, H.wake_time
+    try:
+        H.QUIET_CFG = dict(H.DEFAULTS, spani="", chladnuti_spat="0:00")
+        H.wake_time = lambda c, x: (9, 0) if x.day != 30 else (5, 30)
+        for h, m, den, spim in ((3, 0, 29, 1), (8, 33, 29, 1), (8, 53, 29, 1), (9, 3, 29, 0), (23, 59, 29, 0), (5, 20, 30, 1), (5, 40, 30, 0)):
+            assert H.in_quiet(d(h, m, den=den).timestamp()) == bool(spim), (h, m, den)
+        # rada „po probuzení (09:00)“: v 8:33 nic (ani naléhavá), v 9:03 přijde; po návratu (jsem vzhůru) 30 min předem
+        for cas, at, lvl, prijde in (((8, 33), (9, 0), "warn", 0), ((8, 33), (9, 0), "crit", 0), ((9, 3), None, "crit", 1), ((3, 0), None, "crit", 1), ((3, 0), None, "warn", 0), ((19, 40), (20, 0), "warn", 1)):
+            now, ven = d(*cas, den=29), []
+            H.ntfy = lambda t_, ti, m_="", *a, **k: ven.append(ti)
+            H.time = types.SimpleNamespace(**{**{k: getattr(time, k) for k in dir(time) if not k.startswith("_")}, "time": lambda t_=now.timestamp(): t_})
+            data = {"todo_x": [{"p": 5, "txt": "přepni na solár – důvod", "lvl": lvl, "tile": "sol", "act": "switch", "to": "s", "cat": 3,
+                                **({"at": d(*at, den=29).timestamp()} if at else {})}]}
+            H.build_todo(data, {}, now, H.QUIET_CFG, "t")
+            assert bool(ven) == bool(prijde), (cas, at, lvl, ven)
+    finally:
+        H.QUIET_CFG, H.wake_time, H.time = puv, wk, time
+        _reset()
 
 
 @pravidlo

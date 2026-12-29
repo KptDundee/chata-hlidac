@@ -44,7 +44,7 @@ DEFAULTS = {
     "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "zatopeno": "", "hrnec": "", "kamery": "", "kamery_noc": "", "pi_teplota_max": 75, "gen_jine": "", "gen_rucne": "", "gen_spotrebice": "",
     "zasuvky_stale": "1, 4, 5, 9", "zasuvky_stale_min": 8,
     "zasuvka_flip": "9", "flip_nabijeni_rizeni": True, "flip_min_pct": 30, "brana_restart": "22:10", "zasuvka_router": "5", "router_nabijeni_rizeni": True, "chladnuti_teplomer": "Pokoj", "chladnuti_rano": "7:00", "chladnuti_noc_od": "0:00", "chladnuti_noc_do": "7:00", "chladnuti_cil_C": 21, "chladnuti_min_vecery": 5, "venku_sirka": 50.095, "venku_delka": 14.517, "flip_teplota_max_C": 40, "kabely_ubytek_V": 0.35, "kabely_odpor_mOhm": 20, "oprava_spoju": "2026-10-14 18:00", "nutne_river_v": "22:00", "den_do": "22:00",
-    "ticho": "0:00-5:45", "chladnuti_venku_teplomer": "OUTDOOR", "vstavani": "",
+    "chladnuti_venku_teplomer": "OUTDOOR", "vstavani": "",
     "zasuvka_menic": "", "zasuvky_river": "2, 3, 6", "river_noci_od": "2026-10-15", "zasuvka_generator": "7",
     "river_auto": True, "river_auto_ip": "8", "river_auto_pv_on": 150, "river_auto_pv_off": 100,
     "river_auto_v_off": 12.5, "river_auto_off_min": 20, "river_auto_v_drzet": 13.0, "river_auto_boost": True, "boost_V": 14.4, "float_V": 13.7, "odber_hlidat": True, "odber_z_baterie_A": 2.0, "odber_navic_W": 40, "lednice_max_W": 80, "river_auto_notifikace": False,
@@ -1274,16 +1274,13 @@ def alarm_acks(st, topic):
             log("ev", f"{e.get('title', key)} – potvrzeno „Řeším“")
 
 
-QUIET = (0, 345)                                   # 5.131: noční klid v minutách od půlnoci (ticho = 0:00-5:45)
+QUIET_CFG = None                                    # nastavení pro in_quiet (vyplní main)
 
 
 def in_quiet(t=None):
-    """Je teď noční klid (nastavení „ticho“)? Tehdy chodí jen upozornění kategorie 1 (ohrožení chodu)."""
-    d = datetime.fromtimestamp(t or time.time(), TZ)
-    m, (a, b) = d.hour * 60 + d.minute, QUIET
-    return (a <= m < b) if a <= b else (m >= a or m < b)
-
-
+    """6.552 (Petr 29. 12.: „posílat mi upozornění, že až se probudím, je pitomost“): spím teď? Stejné spaní jako plán (asleep / sleep_ivs),
+    dřív pevných 0:00–5:45. Tehdy chodí jen upozornění kategorie 1 (ohrožení chodu); rady přijdou až po probuzení."""
+    return bool(QUIET_CFG) and asleep(QUIET_CFG, datetime.fromtimestamp(t or time.time(), TZ))
 
 
 def alarm(st, topic, key, active, title="", msg="", prio=5, tags="rotating_light,warning", ok_title=None, ok_msg="", cat=1, lvl=0):
@@ -2114,12 +2111,8 @@ def main():
         data.pop("rl", None)
     now = datetime.now(TZ)
     cfg = load_config()
-    global PLAN, QUIET
-    try:                                                   # 5.131: noční klid „0:00-5:45“
-        a_, b_ = str(cfg.get("ticho") or "").split("-")
-        QUIET = tuple(int(x.split(":")[0]) * 60 + int(x.split(":")[1]) for x in (a_.strip(), b_.strip()))
-    except (ValueError, IndexError):
-        pass
+    global PLAN, QUIET_CFG
+    QUIET_CFG = cfg                                        # 6.552: ticho = spaní z plánu
     PLAN = load_plan()                                     # 5.118: plán nepřítomnosti (web)
     global GEO
     GEO = st.setdefault("geo", {})                         # 6.345: poloha telefonu má přednost před kalendářem (away_list)
@@ -9418,6 +9411,9 @@ def build_todo(data, st, now, cfg, topic):
                 continue
             if k_n in sent_:
                 continue
+            if x["lvl"] != "crit" and in_quiet(tsn):                       # 6.552: spím → až po probuzení
+                print(f"Upozornění až po probuzení: {t_}")
+                continue
             ntfy(topic, t_, m_ + adv_supersede(st, x, now.timestamp()), nt.get("prio", 3), nt.get("tags", ""), **nt.get("kw", {}))
             sent_[k_n] = int(tsn)
             if nt.get("done"):
@@ -9439,10 +9435,13 @@ def build_todo(data, st, now, cfg, topic):
         co_, pr_ = (x.get("co"), x.get("proc")) if x.get("co") else adv_split(x["txt"])
         t_ = co_.rstrip(".")
         ch_ = x["act"] == "charge"
+        # 6.552: vzbudit smí jen naléhavá rada, kterou je třeba udělat, než se probudím; ostatní alarm (kategorie 2) během spaní neposílá
+        vzb_ = next((b for a, b in sleep_ivs(cfg, now) if a <= tsn < b), None) if in_quiet(tsn) else None
+        hned_ = x["lvl"] == "crit" and not (vzb_ and x.get("at") and x["at"] >= vzb_ - 60)
         # 6.506: zpráva = co udělat + proč (stejně jako v aplikaci)
         alarm(st, topic, k_, True, f"{'🔋' if ch_ else '🔄'} {t_}", f"{co_}\n{pr_}" + adv_supersede(st, x, tsn),
-              5 if x["lvl"] == "crit" else 4, "battery" if ch_ else "arrows_counterclockwise", ok_title=False, cat=1 if x["lvl"] == "crit" else 2)
-        print(f"Upozornění z rady: {t_}")
+              5 if x["lvl"] == "crit" else 4, "battery" if ch_ else "arrows_counterclockwise", ok_title=False, cat=1 if hned_ else 2)
+        print(f"Upozornění z rady: {t_}" if hned_ or not in_quiet(tsn) else f"Upozornění až po probuzení: {t_}")
     for k_ in [k_ for k_ in (st.get("al") or {}) if k_.startswith("todo_") and k_ not in want_]:
         alarm(st, topic, k_, False, ok_title=False)
     print("Co teď udělat: " + (" | ".join(x["txt"] for x in now_[:3]) or "nic")
