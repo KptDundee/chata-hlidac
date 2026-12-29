@@ -2359,6 +2359,7 @@ def main():
                          ("Kontrola upozornění", lambda: check(v, st, now, topic, cfg, rise, set_, data)),
                          ("Automatika River", lambda: river_auto(v, st, now, topic, cfg, rise, set_, data, inv)),
                          ("Kapacita River", lambda: river_capacity_safe(data, st, now, cfg)),                 # 6.548: před výdrží – všechno v běhu počítá se stejnou
+                         ("Kontrola spotřeby", lambda: spotreba_kontrola(data, cfg, now)),          # 6.549: jen výpis
                          ("River napájí chatu", lambda: river_supply(data, st, now, topic, cfg, rise, set_)),
                          ("Výdrž River", lambda: river_runtimes(data, now, cfg)),
                          ("Nabití #", lambda: hash_soc(data, st, now, cfg)),
@@ -7880,6 +7881,43 @@ def vyroba_pomer(data, now, rise, set_):
     if any(p.get("status") == 1 and p["t"] >= d0 for p in data.get("points", [])):
         ratio = max(ratio, 1.0)
     return ratio
+
+
+def spotreba_kontrola(data, cfg, now):
+    """6.549 (Petr 29. 12.: „ano“ – jen výpis, nic nemění): které úseky vybíjení River spotreba_stavu nepočítá a proč."""
+    ts, klid = now.timestamp(), klid_fn(cfg, now)
+    P = [p for p in data.get("points", []) if ts - 14 * 86400 <= p["t"] <= ts and p.get("rv")]
+    big = {str(r_.get("sn", ""))[-6:]: ("ČERV" if "ČERV" in str(r_.get("name")).upper().replace("CERV", "ČERV") else "ŽLUT")
+           for r_ in data.get("rivers") or [] if (r_.get("wh") or 768) >= 500}
+    S, D, V = {}, {}, []
+    for k, nm in big.items():
+        pr = None
+        for p in P:
+            x = next((e for e in p["rv"] if e.get("k") == k and e.get("s") is not None), None)
+            if not x:
+                continue
+            cur = (p["t"], x["s"], x.get("o") or 0, x.get("i") or 0, pt_src(p, cfg))
+            if pr:
+                h, u = (cur[0] - pr[0]) / 3600, pr[1] - cur[1]
+                du = ("mezera v datech" if h > 1 else "nabíjí se" if max(cur[3], pr[3]) > 5 else "přibylo" if u < 0
+                      else f"zdroj {pr[4]}→{cur[4]}" if (pr[4], cur[4]) != ("r", "r") else "výstup do 3 W" if min(cur[2], pr[2]) <= 3 else "POČÍTÁ SE")
+                q = "klid" if klid((cur[0] + pr[0]) / 2) else "doma"
+                if u > 0 or du == "POČÍTÁ SE":
+                    e = S.setdefault((nm, q, du), [0.0, 0.0])
+                    e[0] += h
+                    e[1] += u
+                    e = D.setdefault((datetime.fromtimestamp(cur[0], TZ).strftime("%d.%m."), q), [0.0, 0.0, 0.0])
+                    e[0 if du == "POČÍTÁ SE" else 2] += h if du == "POČÍTÁ SE" else u
+                    e[1] += u if du == "POČÍTÁ SE" else 0
+                if du != "POČÍTÁ SE" and u >= 2:
+                    V.append((pr[0], f"{datetime.fromtimestamp(pr[0], TZ):%d.%m. %H:%M}+{h * 60:.0f}m {nm} −{u:.0f} % {q}: {du}, výstup {pr[2]:.0f}/{cur[2]:.0f} W, vstup {pr[3]:.0f}/{cur[3]:.0f} W"))
+            pr = cur
+    print(f"Kontrola spotřeby: bodů {len(P)}")
+    for (nm, q, du), (h, u) in sorted(S.items()):
+        print(f"  KS {nm} {q} – {du}: {h:.1f} h, −{u:.0f} %, {u / max(0.01, h):.1f} %/h")
+    print("  KS dny: " + " | ".join(f"{d_} {q} {e[0]:.1f} h {e[1] / max(0.01, e[0]):.1f} %/h, vynecháno −{e[2]:.0f} %" for (d_, q), e in sorted(D.items())))
+    for _, t_ in sorted(V)[:70]:
+        print("  KS vynecháno " + t_)
 
 
 def energy_model(data, cfg, now):

@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 6.549 – 29. 12. 2026
+- Jen kontrolní výpis do záznamu běhu (`spotreba_kontrola`): které úseky vybíjení River se do spotřeby nepočítají a proč. Rady, plán ani čísla se nemění.
+
 ## 6.548 – 28. 12. 2026
 - Spotřeba ze skutečnosti ve dvou stavech (Petr: „když přepnu na ČERV, do rána neklesne na 19 … když nejsem doma nebo spím, je spotřeba nižší …
   spím a jsem pryč je totéž, hlavní spotřebič je lednice … z průměru je to pitomost“). Jediné místo `spotreba_stavu`: klid (spím / pryč) a doma
