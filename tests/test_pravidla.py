@@ -1890,6 +1890,35 @@ def n_plan_tesne_pred_navratem():
 
 
 @pravidlo
+def r_zasuvka_odmita_spojeni_oslovit():
+    """Raspberry 0.70 (Petr 29. 12.: „zásuvku se Raspberry musí naučit číst, je na Wi‑Fi“): zařízení Tapo, které odmítá port 80, se osloví
+    (UDP 20002) a po otevření se v tomtéž čtení přečte; jedno místo; když se neotevře, důvod řekne, že spojení odmítá."""
+    import importlib.util, json, zlib, urllib.error
+    f = os.path.join(ROOT, "pi", "chata_pi.py")
+    sp = importlib.util.spec_from_file_location("pi_w", f)
+    P = importlib.util.module_from_spec(sp); sp.loader.exec_module(P)
+    P.log = P.ev = lambda *a, **k: None
+    q = bytearray(P.tdp_paket()); crc = bytes(q[12:16]); q[12:16] = bytes.fromhex("5A6B7C8D")
+    assert crc == zlib.crc32(q).to_bytes(4, "big") and q[:4] == bytes([2, 0, 0, 1]) and int.from_bytes(q[4:6], "big") == len(q) - 16
+    assert "BEGIN PUBLIC KEY" in json.loads(q[16:])["params"]["rsa_key"]
+    kl, n = P.Klap("192.0.2.1", "a", "b"), []
+    def post(path, body, cookie=None, timeout=8):
+        n.append(path)
+        if len(n) == 1:
+            raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+        raise IOError("došlo k zásuvce")
+    kl._post = post
+    P.tapo_probud = lambda ip: (True, "")
+    try: kl._handshake()
+    except IOError as e: assert "došlo" in str(e) and len(n) == 2, (e, n)
+    n.clear(); P.tapo_probud = lambda ip: (False, "na oslovení neodpověděla")
+    try: kl._handshake(); assert False
+    except ConnectionRefusedError as e: assert "odmítá spojení" in str(e)
+    src = open(f, encoding="utf-8").read()
+    assert len(re.findall(r"create_connection\(\(\w+, 80\)", src)) == 2, "port 80 se zkouší jen přes tapo_port"
+
+
+@pravidlo
 def r_svetlo_na_prijezd_podle_kamery():
     """Raspberry 0.65 (Petr 26. 12.: „jakmile kamera zachytí, rozsvítit“): za tmy a pryč pohyb u vchodu → terasa; po plánovaném návratu
     kamera čeká na první pohyb; ve dne, doma, ve spaní a hned po přepnutí světla nic."""

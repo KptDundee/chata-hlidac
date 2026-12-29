@@ -200,6 +200,7 @@ Zdání přítomnosti jen večer (západ – půlnoc), první hodinu po odjezdu 
 polohy, sama zhasne po 20 min (příjezd podle telefonu) nebo po 5 min (zachytila kamera – to už tam jsem; Petr 28. 12.); kamery podle přítomnosti. Hlídač spočítá rozvrh, Raspberry provádí ✅.
 
 ## I. Síť, router, Raspberry
+Zařízení Tapo, které je v síti, ale odmítá spojení (0.70): Raspberry ho osloví a po otevření spojení hned přečte – jedno místo `tapo_probud`. ✅
 Raspberry: znovupřipojení Wi‑Fi, restart routeru, vlastní restart – pravidla jen v Raspberry ✅. Upozornění „Raspberry se
 neozývá“: hlídač i aplikace (sjednoceno 6.361) ✅.
 

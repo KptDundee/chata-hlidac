@@ -35,6 +35,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.70 (Petr 29. 12.: „zásuvku se Raspberry musí naučit číst, je na Wi‑Fi“): zařízení Tapo, které odmítá místní spojení, se osloví
+          (UDP 20002, jako aplikace Tapo) a po otevření spojení se hned přečte – tapo_oslov / tapo_probud, platí i pro hledání zásuvky 7
   - 0.69 (Petr 28. 12.: „bohatě stačí, když bude svítit 5 min“): světlo zapnuté kamerou svítí 5 min (vit.po_cam), podle telefonu dál vit.po
   - 0.68 (Petr 28. 12.: „udělej“): hláška „zásuvka 7 nenaskočila do 2 min“ se počítá od rozběhu motoru, ne od Startu; když motor stojí nebo
           zásuvka v tomhle nabíjení už naskočila, nepřijde; v záznamu „zap N s po rozběhu motoru“
@@ -117,10 +119,11 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.69"
+VER = "0.70"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -843,6 +846,82 @@ def auth_hash(user, pw):
     return _sha256(_sha1(user.encode()) + _sha1(pw.encode()))
 
 
+# ---------- oslovení zařízení Tapo (0.70) ----------
+# Petr 29. 12.: „Raspberry se ji musí naučit číst“ – zásuvka 4 byla na Wi‑Fi, ale místní spojení (port 80) odmítala. Zásuvky s novějším
+# softwarem (P110 od 1.4.6) port 80 po startu samy neotevřou, čekají na oslovení v místní síti (UDP 20002, stejné posílá aplikace Tapo).
+# JEDINÉ místo: kdo zjistí, že zařízení port 80 odmítá, zavolá tapo_oslov (jen pošle) nebo tapo_probud (pošle a počká, až se otevře).
+TDP_KEY = ("-----BEGIN PUBLIC KEY-----\n" + "\n".join(re.findall(".{1,64}", (
+            "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtsVklIJ0VjMcv3XqzCWuunt3K5CaijSNUXqoSlAWjRZ2H+gbdm+ejW+z"
+            "+h9Z6OVDHnzCpjsdOO+tCOvcTvYz/dhX1UDKHhrhKYGJKqMPK6IFnL1Lpa9/6hwUbtMGo7n/yJz4uZwKogvNDiBJtXIbmTK9yU4F"
+            "tWO48nkye9Eop/kuFuh/IczCtNp62vi+rjM57TpIV5eNbPzHKLbSVkdq/tLk/DL4NqMcEJEiTaU9v4+cBF733gOIOJ1P79Yvuzyr"
+            "CcpDn26xQ5sN6kHtJcm5aDIwz3cpUstR2CAvsU6FIjtyIW0plW3RRY2OgH1AEU5UvVPvfJNKeqaN8SQD7yAWLwIDAQAB"))) + "\n-----END PUBLIC KEY-----\n")
+TDP_T = {}                                                 # ip → kdy se naposledy čekalo na otevření (nejvýš 1× za 5 min)
+
+
+def tdp_paket():
+    """Oslovení „kdo jsi“: hlavička 16 B + veřejný klíč (odpověď se nečte tajně – stačí její otevřená část); součet CRC32."""
+    body = json.dumps({"params": {"rsa_key": TDP_KEY}}).encode()
+    q = bytearray(struct.pack(">BBHHBBII", 2, 0, 1, len(body), 17, 0, int.from_bytes(os.urandom(4), "big"), 0x5A6B7C8D) + body)
+    q[12:16] = struct.pack(">I", zlib.crc32(q))
+    return bytes(q)
+
+
+def tapo_oslov(ip, s=None):
+    """Pošle jedno oslovení (bez čekání)."""
+    try:
+        if s is not None:
+            s.sendto(tdp_paket(), (ip, 20002))
+            return
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s_:
+            s_.sendto(tdp_paket(), (ip, 20002))
+    except OSError:
+        pass
+
+
+def tapo_port(ip, to):
+    """Port 80 otevřený? Když ho zařízení odmítne (je v síti, jen nenabízí spojení), osloví ho – příští pokus už může projít."""
+    try:
+        with socket.create_connection((ip, 80), timeout=to):
+            return True, ""
+    except ConnectionRefusedError:
+        tapo_oslov(ip)
+        return False, "port 80 odmítá spojení (oslovena)"
+    except OSError as e:
+        return False, f"port 80 neodpovídá ({type(e).__name__})"
+
+
+def tapo_probud(ip, max_s=24):
+    """Oslovuje po 2 s a čeká, až se port 80 otevře → (otevřel se?, text co zařízení odpovědělo)."""
+    if time.time() - TDP_T.get(ip, 0) < 300:
+        tapo_oslov(ip)
+        return False, "oslovena"
+    TDP_T[ip] = t0 = time.time()
+    odp = "na oslovení neodpověděla"
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(1.5)
+        while time.time() - t0 < max_s:
+            tapo_oslov(ip, s)
+            try:
+                r = json.loads(s.recvfrom(4096)[0][16:]).get("result") or {}
+                m = r.get("mgt_encrypt_schm") or {}
+                odp = f"odpověděla {r.get('device_model')}, {m.get('encrypt_type')}, port {m.get('http_port')}"
+            except (OSError, ValueError, AttributeError):
+                pass
+            try:
+                with socket.create_connection((ip, 80), timeout=1):
+                    pass
+                odp += f", spojení otevřela za {int(time.time() - t0)} s"
+                log(f"Tapo .{ip.rsplit('.', 1)[-1]}: probuzena – {odp}")
+                ev("scan", True, f".{ip.rsplit('.', 1)[-1]} {odp}")
+                TDP_T.pop(ip, None)
+                return True, odp
+            except OSError:
+                time.sleep(0.5)
+    log(f"Tapo .{ip.rsplit('.', 1)[-1]}: port 80 dál zavřený – {odp}")
+    ev("scan", False, f".{ip.rsplit('.', 1)[-1]} {odp}, spojení dál odmítá")
+    return False, odp
+
+
 class Klap:
     def __init__(self, host, email, pw):
         self.host = host
@@ -867,7 +946,15 @@ class Klap:
 
     def _handshake(self):
         local = os.urandom(16)
-        code, body, ck = self._post("/app/handshake1", local, timeout=5)
+        try:
+            code, body, ck = self._post("/app/handshake1", local, timeout=5)
+        except urllib.error.URLError as e:                  # 0.70: port 80 zavřený → oslovit, počkat a ještě jednou
+            if not isinstance(e.reason, ConnectionRefusedError):
+                raise
+            ok, odp = tapo_probud(self.host)
+            if not ok:
+                raise ConnectionRefusedError(f"odmítá spojení, {odp}")
+            code, body, ck = self._post("/app/handshake1", local, timeout=5)
         if code != 200 or len(body) < 48:
             raise IOError(f"handshake1 HTTP {code}")
         self.cookie = ck
@@ -963,11 +1050,9 @@ class Tapo:
             return "192.168.0."
 
     def probe(self, ip, to=1.2):
-        try:
-            with socket.create_connection((ip, 80), timeout=to):
-                pass
-        except OSError as e:
-            (self.__dict__.setdefault("lerr", {}))[ip] = f"port 80 neodpovídá ({type(e).__name__})"   # 0.63
+        ok, why = tapo_port(ip, to)
+        if not ok:
+            (self.__dict__.setdefault("lerr", {}))[ip] = why       # 0.63
             return None
         r = None
         for a_ in (0, 1):                                   # 0.20: druhý pokus (zařízení zrovna obsluhuje Flip / pomalé světlo)
@@ -1631,12 +1716,7 @@ class Gen:
 
     def p7_test(self, ip, p7):
         """0.63: test adresy – ping, port 80 za 0,6 s a za 3 s, přihlášení (až 3 s) a číslo. Když je to zásuvka 7, zapamatuje ji."""
-        def tc(t):
-            try:
-                with socket.create_connection((ip, 80), timeout=t):
-                    return True
-            except OSError:
-                return False
+        tc = lambda t: tapo_port(ip, t)[0]
         try:
             pg = WD.ping(ip)[0] > 0 if WD is not None else None
         except Exception:
@@ -1688,12 +1768,7 @@ class Gen:
         pre = self.tapo.subnet()
         H = self.p7_stat = {"n": 0, "live": 0, "why": {}, "other": {}}
 
-        def op(ip):
-            try:
-                with socket.create_connection((ip, 80), timeout=0.6):
-                    return ip
-            except OSError:
-                return None
+        op = lambda ip: ip if tapo_port(ip, 0.6)[0] else None
         go = lambda: time.time() < self.active_until and getattr(self, "start_t", 0) == run_t and not self.p7_seen_run
         while go():
             H["n"] += 1
@@ -1789,13 +1864,7 @@ class Gen:
                 self.st["p7_ip"] = d["ip"]                    # 0.23: poslední adresa zásuvky 7 (příště zkusit nejdřív ji)
         with LOCK:
             ip7 = d["ip"] if d else self.st.get("p7_ip")
-        up = False
-        if ip7:
-            try:
-                with socket.create_connection((ip7, 80), timeout=0.8):
-                    up = True
-            except OSError:
-                up = False
+        up = bool(ip7) and tapo_port(ip7, 0.8)[0]
         # 0.59 (Petr 22. 12.: „zásuvka 7 nesepnula po 30 s, musel jsem ručně“ – Raspberry se o ni ani nepokusilo, přitom kontrola
         # Wi‑Fi hlásila „připojilo se (7) Nabíjení“): po výměně routeru má zásuvka novou adresu a hledání nových adres ji
         # přeskakovalo (adresa patřila podle starého seznamu jinému zařízení). Když na známé adrese neodpovídá, zkusí adresy,
@@ -3597,7 +3666,7 @@ class Pkt:
             self.tapo.klap.pop(ip, None)
             msg = f"{type(e).__name__} {str(e)[:80]}"
             if isinstance(e, (socket.timeout, TimeoutError, ConnectionError)) or re.search(r"(?i)timed? ?out|refused|unreachable|no route|urlopen error", str(e)):
-                p.update(off=1, ow=msg + " · ." + ip.rsplit(".", 1)[-1])
+                p.update(off=1, ow=(str(e)[:120] if isinstance(e, ConnectionRefusedError) else msg) + " · ." + ip.rsplit(".", 1)[-1])
             else:
                 p["err"] = msg
         return p
@@ -3747,11 +3816,7 @@ class WDiag:
         return (int(m.group(1)) if m else 0), (float(rtt.group(1)) if rtt else None)
 
     def tcp80(self, ip):
-        try:
-            with socket.create_connection((ip, 80), timeout=1.5):
-                return True
-        except OSError:
-            return False
+        return tapo_port(ip, 1.5)[0]
 
     def neigh(self):
         """ip → mac z tabulky sousedů (jen platné záznamy)."""

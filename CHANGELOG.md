@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.01 / Raspberry 0.70 – 29. 12. 2026
+- Zásuvka Tapo, která je na Wi‑Fi, ale odmítá místní spojení (29. 12. od 11:49 zásuvka 4 lednice, „Connection refused“; Petr: „Raspberry se
+  ji musí naučit číst“): novější software P110 po startu port 80 sám neotevře a čeká na oslovení v síti. Raspberry ji osloví (UDP 20002, jako
+  aplikace Tapo), počká až 24 s a hned přečte. Jedno místo (`tapo_port`, `tapo_oslov`, `tapo_probud`) pro všechna čtení, povely, prohledání
+  sítě i hledání zásuvky 7. Výsledek je v záznamu běhu („Raspberry – činnosti“, scan). Test `r_zasuvka_odmita_spojeni_oslovit`.
+
 ## 7.00 – 29. 12. 2026
 - Opakovaně (po 10 min) jen naléhavé; obyčejný pokyn jednou (Petr). Po „Za 30 min / Za 1 h“ přijde ještě jednou, a když se z něj stane naléhavý,
   hned a pak opakovaně. „Regulátor neposílá data“ taky jen jednou (29. 12. dopoledne chodil každých 10 min).
