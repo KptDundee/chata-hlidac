@@ -326,3 +326,6 @@ Našel jsem 6 věcí – pro tebe: 2.
 4. 🔧 Oprava v hlídači: **Kotva 15,03 V v Boost** (trvá, bod 5 z 27. 12.) – dnes z ní test kapacity „nesmyslný výsledek“ (31 Ah). Vliv: jen test kapacity.
 5. ℹ Jen info: **Topení** – včera večer pokoj až 35,2 °C (23:43), rada byla vytopit na 29 °C; ráno v 9:23 ještě 24,4 °C, model chladnutí sedí (k 0,05). Stačilo ~29 °C – úspora paliva.
 6. ℹ Jen info: 165 běhů – 164 OK, 1 zrušený (fronta), bez tracebacku. Ráno jsi místo generátoru v 9:13 přešel na solár a ve 14:15 na ČERV – plán to vzal. „Rezerva River nestačí“ v 05:53 už zrušila 6.537. Krátký výpadek dat z chaty 18:53–19:01 se spravil sám.
+
+=== 2026-12-29 19:39 ===
+✓ Bez nálezů.
