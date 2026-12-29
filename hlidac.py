@@ -3477,12 +3477,12 @@ def presence_sim(data, st, now, topic, cfg):
     # bez prostředníka postaru (ntfy + probuzení Flipu, ověří se z dat dalšího běhu)
     ok_on = relay_light(data, raw, True)
     if ok_on is None:
-        send_cmd(topic, ip, True, "zdání přítomnosti")
+        send_cmd(topic, raw or ip, True, "zdání přítomnosti")
         wake_flip(topic, 0)
     time.sleep(max(0, dur_ - (time.time() - t0)))
     ok_off = relay_light(data, raw, False) if ok_on is not None else None
     if ok_on is None or ok_off is False:
-        send_cmd(topic, ip, False, "zdání přítomnosti – zhasnout")
+        send_cmd(topic, raw or ip, False, "zdání přítomnosti – zhasnout")
         wake_flip(topic, 0)
     ps.pop("on_ip", None); ps.pop("on_raw", None)
     ps["last"] = int(t0)
