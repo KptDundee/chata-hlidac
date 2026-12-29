@@ -35,6 +35,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.73 (Petr 29. 12.: „Ano“): nové přihlášení Tapo (TPAP) – jen když zařízení odmítne dosavadní (světla S1, S2: HTTP 403)
   - 0.72 (Petr 29. 12.: přepojení na hlavní Wi‑Fi změnilo adresy – .112 bylo světlo S1, teď lednice): povel jen podle čísla nebo jména
   - 0.71 (Petr 29. 12.: „tu zásuvku lednice oprav“): osloví i zařízení, které mlčí (nejen odmítá); verze softwaru zásuvek do záznamu
   - 0.70 (Petr 29. 12.: „zásuvku se Raspberry musí naučit číst, je na Wi‑Fi“): zařízení Tapo, které odmítá místní spojení, se osloví
@@ -109,6 +110,7 @@ Stav: /var/lib/chata-pi/state.json (ukládá se jen jednou za 10 min – šetř�
 """
 import base64
 import hashlib
+import hmac
 import json
 import os
 import random
@@ -125,7 +127,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.72"
+VER = "0.73"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -924,9 +926,270 @@ def tapo_probud(ip, max_s=24):
     return False, odp
 
 
+# ---------- nové přihlášení Tapo – TPAP (0.73) ----------
+# Petr 29. 12. („Ano“): světla S1 a S2 po přepojení odmítají dosavadní přihlášení (handshake1 HTTP 403) i se zapnutou „Kompatibilitou
+# s třetími stranami“. Novější software Tapo (1.4+) umí druhé přihlášení – SPAKE2+ (RFC 9383, křivka P-256), potom šifra AES-128-CCM.
+# Zkouší se JEN když zařízení to dosavadní odmítne (Klap._handshake); kdo funguje postaru, toho se to netýká.
+# Odmítnuté heslo si zařízení počítá a po víc pokusech se zamkne → po odmítnutí 6 h nezkoušet (TPAP_STOP).
+_EC_P = 2 ** 256 - 2 ** 224 + 2 ** 192 + 2 ** 96 - 1
+_EC_N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+_EC_B = 0x5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B
+_EC_G = (0x6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296, 0x4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5)
+TPAP_STOP = {}                                             # ip → (do kdy nezkoušet, proč)
+TPAP_EV = {}                                               # ip → naposledy zapsaný výsledek
+
+
+def ec_add(a, b):
+    """součet bodů P-256 (None = nekonečno)"""
+    if a is None or b is None:
+        return b if a is None else a
+    if a[0] == b[0]:
+        if (a[1] + b[1]) % _EC_P == 0:
+            return None
+        k = (3 * a[0] * a[0] - 3) * pow(2 * a[1], -1, _EC_P) % _EC_P
+    else:
+        k = (b[1] - a[1]) * pow(b[0] - a[0], -1, _EC_P) % _EC_P
+    x = (k * k - a[0] - b[0]) % _EC_P
+    return x, (k * (a[0] - x) - a[1]) % _EC_P
+
+
+def ec_mul(k, a):
+    r = None
+    while k:
+        if k & 1:
+            r = ec_add(r, a)
+        a, k = ec_add(a, a), k >> 1
+    return r
+
+
+def ec_bod(b):
+    """bod z bajtů; musí ležet na křivce"""
+    if len(b) not in (33, 65) or b[0] not in ((2, 3) if len(b) == 33 else (4,)):
+        raise IOError("TPAP: neplatný bod")
+    x = int.from_bytes(b[1:33], "big")
+    y2 = (x * x * x - 3 * x + _EC_B) % _EC_P
+    y = int.from_bytes(b[33:], "big") if len(b) == 65 else pow(y2, (_EC_P + 1) // 4, _EC_P)
+    if len(b) == 33 and y & 1 != b[0] & 1:
+        y = _EC_P - y
+    if x >= _EC_P or y >= _EC_P or y * y % _EC_P != y2:
+        raise IOError("TPAP: bod mimo křivku")
+    return x, y
+
+
+def ec_b(a):
+    if a is None:
+        raise IOError("TPAP: neplatný bod")
+    return b"\x04" + a[0].to_bytes(32, "big") + a[1].to_bytes(32, "big")
+
+
+def _hkdf(data, n, info, salt=b""):
+    k, o, c = hmac.new(salt or bytes(32), data, hashlib.sha256).digest(), b"", b""
+    for i in range(1, n // 32 + 2):
+        c = hmac.new(k, c + info + bytes([i]), hashlib.sha256).digest()
+        o += c
+    return o[:n]
+
+
+_SP_M = "02886e2f97ace46e55ba9dd7242579f2993b64e16ef3dcab95afd497333d8fa12f"      # body M a N pro P-256 (RFC 9383)
+_SP_N = "03d8bbd6c639c62937b04d997f38c3770719c629d7014d49a24b4f98baa1292b49"
+
+
+def spake_w(cred, salt, it):
+    d = hashlib.pbkdf2_hmac("sha256", cred, salt, it, 80)
+    return int.from_bytes(d[:40], "big") % _EC_N, int.from_bytes(d[40:], "big") % _EC_N
+
+
+def spake_klice(ctx, X, Y, Z, V, w0):
+    """→ (potvrzovací klíč můj, zařízení, společný klíč)"""
+    M, N = ec_b(ec_bod(bytes.fromhex(_SP_M))), ec_b(ec_bod(bytes.fromhex(_SP_N)))
+    tt = b"".join(len(x).to_bytes(8, "little") + x for x in (ctx, b"", b"", M, N, X, Y, Z, V, w0.to_bytes(32, "big")))
+    km = hashlib.sha256(tt).digest()
+    kc = _hkdf(km, 64, b"ConfirmationKeys")
+    return kc[:32], kc[32:], _hkdf(km, 32, b"SharedKey")
+
+
+def spake_klient(w0, w1, x, Yb, ctx):
+    """→ (moje část, moje potvrzení, očekávané potvrzení zařízení, společný klíč)"""
+    Y = ec_bod(Yb)
+    X = ec_b(ec_add(ec_mul(x, _EC_G), ec_mul(w0, ec_bod(bytes.fromhex(_SP_M)))))
+    wn = ec_mul(w0, ec_bod(bytes.fromhex(_SP_N)))
+    T = ec_add(Y, (wn[0], _EC_P - wn[1]))
+    k1, k2, ks = spake_klice(ctx, X, ec_b(Y), ec_b(ec_mul(x, T)), ec_b(ec_mul(w1, T)), w0)
+    return X, hmac.new(k1, ec_b(Y), hashlib.sha256).digest(), hmac.new(k2, X, hashlib.sha256).digest(), ks
+
+
+_C64 = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+
+
+def _c64(d, ix):
+    """zápis výsledku unixového crypt(): ix = trojice pořadí bajtů (None = nic)"""
+    o = ""
+    for tr in ix:
+        v = 0
+        for i in tr:
+            v = v << 8 | (d[i] if i is not None else 0)
+        for _ in range(sum(i is not None for i in tr) + 1):
+            o += _C64[v & 63]
+            v >>= 6
+    return o
+
+
+def crypt_md5(pw, salt):
+    pw, s, md = pw.encode(), salt[:8].encode(), lambda x: hashlib.md5(x).digest()
+    b = md(pw + s + pw)
+    a = pw + b"$1$" + s + (b * (len(pw) // 16 + 1))[:len(pw)]
+    n = len(pw)
+    while n:
+        a += b"\0" if n & 1 else pw[:1]
+        n >>= 1
+    d = md(a)
+    for i in range(1000):
+        d = md((pw if i & 1 else d) + (s if i % 3 else b"") + (pw if i % 7 else b"") + (d if i & 1 else pw))
+    return f"$1${s.decode()}$" + _c64(d, [(0, 6, 12), (1, 7, 13), (2, 8, 14), (3, 9, 15), (4, 10, 5), (None, None, 11)])
+
+
+def crypt_sha256(pw, prefix):
+    sp, r, vyp = prefix[3:] if prefix.startswith("$5$") else prefix, 5000, ""
+    if sp.startswith("rounds="):
+        a, _, sp = sp.partition("$")
+        r = max(1000, int(re.sub(r"\D", "", a) or 5000))
+        vyp = f"rounds={r}$"
+    if r > 100000:
+        raise IOError("TPAP: moc kol hesla")
+    s, p, sh = sp.split("$", 1)[0][:16].encode(), pw.encode(), lambda x: hashlib.sha256(x).digest()
+    nas = lambda d, n: (d * (n // 32 + 1))[:n]
+    b = sh(p + s + p)
+    a, n = p + s + nas(b, len(p)), len(p)
+    while n:
+        a += b if n & 1 else p
+        n >>= 1
+    d = sh(a)
+    P, S = nas(sh(p * len(p)), len(p)), nas(sh(s * (16 + d[0])), len(s))
+    for i in range(r):
+        d = sh((P if i & 1 else d) + (S if i % 3 else b"") + (P if i % 7 else b"") + (d if i & 1 else P))
+    ix = [(0, 10, 20), (21, 1, 11), (12, 22, 2), (3, 13, 23), (24, 4, 14), (15, 25, 5), (6, 16, 26), (27, 7, 17), (18, 28, 8), (9, 19, 29), (None, 31, 30)]
+    return f"$5${vyp}{s.decode()}$" + _c64(d, ix)
+
+
+def tpap_heslo(ec, user, pw, mac):
+    """heslo zapsané tak, jak si zařízení řeklo (extra_crypt)"""
+    ec = ec if isinstance(ec, dict) else {}
+    typ, q = str(ec.get("type") or "").lower(), ec.get("params")
+    if not isinstance(q, dict):
+        return f"{user}/{pw}"
+    if typ == "password_shadow":
+        i, pre = int(q.get("passwd_id") or 0), str(q.get("passwd_prefix") or "")
+        if i == 1:
+            return crypt_md5(pw, pre[3:].split("$", 1)[0]) if pre.startswith("$1$") else pw
+        if i == 2:
+            return hashlib.sha1(pw.encode()).hexdigest()
+        if i == 3:
+            m = re.sub(r"[^0-9A-Fa-f]", "", mac or "").upper()
+            return hashlib.sha1((hashlib.md5(user.encode()).hexdigest() + "_" + ":".join(m[k:k + 2] for k in range(0, 12, 2))).encode()).hexdigest()
+        return crypt_sha256(pw, pre) if i == 5 and pre else pw
+    if typ == "password_authkey":
+        k, dc = str(q.get("authkey_tmpkey") or ""), str(q.get("authkey_dictionary") or "")
+        if not k or not dc:
+            return pw
+        at = lambda s_, n: ord(s_[n]) if n < len(s_) else 0xBB
+        return "".join(dc[(at(pw, n) ^ at(k, n)) % len(dc)] for n in range(max(len(pw), len(k))))
+    if typ == "password_sha_with_salt":
+        return hashlib.sha256((("admin" if int(q.get("sha_name", -1)) == 0 else "user") + base64.b64decode(q.get("sha_salt") or "").decode() + pw).encode()).hexdigest()
+    return f"{user}/{pw}"
+
+
+class Tpap:
+    """Jedno zařízení přihlášené novým způsobem. login() → hotovo, call(req) → odpověď jako u dosavadního."""
+
+    def __init__(self, host, email, pw):
+        self.host, self.email, self.pw = host, email, pw
+        self.base, self.ctx, self.ds = f"http://{host}", None, None
+
+    def _post(self, url, body, typ, timeout=10):
+        rq = urllib.request.Request(url, data=body, headers={"Content-Type": typ}, method="POST")
+        try:
+            with urllib.request.urlopen(rq, timeout=timeout, context=self.ctx) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+
+    def _krok(self, par):
+        code, b = self._post(self.base + "/", json.dumps({"method": "login", "params": par}).encode(), "application/json")
+        kr = par["sub_method"]
+        try:
+            o = json.loads(b)
+        except ValueError:
+            raise IOError(f"TPAP {kr}: HTTP {code}")
+        err, ei = o.get("error_code"), o.get("error_info") if isinstance(o.get("error_info"), dict) else {}
+        if err == 0 and code == 200:
+            return o.get("result") or {}
+        zam = int(ei.get("lockedMinute") or 0)
+        if zam or ei.get("remainAttempts") == 0 or kr == "pake_share":      # špatné heslo se počítá → dál nezkoušet
+            TPAP_STOP[self.host] = (time.time() + max(6 * 3600, zam * 60 + 60), f"odmítnuto ({err}{f', zamčeno {zam} min' if zam else ''})")
+        raise IOError(f"TPAP {kr}: chyba {err}" + (f", zbývá pokusů {ei['remainAttempts']}" if ei.get("remainAttempts") is not None else ""))
+
+    def login(self):
+        do, proc = TPAP_STOP.get(self.host, (0, ""))
+        if time.time() < do:
+            raise IOError(f"TPAP nezkouším do {datetime.fromtimestamp(do).strftime('%H:%M')} – {proc}")
+        self.ds = None
+        r = self._krok({"sub_method": "discover"})
+        q = r.get("tpap")
+        if not isinstance(q, dict):
+            raise IOError("TPAP: zařízení ho nenabízí")
+        pake = {int(x) for x in q.get("pake") or []}
+        if not pake & {2, 5}:
+            raise IOError(f"TPAP: zařízení nechce heslo účtu (pake {sorted(pake)})")
+        port, tls = int(q.get("port") or 0), int(q.get("tls") or 0)
+        if tls:                                             # certifikát se neověřuje – totožnost zařízení potvrdí SPAKE2+ (dev_confirm)
+            import ssl
+            self.ctx = ssl.create_default_context()
+            self.ctx.check_hostname, self.ctx.verify_mode = False, ssl.CERT_NONE
+        self.base = f"{'https' if tls else 'http'}://{self.host}:{port or (4433 if tls else 80)}"
+        ur, b64 = os.urandom(32), lambda x: base64.b64encode(x).decode()
+        g = self._krok({"sub_method": "pake_register", "username": hashlib.md5(b"admin").hexdigest(), "user_random": b64(ur), "cipher_suites": [1],
+                        "encryption": ["aes_128_ccm"], "passcode_type": "userpw"})
+        if g.get("cipher_suites") != 1 or g.get("encryption") != "aes_128_ccm":
+            raise IOError(f"TPAP: neznámá šifra {g.get('cipher_suites')} / {g.get('encryption')}")
+        it = int(g.get("iterations") or 10000)
+        if not 1 <= it <= 100000:
+            raise IOError(f"TPAP: nesmyslný počet kol {it}")
+        w0, w1 = spake_w(tpap_heslo(g.get("extra_crypt"), self.email, self.pw, r.get("mac")).encode(), base64.b64decode(g["dev_salt"]), it)
+        ctx = hashlib.sha256(b"PAKE V1" + ur + base64.b64decode(g["dev_random"])).digest()
+        X, moje, jeho, ks = spake_klient(w0, w1, int.from_bytes(os.urandom(40), "big") % (_EC_N - 1) + 1, base64.b64decode(g["dev_share"]), ctx)
+        sp = {"sub_method": "pake_share", "user_share": b64(X), "user_confirm": b64(moje)}
+        if not tls and q.get("dac") and pake & {0, 5}:
+            sp["dac_nonce"] = b64(os.urandom(32))
+        s = self._krok(sp)
+        if not hmac.compare_digest(str(s.get("dev_confirm") or "").encode(), b64(jeho).encode()):
+            raise IOError("TPAP: zařízení nepotvrdilo heslo")
+        self.key = _hkdf(ks, 16, b"tp-kdf-info-aes128-key", b"tp-kdf-salt-aes128-key")
+        self.iv = _hkdf(ks, 12, b"tp-kdf-info-aes128-iv", b"tp-kdf-salt-aes128-iv")[:8]
+        self.seq, self.ds = int(s["start_seq"]), f"{self.base}/stok={s['stok']}/ds"
+        return self
+
+    def call(self, req):
+        from cryptography.hazmat.primitives.ciphers.aead import AESCCM
+        for pokus in (0, 1):
+            if self.ds is None:
+                self.login()
+            c, sq = AESCCM(self.key, tag_length=16), self.seq.to_bytes(4, "big")
+            self.seq += 1
+            code, b = self._post(self.ds, sq + c.encrypt(self.iv + sq, json.dumps(req).encode(), None), "application/octet-stream")
+            try:                                            # nešifrovaná odpověď = jen chyba (relace vypršela → přihlásit znovu)
+                o = json.loads(b)
+            except ValueError:
+                o = None
+            if code == 200 and o is None and len(b) >= 20:
+                return json.loads(c.decrypt(self.iv + b[:4], b[4:], None))
+            self.ds = None
+            if pokus:
+                raise IOError(f"TPAP: HTTP {code}" + (f", chyba {o.get('error_code')}" if isinstance(o, dict) else ""))
+
+
 class Klap:
     def __init__(self, host, email, pw):
-        self.host = host
+        self.host, self.ucet, self.tpap = host, (email, pw), None
         self.hashes = [auth_hash(email, pw), auth_hash("", ""), auth_hash("test@tp-link.net", "test"),
                        auth_hash("kasa@tp-link.net", "kasaSetup")]
         self.cookie = None
@@ -958,6 +1221,18 @@ class Klap:
             if not ok:
                 raise ConnectionRefusedError(f"odmítá spojení, {odp}")
             code, body, ck = self._post("/app/handshake1", local, timeout=5)
+        if code == 403:                                     # 0.73: dosavadní přihlášení odmítá → nové
+            try:
+                self.tpap, txt = Tpap(self.host, *self.ucet).login(), "nové přihlášení funguje"
+                return
+            except Exception as e:
+                txt = f"odmítá i nové přihlášení ({type(e).__name__} {str(e)[:90]})" if not isinstance(e, IOError) else str(e)[:110]
+                raise IOError(f"handshake1 HTTP 403, {txt}")
+            finally:
+                if TPAP_EV.get(self.host) != txt.split(" do ")[0]:
+                    TPAP_EV[self.host] = txt.split(" do ")[0]
+                    log(f"Tapo .{self.host.rsplit('.', 1)[-1]}: {txt}")
+                    ev("scan", self.tpap is not None, f".{self.host.rsplit('.', 1)[-1]} {txt}")
         if code != 200 or len(body) < 48:
             raise IOError(f"handshake1 HTTP {code}")
         self.cookie = ck
@@ -992,11 +1267,13 @@ class Klap:
     def call(self, method, params=None):
         with self.lock:
             for attempt in (0, 1):
-                if self.sess is None:
+                if self.sess is None and self.tpap is None:
                     self._handshake()
                 req = {"method": method, "request_time_milis": int(time.time() * 1000)}
                 if params is not None:
                     req["params"] = params
+                if self.tpap is not None:
+                    return self.tpap.call(req)
                 payload, seq = self._enc(json.dumps(req).encode())
                 code, body, _ = self._post(f"/app/request?seq={seq}", payload, self.cookie)
                 if code in (401, 403) and attempt == 0:       # relace vypršela → nové přihlášení a ještě jednou

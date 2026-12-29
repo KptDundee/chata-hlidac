@@ -2140,6 +2140,76 @@ def d_brzke_vstavani_jen_s_rannim_odjezdem():
 
 # ================================================================ ostatní
 @pravidlo
+def i_nove_prihlaseni_tapo():
+    """Raspberry 0.73 (Petr 29. 12.: světla S1 a S2 odmítají dosavadní přihlášení): při odmítnutí (403) se zkusí nové (TPAP); vypršelá relace se
+    obnoví; špatné heslo se zkusí jen jednou (zařízení se zamyká); kdo funguje postaru, k novému se vůbec nedostane."""
+    import importlib.util, json, hashlib, hmac, base64
+    from cryptography.hazmat.primitives.ciphers.aead import AESCCM
+    sp = importlib.util.spec_from_file_location("pi_t2", os.path.join(ROOT, "pi", "chata_pi.py"))
+    P = importlib.util.module_from_spec(sp); sp.loader.exec_module(P)
+    ZAZ = []
+    P.log, P.ev = (lambda *a, **k: None), (lambda *a, **k: ZAZ.append(a))
+    b64, un = lambda x: base64.b64encode(x).decode(), base64.b64decode
+    # vektor: heslo zapsané jako v unixu (crypt)
+    assert P.crypt_sha256("Hello world!", "$5$saltstring") == "$5$saltstring$5B8vYYiY.CVt1RlTTf8KbXBH3hsxY/GNooZaBBGWEc5"
+
+    class Zar:                                                       # napodobené zařízení (druhá strana výměny)
+        def __init__(s, heslo, ec): s.h, s.ec, s.n, s.vyprsi = heslo, ec, {"share": 0, "ds": 0, "disc": 0}, False
+        def post(s, url, body, typ, timeout=10):
+            if "/stok=" in url:
+                s.n["ds"] += 1
+                if s.vyprsi:
+                    s.vyprsi = False
+                    return 200, json.dumps({"error_code": -2402}).encode()
+                o = json.loads(s.c.decrypt(s.iv + body[:4], body[4:], None))
+                od = {"error_code": 0, "result": {"model": "L900", "nickname": b64("(S1) pokoj".encode()), "device_on": True, "m": o["method"]}}
+                return 200, body[:4] + s.c.encrypt(s.iv + body[:4], json.dumps(od).encode(), None)
+            q = json.loads(body)["params"]
+            k = q["sub_method"]
+            if k == "discover":
+                s.n["disc"] += 1
+                return 200, json.dumps({"error_code": 0, "result": {"mac": "20-23-51-45-4C-09", "tpap": {"tls": 0, "dac": 1, "pake": [2], "port": 80}}}).encode()
+            if k == "pake_register":
+                salt, s.dr, s.y = b"s" * 16, b"d" * 32, 987654321987654321
+                s.w0, s.w1 = P.spake_w(P.tpap_heslo(s.ec, "a@b", s.h, "20:23:51:45:4c:09").encode(), salt, 1000)
+                s.ctx = hashlib.sha256(b"PAKE V1" + un(q["user_random"]) + s.dr).digest()
+                s.Y = P.ec_b(P.ec_add(P.ec_mul(s.y, P._EC_G), P.ec_mul(s.w0, P.ec_bod(bytes.fromhex(P._SP_N)))))
+                return 200, json.dumps({"error_code": 0, "result": {"dev_random": b64(s.dr), "dev_salt": b64(salt), "dev_share": b64(s.Y), "iterations": 1000,
+                                                                     "cipher_suites": 1, "encryption": "aes_128_ccm", "extra_crypt": s.ec}}).encode()
+            s.n["share"] += 1
+            Xb = un(q["user_share"]); X = P.ec_bod(Xb); wm = P.ec_mul(s.w0, P.ec_bod(bytes.fromhex(P._SP_M)))
+            T = P.ec_add(X, (wm[0], P._EC_P - wm[1]))
+            k1, k2, ks = P.spake_klice(s.ctx, Xb, s.Y, P.ec_b(P.ec_mul(s.y, T)), P.ec_b(P.ec_mul(s.y, P.ec_mul(s.w1, P._EC_G))), s.w0)
+            if hmac.new(k1, s.Y, hashlib.sha256).digest() != un(q["user_confirm"]):
+                return 200, json.dumps({"error_code": -2203, "error_info": {"remainAttempts": 9}}).encode()
+            s.c = AESCCM(P._hkdf(ks, 16, b"tp-kdf-info-aes128-key", b"tp-kdf-salt-aes128-key"), tag_length=16)
+            s.iv = P._hkdf(ks, 12, b"tp-kdf-info-aes128-iv", b"tp-kdf-salt-aes128-iv")[:8]
+            return 200, json.dumps({"error_code": 0, "result": {"dev_confirm": b64(hmac.new(k2, Xb, hashlib.sha256).digest()), "stok": "abc", "start_seq": 41}}).encode()
+
+    def klap(z, ip, pw="tajne", kod=403):
+        k = P.Klap(ip, "a@b", pw)
+        k._post = lambda *a, **kw: (kod, b"", None)
+        P.Tpap._post = lambda s, *a, **kw: z.post(*a, **kw)
+        return k
+    for i, ec in enumerate((None, {"type": "password_shadow", "params": {"passwd_id": 2}}, {"type": "password_shadow", "params": {"passwd_id": 3}},
+                            {"type": "password_shadow", "params": {"passwd_id": 5, "passwd_prefix": "$5$abc"}}, {"type": "password_sha_with_salt", "params": {"sha_name": 1, "sha_salt": b64(b"xy")}})):
+        z = Zar("tajne", ec); k = klap(z, f"10.0.0.{i}")
+        assert k.call("get_device_info")["result"]["m"] == "get_device_info"
+        z.vyprsi = True
+        assert k.call("set_device_info", {"device_on": False})["error_code"] == 0 and z.n["share"] == 2, "vypršelá relace → nové přihlášení"
+    z = Zar("jine", None)
+    for _ in range(4):
+        try: klap(z, "10.0.1.1").call("get_device_info"); assert False
+        except IOError as e: assert "403" in str(e), e
+    assert z.n["share"] == 1, "špatné heslo jen jednou"
+    assert [a[1] for a in ZAZ if "10.0.1" or a].count(False) >= 1
+    z = Zar("tajne", None)
+    try: klap(z, "10.0.2.1", kod=500).call("get_device_info")
+    except IOError: pass
+    assert z.n["disc"] == 0, "jiná chyba než odmítnutí → nové přihlášení se nezkouší"
+
+
+@pravidlo
 def i_povel_nikdy_podle_adresy():
     """7.05 / Raspberry 0.72 (29. 12.: adresu .112 mělo světlo S1, po přepojení lednice): povel zařízení najde jen podle čísla nebo jména."""
     import importlib.util

@@ -200,6 +200,7 @@ Zdání přítomnosti jen večer (západ – půlnoc), první hodinu po odjezdu 
 polohy, sama zhasne po 20 min (příjezd podle telefonu) nebo po 5 min (zachytila kamera – to už tam jsem; Petr 28. 12.); kamery podle přítomnosti. Hlídač spočítá rozvrh, Raspberry provádí ✅.
 
 ## I. Síť, router, Raspberry
+Přihlášení k Tapo (0.73): nejdřív dosavadní (KLAP), při odmítnutí nové (TPAP) – jen v `Klap._handshake`. ✅
 Co není v pořádku (7.02): JEDINÝ seznam `problemy` (data.prob) = všechna běžící upozornění + verdikty hlídače. Aplikace ho jen ukazuje všude stejně; výjimka: „Data nepřišla“ (hlídač neběží), stará aplikace, živé hodnoty z Raspberry (paměť, internet). ✅
 „(4) Lednice není vidět“ je naléhavé a opakuje se (Petr 29. 12.: „hrozí zkažení jídla“) – neměnit na jednorázové. ✅
 Zařízení Tapo, které je v síti, ale odmítá spojení (0.70): Raspberry ho osloví a po otevření spojení hned přečte – jedno místo `tapo_probud`. ✅

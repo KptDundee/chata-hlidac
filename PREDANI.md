@@ -1,4 +1,4 @@
-# PŘEDÁNÍ – chata-hlidac (stav 29. 12. 2026, hlídač 7.05, Raspberry 0.72)
+# PŘEDÁNÍ – chata-hlidac (stav 29. 12. 2026, hlídač 7.06, Raspberry 0.73)
 
 Tento soubor je pro **novou konverzaci s Claude**. Přečti ho celý, než cokoli uděláš. Pak `PRAVIDLA.md` (pravidla, katalog rad, testy).
 Historie změn je v `CHANGELOG.md` (nejnovější nahoře) – když si nejsi jistý, jestli něco existuje, **hledej tam a v kódu**, netvrď z hlavy.

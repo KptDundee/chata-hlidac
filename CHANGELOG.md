@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.06 / Raspberry 0.73 – 29. 12. 2026
+- Nové přihlášení Tapo (TPAP: SPAKE2+ P-256, AES-128-CCM) – světla S1 a S2 po přepojení na hlavní Wi‑Fi odmítají dosavadní (HTTP 403), i když
+  je v Tapu zapnutá „Kompatibilita s třetími stranami“ (Petr: „Ano“). Zkouší se jen, když zařízení dosavadní přihlášení odmítne. Odmítnuté heslo
+  se 6 h nezkouší (zařízení se zamyká). Výsledek v „Raspberry – činnosti“ (scan). Bez dalších balíčků. Test `i_nove_prihlaseni_tapo`.
+
 ## 7.05 / Raspberry 0.72 – 29. 12. 2026
 - Povel pro světlo / zásuvku jen podle čísla nebo jména, nikdy podle konce adresy: po přepojení na hlavní Wi‑Fi má lednice adresu, kterou
   dřív mělo světlo S1 – záložní povel hlídače by mohl přepnout jiné zařízení. Test `i_povel_nikdy_podle_adresy`.
