@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.11 / Raspberry 0.78 – 30. 12. 2026
+- Tlačítko „Vypnout Raspberry před přepnutím“ (Petr: „než přepnu, zmáčknu ho a ono korektně vypne Raspberry; po naběhnutí nového zdroje se
+  samo zapne“). Na superstránce, když je mezi radami „teď“ přepnutí zdroje (rozhoduje hlídač, `todo.sup.vyp`), a pořád na stránce
+  Raspberry. Raspberry uloží stav, zamkne kartu pro zápis, potvrdí to aplikaci a vypne se; aplikace až pak napíše „teď přepni zdroj“.
+- Důvod: od 14. 12. je Raspberry na zásuvce 5 a každé přepnutí ho vypnulo natvrdo, což může poškodit kartu.
+
 ## 7.10 / Raspberry 0.77 – 30. 12. 2026
 - Světla S1–S4 jsou ve stejné kontrole jako stálé zásuvky a v jediném seznamu problémů (Petr „Ano“; S1 a S2 nešly 29. 12. 8 h ovládat a
   nikde to nebylo vidět). Zpráva přijde jednou, ne ve spaní. Raspberry posílá, kdo je na Wi‑Fi a odmítá přihlášení (`tpne`, pozná se podle MAC);

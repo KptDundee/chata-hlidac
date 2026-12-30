@@ -1924,6 +1924,32 @@ def r_zasuvka_odmita_spojeni_oslovit():
 
 
 @pravidlo
+def a_vypnuti_raspberry_pred_prepnutim():
+    """7.11 / Raspberry 0.78 (Petr 30. 12.: „tlačítko, které se objeví při přepínání zdroje… korektně vypne Raspberry“): superstránka ho ukáže,
+    jen když je mezi radami „teď“ přepnutí; Raspberry uloží stav, zamkne kartu, teprve pak potvrdí a vypne se."""
+    import importlib.util, tempfile
+    R = lambda a: [{"lvl": "warn", "txt": "Přepni na solár.", "act": a, "tile": "sol"}]
+    V = lambda n, l=(): H.todo_view({"rivers": []}, d(12, 0), {"sirka": 50, "delka": 14}, n, list(l))[1].get("vyp")
+    assert V(R("switch")) == 1 and V(R("decide")) == 1 and not V(R("charge")) and not V([], [dict(R("switch")[0], at=d(20, 0).timestamp())])
+    sp = importlib.util.spec_from_file_location("pi_vy", os.path.join(ROOT, "pi", "chata_pi.py"))
+    P = importlib.util.module_from_spec(sp); sp.loader.exec_module(P)
+    L = []
+    P.log = P.ev = lambda *a, **k: None
+    P.time = types.SimpleNamespace(time=time.time, sleep=lambda s: time.sleep(min(s, .02)))
+    with tempfile.TemporaryDirectory() as t:
+        sq, mo = os.path.join(t, "s"), os.path.join(t, "m")
+        for opt, ma in (("rw,noatime", False), ("ro,noatime,errors=remount-ro", True), ("rw,errors=remount-ro", False)):
+            open(mo, "w").write(f"proc /proc proc ro 0 0\n/dev/mmcblk0p2 / ext4 {opt} 0 0\n")
+            assert P.karta_zamknout(.2, sq, mo) is ma and open(sq).read() == "u", opt
+    r = P.Relay.__new__(P.Relay)
+    r.send, r.flush = (lambda o: L.append(o["pid"]["ok"])), (lambda: L.append("fronta"))
+    P.ST_REF, P.save, P._sh = {}, (lambda st: L.append("stav")), (lambda c, *a: L.append(c[-1]))
+    for z in (True, False):
+        L.clear(); P.karta_zamknout = lambda: L.append("zámek") or z
+        r.vypni(); assert L == ["fronta", "stav", "zámek", int(z), "poweroff"], L
+
+
+@pravidlo
 def a_svetla_ve_stejne_kontrole():
     """7.10 / Raspberry 0.77 (Petr 30. 12.: „Ano“ – S1 a S2 nešly 8 h ovládat a hlídač mlčel): světlo, které zmizí nebo odmítá přihlášení, je
     jednou ohlášené, i s tím, co udělat; odmítající zásuvka má stejnou radu a přijde jednou, lednice se opakuje."""
