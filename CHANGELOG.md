@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.19 / Raspberry 0.82 – 31. 12. 2026
+- „Vypnout Raspberry“ na stránce Raspberry, část Ovládání (Petr: „co může být těžkého na normálním korektním vypnutí?“; „Ano“): jen obyčejné
+  vypnutí systému. ZATÍM ZKOUŠKA: 1) vypnout, počkat na zhasnutí kontrolky, vytáhnout a vrátit jen napájení Raspberry; 2) pak skutečné
+  přepnutí. Když nevyjde, tlačítko zrušit; na superstránku až po úspěšné zkoušce.
+- Obě předchozí verze před tím násilně zamykaly kartu (sysrq) – společný krok všech tří nezdařených návratů, příčina ale není doložená.
+
 ## 7.18 / Raspberry 0.81 – 31. 12. 2026
 - Tlačítko před přepnutím zdroje (7.11, 7.15; Raspberry 0.78, 0.79) úplně zrušeno. Petr: „Když ho jen vypojím, přihlásí se. Když zmáčknu tvoje
   tlačítko, tak ne.“ Po třech přepnutích 30. 12. se Raspberry nevrátilo do sítě. Příčina není zjištěná.

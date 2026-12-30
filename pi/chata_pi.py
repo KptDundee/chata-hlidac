@@ -35,6 +35,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.82 (Petr 31. 12.: „co může být těžkého na normálním korektním vypnutí?“; „Ano“): povel „vypni“ = jen obyčejné vypnutí systému (stejná cesta
+          jako restart), žádné zamykání karty
   - 0.81 (Petr 31. 12.: „když ho jen vypojím, přihlásí se; když zmáčknu tvoje tlačítko, tak ne“): příprava na přepnutí (0.78, 0.79) zrušena
   - 0.80 (Petr 30. 12.: „vyčerpal jsem 2 GB… potřebuju ochranu“; „Ano“): router se čte každé 2 min (jen v místní síti, data nestojí) na jednom
           místě (DataW); zařízení, které za hodinu stáhne přes limit od hlídače (50 MB) a dál stahuje → hned balík a spustit hlídače
@@ -140,7 +142,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.81"
+VER = "0.82"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1630,11 +1632,11 @@ class Relay:
     def ctl(self, what):
         """0.38: restart programu / Raspberry z aplikace (potvrzený tlačítkem)"""
         ev("ctl", True, what)
-        log("Z aplikace: " + ("restart programu" if what == "restart" else "restart Raspberry"))
+        log("Z aplikace: " + {"restart": "restart programu", "reboot": "restart Raspberry", "vypni": "vypnutí Raspberry"}.get(what, what))
         self.send({"pid": {"t": int(time.time()), "ctl": what}})
         time.sleep(2)
-        if what == "reboot":
-            _sh(["systemctl", "reboot"])
+        if what in ("reboot", "vypni"):
+            _sh(["systemctl", "reboot" if what == "reboot" else "poweroff"])
         else:
             os._exit(0)                                        # systemd ho do 10 s spustí znovu
 
@@ -1707,7 +1709,7 @@ class Relay:
                         CAMW.test_to = time.time() + 300    # 0.66: zkouška světla podle kamery
                         ev("camw", None, "zkouška 5 min – projdi před kamerou u vchodu")
                         self.send({"pid": {"t": int(time.time()), "ctl": "camtest", "ok": 1}})
-                    elif isinstance(m, dict) and m.get("pictl") in ("restart", "reboot") and time.time() - float(m.get("t") or 0) < 120:
+                    elif isinstance(m, dict) and m.get("pictl") in ("restart", "reboot", "vypni") and time.time() - float(m.get("t") or 0) < 120:
                         threading.Thread(target=self.ctl, args=(m["pictl"],), daemon=True).start()
             except Exception as e:
                 if self.open:

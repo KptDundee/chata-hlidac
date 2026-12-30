@@ -2061,6 +2061,22 @@ def a_zasuvka_bez_mereni_neni_nula():
 
 
 @pravidlo
+def a_obycejne_vypnuti_raspberry():
+    """7.19 / Raspberry 0.82 (Petr 31. 12.: „co může být těžkého na normálním korektním vypnutí?“; „Ano“): jen obyčejné vypnutí systému, žádné
+    zamykání karty; stejná cesta jako restart."""
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("pi_vy", os.path.join(ROOT, "pi", "chata_pi.py"))
+    P = importlib.util.module_from_spec(sp); sp.loader.exec_module(P)
+    L = []
+    P.log = P.ev = lambda *a, **k: None
+    P.time, P._sh = types.SimpleNamespace(time=time.time, sleep=lambda s: None), (lambda c, *a: L.append(c))
+    r = P.Relay.__new__(P.Relay); r.send = lambda o: L.append(o["pid"]["ctl"])
+    r.ctl("vypni"); assert L == ["vypni", ["systemctl", "poweroff"]], L
+    L.clear(); r.ctl("reboot"); assert L == ["reboot", ["systemctl", "reboot"]], L
+    assert "sysrq" not in open(os.path.join(ROOT, "pi", "chata_pi.py"), encoding="utf-8").read()
+
+
+@pravidlo
 def a_svetla_ve_stejne_kontrole():
     """7.10 / Raspberry 0.77 (Petr 30. 12.: „Ano“ – S1 a S2 nešly 8 h ovládat a hlídač mlčel): světlo, které zmizí nebo odmítá přihlášení, je
     jednou ohlášené, i s tím, co udělat; odmítající zásuvka má stejnou radu a přijde jednou, lednice se opakuje."""
