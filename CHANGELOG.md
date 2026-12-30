@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.17 – 30. 12. 2026
+- U verze Raspberry je vidět, jestli je aktuální (Petr: „je tam číslo verze, ale nevím, jestli je aktuální“): „0.80 aktuální“, nebo
+  „0.79 čeká na 0.80“ – nahoře, dole u verzí i na stránce Raspberry. Nejnovější verzi říká hlídač (`pi.nver`).
+
 ## 7.16 / Raspberry 0.80 – 30. 12. 2026
 - Ochrana dat (Petr: „vyčerpal jsem asi 2 GB… nedostal jsem žádnou hlášku“; zprávy 29. 12. 23:03 a 30. 12. 0:53 hlídač odeslal, ale jen jednou,
   s běžnou důležitostí a bez toho, že data bral telefon):

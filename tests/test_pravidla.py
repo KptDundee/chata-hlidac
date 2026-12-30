@@ -1954,6 +1954,16 @@ def a_mala_nabit_kdyz_jsem_doma():
 
 
 @pravidlo
+def a_verze_raspberry_aktualni():
+    """7.17 (Petr 30. 12.: „je tam číslo verze, ale nevím, jestli je aktuální“): nejnovější verzi říká hlídač, aplikace ji jen porovná."""
+    dt = {"pi": {"ver": "0.79"}}
+    H.pi_nova_verze(dt)
+    nv = open(os.path.join(ROOT, "pi", "VERSION")).read().strip()
+    assert dt["pi"]["nver"] == nv and f'VER = "{nv}"' in open(os.path.join(ROOT, "pi", "chata_pi.py"), encoding="utf-8").read()
+    H.pi_nova_verze({})
+
+
+@pravidlo
 def a_ochrana_dat():
     """7.16 / Raspberry 0.80 (Petr 30. 12.: „vyčerpal jsem 2 GB… nedostal jsem žádnou hlášku“; „Ano“; „když zbývá 300 MB, po každých 100 MB
     naléhavě, že je třeba dokoupit“): zpráva po 500 MB naléhavá a s viníkem, dokoupení od 300 MB, jedno zařízení přes 50 MB za hodinu."""

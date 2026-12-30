@@ -2355,6 +2355,7 @@ def main():
                          ("Mráz", lambda: frost_check(data, st, now, topic, cfg)),
                          ("Teploměry", lambda: thermo_check(data, st, now, topic, cfg)),
                          ("Data internetu", lambda: net_usage(data, st, now, cfg)),
+                         ("Verze Raspberry", lambda: pi_nova_verze(data)),
                          ("Data za období", lambda: data_quota(data, st, now, cfg, topic)),
                          ("Teplota baterie", lambda: print("Teplota baterie: regulátor (bat_t) " + ", ".join(
                              f"{datetime.fromtimestamp(p_['t'], TZ).strftime('%d.%m. %H:%M')} {p_['bat_t']}" for p_ in [q_ for q_ in data.get("points", []) if q_.get("bat_t") is not None][-200::25])
@@ -2658,6 +2659,17 @@ def pi_active(data, now_ts=None):
         v_ok = False
     return bool(v_ok and (P.get("ntapo") or 0) > 0 and not (set(str(P.get("miss") or "")) & set("cwt"))
                 and (now_ts or time.time()) - (P.get("t") or 0) < 40 * 60)
+
+
+def pi_nova_verze(data):
+    """7.17 (Petr 30. 12.: „je tam číslo verze, ale nevím, jestli je aktuální“): nejnovější verze programu Raspberry (pi/VERSION) → data["pi"]["nver"];
+    aplikace jen ukáže, jestli Raspberry běží na ní."""
+    try:
+        v = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pi", "VERSION"), encoding="utf-8").read().strip()
+    except OSError:
+        return
+    if v and data.get("pi"):
+        data["pi"]["nver"] = v
 
 
 def pi_hb_apply(data, msg, t_):

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "7.16", WEB_DEN = "30. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "7.17", WEB_DEN = "30. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1014,7 +1014,7 @@ function render(){
   { const g = d.inverter, ph = g && g.ph, fb = $("flipbat");      // baterie Flipu – klíčová pro celou bránu
     /* 6.262 (Petr: „nahoře info o Flipu nahraď info o Raspberry“): data z Raspberry → Raspberry, kdy se ozvalo, verze */
     if((g && g.src_pi) || (!ph && d.pi)){ const P = d.pi || {}, last = Math.max(P.t || 0, (g && g.t) || 0), old = OLD(d, last, "pi_old_hdr_s");   /* 6.514: hranice z hlídače */
-      fb.innerHTML = `<span${old ? ' style="color:var(--crit);font-weight:700"' : ""}>Raspberry ${agoS(last)}${old ? " ⚠" : ""}</span>${P.ver ? ` · ${escH(P.ver)}` : ""}${P.temp != null ? ` <span style="color:var(--text2)">· CPU ${nf(P.temp)} °C</span>` : ""}`; }
+      fb.innerHTML = `<span${old ? ' style="color:var(--crit);font-weight:700"' : ""}>Raspberry ${agoS(last)}${old ? " ⚠" : ""}</span>${P.ver ? ` · ${piVerH(P)}` : ""}${P.temp != null ? ` <span style="color:var(--text2)">· CPU ${nf(P.temp)} °C</span>` : ""}`; }
     else if(ph && ph.b!=null){
       const fl_ = LV(d, "flip_b", "ok"), old = OLD(d, g.t, "th_old_s"), col = fl_ === "crit" ? "--crit" : fl_ === "warn" ? "--warn" : ph.c ? "--good" : "--text2";   /* 6.514 */
       const bc = fl_ === "crit" ? "--crit" : ph.c ? "--good" : "--text";       // nabíjí = zelená + ⚡, nenabíjí = bílá, málo = červená
@@ -1248,7 +1248,7 @@ let PROD = "d";
 function renderVers(d){
   const cmp = (a,b) => { const x=String(a).split(".").map(Number), y=String(b).split(".").map(Number); return (x[0]-y[0]) || ((x[1]||0)-(y[1]||0)) || ((x[2]||0)-(y[2]||0)); };
   const av = d.inverter && d.inverter.av;
-  const flip = (d.inverter && d.inverter.src_pi) || (!av && d.pi) ? `Raspberry ${escH((d.pi||{}).ver || "?")}`    /* 6.262: data z Raspberry */
+  const flip = (d.inverter && d.inverter.src_pi) || (!av && d.pi) ? `Raspberry ${piVerH(d.pi||{})}`    /* 6.262: data z Raspberry */
     : !d.inverter ? "Flip –" : !av ? `<span class="vbad">Flip stará verze – nahraj ${FLIP_VER}</span>`
     : cmp(av, FLIP_VER) < 0 ? `<span class="vbad">Flip ${av} – nahraj ${FLIP_VER}</span>` : `Flip ${av}`;
   /* 6.262 (Petr: „proč je hlídač červeně?“): web bývá o běh napřed – červeně jen když hlídač zůstává pozadu přes 20 min */
@@ -4819,6 +4819,9 @@ function vypGo(){
 }
 /* Raspberry po přepnutí znovu naběhlo → zpět na tlačítko */
 function vypPi(on){ if(VYP && VYP.s === "ok"){ if(!on) VYP.off = 1; else if(VYP.off || Date.now() - VYP.t > 60000) vypSet(null); } }
+/* 7.17 (Petr: „nevím, jestli je verze Raspberry aktuální“): nejnovější verzi říká hlídač (pi.nver); jedno místo pro všechna zobrazení */
+const piVerH = (P, dl) => { const N = P.nver || (DATA && DATA.pi && DATA.pi.nver); return !P.ver ? "?" : escH(P.ver) + (!N ? "" : P.ver === N ? ` <span style="color:var(--good)">aktuální</span>`
+  : ` <span style="color:var(--warn);font-weight:700">čeká na ${escH(N)}</span>${dl ? " – stáhne si ji samo do hodiny, po nabíjení z generátoru do 4 hodin od Startu nebo hned po restartu" : ""}`); };
 function superHtml(d, h){
   const now = h.now, T = [], pb = [];
   /* 6.325 (Petr vybral): super stránka podle situace – pryč, zatápění, generátor, světla, malá River, večer výdrž na noc */
@@ -5124,7 +5127,7 @@ function piDiagHtml(){
     const row = (k, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:13.5px"><span class="sub">${k}</span><span style="text-align:right">${v}</span></div>`;
     const prevH = D.prev ? D.prev.split("\n") : [], pi = prevH.findIndex(l=>/^--- /.test(l));
     det += sec("Všechny živé hodnoty", `paměť, zátěž, signál – grafy za 24 h${S.Df ? "" : ` · odpověď ${agoS(D.rx/1000)} stará`}`,
-      row("Stav", `běží ${piDur(D.up)} · verze ${escH(D.ver)}`)
+      row("Stav", `běží ${piDur(D.up)} · verze ${piVerH(D, 1)}`)
       + row("Paměť", M.av == null ? "–" : `<b style="color:${memK}">volno ${M.av} MB</b> z ${M.tot} · program ${D.rss ?? "–"} MB${M.sw ? ` · swap ${M.sw} MB` : ""}`)
       + row("Zátěž procesoru", D.load == null ? "–" : `${nf(D.load, 2)} <span class="sub">(${D.load < 1 ? "v klidu" : D.load < 2 ? "pracuje" : "přetížený"})</span>`)
       + row("Teplota", D.temp == null ? "–" : `${nf(D.temp, 1)} °C`)
