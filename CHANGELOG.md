@@ -28,6 +28,16 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.16 / Raspberry 0.80 – 30. 12. 2026
+- Ochrana dat (Petr: „vyčerpal jsem asi 2 GB… nedostal jsem žádnou hlášku“; zprávy 29. 12. 23:03 a 30. 12. 0:53 hlídač odeslal, ale jen jednou,
+  s běžnou důležitostí a bez toho, že data bral telefon):
+  - router čte Raspberry každé 2 min na jediném místě (`DataW`); zařízení přes 50 MB za hodinu, které dál stahuje = „Odpoj … od Wi‑Fi chaty“
+    (naléhavé, opakuje se; `data_zarizeni_MB`),
+  - zpráva po každých 500 MB je naléhavá, opakuje se do „Řeším“ a říká, kdo nejvíc spotřeboval,
+  - od zbytku 300 MB po každých 100 MB „Dokup data“ (`data_dokoupit_MB`),
+  - výchozí stav dat 30. 12. 21:14 = 1100 MB (operátor).
+- Automatické odpojení zařízení: knihovna pro router TL‑MR100 to neumí, neuděláno.
+
 ## 7.15 / Raspberry 0.79 – 30. 12. 2026
 - Tlačítko „Připravit Raspberry na přepnutí“ (Petr: „zelené bylo a Raspberry dál pracovalo… hned oprav“): Raspberry se už nevypíná. Uloží
   stav, zamkne kartu pro zápis, potvrdí a běží dál, dokud nezmizí proud. Zelená jen po potvrzení zámku. Bez přepnutí do 10 min restart.

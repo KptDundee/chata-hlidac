@@ -35,6 +35,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.80 (Petr 30. 12.: „vyčerpal jsem 2 GB… potřebuju ochranu“; „Ano“): router se čte každé 2 min (jen v místní síti, data nestojí) na jednom
+          místě (DataW); zařízení, které za hodinu stáhne přes limit od hlídače (50 MB) a dál stahuje → hned balík a spustit hlídače
   - 0.79 (Petr 30. 12.: „zelené tlačítko bylo a Raspberry dál pracovalo… po přepnutí zase nenaskočilo; hned oprav“): před přepnutím se už
           nevypíná – jen uloží stav a zamkne kartu pro zápis, potvrdí a čeká na odpojení proudu; bez přepnutí do 10 min se restartuje
   - 0.78 (Petr 30. 12.: „než přepnu, zmáčknu tlačítko a ono korektně vypne Raspberry; po naběhnutí nového zdroje se samo zapne“): povel
@@ -137,7 +139,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.79"
+VER = "0.80"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -4134,17 +4136,7 @@ class Pkt:
                 gp = str(((self.st.get("sched") or {}).get("al") or {}).get("gp") or "7")
             if any(p.get("ip") == gp and (p.get("w") or 0) > 5 for p in tp):
                 self.fast_until = now + 300                    # generátor běží → po 2 min (jako Flip)
-        # router M7000 (krok 7b) – nejvýš 1× za 30 min, dokud ho čte i Flip (router dovolí jen jedno přihlášení správce)
-        pw = conf().get("ROUTER_PASSWORD", "")
-        with LOCK:
-            act_ = bool(((self.st.get("sched") or {}).get("rc") or {}).get("act"))
-        if pw and now - self.rt_t >= (540 if act_ else 1800):     # 0.29: bez Flipu po 9 min (jako Brána), jinak 30 min
-            self.rt_t = now
-            self.rt = router_read(self.tapo.gateway() if hasattr(self.tapo, "gateway") else self.tapo.subnet() + "1", pw)
-            if self.rt.get("err"):
-                log("Router:", self.rt["err"])
-            ev("router", None if not self.rt.get("err") else False, (f"baterie {self.rt.get('b')} %" if self.rt.get("b") is not None else self.rt.get("err", "")))
-        if self.rt is not None:
+        if self.rt is not None:                                # 0.80: router čte DataW každé 2 min
             o["rt"] = self.rt
         # 0.29 (krok 7c): nabíjení routeru a hodinová historie zásuvek (dřív jen Flip)
         try:
@@ -4164,6 +4156,69 @@ class Pkt:
 
 
 PKT = None
+
+
+class DataW:
+    """0.80: jediné čtení routeru – každé 2 min; z počítadel zařízení spočítá, kolik které stáhlo za hodinu a za 10 min (rt.dh).
+    Rozhoduje a zprávu posílá hlídač; Raspberry ho jen hned spustí, když zařízení překročí jeho limit (sched.dmb) a dál stahuje."""
+
+    def __init__(self, st, pkt, tapo):
+        self.st, self.pkt, self.tapo = st, pkt, tapo
+        self.u, self.h, self.trig, self.ev_t, self.err = {}, {}, 0, 0, None
+
+    def tick(self, devs, now):
+        for x in devs or []:
+            m, u = x.get("mac"), x.get("u")
+            if not m or u is None:
+                continue
+            l_ = self.u.get(m)
+            self.u[m] = u
+            # stejně jako hlídač: první hodnota jen základ, vynulované počítadlo = nový začátek
+            d = 0 if l_ is None else u - l_ if u >= l_ else u if u < l_ * 0.5 else 0
+            if d > 0:
+                self.h.setdefault(m, []).append((now, d, x.get("n") or ""))
+        out = []
+        for m in list(self.h):
+            self.h[m] = [z for z in self.h[m] if now - z[0] < 3600]
+            if not self.h[m]:
+                self.h.pop(m)
+                continue
+            s = sum(z[1] for z in self.h[m]) / 1e6
+            if s >= 1:
+                out.append([self.h[m][-1][2], m, round(s, 1), round(sum(z[1] for z in self.h[m] if now - z[0] < 600) / 1e6, 1)])
+        return sorted(out, key=lambda r: -r[2])[:5]
+
+    def step(self, now):
+        pw = conf().get("ROUTER_PASSWORD", "")
+        if not pw or RTEST["run"]:
+            return
+        rt = router_read(self.tapo.gateway() if hasattr(self.tapo, "gateway") else self.tapo.subnet() + "1", pw)
+        err = rt.get("err")
+        if err and err != self.err:
+            log("Router:", err)
+        if err != self.err or now - self.ev_t >= 1800:
+            self.ev_t = now
+            ev("router", False if err else None, err or "")
+        self.err = err
+        rt["dh"] = self.tick(rt.get("devs"), now)
+        self.pkt.rt, self.pkt.rt_t = rt, now
+        with LOCK:
+            lim = float((self.st.get("sched") or {}).get("dmb") or 0)
+        if lim and any(r[2] >= lim and r[3] >= 1 for r in rt["dh"]) and now - self.trig >= 600:
+            self.trig = now
+            log("Data: zařízení stahuje přes limit –", rt["dh"][0])
+            self.pkt.last = now
+            self.pkt.send()
+            dispatch(conf(), self.st)
+
+    def run(self):
+        time.sleep(60)
+        while True:
+            try:
+                self.step(time.time())
+            except Exception as e:
+                log("Router:", type(e).__name__, str(e)[:120])
+            time.sleep(120)
 
 
 # ---------- 0.26: diagnostika Wi‑Fi (Petr: „nástroj, který bude kontrolovat obě Wi‑Fi“) ----------
@@ -4759,6 +4814,7 @@ def main():
     global BLE, CAMS, ALERTS, PKT, WD, RCTL, PHIST
     ALERTS = Alerts(st, tapo, relay)                      # 0.17: krok 6 – rychlá upozornění
     PKT = Pkt(st, tapo, relay)                            # 0.19: krok 7a – balík dat pro hlídače
+    threading.Thread(target=DataW(st, PKT, tapo).run, daemon=True).start()
     WD = WDiag(st, tapo)                                  # 0.26: diagnostika Wi‑Fi
     RCTL, PHIST = RouterCtl(st, tapo), PlugHist(st, tapo)  # 0.29: krok 7c
     threading.Thread(target=WD.run, daemon=True).start()

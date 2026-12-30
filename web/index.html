@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "7.15", WEB_DEN = "30. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "7.16", WEB_DEN = "30. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -530,7 +530,7 @@ const DETCFG = {
   temps: ["chladnuti_min_C","chladnuti_predstih_min","chladnuti_spat","chladnuti_cil_C","chladnuti_rano","chladnuti_teplomer","chladnuti_venku_teplomer","chladnuti_vyjimky","teplomery","teplomery_ticho_min","mraz_hlidat","mraz_C","vlhkost_hlidat","vlhkost_min"],
   river: ["river_rezerva_pct","river_vymenit","river_vymenit_pod","river_nabita","river_sn","zasuvky_river","nutne_river_v","zasuvka_rv_solar","rsol_v_zap","rsol_v_vyp","rsol_plna_pct"],
   use: ["zasuvka_prace","prace_od","zasuvka_menic","zasuvky_river","ostatni_hlidat","odber_hlidat","odber_navic_W"],
-  flip: ["data_limit_MB","data_upozornit_MB","data_zbyva","router_limit","opakovac_limit","nabijeni_wifi","opakovac_ip","opakovac_mac","zasuvka_flip","flip_nabijeni_rizeni","flip_min_pct","flip_teplota_max_C","zasuvka_router","router_nabijeni_rizeni","brana_hlidat","brana_restart"],
+  flip: ["data_limit_MB","data_upozornit_MB","data_dokoupit_MB","data_zarizeni_MB","data_zbyva","router_limit","opakovac_limit","nabijeni_wifi","opakovac_ip","opakovac_mac","zasuvka_flip","flip_nabijeni_rizeni","flip_min_pct","flip_teplota_max_C","zasuvka_router","router_nabijeni_rizeni","brana_hlidat","brana_restart"],
   fridge: ["lednice_hlidat","lednice_ticho_h","lednice_bezi_h","lednice_max_C","zasuvka_lednice","teplomer_lednice"],
   health: ["kapacita_Ah","kapacita_odhad_Ah","plne_nabiti_od_dni","plne_nabiti_dni"],
   pan: ["panely_pocet","panely_doporucit","pojistka_A","panel_Wp","panely_min_W"],
@@ -4698,7 +4698,7 @@ function dqCard(d){
     <div class="sub" style="font-size:13px;margin-top:6px;line-height:1.45">vyčerpáno ${GB(Q.used)}${Q.avg ? ` · tempo ~${nf(Q.avg,0)} MB/den → ${Q.fc < 0 ? `<b style="color:var(--crit)">do ${dd(end)} nevystačí – chybělo by ~${GB(-Q.fc)}</b>` : `${dd(end)} zbude ~${GB(Q.fc)}`}` : ""}${Q.off ? `<br>z toho ${GB(Q.off)} před ${relDay(Q.anc_t)} ${hmT(Q.anc_t)} podle tvého zadání (router to nezapočítal)` : ""}</div>
     <div class="cs" style="margin-top:10px"><span style="color:var(--s1)">■</span> Raspberry · <span style="color:var(--s2)">■</span> Flip · <span style="color:var(--s3)">■</span> kamery a ostatní přes router · <span style="color:var(--muted)">┅</span> neměřeno</div>
     <div id="dq_ch" style="margin-top:4px"></div>${dqDevHtml(d)}
-    <div class="sub" style="font-size:12px">Upozornění po každých ${cfgV("data_upozornit_MB", `${nf(d.cfg?.data_upozornit_MB ?? 500)} MB`)} · limit ${cfgV("data_limit_MB", GB(Q.lim))} · období 13.–12.</div></div>`;
+    <div class="sub" style="font-size:12px">Upozornění po každých ${cfgV("data_upozornit_MB", `${nf(d.cfg?.data_upozornit_MB ?? 500)} MB`)}, od zbytku ${cfgV("data_dokoupit_MB", `${nf(d.cfg?.data_dokoupit_MB ?? 300)} MB`)} po 100 MB, na zařízení nad ${cfgV("data_zarizeni_MB", `${nf(d.cfg?.data_zarizeni_MB ?? 50)} MB`)} za hodinu · limit ${cfgV("data_limit_MB", GB(Q.lim))} · období 13.–12.</div></div>`;
 }
 /* 6.368 (Petr: „rozepiš data po zařízeních – a dej to do aplikace natrvalo“): kolik přeneslo které zařízení (statistiky
    nového routeru TL‑MR100, měří se od jejich zapnutí) – vodorovné pruhy za období, číslo i za dnešek */
@@ -8081,6 +8081,8 @@ const SETTINGS = [
     ["prace_od","Práce se počítá od","Datum a čas (2026-12-05 17:15) – dřívější energie na zásuvce se do Práce nepočítá","","", "str"],
     ["data_limit_MB","Datový limit za období (13.–12.)","Kolik dat máš od operátora na období od 13. do 12. dne dalšího měsíce.","MB",100,"num"],
     ["data_upozornit_MB","Upozornit po každých","Zpráva vždy, když se vyčerpá další takový díl (0,5 GB = 500).","MB",50,"num"],
+    ["data_dokoupit_MB","Upozornit na dokoupení od","Když zbývá méně, přijde naléhavá zpráva po každých 100 MB.","MB",100,"num"],
+    ["data_zarizeni_MB","Jedno zařízení smí stáhnout za hodinu","Když stáhne víc a dál stahuje, přijde naléhavá zpráva, ať ho odpojíš.","MB",10,"num"],
     ["data_zbyva","Výchozí stav dat","Kolik zbývalo podle operátora a kdy: RRRR-MM-DD HH:MM | MB. Platí jen pro období, do kterého spadá – dál počítá router.","","","str"],
     ["router_limit","Router pustí nejvýš","Kolik zařízení se vejde do hlavní sítě (router). Nový router podle výrobce 35.","zař.",1,"num"],
     ["opakovac_limit","Opakovač pustí nejvýš","Kolik zařízení se vejde na opakovač (síť EXT). TP-Link pro TL-WA850RE V6 uvádí 8, ale tvůj (V7) jich měl najednou 11 – diagnostika ukazuje, kolik jich tam najednou opravdu bylo. Po výměně za dvoupásmový opakovač 16.","zař.",1,"num"],

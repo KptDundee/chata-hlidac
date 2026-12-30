@@ -35,7 +35,7 @@ DEFAULTS = {
     "regulator_offline_min": 30, "vecerni_souhrn_hodina": 20,
     "predpoved_noc": True,
     "kapacita_Ah": 200, "kapacita_odhad_Ah": 76, "noc_spotreba_W": 30, "menic_vlastni_W": 6, "desulfator_W": 0.25, "lednice_hlidat": True, "lednice_ticho_h": 3, "lednice_bezi_h": 2,
-    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "river_nabit_od_pct": 20, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_ip": "", "zasuvka_rv_solar": "", "rsol_v_zap": 13.4, "rsol_v_vyp": 13.1, "rsol_plna_pct": 98, "data_limit_MB": 5000, "data_upozornit_MB": 500, "data_zbyva": "", "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "router_limit": 35, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
+    "mraz_hlidat": True, "mraz_C": 0, "mraz_hash": 40, "plne_nabiti_dni": 14, "plne_nabiti_od_dni": 7, "ranni_kontrola2_pct": 7, "chladnuti_min_C": 19, "chladnuti_predstih_min": 60, "chladnuti_spat": "0:00", "spani": "", "river_rezerva_noc_pct": 15, "river_nabit_od_pct": 20, "solar_start_pct": 90, "solar_den_od_pct": 70, "svetla_simulace": "vypnuto", "svetla_simulace_svetla": "pokoj", "svetla_simulace_s": 90, "svetla_simulace_od_h": 1, "svetla_simulace_po_odjezdu_min": 15, "svetla_vitani": "vypnuto", "svetla_vitani_svetlo": "terasa", "svetla_vitani_pred_min": 10, "svetla_vitani_po_min": 20, "solar_pryc_pct": 25, "solar_setrit_rezerva_pct": 40, "rt_jmena": "", "opakovac_mac": "", "opakovac_ip": "", "zasuvka_rv_solar": "", "rsol_v_zap": 13.4, "rsol_v_vyp": 13.1, "rsol_plna_pct": 98, "data_limit_MB": 5000, "data_upozornit_MB": 500, "data_dokoupit_MB": 300, "data_zarizeni_MB": 50, "data_zbyva": "", "zdroj_dat": "flip", "zasuvka_prace": "", "prace_od": "", "opakovac_limit": 8, "router_limit": 35, "nabijeni_wifi": "7:ext, generator:ext, river:hlavni", "chladnuti_vyjimky": "",
     "teplomer_baterie": "", "teplomer_lednice": "", "lednice_max_C": 8,
     "teplomery": "", "teplomery_ticho_min": 60, "teplomery_baterie": "10, 5",
     "vlhkost_hlidat": "", "vlhkost_min": 35,
@@ -2971,7 +2971,7 @@ def pi_pkt_cmp(data):
         if not R_.get("devs") or not R_.get("dt") or R_["dt"] <= (data.get("rt_devs") or {}).get("t", 0):
             continue
         t_ = int(R_["dt"])
-        data["rt_devs"] = {"t": t_, "l": R_["devs"]}
+        data["rt_devs"] = {"t": t_, "l": R_["devs"], "dh": R_.get("dh") or []}
         for x in R_["devs"]:
             m_ = x.get("mac") or x.get("ip") or x.get("n")
             if not m_:
@@ -3209,6 +3209,7 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
     # 6.456 (Petr 20. 12.: zásuvka 5 byla vypnutá a Raspberry se restartovalo): router TL‑MR100 nemá baterii a na zásuvce 5 je
     # i Raspberry – řízení „nabíjení routeru“ se už neposílá vůbec (Raspberry po restartu nemusí hned poznat druhý router a mohlo
     # by zásuvku vypnout – samo sebe i Wi‑Fi). Zásuvka 5 zůstává trvale zapnutá.
+    S["dmb"] = float(cfg.get("data_zarizeni_MB") or 50)      # 7.16: MB za hodinu na jedno zařízení (Raspberry 0.80 pak hned spustí hlídače)
     S["rc"] = {"ip": "",
                "free": bool(rc_.get("rfree")), "act": 1 if pi_source(cfg) else 0}
     # 6.232 (Raspberry krok 5, Petr: „doma vypnout, od půlnoci do vstávání zapnout jen VCHOD a IN CAMERA, OKO nechat vypnuté“):
@@ -4548,7 +4549,8 @@ def data_quota(data, st, now, cfg, topic):
             if a <= ta < b:
                 q["off"] = round(lim - float(mb_.replace(",", ".")) - rt_sum, 1)
                 q["anc"], q["anc_t"] = anc, int(ta.timestamp())
-                q.pop("n", None)                         # po novém stavu upozorňovat od něj
+                for k_ in ("n", "lo", "m", "dv"):        # po novém stavu upozorňovat od něj
+                    q.pop(k_, None)
                 print(f"Data: výchozí stav {mb_} MB zbývá ({ts_}) → posun {q['off']} MB")
         except Exception as e:
             print(f"Data: výchozí stav „{anc}“ nejde přečíst ({e})")
@@ -4565,16 +4567,6 @@ def data_quota(data, st, now, cfg, topic):
     else:
         full = [r[1] for r in rows[:-1] if r[1] > 0 and not ((days.get(r[0]) or {}).get("net") or {}).get("rt_gap")][-7:]
         avg = sum(full) / len(full) if full else None
-    stp = int(used // step_mb)
-    if "n" not in q:
-        q["n"] = stp
-    elif stp > q["n"]:
-        q["n"] = stp
-        ntfy(topic, f"Data chaty: vyčerpáno {used / 1000:.1f} GB z {lim / 1000:.0f} GB".replace(".", ","),
-             f"Zbývá {max(0, rem):.0f} MB do {(b - timedelta(days=1)).day}. {(b - timedelta(days=1)).month}."
-             + ((f" Při dosavadním tempu (~{avg:.0f} MB/den) by zbylo ~{rem - avg * left_d:.0f} MB." if rem - avg * left_d >= 0 else
-                 f" Při dosavadním tempu (~{avg:.0f} MB/den) nevystačí – chybělo by ~{avg * left_d - rem:.0f} MB.") if avg else ""),
-             prio=4 if rem < step_mb else 3, tags="signal_strength")
     # 6.368: data po zařízeních za období a dnes (MB) – [jméno, MAC, období, dnes], od největšího
     dev_ = {}
     for k, v in days.items():
@@ -4583,6 +4575,42 @@ def data_quota(data, st, now, cfg, topic):
                 dev_.setdefault(m_, [0, 0])[0] += b_
                 if k == now.strftime("%Y-%m-%d"):
                     dev_[m_][1] += b_
+    # 7.16 (Petr 30. 12.: „vyčerpal jsem asi 2 GB… nedostal jsem žádnou hlášku“): zpráva po každých data_upozornit_MB je naléhavá, opakuje se do
+    # „Řeším“ a říká, kdo data spotřeboval; „jakmile zbývá 300 MB, po každých 100 MB naléhavě, že je třeba dokoupit“ (data_dokoupit_MB)
+    nm_d = lambda m_: (data.get("netd_n") or {}).get(m_) or m_
+    do_ = f"{(b - timedelta(days=1)).day}. {(b - timedelta(days=1)).month}."
+    tot_ = {m_: v_[0] for m_, v_ in dev_.items()}
+    stp = int(used // step_mb)
+    low_ = float(cfg.get("data_dokoupit_MB") or 300)
+    lo_ = max(0, -int(-rem // 100)) if rem <= low_ else 99
+    if "n" not in q:
+        q["n"] = stp
+    q.setdefault("dv", tot_)
+    if lo_ < q.get("lo", 99):
+        q["m"] = [f"📶 Dokup data pro Wi‑Fi chaty – zbývá {max(0, rem):.0f} MB",
+                  f"Musí vydržet do {do_}, pak se počítají znovu. Bez dat přestane fungovat hlídač i ovládání na dálku. "
+                  "Po dokoupení zapiš nový stav v Nastavení, položka „Výchozí stav dat“."]
+    elif stp > q["n"]:
+        w_ = max(((v_ - q["dv"].get(m_, 0), m_) for m_, v_ in tot_.items()), default=(0, ""))
+        q["m"] = [f"📶 Zkontroluj, kdo stahuje data – vyčerpáno {used / 1000:.1f} GB z {lim / 1000:.0f} GB".replace(".", ","),
+                  (f"Od minulé zprávy nejvíc spotřebovalo zařízení {nm_d(w_[1])}: {w_[0] / 1e6:.0f} MB. " if w_[0] >= 1e6 else "")
+                  + f"Zbývá {max(0, rem):.0f} MB do {do_}"]
+    if lo_ < q.get("lo", 99) or stp > q["n"]:
+        q["i"] = q.get("i", 0) + 1                      # nový krok = nová zpráva, i když je minulá potvrzená nebo odložená
+        q["dv"] = tot_
+    q["lo"], q["n"] = min(lo_, q.get("lo", 99)), max(stp, q["n"])
+    e_ = (st.get("al") or {}).get("data")
+    if e_ and e_.get("ack") and e_.get("lvl") == q.get("i"):
+        q.pop("m", None)
+    m_ = q.get("m") or ["", ""]
+    alarm(st, topic, "data", bool(q.get("m")), m_[0], m_[1], 5, "warning", ok_title=False, lvl=q.get("i", 0))
+    # jedno zařízení stahuje moc – počítá Raspberry každé 2 min (rt.dh: jméno, MAC, MB za hodinu, MB za 10 min)
+    RD = data.get("rt_devs") or {}
+    x_ = next((r for r in RD.get("dh") or [] if r[2] >= float(cfg.get("data_zarizeni_MB") or 50) and r[3] >= 1), None) \
+        if now.timestamp() - (RD.get("t") or 0) < 900 else None
+    alarm(st, topic, "data_dev", bool(x_), f"📶 Odpoj {nm_d(x_[1]) if x_ else ''} od Wi‑Fi chaty",
+          f"Za poslední hodinu stáhlo {x_[2]:.0f} MB, zbývá {max(0, rem):.0f} MB do {do_}" if x_ else "", 5, "warning",
+          ok_title="✓ Zařízení už data nestahuje")
     data["dqdev"] = {"since": data.get("netd_since"), "rows": sorted(
         [[(data.get("netd_n") or {}).get(m_, ""), m_, round(p_ / 1e6, 1), round(t_ / 1e6, 1)] for m_, (p_, t_) in dev_.items()],
         key=lambda r: -r[2])[:20]}
@@ -8402,7 +8430,7 @@ def lv_rules(cfg):
 PROB_KAM = {  # upozornění → karta aplikace (a záložka), kde je k němu víc
     "bat_low": "bat|bt_tab:now", "inv_al": "bat|bt_tab:now", "inv_riv": "bat|bt_tab:now", "frost": "bat|bt_tab:now", "gen_off": "gen|gn_tab:start",
     "wp_none": "river|rv_tab:now", "wp_fail": "river|rv_tab:now", "rsol_idle": "river|rv_tab:now", "pi_ticho": "sys", "reg": "sys", "gw": "sys", "wifi": "sys",
-    "plugs": "sys", "lights": "sys", "cloud": "sys", "victron": "sys", "flip_low": "flip", "flip_hot": "flip", "router": "flip", "data_sup": "flip|df_tab:wifi",
+    "plugs": "sys", "lights": "sys", "cloud": "sys", "victron": "sys", "flip_low": "flip", "flip_hot": "flip", "router": "flip", "data_sup": "flip|df_tab:wifi", "data": "flip|df_tab:wifi", "data_dev": "flip|df_tab:wifi",
     "fridge": "fridge", "fridge_vyp": "fridge", "wire": "wire", "pv": "pan", "fuse": "pan", "room_cold": "temps", "th_deaf": "temps"}
 PROB_ON = ("reg", "gw", "wifi", "plugs", "lights", "cloud", "victron", "router")   # + pi_*: patří do dlaždice „Chata online“
 
@@ -8433,7 +8461,7 @@ def problemy(data, st, now, cfg):
     lv = lambda k: (L.get(k) or ["ok", ""])
     if lv("room_cold")[0] == "crit" and away_bounds(now)[0]:
         add("room_cold", "crit", lv("room_cold")[1])
-    if lv("data_sup")[0] == "crit":
+    if lv("data_sup")[0] == "crit" and "data" not in al:
         add("data_sup", "crit", lv("data_sup")[1])
     if lv("th_deaf")[0] == "warn":
         n = int(lv("th_deaf")[1] or 0)

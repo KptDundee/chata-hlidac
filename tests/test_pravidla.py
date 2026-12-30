@@ -1954,6 +1954,61 @@ def a_mala_nabit_kdyz_jsem_doma():
 
 
 @pravidlo
+def a_ochrana_dat():
+    """7.16 / Raspberry 0.80 (Petr 30. 12.: „vyčerpal jsem 2 GB… nedostal jsem žádnou hlášku“; „Ano“; „když zbývá 300 MB, po každých 100 MB
+    naléhavě, že je třeba dokoupit“): zpráva po 500 MB naléhavá a s viníkem, dokoupení od 300 MB, jedno zařízení přes 50 MB za hodinu."""
+    import importlib.util
+    zpr, puv, pq, pt = [], H.ntfy, H.in_quiet, H.time.time
+    H.ntfy, H.in_quiet = (lambda t_, ti, m="", prio=3, *a, **k: zpr.append((ti, m, prio))), (lambda ts=None: True)
+    cfg = {"data_limit_MB": 5000, "data_upozornit_MB": 500, "data_zbyva": "2026-12-30 21:14 | 1100"}
+    t0, st = datetime(2026, 12, 30, 21, 30, tzinfo=TZ), {"fix_rt1209": 1}
+    D = {"net": {"rt": 3e9}, "netd": {"T": 0, "K": 0}}
+    dt = {"days": {"2026-12-30": D}, "netd_n": {"T": "telefon", "K": "kamera"}, "points": []}
+    def beh(mi, dal, tel=0, **k):
+        D["net"]["rt"] += dal * 1e6; D["netd"]["T"] += tel * 1e6; D["netd"]["K"] += (dal - tel) * 1e6
+        n = t0 + timedelta(minutes=mi); H.time.time = lambda: n.timestamp()
+        zpr.clear()
+        if "dh" in k:
+            dt["rt_devs"] = {"t": n.timestamp() - k.get("st", 60), "dh": k["dh"]}
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.data_quota(dt, st, n, cfg, "t")
+        return [z[0] for z in zpr]
+    try:
+        assert beh(0, 0) == [] and dt["dq"]["rem"] == 1100, "nový stav od operátora platí a nic nehlásí"
+        r = beh(10, 150, 120); assert r == ["📶 Zkontroluj, kdo stahuje data – vyčerpáno 4,0 GB z 5 GB"] or r == ["📶 Zkontroluj, kdo stahuje data – vyčerpáno 4,1 GB z 5 GB"], r
+        assert "zařízení telefon: 120 MB" in zpr[0][1] and zpr[0][2] == 5
+        assert len(beh(21, 1)) == 1, "opakuje se"
+        st["al"]["data"]["ack"] = True; assert beh(32, 1) == [] and beh(43, 1) == [] and "data" not in st["al"], "po Řeším ticho"
+        assert beh(50, 640) == ["📶 Zkontroluj, kdo stahuje data – vyčerpáno 4,7 GB z 5 GB"] or zpr[0][0].startswith("📶 Dokup"), zpr
+        beh(55, 0); zb = dt["dq"]["rem"]
+        for cil in (290, 190, 90, 0):                       # po každých 100 MB, i když je předchozí potvrzená
+            if st["al"].get("data"): st["al"]["data"]["ack"] = True
+            r = beh(56 + (300 - cil) / 10, dt["dq"]["rem"] - cil); assert r == [f"📶 Dokup data pro Wi‑Fi chaty – zbývá {cil} MB"], (cil, r, zb)
+        cfg["data_zbyva"] = "2026-12-30 23:00 | 2000"
+        assert beh(100, 0) == [] and "data" not in st["al"], "po dokoupení a zápisu stavu konec"
+        assert beh(110, 0, dh=[["x", "T", 60.0, 20.0]]) == ["📶 Odpoj telefon od Wi‑Fi chaty"] and "60 MB, zbývá 2000 MB do 12. 1." in zpr[0][1]
+        assert len(beh(121, 0, dh=[["x", "T", 90.0, 30.0]])) == 1, "opakuje se, dokud stahuje"
+        beh(130, 0, dh=[["x", "T", 90.0, 0.0]]); assert "data_dev" not in st["al"]
+        assert beh(140, 0, dh=[["x", "K", 49.0, 9.0]]) == [] and beh(150, 0, dh=[["x", "T", 90.0, 9.0]], st=2000) == []
+    finally:
+        H.ntfy, H.in_quiet, H.time.time = puv, pq, pt
+    sp = importlib.util.spec_from_file_location("pi_da", os.path.join(ROOT, "pi", "chata_pi.py"))
+    P = importlib.util.module_from_spec(sp); sp.loader.exec_module(P)
+    L, u = [], [1051e6]
+    P.log = P.ev = lambda *a, **k: None
+    P.conf, P.dispatch = (lambda: {"ROUTER_PASSWORD": "x"}), (lambda *a, **k: L.append("hlídač"))
+    P.router_read = lambda h, pw: {"dt": 1, "devs": [{"n": "tel", "mac": "T", "u": u[0]}, {"n": "k", "mac": "K", "u": 5e6}]}
+    pk = types.SimpleNamespace(send=lambda: L.append("balík"), last=0, rt=None, rt_t=0)
+    W = P.DataW({"sched": {"dmb": 50}}, pk, types.SimpleNamespace(subnet=lambda: "192.0.2."))
+    W.step(10000); assert pk.rt["dh"] == [] and not L, "staré počítadlo není stahování"
+    u[0] += 30e6; W.step(10120); assert pk.rt["dh"] == [["tel", "T", 30.0, 30.0]] and not L
+    u[0] += 30e6; W.step(10240); assert L == ["balík", "hlídač"]
+    W.step(10360); assert len(L) == 2, "hlídače spouštět nejvýš 1× za 10 min"
+    u[0] = 1e6; W.step(10480); assert pk.rt["dh"][0][2] == 61.0, "vynulované počítadlo"
+    W.step(15000); assert pk.rt["dh"] == []
+
+
+@pravidlo
 def a_vypnuta_zasuvka_lednice():
     """7.13 (Petr 30. 12.: „Vypnul jsem ji já omylem“ + „Ano“): vypnutá zásuvka lednice ve dvou měřeních po sobě = naléhavá zpráva, která
     se opakuje i ve spaní, dokud ji nezapne; je i v jediném seznamu problémů a na dlaždici. Nepřečtená zásuvka nic nemění."""
