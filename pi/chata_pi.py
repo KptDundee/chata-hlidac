@@ -35,6 +35,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.79 (Petr 30. 12.: „zelené tlačítko bylo a Raspberry dál pracovalo… po přepnutí zase nenaskočilo; hned oprav“): před přepnutím se už
+          nevypíná – jen uloží stav a zamkne kartu pro zápis, potvrdí a čeká na odpojení proudu; bez přepnutí do 10 min se restartuje
   - 0.78 (Petr 30. 12.: „než přepnu, zmáčknu tlačítko a ono korektně vypne Raspberry; po naběhnutí nového zdroje se samo zapne“): povel
           „vypni“ z aplikace – uložit stav, dokončit zápis, kartu zamknout pro zápis, potvrdit aplikaci a vypnout
   - 0.77 (Petr 30. 12.: „Ano“ – světla S1, S2 nešla 8 h ovládat a nikde to nebylo vidět): kdo je na Wi‑Fi a odmítá přihlášení, jde
@@ -135,7 +137,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.78"
+VER = "0.79"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1652,18 +1654,17 @@ class Relay:
         else:
             os._exit(0)                                        # systemd ho do 10 s spustí znovu
 
-    def vypni(self):
-        """0.78: vypnutí před přepnutím zdroje. Aplikaci potvrdí ok=1, až je karta opravdu zamčená pro zápis (od té chvíle odpojení
-        proudu nic nepoškodí); ok=0 = zamknout se nepovedlo, aplikace počká, až se systém vypne běžným způsobem."""
-        ev("ctl", True, "vypnuti")
-        log("Z aplikace: vypnout před přepnutím zdroje")
-        self.flush()
+    def zamkni(self):
+        """0.79: příprava na přepnutí zdroje. Uloží stav a zamkne kartu pro zápis; ok=1 až když je opravdu zamčená (od té chvíle
+        odpojení proudu nic nepoškodí). Raspberry běží dál a po přepnutí naběhne jako vždy. Když proud do 10 min nezmizí, restartuje se."""
+        log("Z aplikace: připravit na přepnutí zdroje")
         if ST_REF is not None:
             save(ST_REF)
         ok = karta_zamknout()
-        self.send({"pid": {"t": int(time.time()), "ctl": "vypni", "ok": 1 if ok else 0}})
-        time.sleep(1)
-        _sh(["systemctl", "poweroff"])
+        self.send({"pid": {"t": int(time.time()), "ctl": "zamkni", "ok": 1 if ok else 0}})
+        ev("ctl", ok, "prepnuti")                             # hlídač: 10 min ticha je plánovaných
+        time.sleep(600)
+        _sh(["systemctl", "reboot"])
 
     def command(self, m):
         n, on = m.get("n"), bool(m.get("on"))
@@ -1734,8 +1735,8 @@ class Relay:
                         CAMW.test_to = time.time() + 300    # 0.66: zkouška světla podle kamery
                         ev("camw", None, "zkouška 5 min – projdi před kamerou u vchodu")
                         self.send({"pid": {"t": int(time.time()), "ctl": "camtest", "ok": 1}})
-                    elif isinstance(m, dict) and m.get("pictl") == "vypni" and time.time() - float(m.get("t") or 0) < 60:
-                        threading.Thread(target=self.vypni, daemon=True).start()
+                    elif isinstance(m, dict) and m.get("pictl") == "zamkni" and time.time() - float(m.get("t") or 0) < 60:
+                        threading.Thread(target=self.zamkni, daemon=True).start()
                     elif isinstance(m, dict) and m.get("pictl") in ("restart", "reboot") and time.time() - float(m.get("t") or 0) < 120:
                         threading.Thread(target=self.ctl, args=(m["pictl"],), daemon=True).start()
             except Exception as e:

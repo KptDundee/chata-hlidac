@@ -203,7 +203,7 @@ polohy, sama zhasne po 20 min (příjezd podle telefonu) nebo po 5 min (zachytil
 ## I. Síť, router, Raspberry
 Přihlášení k Tapo (0.73): nejdřív dosavadní (KLAP), při odmítnutí nové (TPAP) – jen v `Klap._handshake`. ✅
 Co není v pořádku (7.02): JEDINÝ seznam `problemy` (data.prob) = všechna běžící upozornění + verdikty hlídače. Aplikace ho jen ukazuje všude stejně; výjimka: „Data nepřišla“ (hlídač neběží), stará aplikace, živé hodnoty z Raspberry (paměť, internet). ✅
-Přepnutí zdroje vypne router i Raspberry (zásuvka 5): před přepnutím tlačítko „Vypnout Raspberry před přepnutím“ (7.11); „přepni“ až po potvrzení, že je karta zamčená. ✅
+Přepnutí zdroje vypne router i Raspberry (zásuvka 5): před přepnutím tlačítko „Připravit Raspberry na přepnutí“ (7.15; nevypíná, jen zamkne kartu); „přepni“ až po potvrzení, že je karta zamčená. ✅
 Světlo nebo zásuvka, která nejde číst (7.10): jedno místo `plug_watch`; světla a odmítnuté přihlášení jednou, lednice opakovaně. Při stěhování na jinou Wi‑Fi: v Tapu odebrat a znovu přidat, po jednom, hned ověřit. ✅
 Vypnutá zásuvka lednice (dvě měření po sobě) je naléhavá a opakuje se, dokud ji nezapne (7.13, `fridge_check`). ✅
 „(4) Lednice není vidět“ je naléhavé a opakuje se (Petr 29. 12.: „hrozí zkažení jídla“) – neměnit na jednorázové. ✅

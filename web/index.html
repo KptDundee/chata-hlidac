@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "7.14", WEB_DEN = "30. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "7.15", WEB_DEN = "30. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -639,7 +639,7 @@ function rlStart(){
       try{ const m = JSON.parse(ev.data); if(m.relay){ LT_ST.flip = !!m.flip; LT_ST.pi = !!m.pi; LT_ST.pit = Date.now(); vypPi(LT_ST.pi); ltDet(); return; }
         if(m.pig){ if(DATA) DATA.pig = m.pig; return; }   /* 6.224: Raspberry řídí výkon River */
         if(m.pib){ if(DATA) DATA.pi_ble = m.pib; return; }   /* 6.227: Raspberry – Bluetooth */
-        if(m.pid && m.pid.ctl === "vypni"){ LT_ST.vypok = m.pid.ok ? 1 : 0; return; }   /* 7.11 */
+        if(m.pid && m.pid.ctl === "zamkni"){ LT_ST.vypok = m.pid.ok ? 1 : 0; return; }   /* 7.11 */
         if(m.pid){ if(m.pid.rcfg) PI_RCFG = m.pid.rcfg; if(m.pid.ctl){ PI_DIAG_CTL = {w: m.pid.ctl, t: Date.now()}; } else { PI_DIAG = m.pid; PI_DIAG.rx = Date.now(); } piDiagDraw(); return; }   /* 6.290: živý pohled do Raspberry */
         LT_ST.n++; LT_ST.last = Date.now(); LT_ST.flip = true; ltHandle(m); }catch(_){} };
   }catch(_){ RL_WS = null; }
@@ -4798,24 +4798,24 @@ function chgCard(d, h, C, extra){
    dobíjení do plna – nesoutěží s radami o jedno místo. Den a odhad dní počítá hlídač (fullplan: cur, n – zpřesňuje se každý běh) */
 function fcLine(d){ const f = (todoGet(d).sup || {}).fc; return f && f.co ? f : null; }   /* 6.500: od hlídače; 6.506: {co, proc} */
 /* 7.11 (Petr 30. 12.: „než přepnu, zmáčknu ho a ono korektně vypne Raspberry; po naběhnutí nového zdroje se samo zapne“): kdy se na
-   superstránce ukáže, říká hlídač (todo.sup.vyp); stejné tlačítko je pořád na stránce Raspberry. „Přepni“ až po potvrzení, že je karta zamčená. */
+   superstránce ukáže, říká hlídač (todo.sup.vyp); stejné tlačítko je pořád na stránce Raspberry. „Přepni“ až po potvrzení, že je karta zamčená.
+   7.15 (Petr: „hned oprav“): Raspberry se nevypíná, jen zamkne kartu a běží dál, dokud nezmizí proud. */
 let VYP = null, VYP_TM = null;
 const vypSet = s => { VYP = s ? {s, t: Date.now()} : null; vypDraw(); };
-const vypHtml = () => { const s = VYP && VYP.s, B = (t, x, c) => `<div style="min-height:44px;display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;font-size:15px;line-height:1.3;border:2px solid ${c};background:var(--surface)">${t}<span>${x}</span></div>`;
-  return s === "send" ? B(piIc("boot", 20), "<b>Vypínám Raspberry.</b> Ještě nepřepínej.", "var(--warn)")
-    : s === "ok" ? B(piIc("ok", 20, 3), "<b>Raspberry je vypnuté – teď přepni zdroj.</b> Po přepnutí se samo zapne.", "var(--good)")
-    : `${s === "err" ? `<div style="font-size:14px;line-height:1.35;margin-bottom:6px;color:var(--crit)"><b>Raspberry vypnutí nepotvrdilo.</b> Zkus to znovu. Když se to nepovede, přepni jako dřív.</div>` : ""}<button type="button" onclick="event.stopPropagation();vypGo()" style="width:100%;min-height:44px;border:1px solid var(--btnline);background:var(--btn);border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:15px;font-weight:700;color:var(--text);padding:8px 12px;cursor:pointer">${piIc("boot", 20)}Vypnout Raspberry před přepnutím</button>`; };
+const vypHtml = () => { if(VYP && VYP.s === "ok" && Date.now() - VYP.t > 600000) VYP = null; const s = VYP && VYP.s, B = (t, x, c) => `<div style="min-height:44px;display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;font-size:15px;line-height:1.3;border:2px solid ${c};background:var(--surface)">${t}<span>${x}</span></div>`;
+  return s === "send" ? B(piIc("boot", 20), "<b>Připravuji Raspberry.</b> Ještě nepřepínej.", "var(--warn)")
+    : s === "ok" ? B(piIc("ok", 20, 3), "<b>Karta je zamčená – teď přepni zdroj.</b> Raspberry dál svítí, to je v pořádku. Po přepnutí se samo spustí.", "var(--good)")
+    : `${s === "err" ? `<div style="font-size:14px;line-height:1.35;margin-bottom:6px;color:var(--crit)"><b>Raspberry přípravu nepotvrdilo.</b> Zkus to znovu. Když se to nepovede, přepni jako dřív.</div>` : ""}<button type="button" onclick="event.stopPropagation();vypGo()" style="width:100%;min-height:44px;border:1px solid var(--btnline);background:var(--btn);border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:15px;font-weight:700;color:var(--text);padding:8px 12px;cursor:pointer">${piIc("boot", 20)}Připravit Raspberry na přepnutí</button>`; };
 function vypDraw(){ document.querySelectorAll(".vypbox").forEach(x => { x.innerHTML = vypHtml(); }); try{ superFit(); }catch(_){} }
 function vypGo(){
-  if(!confirm("Vypnout Raspberry? Po přepnutí zdroje se samo zapne. Když zdroj nepřepneš, zůstane vypnuté a nebude nic hlídat ani řídit.")) return;
+  if(!confirm("Připravit Raspberry na přepnutí zdroje? Uloží data a zamkne kartu. Když zdroj do 10 minut nepřepneš, samo se restartuje a pojede dál.")) return;
   vypSet("send"); clearInterval(VYP_TM);
-  let sent = 0, pryc = 0; const t0 = Date.now(); LT_ST.vypok = null;
+  let sent = 0; const t0 = Date.now(); LT_ST.vypok = null;
   try{ ltReconnect(); }catch(_){}
   VYP_TM = setInterval(() => { const T = Date.now(), end = s => { clearInterval(VYP_TM); vypSet(s); };
-    if(!sent){ if(RL_WS && RL_WS.readyState === 1){ try{ RL_WS.send(JSON.stringify({pictl: "vypni", t: Math.round(T/1000)})); sent = T; }catch(_){} } else if(T - t0 > 15000) end("err"); return; }
+    if(!sent){ if(RL_WS && RL_WS.readyState === 1){ try{ RL_WS.send(JSON.stringify({pictl: "zamkni", t: Math.round(T/1000)})); sent = T; }catch(_){} } else if(T - t0 > 15000) end("err"); return; }
     if(LT_ST.vypok === 1) return end("ok");
-    if(!pryc && (LT_ST.vypok === 0 || (LT_ST.pi === false && LT_ST.pit > sent))) pryc = T;   /* bez potvrzení zámku: počkat, až systém doběhne */
-    if(pryc ? T - pryc > 20000 : T - sent > 30000) end(pryc ? "ok" : "err"); }, 300);
+    if(LT_ST.vypok === 0 || T - sent > 30000) end("err"); }, 300);   /* 7.15: zelená jen po potvrzení, že je karta zamčená */
 }
 /* Raspberry po přepnutí znovu naběhlo → zpět na tlačítko */
 function vypPi(on){ if(VYP && VYP.s === "ok"){ if(!on) VYP.off = 1; else if(VYP.off || Date.now() - VYP.t > 60000) vypSet(null); } }

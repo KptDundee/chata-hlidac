@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.15 / Raspberry 0.79 – 30. 12. 2026
+- Tlačítko „Připravit Raspberry na přepnutí“ (Petr: „zelené bylo a Raspberry dál pracovalo… hned oprav“): Raspberry se už nevypíná. Uloží
+  stav, zamkne kartu pro zápis, potvrdí a běží dál, dokud nezmizí proud. Zelená jen po potvrzení zámku. Bez přepnutí do 10 min restart.
+- Hlídač 10 min po přípravě o tichu z chaty mlčí.
+- Zjištění: 30. 12. odpoledne Raspberry po přepnutí běželo, ale do 16:24 nedostalo od routeru adresu (nepomohl ani restart routeru v 16:07).
+
 ## 7.14 – 30. 12. 2026
 - Malá River (Petr: „vždyť v 16 h odjíždím“; „plán by měl říct, kdy malou nabít – dnes večer“; „když jsem pryč, malá nebere nic“):
   „začni nejpozději v“ je čas, od kterého se celé nabíjení vejde do doby doma (dřív stačilo být doma při startu); kdy světla dojdou, říká jen

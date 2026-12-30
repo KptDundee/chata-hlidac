@@ -1998,7 +1998,8 @@ def a_zasuvka_bez_mereni_neni_nula():
 @pravidlo
 def a_vypnuti_raspberry_pred_prepnutim():
     """7.11 / Raspberry 0.78 (Petr 30. 12.: „tlačítko, které se objeví při přepínání zdroje… korektně vypne Raspberry“): superstránka ho ukáže,
-    jen když je mezi radami „teď“ přepnutí; Raspberry uloží stav, zamkne kartu, teprve pak potvrdí a vypne se."""
+    jen když je mezi radami „teď“ přepnutí; Raspberry uloží stav, zamkne kartu, teprve pak potvrdí. 7.15 / 0.79 („hned oprav“): nevypíná se, běží dál; bez přepnutí do 10 min restart;
+    hlídač o plánovaném tichu 10 min mlčí, pak upozorní."""
     import importlib.util, tempfile
     R = lambda a: [{"lvl": "warn", "txt": "Přepni na solár.", "act": a, "tile": "sol"}]
     V = lambda n, l=(): H.todo_view({"rivers": []}, d(12, 0), {"sirka": 50, "delka": 14}, n, list(l))[1].get("vyp")
@@ -2014,11 +2015,21 @@ def a_vypnuti_raspberry_pred_prepnutim():
             open(mo, "w").write(f"proc /proc proc ro 0 0\n/dev/mmcblk0p2 / ext4 {opt} 0 0\n")
             assert P.karta_zamknout(.2, sq, mo) is ma and open(sq).read() == "u", opt
     r = P.Relay.__new__(P.Relay)
-    r.send, r.flush = (lambda o: L.append(o["pid"]["ok"])), (lambda: L.append("fronta"))
+    r.send, P.ev = (lambda o: L.append(o["pid"]["ok"])), (lambda k, ok, n: L.append((k, ok, n)))
+    P.time = types.SimpleNamespace(time=time.time, sleep=lambda s: L.append(s))
     P.ST_REF, P.save, P._sh = {}, (lambda st: L.append("stav")), (lambda c, *a: L.append(c[-1]))
     for z in (True, False):
         L.clear(); P.karta_zamknout = lambda: L.append("zámek") or z
-        r.vypni(); assert L == ["fronta", "stav", "zámek", int(z), "poweroff"], L
+        r.zamkni(); assert L == ["stav", "zámek", int(z), ("ctl", z, "prepnuti"), 600, "reboot"], L
+    assert "poweroff" not in "".join(l for l in open(os.path.join(ROOT, "pi", "chata_pi.py"), encoding="utf-8") if "_sh(" in l)
+    puv, H.alarm, ma, t = H.alarm, lambda st, t_, k, on, *a, **kw: ma.append(on), [], time.time()
+    try:
+        for ev_, cek in (([], True), ([[t - 300, "ctl", "prepnuti", 1, 0]], False), ([[t - 700, "ctl", "prepnuti", 1, 0]], True)):
+            ma.clear()
+            H.pi_silence({}, {"inverter": {"t": t - 400}, "rl_st": {"pi": False, "t": t}, "pi_ev": ev_}, {"zdroj_dat": "raspberry"}, "t")
+            assert ma == [cek], (ev_, ma)
+    finally:
+        H.alarm = puv
 
 
 @pravidlo
