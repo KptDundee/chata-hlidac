@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "7.17", WEB_DEN = "30. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "7.18", WEB_DEN = "31. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -636,10 +636,9 @@ function rlStart(){
     ws.onclose = () => { if(RL_WS!==ws) return; LT_ST.open = false; RL_RETRY = Date.now() + 5000; clearInterval(RL_PING); ltDet(); };
     ws.onerror = () => {};
     ws.onmessage = ev => { LT_ST.ka = Date.now(); if(ev.data === "pong") return;
-      try{ const m = JSON.parse(ev.data); if(m.relay){ LT_ST.flip = !!m.flip; LT_ST.pi = !!m.pi; LT_ST.pit = Date.now(); vypPi(LT_ST.pi); ltDet(); return; }
+      try{ const m = JSON.parse(ev.data); if(m.relay){ LT_ST.flip = !!m.flip; LT_ST.pi = !!m.pi; LT_ST.pit = Date.now(); ltDet(); return; }
         if(m.pig){ if(DATA) DATA.pig = m.pig; return; }   /* 6.224: Raspberry řídí výkon River */
         if(m.pib){ if(DATA) DATA.pi_ble = m.pib; return; }   /* 6.227: Raspberry – Bluetooth */
-        if(m.pid && m.pid.ctl === "zamkni"){ LT_ST.vypok = m.pid.ok ? 1 : 0; return; }   /* 7.11 */
         if(m.pid){ if(m.pid.rcfg) PI_RCFG = m.pid.rcfg; if(m.pid.ctl){ PI_DIAG_CTL = {w: m.pid.ctl, t: Date.now()}; } else { PI_DIAG = m.pid; PI_DIAG.rx = Date.now(); } piDiagDraw(); return; }   /* 6.290: živý pohled do Raspberry */
         LT_ST.n++; LT_ST.last = Date.now(); LT_ST.flip = true; ltHandle(m); }catch(_){} };
   }catch(_){ RL_WS = null; }
@@ -4797,28 +4796,6 @@ function chgCard(d, h, C, extra){
 /* 6.496 (Petr 23. 12.: „když bude zdravotní dobíjení baterie, bude to na superstránce napsané“; „2, 3 ano“): stálý řádek v den
    dobíjení do plna – nesoutěží s radami o jedno místo. Den a odhad dní počítá hlídač (fullplan: cur, n – zpřesňuje se každý běh) */
 function fcLine(d){ const f = (todoGet(d).sup || {}).fc; return f && f.co ? f : null; }   /* 6.500: od hlídače; 6.506: {co, proc} */
-/* 7.11 (Petr 30. 12.: „než přepnu, zmáčknu ho a ono korektně vypne Raspberry; po naběhnutí nového zdroje se samo zapne“): kdy se na
-   superstránce ukáže, říká hlídač (todo.sup.vyp); stejné tlačítko je pořád na stránce Raspberry. „Přepni“ až po potvrzení, že je karta zamčená.
-   7.15 (Petr: „hned oprav“): Raspberry se nevypíná, jen zamkne kartu a běží dál, dokud nezmizí proud. */
-let VYP = null, VYP_TM = null;
-const vypSet = s => { VYP = s ? {s, t: Date.now()} : null; vypDraw(); };
-const vypHtml = () => { if(VYP && VYP.s === "ok" && Date.now() - VYP.t > 600000) VYP = null; const s = VYP && VYP.s, B = (t, x, c) => `<div style="min-height:44px;display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;font-size:15px;line-height:1.3;border:2px solid ${c};background:var(--surface)">${t}<span>${x}</span></div>`;
-  return s === "send" ? B(piIc("boot", 20), "<b>Připravuji Raspberry.</b> Ještě nepřepínej.", "var(--warn)")
-    : s === "ok" ? B(piIc("ok", 20, 3), "<b>Karta je zamčená – teď přepni zdroj.</b> Raspberry dál svítí, to je v pořádku. Po přepnutí se samo spustí.", "var(--good)")
-    : `${s === "err" ? `<div style="font-size:14px;line-height:1.35;margin-bottom:6px;color:var(--crit)"><b>Raspberry přípravu nepotvrdilo.</b> Zkus to znovu. Když se to nepovede, přepni jako dřív.</div>` : ""}<button type="button" onclick="event.stopPropagation();vypGo()" style="width:100%;min-height:44px;border:1px solid var(--btnline);background:var(--btn);border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:15px;font-weight:700;color:var(--text);padding:8px 12px;cursor:pointer">${piIc("boot", 20)}Připravit Raspberry na přepnutí</button>`; };
-function vypDraw(){ document.querySelectorAll(".vypbox").forEach(x => { x.innerHTML = vypHtml(); }); try{ superFit(); }catch(_){} }
-function vypGo(){
-  if(!confirm("Připravit Raspberry na přepnutí zdroje? Uloží data a zamkne kartu. Když zdroj do 10 minut nepřepneš, samo se restartuje a pojede dál.")) return;
-  vypSet("send"); clearInterval(VYP_TM);
-  let sent = 0; const t0 = Date.now(); LT_ST.vypok = null;
-  try{ ltReconnect(); }catch(_){}
-  VYP_TM = setInterval(() => { const T = Date.now(), end = s => { clearInterval(VYP_TM); vypSet(s); };
-    if(!sent){ if(RL_WS && RL_WS.readyState === 1){ try{ RL_WS.send(JSON.stringify({pictl: "zamkni", t: Math.round(T/1000)})); sent = T; }catch(_){} } else if(T - t0 > 15000) end("err"); return; }
-    if(LT_ST.vypok === 1) return end("ok");
-    if(LT_ST.vypok === 0 || T - sent > 30000) end("err"); }, 300);   /* 7.15: zelená jen po potvrzení, že je karta zamčená */
-}
-/* Raspberry po přepnutí znovu naběhlo → zpět na tlačítko */
-function vypPi(on){ if(VYP && VYP.s === "ok"){ if(!on) VYP.off = 1; else if(VYP.off || Date.now() - VYP.t > 60000) vypSet(null); } }
 /* 7.17 (Petr: „nevím, jestli je verze Raspberry aktuální“): nejnovější verzi říká hlídač (pi.nver); jedno místo pro všechna zobrazení */
 const piVerH = (P, dl) => { const N = P.nver || (DATA && DATA.pi && DATA.pi.nver); return !P.ver ? "?" : escH(P.ver) + (!N ? "" : P.ver === N ? ` <span style="color:var(--good)">aktuální</span>`
   : ` <span style="color:var(--warn);font-weight:700">čeká na ${escH(N)}</span>${dl ? " – stáhne si ji samo do hodiny, po nabíjení z generátoru do 4 hodin od Startu nebo hned po restartu" : ""}`); };
@@ -4956,8 +4933,7 @@ function superHtml(d, h){
       : fb("benzin", "⛽ Benzín") + fb("lpg", "🔥 Plyn");
     const gnote = GP ? (GP.err ? `<b style="color:var(--crit)">${escH(GP.err)}</b>` : GP.ok ? `<b style="color:var(--good)">✓ Spuštěno na ${GP.f === "lpg" ? "plyn" : "benzín"}</b> – nastartuj generátor a zapoj River · ${agoS(GP.t/1000) === "teď" ? "právě teď" : "před " + agoS(GP.t/1000)}` : `Odesílám start na ${GP.f === "lpg" ? "plyn" : "benzín"}…`) : "";
     return `<div class="card supgen" data-go='${escH(JSON.stringify([null, null, "det:gen"]))}' role="button" tabindex="0" style="cursor:pointer;padding:8px 10px;display:flex;align-items:center;gap:6px">${left}${btns}</div><div class="sub" data-gnote style="font-size:12px;margin:-4px 2px 6px">${gnote}</div>`; })();
-  const vyp = SUP.vyp || VYP ? `<div class="vypbox" style="margin-bottom:8px">${vypHtml()}</div>` : "";
-  return strip + vyp + sceneCard(d, h) + gen + `<div id="super_grid" style="display:grid;grid-template-columns:repeat(${three.length > 3 ? 2 : three.length}, 1fr);gap:6px;margin-bottom:6px">${three.join("")}</div>`
+  return strip + sceneCard(d, h) + gen + `<div id="super_grid" style="display:grid;grid-template-columns:repeat(${three.length > 3 ? 2 : three.length}, 1fr);gap:6px;margin-bottom:6px">${three.join("")}</div>`
     + `<button type="button" id="super_done">Hotovo – pořadí uloženo</button>`
     + `<button type="button" id="super_more" style="margin:auto auto 6px;border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px"><span style="font-size:20px;line-height:1">⌃</span>táhni nahoru – pod tím je celá stránka</button>`;
 }
@@ -5115,7 +5091,7 @@ function piDiagHtml(){
   /* ovládání */
   const bt = (w, ic, t) => `<button type="button" onclick="piDiagCtl('${w}')" style="min-height:64px;border:1px solid var(--btnline);background:var(--btn);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:inherit;font-size:13.5px;font-weight:600;color:var(--text);padding:8px">${piIc(ic, 20)}${t}</button>`;
   const ctl = PI_DIAG_CTL && now - PI_DIAG_CTL.t < 180000 ? `<div class="sub" style="margin-top:4px">${PI_DIAG_CTL.w === "rcfg" ? (PI_RCFG ? "Nastavení routeru přečteno – je níž" : "Čtu nastavení routeru") : PI_DIAG_CTL.w === "camtest" ? "Zkouška kamery běží 5 min – počkej minutu a projdi před kamerou u vchodu" : PI_DIAG_CTL.w === "rtest1" ? "Zátěžový test běží (15 min)" : PI_DIAG_CTL.w === "rtest2" ? "Test připojení běží (Raspberry bude chvílemi offline)" : PI_DIAG_CTL.w === "router" ? "Router se restartuje" : PI_DIAG_CTL.w === "reboot" ? "Raspberry se restartuje" : "Program se restartuje"}${PI_DIAG_CTL.wait ? " (navazuji spojení s prostředníkem)" : PI_DIAG_CTL.sent ? " (povel odeslán)" : " (Raspberry potvrdilo)"}…</div>` : "";
-  const ovl = `<div class="card"><h2 style="margin:0 0 10px">Ovládání</h2><div class="vypbox" style="margin-bottom:10px">${vypHtml()}</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">${bt("restart", "rst", "Restart programu")}${bt("reboot", "boot", "Restart Raspberry")}${bt("router", "net", "Restart routeru")}${bt("rtest1", "net", "Zátěžový test routeru")}${bt("rtest2", "net", "Test připojení k routeru")}${bt("rcfg", "net", "Nastavení routeru")}${bt("camtest", "net", "Zkouška kamery a světla")}</div>${ctl}${piRcfgHtml()}
+  const ovl = `<div class="card"><h2 style="margin:0 0 10px">Ovládání</h2><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">${bt("restart", "rst", "Restart programu")}${bt("reboot", "boot", "Restart Raspberry")}${bt("router", "net", "Restart routeru")}${bt("rtest1", "net", "Zátěžový test routeru")}${bt("rtest2", "net", "Test připojení k routeru")}${bt("rcfg", "net", "Nastavení routeru")}${bt("camtest", "net", "Zkouška kamery a světla")}</div>${ctl}${piRcfgHtml()}
     <div class="sub" style="font-size:12.5px;line-height:1.4;margin-top:8px">Restart programu trvá asi 20 s, restart Raspberry asi 2 min – mezitím nic nehlídá ani neřídí. Restart routeru: asi 2 min bez internetu (Raspberry ho restartuje i samo, když internet 10 min nejde). Funguje, jen když je Raspberry na internetu.<br>Testy routeru jen v místní síti (data nespotřebují), spouštěj je, jen když jsi na chatě – router se může zaseknout. Výsledek přijde do „Co se dělo“ a do záznamů.</div></div>`;
   /* podrobnosti (sbalené) */
   const sec = (t, s, body, tog, id) => `<details class="pidet"${id ? ` id="${id}"` : ""}${tog ? ` ontoggle="if(this.open) ${tog}"` : ""}><summary><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:500">${t}</span><span class="sub" style="font-size:12.5px">${s}</span></span><span class="pichev" aria-hidden="true">›</span></summary><div style="padding:4px 0 10px">${body}</div></details>`;

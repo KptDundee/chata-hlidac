@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.18 / Raspberry 0.81 – 31. 12. 2026
+- Tlačítko před přepnutím zdroje (7.11, 7.15; Raspberry 0.78, 0.79) úplně zrušeno. Petr: „Když ho jen vypojím, přihlásí se. Když zmáčknu tvoje
+  tlačítko, tak ne.“ Po třech přepnutích 30. 12. se Raspberry nevrátilo do sítě. Příčina není zjištěná.
+
 ## 7.17 – 30. 12. 2026
 - U verze Raspberry je vidět, jestli je aktuální (Petr: „je tam číslo verze, ale nevím, jestli je aktuální“): „0.80 aktuální“, nebo
   „0.79 čeká na 0.80“ – nahoře, dole u verzí i na stránce Raspberry. Nejnovější verzi říká hlídač (`pi.nver`).

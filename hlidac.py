@@ -8929,11 +8929,7 @@ def todo_view(data, now, cfg, now_, later_):
             rows.append({"lvl": "crit", "txt": f"🔋 {rv_short(r.get('name'))} je vybitá – má {r['soc']:.0f} %.",
                          "proc": f"Je pod tvrdou mezí {mez_:.0f} % a nenabíjí se.", "tile": "river"})
     later_t = ("Později: " + sx_(later_[0])[0]) if later_ and not any(y.get("lvl") in ("crit", "warn") for y in now_) else ""
-    # 7.11 (Petr 30. 12.: „tlačítko, které se objeví při přepínání zdroje – než přepnu, zmáčknu ho a korektně vypne Raspberry“)
-    sup_ = {"rows": rows, "later": later_t, "fc": fc_}
-    if any(y.get("act") in ("switch", "decide") for y in now_):
-        sup_["vyp"] = 1
-    return bub, sup_
+    return bub, {"rows": rows, "later": later_t, "fc": fc_}
 
 
 def todo_act(txt):
@@ -13147,9 +13143,6 @@ def pi_silence(st, data, cfg, topic):
         # 6.461 (Petr 20. 12.: „prostě pokud není připojen k prostředníkovi a hotovo! Nic víc“): z chaty nechodí data = Raspberry
         # není připojené k prostředníkovi (stav z tohoto běhu). Žádná jiná podmínka.
         sil_ = rl_.get("pi") is False and time.time() - (rl_.get("t") or 0) < 900
-        # 7.15 (Petr 30. 12.: „To je špatný vtip? Přepínal jsem“): ticho do 10 min po přípravě na přepnutí (tlačítko) je plánované
-        if sil_ and any(str(e_[1]) == "ctl" and str(e_[2]) == "prepnuti" and time.time() - e_[0] < 600 for e_ in (data or {}).get("pi_ev") or []):
-            sil_ = False
         # 6.457 (Petr 20. 12.: „bez proudu, když chatu nenapájí nic“): jela ze soláru a solární baterie byla naposledy u alarmu
         # (měnič se vypíná) → chata je bez proudu; jinak „nechodí data“. Vybitou River hlásí check_river („bez proudu“ stupeň 3).
         a_soc_ = ocv_soc((cfg.get("baterie_kriticka_V") or 12.0) + 0.05)

@@ -35,6 +35,7 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.81 (Petr 31. 12.: „když ho jen vypojím, přihlásí se; když zmáčknu tvoje tlačítko, tak ne“): příprava na přepnutí (0.78, 0.79) zrušena
   - 0.80 (Petr 30. 12.: „vyčerpal jsem 2 GB… potřebuju ochranu“; „Ano“): router se čte každé 2 min (jen v místní síti, data nestojí) na jednom
           místě (DataW); zařízení, které za hodinu stáhne přes limit od hlídače (50 MB) a dál stahuje → hned balík a spustit hlídače
   - 0.79 (Petr 30. 12.: „zelené tlačítko bylo a Raspberry dál pracovalo… po přepnutí zase nenaskočilo; hned oprav“): před přepnutím se už
@@ -139,7 +140,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.80"
+VER = "0.81"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -701,25 +702,6 @@ def conf():
     except OSError:
         pass
     return c
-
-
-def karta_zamknout(max_s=8, sysrq="/proc/sysrq-trigger", mounts="/proc/mounts"):
-    """0.78: dokončí zápisy a přepne všechny disky jen pro čtení → True, když je hlavní disk opravdu zamčený."""
-    try:
-        os.sync()
-        with open(sysrq, "w") as f:
-            f.write("u")
-        t0 = time.time()
-        while time.time() - t0 < max_s:
-            for ln in open(mounts):
-                p = ln.split()
-                if len(p) > 3 and p[1] == "/" and p[0] != "rootfs" and "ro" in p[3].split(","):
-                    os.sync()
-                    return True
-            time.sleep(0.3)
-    except OSError as e:
-        log("Zamknutí karty:", e)
-    return False
 
 
 def load():
@@ -1656,18 +1638,6 @@ class Relay:
         else:
             os._exit(0)                                        # systemd ho do 10 s spustí znovu
 
-    def zamkni(self):
-        """0.79: příprava na přepnutí zdroje. Uloží stav a zamkne kartu pro zápis; ok=1 až když je opravdu zamčená (od té chvíle
-        odpojení proudu nic nepoškodí). Raspberry běží dál a po přepnutí naběhne jako vždy. Když proud do 10 min nezmizí, restartuje se."""
-        log("Z aplikace: připravit na přepnutí zdroje")
-        if ST_REF is not None:
-            save(ST_REF)
-        ok = karta_zamknout()
-        self.send({"pid": {"t": int(time.time()), "ctl": "zamkni", "ok": 1 if ok else 0}})
-        ev("ctl", ok, "prepnuti")                             # hlídač: 10 min ticha je plánovaných
-        time.sleep(600)
-        _sh(["systemctl", "reboot"])
-
     def command(self, m):
         n, on = m.get("n"), bool(m.get("on"))
         if time.time() - float(m.get("t") or 0) > 120:      # starý povel neplatí
@@ -1737,8 +1707,6 @@ class Relay:
                         CAMW.test_to = time.time() + 300    # 0.66: zkouška světla podle kamery
                         ev("camw", None, "zkouška 5 min – projdi před kamerou u vchodu")
                         self.send({"pid": {"t": int(time.time()), "ctl": "camtest", "ok": 1}})
-                    elif isinstance(m, dict) and m.get("pictl") == "zamkni" and time.time() - float(m.get("t") or 0) < 60:
-                        threading.Thread(target=self.zamkni, daemon=True).start()
                     elif isinstance(m, dict) and m.get("pictl") in ("restart", "reboot") and time.time() - float(m.get("t") or 0) < 120:
                         threading.Thread(target=self.ctl, args=(m["pictl"],), daemon=True).start()
             except Exception as e:
