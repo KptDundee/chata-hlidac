@@ -1924,6 +1924,22 @@ def r_zasuvka_odmita_spojeni_oslovit():
 
 
 @pravidlo
+def a_zasuvka_bez_mereni_neni_nula():
+    """7.12 (Petr 30. 12.: „Zásuvka 8 neměří, neumí to – uprav to“): „je zapnutá, ale nic nebere“ jen u zásuvky, která spotřebu měří."""
+    puv, H.alarm, ma = H.alarm, lambda st, t, k, on, *a, **kw: ma.append(on), []
+    try:
+        for w, cek in ((None, False), (0, True), (3, True), (150, False)):
+            st, x = {}, {"ip": "8", "on": 1, **({} if w is None else {"w": w})}
+            for mi in (0, 12):
+                n = d(12, 0) + timedelta(minutes=mi); ma.clear()
+                with contextlib.redirect_stdout(io.StringIO()):
+                    H.rsol_rules({"pi_pkts": [{"ts": n.timestamp(), "tp": [x]}]}, st, n, "t", {"zasuvka_rv_solar": 8})
+            assert ma == [cek], (w, ma)
+    finally:
+        H.alarm = puv
+
+
+@pravidlo
 def a_vypnuti_raspberry_pred_prepnutim():
     """7.11 / Raspberry 0.78 (Petr 30. 12.: „tlačítko, které se objeví při přepínání zdroje… korektně vypne Raspberry“): superstránka ho ukáže,
     jen když je mezi radami „teď“ přepnutí; Raspberry uloží stav, zamkne kartu, teprve pak potvrdí a vypne se."""

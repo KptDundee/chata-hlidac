@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.12 – 30. 12. 2026
+- „Zásuvka 8 je zapnutá, ale nic nebere“ jen u zásuvky, která spotřebu měří (Petr: „zásuvka 8 neměří… uprav to“). Osmička neměří a chybějící
+  údaj se bral jako nula.
+
 ## 7.11 / Raspberry 0.78 – 30. 12. 2026
 - Tlačítko „Vypnout Raspberry před přepnutím“ (Petr: „než přepnu, zmáčknu ho a ono korektně vypne Raspberry; po naběhnutí nového zdroje se
   samo zapne“). Na superstránce, když je mezi radami „teď“ přepnutí zdroje (rozhoduje hlídač, `todo.sup.vyp`), a pořád na stránce

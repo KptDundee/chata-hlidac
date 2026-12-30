@@ -11275,7 +11275,7 @@ def rsol_rules(data, st, now, topic, cfg):
         print("Nabíjení ze soláru – předpověď:", e)
     pk = (data.get("pi_pkts") or [{}])[-1]
     x = next((x for x in pk.get("tp") or [] if str(x.get("ip")) == p8_), None)
-    idle = bool(x) and ts - (pk.get("ts") or 0) < 1200 and x.get("on") == 1 and (x.get("w") or 0) < 15
+    idle = bool(x) and ts - (pk.get("ts") or 0) < 1200 and x.get("on") == 1 and x.get("w") is not None and x["w"] < 15   # 7.12: zásuvka bez měření → nevíme, nehlásit
     if idle:
         st["rsol_idle"] = st.get("rsol_idle") or int(ts)
     else:
