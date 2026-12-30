@@ -1924,6 +1924,32 @@ def r_zasuvka_odmita_spojeni_oslovit():
 
 
 @pravidlo
+def a_vypnuta_zasuvka_lednice():
+    """7.13 (Petr 30. 12.: „Vypnul jsem ji já omylem“ + „Ano“): vypnutá zásuvka lednice ve dvou měřeních po sobě = naléhavá zpráva, která
+    se opakuje i ve spaní, dokud ji nezapne; je i v jediném seznamu problémů a na dlaždici. Nepřečtená zásuvka nic nemění."""
+    zpr, puv, pq, pt = [], H.ntfy, H.in_quiet, H.time.time
+    H.ntfy, H.in_quiet = (lambda t_, ti, m="", *a, **k: zpr.append((ti, m))), (lambda ts=None: True)
+    st, dt, t0 = {}, {}, d(12, 0)
+    def beh(mi, mer, **p):
+        n = t0 + timedelta(minutes=mi); H.time.time = lambda: n.timestamp()
+        dt["inverter"] = {"t": mer, "tp": [{"ip": "4", "n": "(4) Lednice (R)", **p}]}
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.fridge_check(dt, st, n, "t", {"zasuvka_lednice": "4"})
+        return dt["fridge"]["state"]
+    try:
+        assert beh(0, 1, on=1, w=45) == "ok" and beh(10, 2, on=0, w=0) == "ok" and beh(12, 2, on=0, w=0) == "ok" and not zpr, "jedno měření nestačí"
+        assert beh(20, 3, on=0, w=0) == "vyp" and zpr == [("🧊 Zapni zásuvku lednice (4)", "Je vypnutá, lednice nechladí a jídlo se může zkazit.")], zpr
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.problemy(dt, st, t0, {})
+        assert any(x["k"] == "fridge_vyp" and x["lvl"] == "crit" and x["tile"] == "fridge" for x in dt["prob"])
+        beh(31, 4, on=0, w=0); beh(42, 5, off=1); assert len(zpr) == 3 and dt["fridge"]["state"] == "vyp", "opakuje se"
+        zpr.clear(); assert beh(50, 6, on=1, w=60) == "ok" and "fridge_vyp" not in st["al"]
+        beh(60, 7, on=0); assert beh(70, 8, on=1, w=0) == "ok" and beh(80, 9, on=0) == "ok" and not zpr, "počítá se znovu od nuly"
+    finally:
+        H.ntfy, H.in_quiet, H.time.time = puv, pq, pt
+
+
+@pravidlo
 def a_zasuvka_bez_mereni_neni_nula():
     """7.12 (Petr 30. 12.: „Zásuvka 8 neměří, neumí to – uprav to“): „je zapnutá, ale nic nebere“ jen u zásuvky, která spotřebu měří."""
     puv, H.alarm, ma = H.alarm, lambda st, t, k, on, *a, **kw: ma.append(on), []

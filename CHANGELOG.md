@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.13 – 30. 12. 2026
+- Vypnutá zásuvka lednice (4) ve dvou měřeních po sobě = naléhavá zpráva „Zapni zásuvku lednice“, opakuje se, dokud není zapnutá (Petr „Ano“;
+  30. 12. ji vypnul omylem a hlídač by to poznal až podle teploty nebo dlouhého stání kompresoru). Stejně i na dlaždici Lednice.
+
 ## 7.12 – 30. 12. 2026
 - „Zásuvka 8 je zapnutá, ale nic nebere“ jen u zásuvky, která spotřebu měří (Petr: „zásuvka 8 neměří… uprav to“). Osmička neměří a chybějící
   údaj se bral jako nula.

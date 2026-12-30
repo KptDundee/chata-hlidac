@@ -6634,6 +6634,7 @@ def fridge_check(data, st, now, topic, cfg):
     • stojí déle než max(lednice_ticho_h, 1,5× nejdelší stání za 7 dní) → porucha / bez proudu → jídlo se kazí
       (přizpůsobí se zimě: ve studené chatě stojí kompresor déle)
     • běží déle než max(lednice_bezi_h, 1,5× nejdelší běh za 7 dní) → otevřené dveře / námraza / porucha
+    • 7.13: zásuvka vypnutá ve dvou měřeních po sobě → naléhavé, opakuje se, dokud ji nezapne (Petr 30. 12. ji vypnul omylem, hlídač mlčel)
     • zásuvku, která nejde přečíst, hlásí jen plug_watch (7.02; dřív tu bylo druhé pravidlo „≥ 1 h“)
     Každý stav jednou, při návratu do normálu zpráva „zase v pořádku“."""
     if not cfg.get("lednice_hlidat", True):
@@ -6699,6 +6700,17 @@ def fridge_check(data, st, now, topic, cfg):
     lim_off = max((cfg.get("lednice_ticho_h") or 3) * 3600, 1.5 * max_off)
     lim_on = max((cfg.get("lednice_bezi_h") or 2) * 3600, 1.5 * max_on)
     fs = st.setdefault("fridge", {})
+    inv_ = data.get("inverter") or {}
+    p_ = next((p for p in inv_.get("tp") or [] if str(p.get("ip")) == fid and not p.get("off") and p.get("err") is None and p.get("on") is not None), None)
+    if p_ and p_["on"]:
+        fs.pop("vyp", None)
+    elif p_:                                                    # nepřečtená zásuvka stav nemění – tu hlásí plug_watch
+        v_ = fs.setdefault("vyp", {"n": 0, "od": inv_.get("t") or int(ts)})
+        if v_.get("t") != inv_.get("t"):
+            v_["n"], v_["t"] = v_["n"] + 1, inv_.get("t")
+    vyp_ = (fs.get("vyp") or {}).get("n", 0) >= 2
+    alarm(st, topic, "fridge_vyp", vyp_, f"🧊 Zapni zásuvku lednice ({fid})", "Je vypnutá, lednice nechladí a jídlo se může zkazit.", 5, "warning",
+          ok_title="✓ Zásuvka lednice je zase zapnutá")
     state, info = "ok", {}
     if state == "ok" and cur and ts - cur[2] < 1800 and len(smp) >= 6:
         dur = cur[2] - cur[1]
@@ -6721,6 +6733,8 @@ def fridge_check(data, st, now, topic, cfg):
           "🧊 Lednice nechladí" if t_hot or state == "off" else "🧊 Lednice běží bez přestávky",
           "\n".join(x for x in (t_msg, c_msg) if x), 4, "warning", ok_title="✓ Lednice zase normálně chladí")
     fs["state"] = state
+    if vyp_:
+        state, info = "vyp", {"od": fs["vyp"]["od"]}
     data["fridge"] = {"state": state, **info, "room": round(room_, 1) if room_ is not None else None, "warm": bool(warm_), "max_off_h": round(max_off / 3600, 1), "max_on_h": round(max_on / 3600, 1),
                       "now_on": bool(cur and cur[0]) if cur else None, "since": cur[1] if cur else None}
 
@@ -8388,7 +8402,7 @@ PROB_KAM = {  # upozornění → karta aplikace (a záložka), kde je k němu v�
     "bat_low": "bat|bt_tab:now", "inv_al": "bat|bt_tab:now", "inv_riv": "bat|bt_tab:now", "frost": "bat|bt_tab:now", "gen_off": "gen|gn_tab:start",
     "wp_none": "river|rv_tab:now", "wp_fail": "river|rv_tab:now", "rsol_idle": "river|rv_tab:now", "pi_ticho": "sys", "reg": "sys", "gw": "sys", "wifi": "sys",
     "plugs": "sys", "lights": "sys", "cloud": "sys", "victron": "sys", "flip_low": "flip", "flip_hot": "flip", "router": "flip", "data_sup": "flip|df_tab:wifi",
-    "fridge": "fridge", "wire": "wire", "pv": "pan", "fuse": "pan", "room_cold": "temps", "th_deaf": "temps"}
+    "fridge": "fridge", "fridge_vyp": "fridge", "wire": "wire", "pv": "pan", "fuse": "pan", "room_cold": "temps", "th_deaf": "temps"}
 PROB_ON = ("reg", "gw", "wifi", "plugs", "lights", "cloud", "victron", "router")   # + pi_*: patří do dlaždice „Chata online“
 
 

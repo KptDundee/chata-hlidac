@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "7.12", WEB_DEN = "30. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "7.13", WEB_DEN = "30. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3781,12 +3781,12 @@ function tileFridge(d, h){
   if(tpd!=null) rows.push(["dnes", kWh(tpd)]);
   // 6.65: v teple (pokoj ≥ 25 °C) lednice nestíhá – není to porucha, jen klidná informace (oranžově, bez upozornění)
   const warmT = fr && fr.warm && (fr.state==="warm" || hotT);
-  let st = !fr ? "" : fr.state==="off" ? `nechladí? stojí od ${hmT(fr.od)}` : fr.state==="on" ? `běží bez přestávky od ${hmT(fr.od)}` : fr.state==="warm" ? `nestíhá – v pokoji ${nf(fr.room,1)} °C (teplem)` : fr.state==="na" ? "zásuvka nejde přečíst" : "cykluje normálně";
+  let st = !fr ? "" : fr.state==="vyp" ? `zásuvka je vypnutá od ${hmT(fr.od)}` : fr.state==="off" ? `nechladí? stojí od ${hmT(fr.od)}` : fr.state==="on" ? `běží bez přestávky od ${hmT(fr.od)}` : fr.state==="warm" ? `nestíhá – v pokoji ${nf(fr.room,1)} °C (teplem)` : fr.state==="na" ? "zásuvka nejde přečíst" : "cykluje normálně";
   // 5.32: červený řádek pod názvem = co je špatně. Když je teplo jen podle teploměru a kompresor je v pořádku,
   // je v červeném řádku teplota a „cykluje normálně“ jde do řádků
   const critC = d.cfg?.lednice_kriticka_C ?? 11, critT = th && LV(d, "fridge_crit", "ok") === "crit";   /* 6.514 */
   if(hotT && (!fr || fr.state==="ok")){ rows.push(["kompresor", st || "–"]); st = warmT && !critT ? `v lednici ${nf(th.t,1)} °C – nestíhá, v pokoji ${nf(fr.room,1)} °C (teplem)` : `v lednici ${nf(th.t,1)} °C – nad ${lim} °C`; }
-  const cls = fr && (fr.state==="off" || fr.state==="on" || fr.state==="na") ? "bad" : warmT ? (critT ? "bad" : "warn") : hotT ? "bad" : "ok";
+  const cls = fr && (fr.state==="off" || fr.state==="on" || fr.state==="na" || fr.state==="vyp") ? "bad" : warmT ? (critT ? "bad" : "warn") : hotT ? "bad" : "ok";
   return {k:"fridge", icon:"🧊", label:"Lednice", wide:true, cls, v:"", st, rows};
 }
 /* 4.54: proč řízení nabíjení neběží – stará aplikace, nebo Flip nevidí zásuvku nabíječky */
@@ -5307,6 +5307,7 @@ function detFridge(body){
   const D = d.days||{}, dd = Object.keys(D).sort().slice(-14).map(k=>({k, v:(D[k].tp||{})[fid]!=null ? D[k].tp[fid]/1000 : null}));
   let rec = [];
   if(S1 && S7 && LV(d, "fridge_duty", "ok") === "warn") rec.push(`Za posledních 24 h běžel kompresor ${S1.duty} % času, obvykle (7 dní) ${S7.duty} %. Zkontroluj, jestli dobře těsní dveře, není přeplněná nebo zanesená námrazou a má kolem sebe vzduch.`);
+  if(fr.state==="vyp") rec.push("Zapni zásuvku lednice. Je vypnutá, lednice nechladí a jídlo se může zkazit.");
   if(fr.state==="off") rec.push("Kompresor neobvykle dlouho stojí – zkontroluj, jestli lednice běží (zapnutá, termostat, proud).");
   if(fr.state==="on") rec.push("Kompresor běží bez přestávky – otevřené dveře, námraza nebo porucha.");
   if(fr.state==="warm") rec.push(`Kompresor běží bez přestávky, ale v pokoji je ${nf(fr.room,1)} °C – lednice v teple nestíhá, to není porucha.`);
