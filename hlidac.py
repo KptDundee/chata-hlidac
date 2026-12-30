@@ -8261,9 +8261,10 @@ def small_plan(data, cfg, now, T_, ST_, G_, sm=None, tise=False):
         r_, z_ = sun_[d]
         return not (r_ and z_ and r_.timestamp() <= t < z_.timestamp())
     lit = [ST_[i] == "h" and dark(T_[i]) for i in range(len(T_))]
-    # na kolik kroků za den se odběr rozloží: průměr svítivých kroků na den v průběhu (aspoň 6 = 1 h)
+    # na kolik kroků za den se odběr rozloží: tma, kdy nespím (aspoň 6 = 1 h). 7.14 (Petr 30. 12.: „když jsem pryč, malá nebere nic“):
+    # i čas pryč se počítá do dělení – dřív se celý denní odběr nacpal do zbylých hodin doma (16 W místo ~10 W)
     days_ = max(1.0, (T_[-1] - T_[0]) / 86400)
-    per_step = day_wh / max(6.0, sum(lit) / days_) if day_wh else 0.0
+    per_step = day_wh / max(6.0, sum(1 for i in range(len(T_)) if ST_[i] != "s" and dark(T_[i])) / days_) if day_wh else 0.0
     S, W = [], []
     for i in range(len(T_)):
         w = per_step * 6 if lit[i] else 0.0
@@ -11094,14 +11095,17 @@ def window_plan(data, st, now, topic, cfg):
                 sm_ = small_plan(data, cfg, now, T_, ST_, G_) if need_sm_ else sm0_
                 if sm_:
                     data["wtl"]["sm"] = sm_
-                    # 6.464 (Petr: „plán ať sám řekne, kdy malou River nabít“): v průběhu plánu klesne pod 10 % a žádné nabíjení
-                    # z generátoru ji předtím nenabije → rada s časem, kdy dojde (do okna generátoru, kdy jsem doma vzhůru)
-                    i_lo = next((i for i, x in enumerate(sm_["soc"]) if x < 10), None)
+                    # 6.464 (Petr: „plán ať sám řekne, kdy malou River nabít“): světla dojdou v průběhu plánu a žádné nabíjení
+                    # z generátoru ji předtím nenabije → rada, kdy nejpozději začít. 7.14 (Petr 30. 12.: „vždyť v 16 h odjíždím“): kdy světla
+                    # dojdou, říká jen vydrz_mala (do rezervy, jako všude) a celé nabíjení se musí vejít do času, kdy jsem doma vzhůru
+                    t_lo = vydrz_mala(data, cfg, now)
+                    i_lo = max(i for i, t in enumerate(T_) if t <= max(t_lo, T_[0])) if t_lo and t_lo <= T_[-1] else None
                     if i_lo is not None and not any(G_[:i_lo + 1]):
-                        t_lo = T_[i_lo]
                         smr_ = next((r for r in data.get("rivers") or [] if (r.get("wh") or 768) < 500), {})
                         dur_s = max(0.0, 100 - sm_["soc"][0]) / 100 * (smr_.get("wh") or 256) / max(100.0, (sm_g_ or {}).get("w") or 200) * 3600
-                        win_ = max((t for k_t, t in enumerate(T_[:i_lo + 1]) if gen_ok(t) and ST_[k_t] == "h" and t + dur_s <= t_lo), default=None)
+                        jde_ = [gen_ok(t) and ST_[k_t] == "h" for k_t, t in enumerate(T_)]
+                        kr_ = max(1, -int(-dur_s // 600))
+                        win_ = max((t for k_t, t in enumerate(T_[:i_lo + 1]) if t + dur_s <= t_lo and all(jde_[k_t:k_t + kr_])), default=None)
                         todo_add(data, 6, f"nabij malou River" + (f" (začni nejpozději v {hm(win_)})" if win_ and win_ > ts else "") + f" – jinak světla dojdou kolem {hm(t_lo)}",
                                  "warn", "rv", at=win_ if win_ and win_ > ts else None, act="charge", cat=2)
                         print(f"Malá River: dojde ~{hm(t_lo)}, nabíjení do té doby není v plánu → rada")

@@ -1924,6 +1924,36 @@ def r_zasuvka_odmita_spojeni_oslovit():
 
 
 @pravidlo
+def a_mala_nabit_kdyz_jsem_doma():
+    """7.14 (Petr 30. 12.: „vždyť v 16 h odjíždím“; „plán by měl říct, kdy malou nabít – dnes večer“; „když jsem pryč, malá nebere nic“):
+    čas startu tak, aby se celé nabíjení vešlo do doby doma; konec světel jako všude (vydrz_mala); stihne-li ji plánované nabíjení, žádná rada."""
+    import re as _re
+    dny = {(d(12) - timedelta(days=i)).strftime("%Y-%m-%d"): {"rv": {"SMALL1": {"s0": 80, "s": 46, "i": 0, "o": 5}}} for i in range(1, 9)}
+    def beh(rv, sm, pryc):
+        dt = {"rivers": [{"sn": "SMALL1", "name": "malá", "wh": 256, "soc": sm, "online": True}], "days": dny}
+        dt, out, w = plan(cas=d(15), sol=60, rv=rv, cur="s", pryc=pryc, data_navic=dt, cfg_navic={"sirka": 49.9, "delka": 14.5})
+        return dt, w, [x for x in (dt.get("todo_x") or []) if "malou River –" in str(x) or "malou River (" in str(x)]
+    pr = [(d(16), d(19))]
+    dt, w, r = beh((95, 95), 14, pr)                            # velké nabíjet netřeba → rada zvlášť, až po návratu
+    assert not any(w["g"][:24]) and len(r) == 1, (r, w["g"][:40])
+    m = _re.search(r"nejpozději v (\d\d):(\d\d).*kolem (\d\d):(\d\d)", str(r[0]))
+    assert m, r
+    od, do = int(m[1]) * 60 + int(m[2]), int(m[3]) * 60 + int(m[4])
+    assert od >= 19 * 60 and od + 60 <= do, r
+    t_lo = datetime.fromtimestamp(H.vydrz_mala(dt, {"sirka": 49.9, "delka": 14.5}, d(15)), TZ)
+    assert f"{t_lo:%H:%M}" == f"{m[3]}:{m[4]}", "stejný konec světel jako v aplikaci"
+    dt, w, r = beh((25, 25), 14, pr)                            # plán nabíjí velké po návratu → malá s nimi, bez zvláštní rady
+    i = next(i for i, g in enumerate(w["g"]) if g)
+    assert w["t"][i] < t_lo.timestamp() and not r, (r, datetime.fromtimestamp(w["t"][i], TZ))
+    # pryč: nic nebere a zbylé hodiny kvůli tomu neberou víc
+    T_ = [d(15).timestamp() + 600 * i for i in range(144)]
+    ST = lambda p: ["s" if 0 <= datetime.fromtimestamp(t, TZ).hour < 9 else "a" if p and 16 <= datetime.fromtimestamp(t, TZ).hour < 19 else "h" for t in T_]
+    dt = {"rivers": [{"sn": "SMALL1", "name": "malá", "wh": 256, "soc": 90, "online": True}], "days": dny}
+    A, B = (H.small_plan(dt, {"sirka": 49.9, "delka": 14.5}, d(15), T_, ST(p), [""] * 144, tise=True) for p in (0, 1))
+    assert max(A["w"]) == max(B["w"]) and not any(B["w"][6:24]) and B["soc"][-1] > A["soc"][-1] + 5, (max(A["w"]), max(B["w"]))
+
+
+@pravidlo
 def a_vypnuta_zasuvka_lednice():
     """7.13 (Petr 30. 12.: „Vypnul jsem ji já omylem“ + „Ano“): vypnutá zásuvka lednice ve dvou měřeních po sobě = naléhavá zpráva, která
     se opakuje i ve spaní, dokud ji nezapne; je i v jediném seznamu problémů a na dlaždici. Nepřečtená zásuvka nic nemění."""

@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.14 – 30. 12. 2026
+- Malá River (Petr: „vždyť v 16 h odjíždím“; „plán by měl říct, kdy malou nabít – dnes večer“; „když jsem pryč, malá nebere nic“):
+  „začni nejpozději v“ je čas, od kterého se celé nabíjení vejde do doby doma (dřív stačilo být doma při startu); kdy světla dojdou, říká jen
+  `vydrz_mala` (dřív tu byl druhý výpočet do 10 %); denní odběr se už nenacpe do kratšího večera, když jsem část večera pryč.
+
 ## 7.13 – 30. 12. 2026
 - Vypnutá zásuvka lednice (4) ve dvou měřeních po sobě = naléhavá zpráva „Zapni zásuvku lednice“, opakuje se, dokud není zapnutá (Petr „Ano“;
   30. 12. ji vypnul omylem a hlídač by to poznal až podle teploty nebo dlouhého stání kompresoru). Stejně i na dlaždici Lednice.
