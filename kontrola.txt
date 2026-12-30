@@ -329,3 +329,8 @@ Našel jsem 6 věcí – pro tebe: 2.
 
 === 2026-12-29 19:39 ===
 ✓ Bez nálezů.
+
+=== 2026-12-30 19:40 ===
+Našel jsem 2 věci – pro tebe: 0.
+1. 🔧 Oprava v hlídači: Upozornění na malou River závisí na tom, jestli zrovna svítí světlo. Ve 14:53 přišlo „✓ malá: už nedodává (14 %) … Nic dělat nemusíš“ jen proto, že odběr klesl na 0 W, a v 15:53 znovu „12 % – světla zhasnou“. Návrh: u malé rozhodovat jen podle toho, kdy světla dojdou (stejný výpočet jako plán), ne podle okamžitého odběru. Ovlivní jen upozornění malé River.
+2. 🔧 Oprava v hlídači: Plán podcenil spotřebu malé River. Včera ve 21:03 čekal za 24 h 25 % a výdrž do dnešních 23:54, proto ji nezařadil do večerního nabíjení (měla 59 %). Skutečně klesla za 22 h o 53 % (i v noci asi 3 % za hodinu) a světla dojdou kolem 19:47, dřív než termín „nejpozději v 20:00 pusť generátor“. Domněnka: medián 8 dní (78 Wh za den) je nižší než poslední dny (41, 45 a dnes 53 %). Návrh: brát odběr posledních 2–3 dnů. Ovlivní plán malé, rady k nabíjení a výdrž světel.
