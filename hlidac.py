@@ -4748,6 +4748,10 @@ def inv_from_msg(last, now, cfg=None):
         inv["rc"] = body["rc"]
     else:
         inv.pop("rc", None)
+    if body.get("tpne"):                                 # 7.10: kdo je na Wi‑Fi a odmítá přihlášení [[adresa, MAC, proč]]
+        inv["tpne"] = body["tpne"]
+    else:
+        inv.pop("tpne", None)
     if isinstance(body.get("rt"), dict):                 # 1.7: baterie routeru M7000 (jen čtení)
         inv["rt"] = {k: body["rt"].get(k) for k in ("b", "c", "err", "net") if body["rt"].get(k) is not None}
     if isinstance(body.get("nb"), dict):                 # 1.9.3: data přenesená Flipem (aplikace Brána / celý telefon)
@@ -4765,7 +4769,7 @@ def inv_from_msg(last, now, cfg=None):
                         for x in body["pdown"] if isinstance(x, dict)][:10]
     tp = body.get("tp")
     if isinstance(tp, list):
-        inv["tp"] = [{k: p.get(k) for k in ("n", "w", "wh", "on", "err", "ip", "off", "nm", "a", "since", "gone", "d", "lt", "ow") if p.get(k) is not None}
+        inv["tp"] = [{k: p.get(k) for k in ("n", "w", "wh", "on", "err", "ip", "off", "nm", "a", "since", "gone", "d", "lt", "ow", "mac") if p.get(k) is not None}
                      for p in tp if isinstance(p, dict)][:48]   # 5.195: dřív [:16] – 17. zásuvka (9 Flip) se ztrácela
         for p in inv["tp"]:                               # 5.115: W a počítadlo zásuvky mimo rozsah = nevíme
             for k, rk in (("w", "plug_w"), ("wh", "plug_wh")):
@@ -8383,9 +8387,9 @@ def lv_rules(cfg):
 PROB_KAM = {  # upozornění → karta aplikace (a záložka), kde je k němu víc
     "bat_low": "bat|bt_tab:now", "inv_al": "bat|bt_tab:now", "inv_riv": "bat|bt_tab:now", "frost": "bat|bt_tab:now", "gen_off": "gen|gn_tab:start",
     "wp_none": "river|rv_tab:now", "wp_fail": "river|rv_tab:now", "rsol_idle": "river|rv_tab:now", "pi_ticho": "sys", "reg": "sys", "gw": "sys", "wifi": "sys",
-    "plugs": "sys", "cloud": "sys", "victron": "sys", "flip_low": "flip", "flip_hot": "flip", "router": "flip", "data_sup": "flip|df_tab:wifi",
+    "plugs": "sys", "lights": "sys", "cloud": "sys", "victron": "sys", "flip_low": "flip", "flip_hot": "flip", "router": "flip", "data_sup": "flip|df_tab:wifi",
     "fridge": "fridge", "wire": "wire", "pv": "pan", "fuse": "pan", "room_cold": "temps", "th_deaf": "temps"}
-PROB_ON = ("reg", "gw", "wifi", "plugs", "cloud", "victron", "router")   # + pi_*: patří do dlaždice „Chata online“
+PROB_ON = ("reg", "gw", "wifi", "plugs", "lights", "cloud", "victron", "router")   # + pi_*: patří do dlaždice „Chata online“
 
 
 def problemy(data, st, now, cfg):
@@ -12087,7 +12091,9 @@ def plug_watch(data, st, now, topic, cfg):
     """4.72: zásuvky, které mají být vidět pořád (zasuvky_stale, např. 1 měnič, 4 lednice, 5 router, 9 Flip).
     Když ji Flip nepřečte ve 2 měřeních po sobě a aspoň zasuvky_stale_min minut → upozornění podle jména.
     Zásuvka měniče jen když Victron hlásí, že měnič běží (vypnutý měnič = zásuvka bez proudu, to je v pořádku).
-    data["plug_miss"] = [{id, n, since, why}]"""
+    7.10 (Petr 30. 12.: „Ano“): stejná kontrola i pro světla (S1–S4 – každé, které se za posledních 7 dní přečetlo); kdo je na Wi‑Fi a odmítá
+    přihlášení (tpne z Raspberry, podle MAC), má v textu, co s ním: v Tapu odebrat a znovu přidat. Obyčejná zpráva, jednou; lednice dál opakovaně.
+    data["plug_miss"] = [{id, n, since, why, odm}]"""
     ids_ = ips(cfg.get("zasuvky_stale"))
     inv = data.get("inverter") or {}
     ts = int(now.timestamp())
@@ -12095,10 +12101,23 @@ def plug_watch(data, st, now, topic, cfg):
         return                                         # Flip mlčí – to hlídá jiná kontrola
     pw = st.setdefault("plug_watch", {})
     names = pw.setdefault("names", {})
-    by = {str(p.get("ip")): p for p in inv.get("tp") or []}
+    by = {str(p.get("ip")): p for p in inv.get("tp") or [] if not p.get("lt")}
+    for p in inv.get("tp") or []:
+        s_ = re.match(r"\s*\((S\d+)\)", str(p.get("n") or ""))
+        if s_:
+            by[s_.group(1)] = p
+    macs, videna = pw.setdefault("macs", {}), pw.setdefault("svetla", {})
     for i, p in by.items():
         if p.get("n") and not p.get("off") and p.get("err") is None:
             names[i] = str(p["n"])[:40]
+            if p.get("mac"):
+                macs[i] = p["mac"]
+            if i[0] == "S":
+                videna[i] = inv.get("t") or ts
+    for i in [i for i, t in videna.items() if ts - t > 7 * 86400]:
+        videna.pop(i)
+    ids_ = list(ids_) + sorted(videna)
+    odm = {str(x[1]): str(x[2]) for x in inv.get("tpne") or [] if len(x) > 2 and x[1]}
     new_msg = inv.get("t") != pw.get("t")
     pw["t"] = inv.get("t")
     if new_msg and inv.get("pdown"):                   # 5.104: do Deníku a počet za den (souhrn ve 22:00)
@@ -12132,23 +12151,36 @@ def plug_watch(data, st, now, topic, cfg):
             why = "odmítá přihlášení (aktualizace softwaru zásuvky / Kompatibilita s třetími stranami v Tapo)"
         if i == mip and inv_on and p is not None and (p.get("off") or p.get("gone")):
             why = why.replace(" (bez proudu nebo mimo Wi-Fi)", "") + " – měnič podle Victronu běží, zásuvka tedy proud má, jen neodpovídá po Wi‑Fi"
+        o_ = macs.get(i) in odm or "přihlášení: " in why
+        if o_:
+            why = "je na Wi‑Fi, ale odmítá přihlášení"
         e.setdefault("since", inv.get("t") or ts)
         if new_msg:
             e["n"] = e.get("n", 0) + 1
         e["why"] = why
         if new_msg:                                    # 5.99: do Deníku jen zásuvky, které mají být vidět, 1× za měření Flipu
-            log("err", f"Zásuvka ({i}) nejde: {why[:110]}")
+            log("err", f"{'Světlo' if i[0] == 'S' else 'Zásuvka'} ({i}) nejde: {why[:110]}")
         nm = names.get(i, f"Zásuvka ({i})")
-        miss.append({"id": i, "n": nm, "since": e["since"], "why": why,
+        miss.append({"id": i, "n": re.sub(r"\s*\((R|TP)\)$", "", nm) if i[0] == "S" else nm, "since": e["since"], "why": why, "odm": int(o_),
                      "ready": e.get("n", 0) >= 2 and ts - e["since"] >= (cfg.get("zasuvky_stale_min") or 8) * 60})
     # 5.95: jedno upozornění pro všechny nevidět zásuvky; když Flip není na Wi‑Fi, hlásí to „Flip není na Wi‑Fi“
-    ready = [x for x in miss if x["ready"]]
+    vse_ = [x for x in miss if x["ready"]]
+    ready, sv_ = [x for x in vse_ if x["id"][0] != "S"], [x for x in vse_ if x["id"][0] == "S"]
+    rada_ = lambda L: "\n".join(x for x in (
+        "V aplikaci Tapo " + ("ho" if len(L) == 1 and L[0]["id"][0] == "S" else "ji" if len(L) == 1 else "každé z nich")
+        + " odeber a znovu přidej – je na Wi‑Fi, ale nesedí údaje účtu, takže nejde číst ani ovládat z chaty." if any(x["odm"] for x in L) else "",
+        "Zkontroluj, jestli má proud a Wi-Fi (v aplikaci Tapo je online?)." if any(not x["odm"] for x in L) else "") if x)
+    led_ = str(cfg.get("zasuvka_lednice") or "")
     hm_ = lambda t: datetime.fromtimestamp(t, TZ).strftime("%H:%M")
     alarm(st, topic, "plugs", bool(ready) and not st.get("gw_nowifi"),
           f"🔌 {ready[0]['n']} není vidět" if len(ready) == 1 else f"🔌 {len(ready)} zásuvky nejsou vidět",
           "\n".join(f"{x['n']}: od {hm_(x['since'])} – {x['why']}." + (" Bez ní hlídač nezná odběr chaty ze solární baterie." if x["id"] == mip else "")
-                    for x in ready) + "\nZkontroluj, jestli má proud a Wi-Fi (v aplikaci Tapo je online?).",
-          4, "electric_plug,warning", ok_title="✓ Zásuvky jsou zase vidět")
+                    for x in ready) + "\n" + rada_(ready),
+          4, "electric_plug,warning", ok_title="✓ Zásuvky jsou zase vidět", opak=any(x["id"] == led_ or not x["odm"] for x in ready))
+    alarm(st, topic, "lights", bool(sv_) and not st.get("gw_nowifi"),
+          f"💡 Světlo {sv_[0]['n']} nejde ovládat" if len(sv_) == 1 else f"💡 {len(sv_)} světla nejdou ovládat",
+          rada_(sv_) + "\n" + "\n".join(f"{x['n']}: od {hm_(x['since'])} – {x['why']}." for x in sv_), 3, "bulb",
+          ok_title="✓ Světla zase jdou ovládat", cat=2)
     data["plug_miss"] = miss
     if data.get("fridge") and any(x["id"] == str(cfg.get("zasuvka_lednice") or "") for x in ready):
         data["fridge"]["state"] = "na"                     # 7.02: dlaždice lednice podle téhož upozornění

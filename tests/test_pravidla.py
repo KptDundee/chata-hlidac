@@ -1924,6 +1924,60 @@ def r_zasuvka_odmita_spojeni_oslovit():
 
 
 @pravidlo
+def a_svetla_ve_stejne_kontrole():
+    """7.10 / Raspberry 0.77 (Petr 30. 12.: „Ano“ – S1 a S2 nešly 8 h ovládat a hlídač mlčel): světlo, které zmizí nebo odmítá přihlášení, je
+    jednou ohlášené, i s tím, co udělat; odmítající zásuvka má stejnou radu a přijde jednou, lednice se opakuje."""
+    import importlib.util, time as _t
+    cfg, zpr = {"zasuvky_stale": "4, 5", "zasuvky_stale_min": 8, "zasuvka_lednice": 4}, []
+    puv, H.ntfy, pa = H.ntfy, lambda t_, ti, m="", *a, **k: zpr.append((ti, m)), H.in_quiet
+    H.in_quiet, puv_t = (lambda ts=None: False), H.time.time
+    D = lambda n, i, **k: {"n": n, "ip": i, "mac": f"M{i}", "on": 0, **k}
+    vse = [D("(4) Lednice", "4"), D("(5) router", "5"), D("(S1) pokoj (R)", "100", lt=1), D("(S2) loznice svetlo (R)", "101", lt=1)]
+    t0 = d(12, 0)
+    def beh(st, mi, tp, ne=None):
+        n = t0 + timedelta(minutes=mi)
+        H.time.time = lambda: n.timestamp()
+        dt = {"inverter": {"t": int(n.timestamp()), "tp": tp, "tpne": ne or []}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            H.plug_watch(dt, st, n, "t", cfg)
+        return dt["plug_miss"]
+    try:
+        st = {}
+        assert beh(st, 0, vse) == [] and not zpr
+        for mi in (10, 20, 30, 40, 60, 90):                # S2 odmítá pod jinou adresou, pozná se podle MAC
+            beh(st, mi, vse[:3], [["192.168.0.77", "M101", "nesedí"]])
+        assert len(zpr) == 1 and zpr[0][0] == "💡 Světlo (S2) loznice svetlo nejde ovládat" and "ho odeber a znovu přidej" in zpr[0][1], zpr
+        assert "má proud" not in zpr[0][1]
+        zpr.clear(); assert beh(st, 100, vse) == [] and len(zpr) == 1 and "zase" in zpr[0][0]
+        for i, kolik in ((1, 1), (0, 5)):                  # router odmítá → jednou; lednice → opakovaně
+            st, _ = {}, zpr.clear(); beh(st, 0, vse)
+            for mi in (10, 20, 31, 42, 53, 64):
+                beh(st, mi, [x for x in vse if x is not vse[i]] + [dict(vse[i], err="OSError dosavadní přihlášení: HTTP 403, nové: x")])
+            assert len(zpr) == kolik and "ji odeber a znovu přidej" in zpr[0][1], (i, zpr)
+        st, _ = {}, zpr.clear(); beh(st, 0, vse)
+        for mi in (10, 20): beh(st, mi, vse[:2])
+        assert len(zpr) == 1 and zpr[0][0] == "💡 2 světla nejdou ovládat" and "má proud" in zpr[0][1] and "odeber" not in zpr[0][1], zpr
+    finally:
+        H.ntfy, H.in_quiet, H.time.time = puv, pa, puv_t
+    sp = importlib.util.spec_from_file_location("pi_ne", os.path.join(ROOT, "pi", "chata_pi.py"))
+    P = importlib.util.module_from_spec(sp); sp.loader.exec_module(P)
+    P.log = P.ev = lambda *a, **k: None
+    st = {"tapo": {"s1": {"ip": "1", "name": "(S1) x", "lt": 1}, "7": {"ip": "2", "name": "(7) y"}}}
+    T, hl = P.Tapo(st), []
+    T.find_new = lambda why="": hl.append(why)
+    T.hledat_chybejici(); assert not hl
+    del T.dev["7"]; T.hledat_chybejici(); assert not hl, "zásuvky se kvůli tomu nehledají"
+    del T.dev["s1"]; T.hledat_chybejici(); T.hledat_chybejici(); assert len(hl) == 1, "1× za 10 min"
+    kl = P.Klap("192.0.2.9", "a", "b")
+    kl._post = lambda *a, **k: (403, b"", None)
+    def nejde(*a): raise IOError("ne")
+    P.Tpap = type("X", (), {"__init__": lambda s, *a: None, "login": nejde})
+    try: kl._handshake(); assert False
+    except IOError as e: assert "přihlášení: HTTP 403" in str(e), e
+    assert T.odmita()[0][0] == "192.0.2.9" and "403" in T.odmita()[0][2]
+
+
+@pravidlo
 def r_svetlo_na_prijezd_podle_kamery():
     """Raspberry 0.65 (Petr 26. 12.: „jakmile kamera zachytí, rozsvítit“): za tmy a pryč pohyb u vchodu → terasa; po plánovaném návratu
     kamera čeká na první pohyb; ve dne, doma, ve spaní a hned po přepnutí světla nic."""

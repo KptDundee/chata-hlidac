@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.10 / Raspberry 0.77 – 30. 12. 2026
+- Světla S1–S4 jsou ve stejné kontrole jako stálé zásuvky a v jediném seznamu problémů (Petr „Ano“; S1 a S2 nešly 29. 12. 8 h ovládat a
+  nikde to nebylo vidět). Zpráva přijde jednou, ne ve spaní. Raspberry posílá, kdo je na Wi‑Fi a odmítá přihlášení (`tpne`, pozná se podle MAC);
+  takové zařízení má radu „v Tapu odeber a znovu přidej“ – i zásuvka (jednou). Lednice se dál opakuje.
+- Raspberry světlo, které zmizelo nebo odmítá, zkouší znovu každých 10 min (dřív jen při prohledání sítě z jiného důvodu).
+
 ## 7.09 / Raspberry 0.76 – 29. 12. 2026
 - Start generátoru: Raspberry hned pošle všem třem River povel na nejmenší výkon (velké 200 W, malá 100 W) – vždy, i když ho River hlásí
   (Petr: ŽLUT začala na 700 W, motor sebou cukal). River bez spojení ho dostane, jakmile se ozve. Dál beze změny: po 30 s plný výkon.

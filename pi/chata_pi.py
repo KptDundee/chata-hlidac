@@ -35,6 +35,8 @@ Krok 2 (0.2) – zásuvky a světla Tapo přímo v síti chaty:
           připrav“, „za plně nabité pro vynechání z nabíjení považujme 95 % a více“): zásuvka 7, která naskočí s motorem zapnutá, se
           nejdřív vypne a zapne se až po zahřátí; konec nabíjení na jednom místě (Pwr.end_why): dvě River → první plná, jedna → cíl z plánu;
           tlačítko „Nabíjet dál až do plna“ (povel gen „keep“) ukončení vypne pro toto nabíjení
+  - 0.77 (Petr 30. 12.: „Ano“ – světla S1, S2 nešla 8 h ovládat a nikde to nebylo vidět): kdo je na Wi‑Fi a odmítá přihlášení, jde
+          v balíku hlídači (tpne: adresa, MAC, důvod); světlo, které zmizelo nebo odmítá, se hledá znovu každých 10 min
   - 0.76 (Petr 29. 12.): start generátoru → všem třem River hned povel na nejmenší výkon (vždy, i když ho hlásí); příjezd na chatu →
           hlídač se spustí hned a s čerstvými daty
   - 0.75: zařízení, která nejsou Tapo (regulátor, opakovač), se novým přihlášením neoslovují
@@ -131,7 +133,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.76"
+VER = "0.77"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -940,6 +942,7 @@ _EC_N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 _EC_B = 0x5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B
 _EC_G = (0x6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296, 0x4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5)
 TPAP_STOP = {}                                             # ip → (do kdy nezkoušet, proč)
+TAPO_NE = {}                                               # 0.77: ip → (proč odmítá přihlášení, kdy) – smaže se, jakmile přihlášení projde
 TPAP_EV = {}                                               # ip → naposledy zapsaný výsledek
 
 
@@ -1233,9 +1236,11 @@ class Klap:
             stare = "nesedí e-mail / heslo" if code == 200 and len(body) >= 48 else f"HTTP {code}"
             try:
                 self.tpap, txt = Tpap(self.host, *self.ucet).login(), f"nové přihlášení funguje (dosavadní: {stare})"
+                TAPO_NE.pop(self.host, None)
                 return
             except Exception as e:
                 txt = f"dosavadní přihlášení: {stare}, nové: {type(e).__name__ if not isinstance(e, IOError) else ''} {str(e)[:110]}"
+                TAPO_NE[self.host] = (stare, time.time())
                 raise IOError(txt)
             finally:
                 if TPAP_EV.get(self.host) != txt.split(" do ")[0]:
@@ -1246,6 +1251,7 @@ class Klap:
         code, _, _ = self._post("/app/handshake2", _sha256(remote + local + auth), self.cookie)
         if code != 200:
             raise IOError(f"handshake2 HTTP {code}")
+        TAPO_NE.pop(self.host, None)
         full = _sha256(b"iv" + local + remote + auth)
         self.sess = {"key": _sha256(b"lsk" + local + remote + auth)[:16], "iv": full[:12],
                      "seq": struct.unpack(">i", full[28:32])[0], "sig": _sha256(b"ldk" + local + remote + auth)[:28]}
@@ -1436,6 +1442,30 @@ class Tapo:
             return len(new)
         finally:
             self.lock.release()
+
+    def hledat_chybejici(self):
+        """0.77: světlo, které Raspberry zná a teď ho nečte, nebo zařízení, které odmítá přihlášení → 1× za 10 min zkusit znovu."""
+        zn = self.st.setdefault("svetla_zn", {})
+        now = time.time()
+        zn.update({k: now for k, d in (self.dev or {}).items() if d.get("lt") and "@" not in k})
+        for k in [k for k, t in zn.items() if now - t > 7 * 86400]:
+            zn.pop(k)
+        if ([k for k in zn if k not in (self.dev or {})] or TAPO_NE) and now - getattr(self, "chyb_t", 0) > 590:
+            self.chyb_t = now
+            self.find_new("chybějící")
+
+    @staticmethod
+    def odmita():
+        """0.77: [[adresa, MAC, proč]] – kdo je na Wi‑Fi, ale v poslední hodině odmítl přihlášení."""
+        L = {ip: w for ip, (w, t) in dict(TAPO_NE).items() if time.time() - t < 3600}
+        if not L:
+            return []
+        try:
+            nb = subprocess.run(["ip", "neigh"], capture_output=True, text=True, timeout=5).stdout
+        except Exception:
+            nb = ""
+        mac = dict(re.findall(r"(?m)^(\S+) .*lladdr (\S+)", nb))
+        return [[ip, str(mac.get(ip) or "").upper().replace(":", "-"), w] for ip, w in L.items()]
 
     def find(self, name_or_id):
         return self.dev.get(dev_key(name_or_id))           # 0.72: jen podle čísla / jména, nikdy podle konce adresy (adresy se mění)
@@ -3942,7 +3972,7 @@ class Pkt:
             if fw and fw0 != fw:                               # aktualizace softwaru zásuvky (po ní se zásuvka restartuje) do záznamu
                 ev("scan", None, f"{str(d.get('name'))[:20]}: software {fw0 or '?'} → {fw}")
             if inf.get("mac"):                                 # 0.34: skutečná MAC od Tapa
-                d["mac"] = str(inf["mac"]).upper().replace(":", "-")
+                p["mac"] = d["mac"] = str(inf["mac"]).upper().replace(":", "-")
             if "device_on" in inf:
                 p["on"] = 1 if inf["device_on"] else 0
                 d["on"] = p["on"]
@@ -4048,6 +4078,9 @@ class Pkt:
                 with ThreadPoolExecutor(6) as ex:
                     tp = list(ex.map(self.plug, devs))
             o["tp"] = tp
+            ne_ = self.tapo.odmita()
+            if ne_:
+                o["tpne"] = ne_                                # 0.77: kdo odmítá přihlášení
         if RCFG.get("m") and not RCFG.get("sent"):            # 0.48: nastavení routeru jednou pro hlídač
             o["rcfg"] = {k: v for k, v in RCFG.items() if k != "sent"}
             RCFG["sent"] = 1
@@ -4087,6 +4120,7 @@ class Pkt:
         except Exception as e:
             log("Router / historie:", type(e).__name__, str(e)[:100])
         ok = self.relay.send({"pkt": o})
+        threading.Thread(target=self.tapo.hledat_chybejici, daemon=True).start()
         log(f"Balík dat: {len(o.get('tp') or [])} zásuvek, {len(o.get('th') or [])} teploměrů, Victron {o.get('w')} VA"
             + (f", router {self.rt.get('b')} %" if self.rt and self.rt.get("b") is not None else "") + ("" if ok else " – prostředník nepřipojen"))
         ev("pkt", bool(ok), f"{len(o.get('tp') or [])} zásuvek, {len(o.get('th') or [])} teploměrů")
