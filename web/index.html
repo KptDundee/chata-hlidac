@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "7.23", WEB_DEN = "31. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "7.24", WEB_DEN = "31. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -332,6 +332,7 @@ details.pidet .pichev{font-size:22px;color:var(--text2);transition:transform .2s
   <section id="home">
     <div class="abar" id="alerts" data-det="alerts" role="button"></div>
     <div class="abar hide" id="genbar" data-det="gen" role="button" style="--ac:var(--good)"></div>
+    <div class="card hide" id="navicbar" style="padding:10px 12px;margin:8px 0"></div>
     <div class="abar hide" id="fullbar" data-det="bat" role="button" style="--ac:var(--s1)"></div>
     <!-- 5.171: záložky – Energie / Chata / Přehled (pruhy nahoře platí pro všechny) -->
     <div class="seg htabs" id="htab_seg" style="margin:10px 0 4px"><button data-ht="en">⚡<br>Teď<i class="tdot"></i></button><button data-ht="sp">🏠<br>Spotřeba<i class="tdot"></i></button><button data-ht="vy">☀️<br>Výroba<i class="tdot"></i></button><button data-ht="ch">🌡️<br>Chata<i class="tdot"></i></button><button data-ht="pr">📅<br>Přehled<i class="tdot"></i></button></div>
@@ -7161,9 +7162,32 @@ function renderHome(d){
     : onlyQ ? `<span class="dot">✓</span><span class="ab">Nic naléhavého <span style="font-weight:500;color:var(--text2)">· ${A.map(a=>a.t.replace(/^Zdraví baterie: /,"baterie: ")).join(" · ")}</span></span><span class="go" style="position:static">›</span>`
     : `<span class="dot">${A.length}</span><span class="ab">${top.t}${A.length>1?` <span style="font-weight:500;color:var(--text2)">+ ${A.length-1} další</span>`:""}</span><span class="go" style="position:static">›</span>`;
   ALERTS = A;
-  genBar(); fullBar();
+  genBar(); fullBar(); navicBar();
 }
 let ALERTS = [];
+/* 7.24 (Petr 31. 12.: „zapínám TV od teď do …“): „📺 Něco navíc“ – aplikace jen pošle, do kdy (navic = „minuty | spani | 0:čas“); čas konce, watty
+   i to, jestli běží, říká hlídač (data.navic). NAV_L = poslané, než si to hlídač přečte. */
+let NAV_L = null, NAV_OPEN = false;
+function navicBar(){
+  const el = $("navicbar"); if(!el || !DATA) return;
+  const now = Date.now()/1000, N = DATA.navic || {}; if(NAV_L && NAV_L.ok && (N.ct||0) >= NAV_L.t) NAV_L = null;
+  const L = NAV_L, run = L ? L.v !== "0" : (N.do||0) > now, B = (t, js, c="var(--btn)") => `<button type="button" onclick="${js}" style="font:inherit;font-weight:700;white-space:nowrap;padding:10px 12px;border-radius:12px;border:1px solid var(--btnline);background:${c};color:var(--text)">${t}</button>`;
+  el.classList.remove("hide");
+  const st = L && L.err ? `<div style="color:var(--crit);margin-top:6px">${escH(L.err)}</div>` : L && !L.ok ? `<div class="sub" style="margin-top:6px">Ukládám…</div>` : L ? `<div class="sub" style="margin-top:6px">✓ Uloženo – plán to započítá do 10 minut.</div>` : "";
+  const kdy = L ? (L.v === "spani" ? "do spaní" : `do ${hmT(L.t + L.v*60)}`) : `do ${hmT(N.do)}`;
+  el.innerHTML = (run && !(L && L.err)
+    ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><b>📺 Něco navíc běží ${kdy}</b>${B("Konec", "navicSet('0')")}</div>`
+      + (L ? "" : `<div class="sub" style="margin-top:4px">${N.w ? `Plán počítá s ${nf(N.w)} W navíc${N.zm ? " (změřeno)" : " – jako minule, než to změřím"}.` : "Čekám na první změření, pak s tím plán začne počítat."}</div>`)
+    : NAV_OPEN ? `<b>📺 Do kdy to poběží?</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${[["60","1 h"],["120","2 h"],["180","3 h"],["spani","Do spaní"]].map(([v,t]) => B(t, `navicSet('${v}')`)).join("")}${B("✕", "NAV_OPEN=false;navicBar()")}</div>`
+    : `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span class="sub">Zapínáš televizi nebo něco dalšího?</span>${B("📺 Něco navíc", "NAV_OPEN=true;navicBar()")}</div>`) + st;
+}
+async function navicSet(v){
+  const tok = store.get("ghtok"); if(!tok){ $("tokbox").classList.remove("hide"); $("tok").focus(); return; }
+  const t = Math.floor(Date.now()/1000); NAV_OPEN = false; NAV_L = {v, t}; navicBar();
+  try{ await setCfgKey(tok, "navic", `${v}:${t}`); NAV_L = {v, t, ok:1}; }
+  catch(e){ NAV_L = {v, t, err:"Neuloženo: " + e.message}; }
+  navicBar();
+}
 /* 5.141: pruh pod upozorněními, dokud generátor nabíjí – kdy bude hotovo a kolik zbývá (odpočet po minutě) */
 function genBar(){
   const el = $("genbar"); if(!el || !DATA) return;

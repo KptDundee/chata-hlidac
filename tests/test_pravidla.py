@@ -677,8 +677,7 @@ def c_rovnocenne_varianty_solar():
 def r_rada_rika_duvod_z_vypoctu():
     """Rady (Petr 20. 12., A): rada na přepnutí říká skutečný důvod z výpočtu plánu, ne „plán s tím počítá“.
     Večer bez nabíjení (ČERV 30 %, ŽLUT 51 %, chata na ŽLUT, noc na ŽLUT): plán chce ČERV – aby ŽLUT šla do noci co nejplnější."""
-    # 6.508: ve 20:23 (okno generátoru končí do 2 h, rezerva na spaní nevychází) plán radí nabít obě teď – Petrova strategie;
-    # důvod přepnutí se proto zkouší po konci okna (22:10)
+    # důvod přepnutí se zkouší po konci okna (22:10)
     data, out, w = plan(karta=True, cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
                         pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))])
     assert any(x.get("act") == "charge" and "dokud nebude první" in x["txt"] for x in data["todo_x"]) or \
@@ -1462,9 +1461,9 @@ def a_rady_co_a_proc():
 def d_nabijet_dokud_se_nabiji_obe():
     """6.508 (Petr 24. 12.: „teď nabít obě River, ale jen dokud se nabíjejí obě; pak přepojit, před spaním zpět – ráno větší
     rezerva; nebude se nabíjet nehospodárně jen jedna“; „vždy ne… když to nebude vadit v další době, proč ne; někdy ale bude
-    nutné dobít obě i za cenu, že na konci jen jedna“): poslední 2 h okna generátoru, rezerva na spaní nevychází → nabít teď
+    nutné dobít obě i za cenu, že na konci jen jedna“): (7.24: energie přes noc nevydrží) → nabít teď
     obě; konec při první plné, když je to stejně bezpečné. Průběh nabíjení končí, jakmile je první River plná."""
-    data, out, w = plan(karta=True, cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
+    data, out, w = plan(karta=True, cas=d(20, 23, den=20), sol=55, rv=(8, 35), cur="r", zdroj="BBB222", nabiji=(),
                         pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))])
     r = [x["txt"] for x in data["todo_x"] if x.get("act") == "charge"]
     assert len(r) == 1 and r[0].startswith("teď pusť generátor") and "dokud nebude první" in r[0], [x["txt"] for x in data["todo_x"]]
@@ -1478,7 +1477,7 @@ def d_nabijet_dokud_se_nabiji_obe():
            f"{'ČERV' if k2 == 'AAA111' else 'ŽLUT'} bude mít asi {rv[k2][j9]:.0f} %"
     assert exp_ in r[0], (exp_, r[0])
     # 6.511 (Petr 25. 12.: „rada nabít River, ale bez malé – proč?“): malá, kterou plán potřebuje, je v radě jako jinde (6.464)
-    dm, _, _ = plan(karta=True, cas=d(20, 23, den=20), sol=55, rv=(30, 51), cur="r", zdroj="BBB222", nabiji=(),
+    dm, _, _ = plan(karta=True, cas=d(20, 23, den=20), sol=55, rv=(8, 35), cur="r", zdroj="BBB222", nabiji=(),
                     pryc=[(d(15, 0, 21), d(21, 0, 21))], spani=[(d(0, 0, 21), d(9, 0, 21))],
                     data_navic={"rivers": [{"sn": "SMALL1", "name": "malá", "wh": 256, "soc": 20, "online": True}], "sm_need": {"need": True}})
     rm = [x["txt"] for x in dm["todo_x"] if x.get("act") == "charge"]
@@ -2642,6 +2641,65 @@ def x_zasuvka7_zprava_hned():
     for i, l in enumerate(L):
         if "tapo.set(p7, False" in l and "zahřát motor" not in l:      # zahřátí = zapne se sama za 30 s
             assert "p7_vyp(" in "\n".join(L[i:i + 6]), l
+
+
+@pravidlo
+def d_rezerva_sama_generator_nepousti():
+    """7.24 (Petr 31. 12. 21:56 a 22:04: „nabíjení 21:53–22:00… to nic neřeší“; „ano“): když energie přes noc vydrží, kvůli samotné rezervě
+    15 % se před 22:00 generátor nepouští; když nevydrží, nabití poradí dál."""
+    lw = lambda t: 71.0 if datetime.fromtimestamp(t, TZ).hour < 9 else 80.0
+    S_ = [(d(0, 0, 21), d(9, 0, 21))]
+    for hm, rv in (((21, 31), (75, 86)), ((21, 53), (75, 83))):
+        data, _, _ = plan(karta=True, cas=d(*hm, 20), sol=67, rv=rv, cur="r", zdroj="BBB222", nabiji=(), spani=S_, zatez_fn=lw)
+        r = [x["txt"] for x in data["todo_x"] if x.get("act") == "charge" and x["txt"].startswith("teď")]
+        assert not r, (hm, r)
+    data, _, _ = plan(karta=True, cas=d(20, 23, 20), sol=40, rv=(20, 25), cur="r", zdroj="BBB222", nabiji=(), spani=S_, zatez_fn=lw)
+    assert any(x.get("act") == "charge" and x["txt"].startswith("teď") for x in data["todo_x"]), [x["txt"] for x in data["todo_x"]]
+
+
+@pravidlo
+def a_neco_navic():
+    """7.24 (Petr 31. 12.: „zapínám TV od teď do …; ať se app zeptá“; „ano“): Něco navíc – zeptá se jednou po 2 vyšších měřeních (lednice se
+    nepočítá), bez odpovědi platí hodinu; volba z aplikace platí do zvoleného času; watty se měří samy; klesnutí = konec."""
+    _reset()
+    H.away_list = lambda c, p, n, days=3: []
+    puv, zpr = (H.ntfy, H.navic_odpoved), []
+    H.ntfy = lambda *a, **k: zpr.append((a[1], a[2], k))
+    odp = [None]
+    H.navic_odpoved = lambda t, o: odp[0]
+    try:
+        cfg = {"zasuvky_river": "2", "zasuvka_lednice": "4", "odber_navic_W": 40, "spani": "0:00", "vstavani": "9:00", "sirka": 50.0, "delka": 14.4}
+        t0 = int(d(22, 0, 20).timestamp())
+        zaklad = [{"t": t0 - 86400 * k - 600 * i, "cs": "r", "tp": {"2": 15 + (50 if i % 3 == 0 else 0), "4": 50 if i % 3 == 0 else 0}} for k in range(1, 5) for i in range(20)]
+        st, data = {}, {"points": sorted(zaklad, key=lambda p: p["t"])}
+
+        def krok(minut, w, led=0):
+            t = t0 + minut * 60
+            data["points"].append({"t": t, "cs": "r", "tp": {"2": w + led, "4": led}})
+            H.navic_krok(data, st, datetime.fromtimestamp(t + 30, TZ), "t", cfg)
+            return data["navic"]
+        krok(0, 15, 50); krok(10, 15, 50)
+        assert not zpr, "lednice se nepočítá"
+        krok(20, 65); assert not zpr
+        n = krok(30, 65)
+        assert len(zpr) == 1 and "o 50 W víc" in zpr[0][0] and len(zpr[0][2]["actions"]) == 3, zpr
+        assert n["w"] == 50 and n["do"] == t0 + 30 * 60 + 30 + 3600, n
+        odp[0] = ("spani", t0 + 35 * 60)
+        n = krok(40, 65, 50)
+        assert datetime.fromtimestamp(n["do"], TZ).strftime("%H:%M") in ("00:00", "09:00") or n["do"] > t0 + 5400, n
+        assert len(zpr) == 1
+        krok(50, 15); n = krok(60, 15)
+        assert "do" not in n and len(zpr) == 1, n
+        cfg["navic"] = f"120:{t0 + 70 * 60}"                                   # z aplikace, ještě nezapnuto → watty z minula
+        n = krok(71, 15); assert n["w"] == 50 and n["do"] == t0 + 190 * 60 and not n["zm"], n
+        krok(81, 95); n = krok(91, 95); assert n["w"] == 80 and n["zm"], n
+        cfg["navic"] = f"0:{t0 + 95 * 60}"
+        n = krok(101, 95); assert "do" not in n and len(zpr) == 1, (n, zpr)      # Konec → neptá se znovu, dokud odběr neklesne
+        # spotřebu navíc přičítá jen load_w
+        src = open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read()
+        assert src.count('nv_.get("w") or 0') == 1
+    finally:
+        H.ntfy, H.navic_odpoved = puv
 
 
 def main():

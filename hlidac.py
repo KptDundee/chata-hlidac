@@ -41,7 +41,7 @@ DEFAULTS = {
     "vlhkost_hlidat": "", "vlhkost_min": 35,
     "river_sn": "",
     "gen_rizeni": True, "gen_rizeni_pi": True, "gen_palivo": "benzin", "gen_max_benzin_W": 1800, "gen_max_lpg_W": 1600, "gen_nadrz_l": 4.0, "gen_benzin_dolit_pct": 5, "gen_benzin_stop_pct": 2, "gen_plyn_min_C": 0, "kanystry": "", "lahve_pb": "", "gen_rezerva_W": 100, "gen_zahrati_s": 30,
-    "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "zatopeno": "", "hrnec": "", "kamery": "", "kamery_noc": "", "pi_teplota_max": 75, "gen_jine": "", "gen_rucne": "", "gen_spotrebice": "",
+    "gen_po_behu_W": 200, "gen_mala_po_behu_W": 100, "gen_povel": "", "zatopeno": "", "hrnec": "", "kamery": "", "kamery_noc": "", "pi_teplota_max": 75, "gen_jine": "", "navic": "", "gen_rucne": "", "gen_spotrebice": "",
     "zasuvky_stale": "1, 4, 5, 9", "zasuvky_stale_min": 8,
     "zasuvka_flip": "9", "flip_nabijeni_rizeni": True, "flip_min_pct": 30, "brana_restart": "22:10", "zasuvka_router": "5", "router_nabijeni_rizeni": True, "chladnuti_teplomer": "Pokoj", "chladnuti_rano": "7:00", "chladnuti_noc_od": "0:00", "chladnuti_noc_do": "7:00", "chladnuti_cil_C": 21, "chladnuti_min_vecery": 5, "venku_sirka": 50.095, "venku_delka": 14.517, "flip_teplota_max_C": 40, "kabely_ubytek_V": 0.35, "kabely_odpor_mOhm": 20, "oprava_spoju": "2026-10-14 18:00", "nutne_river_v": "22:00", "den_do": "22:00",
     "chladnuti_venku_teplomer": "OUTDOOR", "vstavani": "",
@@ -1930,18 +1930,120 @@ def klid_fn(cfg, now, zpet=14, dopr=8):
     return klid
 
 
+def odber_bodu(p, cfg, rids=None):
+    """7.24: kolik chata v bodě historie brala (W na 230 V), ať jela z čehokoli; None = nezměřeno. Jediné místo (spotreba_stavu, navic_mereni)."""
+    cs_ = pt_src(p, cfg)
+    if cs_ == "s":
+        return p.get("mw") if p.get("mw") is not None else (p.get("tp") or {}).get(str(cfg.get("zasuvka_menic") or "1"))
+    return river_w(p.get("tp") or {}, rids if rids is not None else ips(cfg.get("zasuvky_river"))) if cs_ == "r" else None
+
+
+def navic_mereni(data, cfg, now):
+    """7.24: o kolik W teď chata bere víc než obvykle, když jsem doma vzhůru – bez lednice (ta má vlastní zásuvku a běhá sama).
+    Obvykle = medián za 14 dní. → (kdy změřeno, W navíc) nebo None (staré / nezměřené, nebo běží neměřená zásuvka nabíjení ze soláru)."""
+    ts, rids, fr = now.timestamp(), ips(cfg.get("zasuvky_river")), str(cfg.get("zasuvka_lednice") or "").strip()
+    rip = str(cfg.get("river_auto_ip") or "").strip()
+    if rip and any(str(p.get("ip")) == rip and p.get("on") == 1 and not p.get("off") for p in (data.get("inverter") or {}).get("tp") or []):
+        return None
+    klid, L = klid_fn(cfg, now), []
+    for p in data.get("points", []):
+        if not ts - 14 * 86400 <= p["t"] <= ts:
+            continue
+        w_, f_ = odber_bodu(p, cfg, rids), (p.get("tp") or {}).get(fr) if fr else 0
+        if w_ is not None and f_ is not None and not klid(p["t"]):
+            L.append((p["t"], max(0.0, w_ - f_)))
+    if len(L) < 20 or ts - L[-1][0] > 1200:
+        return None
+    s_ = sorted(w for t, w in L)
+    return int(L[-1][0]), L[-1][1] - s_[len(s_) // 2]
+
+
+def navic_odpoved(topic, od):
+    """7.24: tlačítko pod otázkou „Jak dlouho to poběží?“ (ntfy <téma>-ack, „60:navic“ / „180:navic“ / „spani:navic“) → (volba, kdy)"""
+    try:
+        got = urllib.request.urlopen(f"https://ntfy.sh/{topic}-ack/json?poll=1&since={int(od)}", timeout=15).read().decode()
+    except Exception as e:
+        print("Něco navíc (odpověď):", e)
+        return None
+    out = None
+    for ln in got.splitlines():
+        try:
+            m = json.loads(ln)
+        except ValueError:
+            continue
+        c_, _, k_ = str(m.get("message") or "").strip().partition(":")
+        if m.get("event") == "message" and k_ == "navic":
+            out = (c_, int(m.get("time") or 0))
+    return out
+
+
+def navic_krok(data, st, now, topic, cfg):
+    """7.24 (Petr 31. 12.: „jdu si pustit TV a do 24 hod se budu dívat – plán to neví… elegantní, jednoduchá možnost, jak to plánu sdělit;
+    když se spotřeba zvýší, ať se app zeptá“; „ano“): JEDINÉ místo „Něco navíc“ → data["navic"] = {od, do, w}; spotřebu z něj přičítá jen
+    energy_model.load_w, takže s ní počítá celý plán. Watty se měří samy (do prvního změření platí z minula). Končí v čas, nebo když odběr
+    ve 2 měřeních klesne zpět. Otázka přijde jednou, když je odběr ve 2 měřeních o odber_navic_W vyšší; bez odpovědi platí hodinu."""
+    ts, N = int(now.timestamp()), dict(st.get("navic") or {})
+    lim, vol = float(cfg.get("odber_navic_W") or 40), None
+    c_, _, t_ = str(cfg.get("navic") or "").strip().partition(":")
+    if t_.isdigit() and int(t_) > (st.get("navic_ct") or 0):
+        st["navic_ct"], vol = int(t_), (c_, int(t_), "app")
+    if not vol and N.get("ptam") and ts - N["ptam"] < 6 * 3600:
+        o_ = navic_odpoved(topic, N["ptam"] - 5)
+        if o_:
+            vol = (o_[0], o_[1], "odpověď")
+            N.pop("ptam")
+    if vol:
+        spi = min((a for a, b in sleep_ivs(cfg, now) if a > ts), default=ts + 3 * 3600)
+        do_ = vol[1] if vol[0] == "0" else spi if vol[0] == "spani" else vol[1] + int(vol[0]) * 60 if vol[0].isdigit() else None
+        if do_ is not None:
+            if vol[0] == "0" or (N.get("do") or 0) <= ts:        # konec, nebo nové
+                N = {"od": vol[1], "tm": N.get("tm"), "w": N.get("w") if (N.get("hi") or 0) else None, "L": []}
+            N.update(do=int(do_), ticho=1, src=vol[2])
+            N.pop("ptam", None)
+            log("ev", "Něco navíc: konec" if vol[0] == "0" else f"Něco navíc do {hmd(do_, now)}")
+    m_ = navic_mereni(data, cfg, now)
+    if m_ and m_[0] >= (N.get("tm") or 0) + 300:
+        N["tm"], x_ = m_[0], m_[1]
+        if (N.get("do") or 0) > ts:
+            if x_ >= lim / 2:
+                N["L"] = ((N.get("L") or []) + [round(x_)])[-3:]
+                w_ = round(sum(N["L"]) / len(N["L"]), -1)
+                if N.get("w") is None or not N.get("vid") or abs(w_ - N["w"]) > 15:    # drobné kolísání plán nemění
+                    N["w"] = w_
+                N["vid"], N["lo"] = 1, 0
+                st["navic_w"] = N["w"]
+            elif N.get("vid"):
+                N["lo"] = (N.get("lo") or 0) + 1
+                if N["lo"] >= 2:
+                    N["do"] = ts
+                    log("ev", "Něco navíc: spotřeba klesla zpět – konec")
+        N["hi"] = (N.get("hi") or 0) + 1 if x_ >= lim else 0
+        if x_ < lim / 2 and (N.get("do") or 0) <= ts:
+            N["ticho"] = 0                                 # zase obvyklá spotřeba → příště se smí zeptat
+        if N["hi"] >= 2 and not N.get("ticho") and not klid_fn(cfg, now)(ts):
+            N = {"od": ts, "do": ts + 3600, "w": round(x_, -1), "L": [round(x_)], "vid": 1, "tm": N["tm"], "hi": N["hi"], "ticho": 1, "ptam": ts, "src": "dotaz"}
+            st["navic_w"] = N["w"]
+            act = lambda lb, b: {"action": "http", "label": lb, "url": f"https://ntfy.sh/{topic}-ack", "method": "POST", "body": f"{b}:navic", "clear": True}
+            ntfy(topic, f"📺 Chata bere o {N['w']:.0f} W víc než obvykle",
+                 f"Zmáčkni dole, jak dlouho to poběží, ať s tím plán počítá. Když neodpovíš, počítám s tím do {hmd(N['do'], now)}.", 3, "",
+                 actions=[act("1 h", "60"), act("3 h", "180"), act("Do spaní", "spani")], view=False)
+        print(f"Něco navíc: teď {x_:+.0f} W proti obvyklé spotřebě (bez lednice), "
+              + (f"plán počítá s {N.get('w') or st.get('navic_w') or 0:.0f} W do {hmd(N['do'], now)}" if (N.get("do") or 0) > ts else "nic neběží"))
+    st["navic"] = N
+    data["navic"] = {"od": N.get("od"), "do": N.get("do"), "w": N.get("w") if N.get("w") is not None else st.get("navic_w") or 0,
+                     "zm": int(bool(N.get("vid"))), "ct": st.get("navic_ct") or 0} if (N.get("do") or 0) > ts else {"ct": st.get("navic_ct") or 0}
+
+
 def spotreba_stavu(data, cfg, now):
     """6.550 (Petr 29. 12.: „na spotřebu je jedno, z čeho jela chata … vypočítat to ze spotřeby ve Wh“): JEDINÉ místo, kolik chata obvykle
     bere (W na 230 V ze zásuvek, ať jede z čehokoli) – zvlášť v klidu (spím / jsem pryč) a doma vzhůru, ze skutečnosti za 14 dní.
     Na % River se převádí jen kapacitou „kolik Wh River do chaty dodá“ (rv_use_wh). Málo dat (< 6 h) → poslední naměřené, jinak None."""
     ts, rids, klid = now.timestamp(), ips(cfg.get("zasuvky_river")), klid_fn(cfg, now)
-    mip = str(cfg.get("zasuvka_menic") or "1")
     W, pw = {True: [0.0, 0.0], False: [0.0, 0.0]}, None
     for p in data.get("points", []):
         if not ts - 14 * 86400 <= p["t"] <= ts:
             continue
-        cs_ = pt_src(p, cfg)
-        w_ = (p.get("mw") if p.get("mw") is not None else (p.get("tp") or {}).get(mip)) if cs_ == "s" else river_w(p.get("tp") or {}, rids) if cs_ == "r" else None
+        w_ = odber_bodu(p, cfg, rids)
         if w_ is None:
             continue
         if pw and p["t"] - pw[0] <= 3600:
@@ -2335,7 +2437,8 @@ def main():
         log("err", f"Odhad nabití: {type(e).__name__} {str(e)[:90]}")
     try:
         data.pop("todo_x", None)                           # 6.390: rady se sbírají od začátku běhu (topení, hrnec, plán…)
-        for name, fn in (("Počasí a výhled", lambda: weather_and_outlook(data, st, cfg, now, topic, mode)),
+        for name, fn in (("Něco navíc", lambda: navic_krok(data, st, now, topic, cfg)),          # 7.24: před vším, co počítá se spotřebou
+                         ("Počasí a výhled", lambda: weather_and_outlook(data, st, cfg, now, topic, mode)),
                          ("Jaká baterie", lambda: battery_sim(data, st, now, cfg)),
                          ("Ostatní odběr", lambda: other_load_check(data, st, cfg, now, topic)),
                          ("Kontrola upozornění", lambda: check(v, st, now, topic, cfg, rise, set_, data)),
@@ -8019,7 +8122,8 @@ def energy_model(data, cfg, now):
         x = kwh * 0.8 * 1000 * max(0.0, frac(t + dt) - frac(t)) / 13.0 * 0.9
         return max(x, ba_now * dt / 3600) if ts <= t < ts + 3600 else x
 
-    load_w = lambda t: w_k if klid(t) else w_d                        # odběr chaty na 230 V (W), ať jede z čehokoli
+    nv_ = data.get("navic") or {}                                     # 7.24: „Něco navíc“ (navic_krok) – TV apod. od–do
+    load_w = lambda t: (w_k if klid(t) else w_d) + (float(nv_.get("w") or 0) if (nv_.get("od") or 0) <= t < (nv_.get("do") or 0) else 0.0)     # odběr chaty na 230 V (W), ať jede z čehokoli
     load_z = lambda t: (load_w(t) / 0.88 + idle) / 12.4              # ze solární baterie (A) bez oprav – z toho se učí night_learn
     load_a = lambda t: load_z(t) * nf_ * (1.0 if klid(t) else 1.15)   # s opravou z minulých nocí a rezervou, když jsem doma vzhůru
 
@@ -9982,13 +10086,16 @@ def window_plan(data, st, now, topic, cfg):
         if k_[1:] != [int(bool(away_seg[i_ - 1])), int(bool(home(segs[i_ - 1][0])))]:
             key_.append(k_)
     key_.append([int(w1 // 600), -1, -1])
+    nv_ = data.get("navic") or {}
+    if (nv_.get("do") or 0) > ts and nv_.get("w"):         # 7.24: „Něco navíc“ začalo / změnilo se → plán znovu
+        key_.append([int(nv_["do"] // 600), -2, int(nv_["w"])])
     H0_ = st.get("plan_hold") or {}
     HOLD_P, hold_why_ = None, ""
     if H0_.get("tl"):
         src_at_ = lambda t: next((c_ for a_, c_ in reversed(H0_["tl"]) if a_ <= t + 1), H0_["tl"][0][1])
         hk_ = [k_ for k_ in (H0_.get("key") or []) if k_[0] * 600 > ts]
         if hk_ != [k_ for k_ in key_ if k_[0] * 600 > ts]:
-            hold_why_ = "změnil se kalendář / poloha / spaní"
+            hold_why_ = "změnil se kalendář / poloha / spaní / něco navíc"
         elif (H0_.get("chg") or []) != chg_k_:
             hold_why_ = "začalo nebo skončilo nabíjení"
         elif cur and cur != H0_.get("cur") and cur != src_at_(ts):
@@ -10530,8 +10637,10 @@ def window_plan(data, st, now, topic, cfg):
     # na spaní / odjezd ne, jsem doma v okně generátoru a nic se nenabíjí → nabít teď obě; konec při první plné River, když
     # je to stejně bezpečné jako obě do plna (jinak obě do plna). Jen když tím rezerva vyjde líp.
     try:
-        # jen poslední šance dnes – okno generátoru končí do 2 h (jinak platí nabíjení obou kolem 20 %, 6.494)
-        now5_ = in_win and home(ts) and all(soc0[k] < 95 for k in RV) and w0_end - ts <= 2 * 3600
+        # jen poslední šance před odjezdem – odjíždím do 2 h (jinak platí nabíjení obou kolem 20 %, 6.494)
+        # 7.24 (Petr 31. 12.: „zapínat generátor na 10 min nic neřeší“; „ano“): před 22:00 už ne – když energie do dalšího možného nabíjení
+        # vydrží, kvůli samotné rezervě se generátor nepouští; když nevydrží, plán nevyjde a nabíjení poradí find_need
+        now5_ = in_win and home(ts) and all(soc0[k] < 95 for k in RV) and w0_end < t22 and w0_end - ts <= 2 * 3600
         if found and not need and (now5_ or s0_) and len(RV) >= 2 and not rc_ and found[0][1] > 0:
             mg0_ = (MG_.get(tuple(found[1])) or (None,))[0]     # 6.524: nejnižší stav River bez nabíjení – do rady
             t5s_ = int(ts if now5_ else s0_)                      # 6.524: teď, nebo v nejbližším kratším okně (ráno před odjezdem)

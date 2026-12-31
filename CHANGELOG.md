@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.24 – 31. 12. 2026
+- **Generátor kvůli samotné rezervě ne:** pravidlo „poslední šance“ před 22:00 zrušeno. Nabít se radí, jen když by energie do dalšího možného
+  nabíjení nevydržela. (Ranní nabití před odjezdem a nabití před dlouhou pauzou beze změny.)
+- **📺 Něco navíc:** na hlavní stránce i jako otázka v upozornění, když chata bere o `odber_navic_W` (40 W) víc než obvykle. Volí se jen do kdy;
+  watty se měří samy a přičítá je jediné místo (`energy_model.load_w`), takže s nimi počítá celý plán.
+
 ## 7.23 – 31. 12. 2026
 - **Vypnutí Raspberry:** zelená „teď přepni zdroj“ až po 15 s (Petr naměřil 13 s, dřív odhad 5 s).
 
