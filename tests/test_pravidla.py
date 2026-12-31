@@ -2616,7 +2616,32 @@ def x_zasuvka7_duvod():
     d = {"pig": {"end": 1, "t": t - 10}, "pi_ev": [[t - 20, "gen7", 1, "(7) vyp – první River plná, dál by se nabíjela jen jedna"]]}
     assert f({"gen_ctl": {"t_on": t - 999}}, d) == "Zásuvka 7 je vypnutá. Důvod: první River plná, dál by se nabíjela jen jedna."
     assert "podle plánu" in f({"gen_ctl": {"t_on": t - 999}}, {"pig": d["pig"]})
-    assert f({"gen_ctl": {}}).startswith("Zásuvku 7 hlídač nevypnul")
+    assert "přestaly nabíjet" in f({"gen_ctl": {}})
+    s = f({"gen_ctl": {"fuel_stop": t - 600, "fuel_on": 1, "stop_t": t - 60}})
+    assert "generátor se zastavil, došel benzín" in s and "vypnutá" not in s and "skončilo v " in s, s
+
+
+@pravidlo
+def x_zasekly_prijem():
+    """7.22 (Petr 31. 12.: malá se nenabíjela, a hlásila 108 W ze zásuvky): celkový příjem 0 W = 0 W i ze zásuvky; jedno místo pro obě."""
+    assert H.ef_ac_in(0.0, 108.0) == 0.0 and H.ef_ac_in(850.0, 840.0) == 840.0 and H.ef_ac_in(None, 108.0) == 108.0
+    rv = [{"sn": "A", "in_w": 0.0, "ac_in_w": 108.0}, {"sn": "B", "in_w": 852.0, "ac_in_w": 850.0}]
+    puv, H._read_ecoflow_app = H._read_ecoflow_app, lambda *a, **k: None
+    try:
+        H.read_ecoflow_app(rv, {}, {}, None)
+    finally:
+        H._read_ecoflow_app = puv
+    assert [r["ac_in_w"] for r in rv] == [0.0, 850.0]
+
+
+@pravidlo
+def x_zasuvka7_zprava_hned():
+    """7.22 (Petr 31. 12.: „ta zpráva musí přijít okamžitě“): zásuvku 7 při nabíjení nevypne Raspberry nikde bez zprávy (p7_vyp)."""
+    src = open(os.path.join(ROOT, "pi", "chata_pi.py"), encoding="utf-8").read()
+    L = src.split("\n")
+    for i, l in enumerate(L):
+        if "tapo.set(p7, False" in l and "zahřát motor" not in l:      # zahřátí = zapne se sama za 30 s
+            assert "p7_vyp(" in "\n".join(L[i:i + 6]), l
 
 
 def main():

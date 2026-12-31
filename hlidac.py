@@ -2814,7 +2814,7 @@ def p7_duvod(data, st, now_ts=None):
     """7.21 (Petr 31. 12.: „vypnula se zásuvka 7 – proč? Když se to stane, chci mít o tom info a důvod vypnutí“): jediné místo, které
     říká, proč je zásuvka generátoru vypnutá. Nic nerozhoduje, jen čte, kdo ji vypnul. → (vypnutá povelem?, důvod)"""
     gs, now_ts = st.get("gen_ctl") or {}, now_ts or time.time()
-    if gs.get("fuel_stop"):
+    if gs.get("fuel_stop") and not gs.get("fuel_on"):
         return True, "dochází benzín, motor by dojel na sucho"
     if gs.get("stop") or now_ts - (st.get("gen_stop_t") or 0) < 600:
         return True, "zmáčkl jsi v aplikaci Stop"
@@ -2824,13 +2824,18 @@ def p7_duvod(data, st, now_ts=None):
             if e[0] >= t0_ and e[1] == "gen7" and e[2] == 1 and " vyp – " in str(e[3]):
                 return True, str(e[3]).split(" vyp – ", 1)[1]
         return True, "nabíjení podle plánu je hotové"
+    if gs.get("stop_t"):                                   # 7.22: zásuvka zapnutá, zastavil se generátor (31. 12. dojel do prázdna)
+        return False, "generátor se zastavil" + (", došel benzín" if gs.get("fuel_on") else "")
     return False, "River přestaly nabíjet (jsou plné, odpojené, nebo přestala jít elektřina z generátoru)"
 
 
 def p7_konec_txt(data, st, p7, now_ts=None):
     """7.21: první věta každé zprávy o konci nabíjení"""
     vyp_, why_ = p7_duvod(data, st, now_ts)
-    return f"Zásuvka {p7} je vypnutá. Důvod: {why_}." if vyp_ else f"Zásuvku {p7} hlídač nevypnul. Důvod konce: {why_}."
+    gs = st.get("gen_ctl") or {}
+    k_ = gs.get("stop_t") or gs.get("idle")
+    kdy = f"Nabíjení skončilo v {datetime.fromtimestamp(k_, TZ).strftime('%H:%M')}. " if k_ else ""
+    return kdy + (f"Zásuvka {p7} je vypnutá. Důvod: {why_}." if vyp_ else f"Důvod: {why_}.")
 
 
 def pi_keep(data, now_ts=None):
@@ -5293,6 +5298,16 @@ GEN_KEYS = {"fuel": ("pd.oilVal",), "w": ("pd.acPower", "pd.totalPower", "pd.out
 
 
 def read_ecoflow_app(rivers, data, st, now, force=False):
+    """7.22: každé čtení EcoFlow končí tady → jediné místo opravy zaseklého příjmu ze zásuvky (ef_ac_in z kódu Raspberry)"""
+    try:
+        _read_ecoflow_app(rivers, data, st, now, force)
+    finally:
+        for r in rivers or []:
+            if r.get("ac_in_w"):
+                r["ac_in_w"] = ef_ac_in(r.get("in_w"), r["ac_in_w"])
+
+
+def _read_ecoflow_app(rivers, data, st, now, force=False):
     """4.76: zařízení, která vývojářské rozhraní nepouští (1006), přečíst přes přihlášení aplikace EcoFlow
     (ECOFLOW_EMAIL / ECOFLOW_PASSWORD). Doplní stejná pole jako vývojářské rozhraní (soc, in_w, …), generátoru
     r["gd"] = {fuel %, w, max_w, type, motor, …}. Stav do data["eco_app"]."""
@@ -8221,20 +8236,21 @@ def river_models(data, cfg, now):
     return out
 
 
-def _load_rozdel_vykon():
+def _load_pi(jm):
     """6.479 (Petr 21. 12.: „ano“ – rozdělení výkonu z jednoho místa): výpočet rozdělení výkonu generátoru je napsaný jednou,
     v kódu Raspberry (pi/chata_pi.py, funkce rozdel_vykon – bez importů a bez stavu). Hlídač si ji odtamtud načte (jen tu
     jednu funkci, zbytek souboru se nespouští) – záloha řízení i model nabíjení v plánu tak počítají totéž co Raspberry."""
     import ast
     p_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pi", "chata_pi.py")
     tree = ast.parse(open(p_, encoding="utf-8").read())
-    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "rozdel_vykon")
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == jm)
     ns = {}
     exec(compile(ast.Module(body=[fn], type_ignores=[]), p_, "exec"), ns)
-    return ns["rozdel_vykon"]
+    return ns[jm]
 
 
-rozdel_vykon = _load_rozdel_vykon()
+rozdel_vykon = _load_pi("rozdel_vykon")
+ef_ac_in = _load_pi("ef_ac_in")                       # 7.22
 
 
 def gen_rates(cfg, st, data, rems, small_on=True):
@@ -13011,6 +13027,8 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 data["gen_stop"] = {"t": tnow, "fuel": fuel}
             log("ev", f"Nabíjení z generátoru: generátor se zastavil ({'plyn' if fuel == 'lpg' else 'benzín'})")
         if charging:
+            if gs.get("fuel_stop") and tnow - gs["fuel_stop"] >= 60:
+                gs["fuel_on"] = 1                      # 7.22: po vypnutí kvůli benzínu se nabíjí dál (zásuvku zapnul Petr)
             if gs.pop("stop_t", None) and data.get("gen_stop"):
                 data["gen_stop"]["res"] = tnow         # 5.140: zase nabíjí – pruh na webu zmizí, čas zastavení zůstane pro formulář
         gs["e_t"], gs["e_w"] = tnow, tot_in
@@ -13082,14 +13100,14 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                     alarm(st, topic, "gen_off", True, "⛽ Nabíjení skončilo – vypni generátor", txt_, 4, "fuelpump",
                           ok_title="✓ Generátor vypnutý")
                 else:
-                    ntfy(topic, "⛽ Nabíjení z generátoru skončilo", txt_, 3, "fuelpump,white_check_mark")
+                    ntfy(topic, "⛽ Souhrn nabíjení z generátoru", txt_, 3, "fuelpump,white_check_mark")
             except StopIteration:
                 pass
             except Exception as e:
                 print("Souhrn generátoru:", e)
             gs.pop("fwh", None)
             data["gen_plan"]["end"] = tnow
-            for k in ("active", "btn", "first", "idle", "stop", "ever", "con", "low", "chg_t", "sig", "f_t", "f_w", "rp", "rwh", "rs", "c0", "stop_t", "plan_t", "soc_ok", "soc_bad_t", "rpo", "ro", "tk", "tk_u", "jine", "xwh", "x_w", "manual", "man_w", "nodraw", "off_note", "off_names", "off_map", "p7_t", "p7_cmd", "p7_sent", "p7_al", "soon", "w200_t", "w200_al", "w200_rs", "last_err"):
+            for k in ("active", "btn", "first", "idle", "stop", "ever", "con", "low", "chg_t", "sig", "f_t", "f_w", "rp", "rwh", "rs", "c0", "stop_t", "fuel_on", "plan_t", "soc_ok", "soc_bad_t", "rpo", "ro", "tk", "tk_u", "jine", "xwh", "x_w", "manual", "man_w", "nodraw", "off_note", "off_names", "off_map", "p7_t", "p7_cmd", "p7_sent", "p7_al", "soon", "w200_t", "w200_al", "w200_rs", "last_err"):
                 gs.pop(k, None)
             return False
         return True

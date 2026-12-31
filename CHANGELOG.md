@@ -28,6 +28,12 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.22 / Raspberry 0.83 – 31. 12. 2026
+- **Malá „bere 108 W“, i když se nenabíjela:** zaseklý údaj EcoFlow (celkem 0 W) → platí 0 W, jedno místo (`ef_ac_in`) pro hlídače i Raspberry.
+  Raspberry jí kvůli tomu drželo 100–360 W výkonu generátoru a chodil falešný poplach.
+- **Zpráva hned:** Raspberry pošle „Zásuvka 7 vypnutá“ s důvodem ve chvíli, kdy ji vypne (plán, Stop, aplikace); při benzínu ji hned posílá hlídač.
+  Zastavený generátor hlásí do ~35 s (dřív 60–80 s) a řekne, že došel benzín. Pozdější zpráva hlídače je „Souhrn nabíjení“ s časem a správným důvodem.
+
 ## 7.21 – 31. 12. 2026
 - **Zásuvka 7 vypnutá → zpráva s důvodem.** 31. 12. ve 20:20 ji hlídač vypnul kvůli benzínu (pod 2 %), ale vypnutí bylo až v závorce zprávy.
   Důvod skládá jedno místo (`p7_duvod`): dochází benzín / Stop v aplikaci / plán (první River plná, cíl) / hlídač ji nevypnul.

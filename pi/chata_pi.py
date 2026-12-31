@@ -142,7 +142,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.82"
+VER = "0.83"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1813,7 +1813,7 @@ class Orders:
                 self.st["cmd_done"] = oid
             r = self.tapo.set(str(o.get("ip") or ""), bool(o.get("on")), o.get("why") or "povel hlídače")
             if GEN and r is not None:
-                GEN.p7_ext(str(o.get("ip") or ""), bool(o.get("on")))
+                GEN.p7_ext(str(o.get("ip") or ""), bool(o.get("on")), o.get("why") or "povel hlídače")
             ev("cmd", r is not None and r == (1 if o.get("on") else 0), f"({o.get('ip')}) {'zap' if o.get('on') else 'vyp'}")
             self.relay.send_lights()
         elif topic.endswith("-pis"):
@@ -1916,7 +1916,7 @@ class Gen:
             self.active_until = time.time() + 4 * 3600
             self.start_t, self.p7_done, self.p7_seen_run, self.p7_warned, self.p7_no = time.time(), False, False, False, set()
             self.p7_first_off, self.p7_gap = False, True       # 0.62, 0.67
-            self.p7_keep = self.p7_hold = False
+            self.p7_keep = self.p7_hold = self.p7_said = False
             log("Generátor: Start – hlídám zásuvku 7 (naskočí s motorem)")
             ev("gen", True, "start")
         elif c == "keep":
@@ -1926,7 +1926,7 @@ class Gen:
             log("Generátor: nabíjet dál až do plna" + (" – zapínám zásuvku 7" if on_ else ""))
             ev("gen", True, "nabíjet dál až do plna")
             if on_:
-                self.p7_first_off = False
+                self.p7_first_off = self.p7_said = False
                 threading.Thread(target=lambda: self.tapo.set(self.cfg()[1], True, "nabíjet dál až do plna"), daemon=True).start()
         elif c == "stop":
             # 0.10 (Petr: „dal jsem Stop, potvrdilo to, ale nabíjelo se dál, až když jsem vypnul motor“): po Stopu
@@ -1939,6 +1939,8 @@ class Gen:
             def off():
                 r = self.tapo.set(p7, False, "Stop – konec nabíjení")
                 ev("gen7", None if r is None else r == 0, f"({p7}) vyp po Stopu")
+                if r == 0:
+                    self.p7_vyp("zmáčkl jsi v aplikaci Stop")
                 self.relay.send_lights()
             threading.Thread(target=off, daemon=True).start()
 
@@ -2141,12 +2143,32 @@ class Gen:
             return None
         return max(st_, self.motor_t or 0) if self.motor == 1 else st_
 
-    def p7_ext(self, name, on):
+    def p7_vyp(self, duvod, poslat=True):
+        """0.83 (Petr 31. 12.: „když se zásuvka 7 vypne, chci mít o tom info a důvod – ta zpráva musí přijít okamžitě“): jediné místo zprávy,
+        hned po vypnutí a přímo z chaty; za jedno vypnutí jednou. poslat=False: zprávu právě poslal hlídač (dochází benzín)."""
+        if getattr(self, "p7_said", False):
+            return
+        self.p7_said = True
+        if not poslat:
+            return
+        p7 = self.cfg()[1]
+
+        def go():
+            t_ = f"🔌 Zásuvka {p7} vypnutá, nabíjení skončilo"
+            ev("alert", ntfy_push(t_, f"Vypni generátor. Důvod: {duvod}. (Raspberry)", 4, "electric_plug"), t_)
+        threading.Thread(target=go, daemon=True).start()
+
+    def p7_ext(self, name, on, why=""):
         """0.67: zásuvku 7 někdo přepnul povelem (rukou z aplikace, hlídač – dochází benzín): vypnutou Raspberry samo znovu nezapne
         (dokud ji povel nezapne nebo nezačne nové nabíjení)"""
         d, p7 = self.tapo.find(name), self.tapo.find(self.cfg()[1])
         if d and p7 and d.get("ip") == p7.get("ip"):
             self.p7_hold = not on
+            if on:
+                self.p7_said = False
+            else:
+                w_ = str(why or "")
+                self.p7_vyp("zmáčkl jsi v aplikaci Stop" if w_.startswith("Stop") else w_ or "vypnul jsi ji v aplikaci", poslat=not w_.startswith("benzín"))
 
     def p7_state(self, ip):
         """0.67: → (zapnutá?, kolik s už je zapnutá); (None, 0) = nejde přečíst"""
@@ -2242,6 +2264,8 @@ class Gen:
             if why_ and not getattr(self, "p7_keep", False) and getattr(self, "p7_done", False) and not getattr(self, "p7_first_off", False):
                 r = self.tapo.set(p7, False, "nabíjení podle plánu končí")
                 self.p7_first_off = r == 0
+                if r == 0:
+                    self.p7_vyp(why_)
                 ev("gen7", r == 0, f"({p7}) vyp – {why_}")
                 log("Generátor: vypínám zásuvku 7 –", why_)
                 return
@@ -2258,6 +2282,8 @@ class Gen:
                 el = int(now - ((self.motor_t if mot_ else getattr(self, "start_t", 0)) or now))
                 ev("gen7", r == 1, f"({p7}) zap {el} s po {'rozběhu motoru' if mot_ else 'Startu'} (po {wm_} s zahřátí)")
                 self.p7_done = r == 1
+                if r == 1:
+                    self.p7_said = False
                 self.relay.send_lights()
         else:
             self.up_t, self.p7_gap = 0, True
@@ -2282,6 +2308,12 @@ def ef_pick(q, names):
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             return float(v)
     return None
+
+
+def ef_ac_in(celkem, ac):
+    """0.83 / hlídač 7.22 (Petr 31. 12.: „malá se vůbec nenabíjela“ – EcoFlow u ní visel příjem ze zásuvky 108 W, i když celkový příjem
+    byl 0 W): JEDINÉ místo – když River celkem nic nebere, nebere nic ani ze zásuvky. Bez importů (hlídač si funkci načte odsud)."""
+    return 0.0 if celkem is not None and celkem <= 0 else ac
 
 
 def rozdel_vykon(avail, need, outw, rng):
@@ -2541,7 +2573,7 @@ class Pwr:
         with self.lk:
             e = self.q.get(sn) or {}
             q, t, on = dict(e.get("q") or {}), e.get("t") or 0, e.get("on")
-        ac = ef_pick(q, ("inv.inputWatts",))
+        ac = ef_ac_in(ef_pick(q, ("pd.wattsInSum",)), ef_pick(q, ("inv.inputWatts",)))
         cfgw = q.get("mppt.cfgChgWatts")
         return {"soc": ef_pick(q, EF_SOC), "acw": ac if ac is not None else (ef_pick(q, EF_IN) or 0.0),
                 "out": max(0.0, ef_pick(q, EF_OUT) or 0.0), "cfg": int(cfgw) if isinstance(cfgw, (int, float)) else None,
@@ -3693,10 +3725,20 @@ class Alerts:
             gq = PWR.val(str((S.get("gen") or {}).get("sn") or "")) if PWR.cl and (S.get("gen") or {}).get("sn") else None
             motor_off = bool(gq and gq["fresh"] and not gq["motor"])
             chg_t = getattr(PWR, "chg_t", 0)
-            stopped = bool(chg_t) and now - chg_t > 60 and not getattr(PWR, "full", False)
+            # 0.83 (Petr 31. 12.: „zpráva musí přijít okamžitě“): když EcoFlow přímo hlásí, že motor stojí, nečeká se minutu na výpadek Wi‑Fi
+            stopped = bool(chg_t) and now - chg_t > (15 if motor_off else 60) and not getattr(PWR, "full", False)
             if act and stopped and chg_t > (PWR.start_t or 0) + 120 and (motor_off or (seen and now - seen > 45)) and now - self.gen_sent > 1800:
-                if self.push("gen", "⛽ Generátor se zastavil", "Nabíjení běželo a generátor najednou přestal" + (" (EcoFlow: motor stojí)" if motor_off else " (zásuvka 7 zmizela)")
-                             + " a nebyl zmáčknut Stop. Došel benzín? Zkontroluj generátor; když jsi ho vypnul sám, zmáčkni na webu Stop. (Raspberry)", 4, "fuelpump"):
+                nadrz = None
+                if ((S.get("gen") or {}).get("c") or {}).get("fuel") != "lpg" and PWR.fuel != "lpg":
+                    with PWR.lk:
+                        nadrz = ef_pick((PWR.q.get(str(S["gen"].get("sn"))) or {}).get("q") or {}, ("pd.oilVal",))
+                if nadrz is not None and nadrz <= 2:
+                    ok = self.push("gen", "⛽ Generátor se zastavil – došel benzín", "Jestli chceš nabíjet dál, dolij benzín, nastartuj generátor a zmáčkni "
+                                   f"v aplikaci Start. Důvod: nádrž hlásí {nadrz:.0f} %. (Raspberry)", 4, "fuelpump")
+                else:
+                    ok = self.push("gen", "⛽ Generátor se zastavil", "Nabíjení běželo a generátor najednou přestal" + (" (EcoFlow: motor stojí)" if motor_off else " (zásuvka 7 zmizela)")
+                             + " a nebyl zmáčknut Stop. Došel benzín? Zkontroluj generátor; když jsi ho vypnul sám, zmáčkni na webu Stop. (Raspberry)", 4, "fuelpump")
+                if ok:
                     self.gen_sent = now
 
 
