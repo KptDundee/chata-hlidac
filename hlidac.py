@@ -2025,7 +2025,7 @@ def navic_krok(data, st, now, topic, cfg):
             st["navic_w"] = N["w"]
             act = lambda lb, b: {"action": "http", "label": lb, "url": f"https://ntfy.sh/{topic}-ack", "method": "POST", "body": f"{b}:navic", "clear": True}
             ntfy(topic, f"📺 Chata bere o {N['w']:.0f} W víc než obvykle",
-                 f"Zmáčkni dole, jak dlouho to poběží, ať s tím plán počítá. Když neodpovíš, počítám s tím do {hmd(N['do'], now)}.", 3, "",
+                 f"Zmáčkni dole, jak dlouho to poběží, ať s tím plán počítá. Když neodpovíš, počítám s tím do {hmd(N['do'], now)}.", 4, "",       # 7.25: priorita 4 (Petr 31. 12.: „dej“)
                  actions=[act("1 h", "60"), act("3 h", "180"), act("Do spaní", "spani")], view=False)
         print(f"Něco navíc: teď {x_:+.0f} W proti obvyklé spotřebě (bez lednice), "
               + (f"plán počítá s {N.get('w') or st.get('navic_w') or 0:.0f} W do {hmd(N['do'], now)}" if (N.get("do") or 0) > ts else "nic neběží"))

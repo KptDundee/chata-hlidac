@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.25 – 31. 12. 2026
+- Otázka „Chata bere víc než obvykle“ přijde s vyšší prioritou (4 místo 3), pořád jen jednou.
+
 ## 7.24 – 31. 12. 2026
 - **Generátor kvůli samotné rezervě ne:** pravidlo „poslední šance“ před 22:00 zrušeno. Nabít se radí, jen když by energie do dalšího možného
   nabíjení nevydržela. (Ranní nabití před odjezdem a nabití před dlouhou pauzou beze změny.)
