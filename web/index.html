@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "7.22", WEB_DEN = "31. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "7.23", WEB_DEN = "31. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -4799,7 +4799,7 @@ function fcLine(d){ const f = (todoGet(d).sup || {}).fc; return f && f.co ? f : 
 /* 7.20 (Petr 31. 12.: „chtělo by to, aby tlačítko zezelenalo, až se Raspberry opravdu vypne… odhaduju 5 s, já to pak změřím“): vypnuté Raspberry
    nic potvrdit nemůže → zelená VYP_S sekund po tom, co povel potvrdilo. Jedno místo pro superstránku (kdy ukázat, říká hlídač: todo.sup.vyp)
    i stránku Raspberry. */
-const VYP_S = 5;
+const VYP_S = 15;                        // 7.23: Petr naměřil 13 s (31. 12.) + 2 s rezerva
 const vypTxt = () => { const C = PI_DIAG_CTL, B = (t, c) => `<div style="min-height:44px;display:flex;align-items:center;padding:8px 12px;border-radius:12px;font-size:15px;line-height:1.35;border:2px solid ${c};background:var(--surface)"><span>${t}</span></div>`;
   if(!C || C.w !== "vypni" || Date.now() - C.t > 600000) return "";
   const s = Date.now() - C.t;

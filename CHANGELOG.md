@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.23 – 31. 12. 2026
+- **Vypnutí Raspberry:** zelená „teď přepni zdroj“ až po 15 s (Petr naměřil 13 s, dřív odhad 5 s).
+
 ## 7.22 / Raspberry 0.83 – 31. 12. 2026
 - **Malá „bere 108 W“, i když se nenabíjela:** zaseklý údaj EcoFlow (celkem 0 W) → platí 0 W, jedno místo (`ef_ac_in`) pro hlídače i Raspberry.
   Raspberry jí kvůli tomu drželo 100–360 W výkonu generátoru a chodil falešný poplach.
