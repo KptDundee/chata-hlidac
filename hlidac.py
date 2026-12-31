@@ -2810,6 +2810,29 @@ def pi_end(data, now_ts=None):
     return bool(pg.get("end")) and (now_ts or time.time()) - float(pg.get("t") or 0) < 180
 
 
+def p7_duvod(data, st, now_ts=None):
+    """7.21 (Petr 31. 12.: „vypnula se zásuvka 7 – proč? Když se to stane, chci mít o tom info a důvod vypnutí“): jediné místo, které
+    říká, proč je zásuvka generátoru vypnutá. Nic nerozhoduje, jen čte, kdo ji vypnul. → (vypnutá povelem?, důvod)"""
+    gs, now_ts = st.get("gen_ctl") or {}, now_ts or time.time()
+    if gs.get("fuel_stop"):
+        return True, "dochází benzín, motor by dojel na sucho"
+    if gs.get("stop") or now_ts - (st.get("gen_stop_t") or 0) < 600:
+        return True, "zmáčkl jsi v aplikaci Stop"
+    if pi_end(data, now_ts):
+        t0_ = gs.get("t_on") or now_ts - 4 * 3600
+        for e in sorted(data.get("pi_ev") or [], key=lambda e: -e[0]):
+            if e[0] >= t0_ and e[1] == "gen7" and e[2] == 1 and " vyp – " in str(e[3]):
+                return True, str(e[3]).split(" vyp – ", 1)[1]
+        return True, "nabíjení podle plánu je hotové"
+    return False, "River přestaly nabíjet (jsou plné, odpojené, nebo přestala jít elektřina z generátoru)"
+
+
+def p7_konec_txt(data, st, p7, now_ts=None):
+    """7.21: první věta každé zprávy o konci nabíjení"""
+    vyp_, why_ = p7_duvod(data, st, now_ts)
+    return f"Zásuvka {p7} je vypnutá. Důvod: {why_}." if vyp_ else f"Zásuvku {p7} hlídač nevypnul. Důvod konce: {why_}."
+
+
 def pi_keep(data, now_ts=None):
     """6.532: Petr zvolil „Nabíjet dál až do plna“ (platí pro toto nabíjení)?"""
     pg = data.get("pig") or {}
@@ -3095,6 +3118,8 @@ def pig_poll(data):
                 break
             if isinstance(m, dict) and isinstance(m.get("pig"), dict):
                 data["pig"] = m["pig"]
+            elif isinstance(m, dict) and isinstance(m.get("pie"), list):
+                pie_apply(data, m["pie"])                 # 7.21: důvod vypnutí zásuvky 7 hned, ne až v dalším běhu
             elif isinstance(m, dict) and m.get("relay"):
                 break                                     # stav prostředníka chodí po „pig“ – víc nepřijde
     finally:
@@ -12597,9 +12622,9 @@ def gen_charge_ctl(data, st, now, topic, cfg):
             if tnow - (gs.get("fuel_al") or 0) >= 60:
                 gs["fuel_al"] = tnow
                 if fv_ <= stp_:
-                    ntfy(topic, f"🛑 Benzín {fv_:.0f} % – VYPNI GENERÁTOR",
-                         f"Nádrž je skoro prázdná. Nabíjení jsem zastavil (zásuvka {p7} vypnutá), motor ale běží dál – vypni ho "
-                         f"(nebo dolij benzín, pak zásuvku {p7} zase zapnu). Opakuju každou minutu.", 5, "rotating_light")
+                    ntfy(topic, f"🛑 Zásuvka {p7} vypnutá, benzín {fv_:.0f} % – VYPNI GENERÁTOR",
+                         f"Vypni generátor, nebo hned dolij benzín (pak zásuvku {p7} zase zapnu). {p7_konec_txt(data, st, p7, tnow)} "
+                         f"Motor ale běží dál. Opakuju každou minutu.", 5, "rotating_light")
                 else:
                     ntfy(topic, f"⛽ Benzín {fv_:.0f} % – dolij",
                          f"Ať generátor nedojede na sucho (vadí motoru). Po dolití spočítám, kolik se vešlo. Při {stp_:.0f} % "
@@ -12639,7 +12664,8 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 if not gs.get("p7_sent"):
                     gs["p7_sent"] = 1
                     ntfy(topic, f"🔌 Zapínám zásuvku {p7} – River nic neberou",
-                         (f"Generátor běží a River nic neberou – zásuvka {p7} je asi vypnutá. Zapínám ji ({'Raspberry' if pi_active(data) else 'Flip'})." if not gen_unk else
+                         (f"Generátor běží a River nic neberou – zásuvka {p7} je asi vypnutá. Zapínám ji ({'Raspberry' if pi_active(data) else 'Flip'})."
+                          + (" Hlídač ani Raspberry ji nevypnuly – vypnul ji někdo rukou, nebo na chvíli vypadla." if gs.get("ever") else "") if not gen_unk else
                           f"Nabíjení z generátoru je zapnuté, ale River nic neberou a generátor v EcoFlow nic nehlásí. Zapínám zásuvku {p7} ({'Raspberry' if pi_active(data) else 'Flip'})."),
                          4, "electric_plug")
             if el_ >= 180 and tnow - (gs.get("p7_al") or 0) >= 60:
@@ -13049,7 +13075,7 @@ def gen_charge_ctl(data, st, now, topic, cfg):
             try:                                            # 5.85: souhrn po skončení nabíjení
                 if (gs.get("fwh") or 0) <= 20 and (gw or 0) <= 20:
                     raise StopIteration                     # 5.144: nic se nenabilo → žádná zpráva
-                txt_ = gen_sum_msg(gs, tnow, topic)
+                txt_ = p7_konec_txt(data, st, p7, tnow) + "\n" + gen_sum_msg(gs, tnow, topic)
                 st["gen_sum_t"] = tnow
                 if (gw or 0) > 20:                          # 5.95: generátor ještě běží → „vypni“ (opakuje se, gen_sessions)
                     st["gen_off"] = {"t": int(tnow), "msg": txt_}

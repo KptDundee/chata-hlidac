@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.21 – 31. 12. 2026
+- **Zásuvka 7 vypnutá → zpráva s důvodem.** 31. 12. ve 20:20 ji hlídač vypnul kvůli benzínu (pod 2 %), ale vypnutí bylo až v závorce zprávy.
+  Důvod skládá jedno místo (`p7_duvod`): dochází benzín / Stop v aplikaci / plán (první River plná, cíl) / hlídač ji nevypnul.
+
 ## 7.20 – 31. 12. 2026
 - „Vypnout Raspberry před přepnutím“ i na superstránce, když je mezi radami „teď“ přepnutí zdroje (Petr: „zase to vyšlo ok… takže to asi
   funguje“ – dvě úspěšná přepnutí 31. 12., Raspberry zpátky do 5 a do 3 min).

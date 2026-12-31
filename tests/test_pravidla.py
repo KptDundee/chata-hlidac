@@ -2606,6 +2606,19 @@ def x_spicka_mereni_prumer():
     assert H.mw_avg(inv) == 30.0
 
 
+@pravidlo
+def x_zasuvka7_duvod():
+    """7.21 (Petr 31. 12.): zpráva o konci nabíjení vždy řekne, proč je zásuvka 7 vypnutá."""
+    t = 1_000_000
+    f = lambda st, data=None: H.p7_konec_txt(data or {}, st, "7", t)
+    assert "benzín" in f({"gen_ctl": {"fuel_stop": t - 60}})
+    assert "Stop" in f({"gen_ctl": {"stop": True}})
+    d = {"pig": {"end": 1, "t": t - 10}, "pi_ev": [[t - 20, "gen7", 1, "(7) vyp – první River plná, dál by se nabíjela jen jedna"]]}
+    assert f({"gen_ctl": {"t_on": t - 999}}, d) == "Zásuvka 7 je vypnutá. Důvod: první River plná, dál by se nabíjela jen jedna."
+    assert "podle plánu" in f({"gen_ctl": {"t_on": t - 999}}, {"pig": d["pig"]})
+    assert f({"gen_ctl": {}}).startswith("Zásuvku 7 hlídač nevypnul")
+
+
 def main():
     ok, bad = 0, []
     for f in TESTY:
