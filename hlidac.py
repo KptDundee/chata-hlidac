@@ -8929,7 +8929,8 @@ def todo_view(data, now, cfg, now_, later_):
             rows.append({"lvl": "crit", "txt": f"🔋 {rv_short(r.get('name'))} je vybitá – má {r['soc']:.0f} %.",
                          "proc": f"Je pod tvrdou mezí {mez_:.0f} % a nenabíjí se.", "tile": "river"})
     later_t = ("Později: " + sx_(later_[0])[0]) if later_ and not any(y.get("lvl") in ("crit", "warn") for y in now_) else ""
-    return bub, {"rows": rows, "later": later_t, "fc": fc_}
+    # 7.20 (Petr 30. a 31. 12.): „Vypnout Raspberry před přepnutím“ na superstránce, když je mezi radami „teď“ přepnutí zdroje
+    return bub, {"rows": rows, "later": later_t, "fc": fc_, "vyp": int(any(y.get("act") in ("switch", "decide") for y in now_))}
 
 
 def todo_act(txt):

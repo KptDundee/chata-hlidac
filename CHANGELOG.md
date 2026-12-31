@@ -28,6 +28,11 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.20 – 31. 12. 2026
+- „Vypnout Raspberry před přepnutím“ i na superstránce, když je mezi radami „teď“ přepnutí zdroje (Petr: „zase to vyšlo ok… takže to asi
+  funguje“ – dvě úspěšná přepnutí 31. 12., Raspberry zpátky do 5 a do 3 min).
+- Zelená „teď přepni zdroj“ 5 s po potvrzení povelu (`VYP_S`; Petrův odhad, změří se a upraví), do té doby „Ještě nepřepínej“.
+
 ## 7.19 / Raspberry 0.82 – 31. 12. 2026
 - „Vypnout Raspberry“ na stránce Raspberry, část Ovládání (Petr: „co může být těžkého na normálním korektním vypnutí?“; „Ano“): jen obyčejné
   vypnutí systému. ZATÍM ZKOUŠKA: 1) vypnout, počkat na zhasnutí kontrolky, vytáhnout a vrátit jen napájení Raspberry; 2) pak skutečné

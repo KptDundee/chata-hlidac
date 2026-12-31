@@ -2073,6 +2073,9 @@ def a_obycejne_vypnuti_raspberry():
     r = P.Relay.__new__(P.Relay); r.send = lambda o: L.append(o["pid"]["ctl"])
     r.ctl("vypni"); assert L == ["vypni", ["systemctl", "poweroff"]], L
     L.clear(); r.ctl("reboot"); assert L == ["reboot", ["systemctl", "reboot"]], L
+    V = lambda n, l=(): H.todo_view({"rivers": []}, d(12, 0), {"sirka": 50, "delka": 14}, n, list(l))[1]["vyp"]
+    R = lambda a: [{"lvl": "warn", "txt": "Přepni na solár.", "act": a, "tile": "sol"}]
+    assert V(R("switch")) == 1 and V(R("decide")) == 1 and not V(R("charge")) and not V([], [dict(R("switch")[0], at=d(20, 0).timestamp())])
     assert "sysrq" not in open(os.path.join(ROOT, "pi", "chata_pi.py"), encoding="utf-8").read()
 
 
