@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "7.29", WEB_DEN = "1. 1.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "7.30", WEB_DEN = "1. 1.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -8225,7 +8225,7 @@ const SETTINGS = [
 /* 5.35: nápověda k nastavení (ⓘ) – co to je, co to řídí, co znamená změna */
 const SET_HELP = {
   nabito: "Řádek v souhrnu ve 22:00, když regulátor přešel do Float (solární baterie plně nabitá). Vypnuto = v souhrnu není.",
-  panely_nevyrabi: "Upozornění „🌥 Panely nevyrábí“: jen když podle předpovědi počasí má svítit (očekávaný výkon aspoň 150 W) a panely dávají méně než 5 % z toho aspoň hodinu – sníh, zastínění, vypadlý kabel. Při zatažení nepřijde.",
+  panely_nevyrabi: "Upozornění „🌥 Zkontroluj panely“: jen když podle předpovědi počasí má svítit (očekávaný výkon aspoň 150 W) a panely dávají méně než 5 % z toho aspoň hodinu – sníh, zastínění, vypadlý kabel. Při zatažení nepřijde.",
   den_do: "Do kolika hodin má chata na soláru vydržet při ranní kontrole (Výhled dne). Pozdější čas = přísnější kontrola, častěji poradí River. Noc potom řeší předpověď do rána.",
   nutne_river_v: "Od tohoto času do rána: když zdroj, ze kterého chata jede (solární baterie nebo River), do rána nevydrží, přijde „🌙 Před spaním přepni chatu na River“ s tlačítky Řeším / Za 30 min / Za 1 h a opakuje se po 10 min, dokud nepřepneš. Vypnuto = nikdy.",
   vecerni_souhrn_hodina: "V tuto hodinu přijde každý večer přehled dneška (výroba, spotřeba, baterie, River, chyby). Vypínačem se souhrn vypne úplně.",
@@ -8256,7 +8256,7 @@ const SET_HELP = {
   gen_rezerva_W: "Kolik W nechá hlídač generátoru volných pod jeho maximem (River občas na chvíli vezmou víc). Nižší = rychlejší nabíjení, ale při 0 generátor vypadával. Doporučeno 100 W.",
   gen_po_behu_W: "Nabíjecí výkon velkých River mimo nabíjení z generátoru (a hned po startu). Nízký, aby start generátoru nic nepřetížil. Rozsah River Pro 200–870 W.",
   gen_mala_po_behu_W: "Totéž pro malou River (rozsah 100–360 W).",
-  zasuvky_stale: "Čísla zásuvek, které mají mít proud a být vidět pořád (220 V, lednice, router, Flip). Když je Flip nepřečte, přijde „🔌 (N) není vidět“. Zásuvka měniče se nehlídá, když je měnič vypnutý.",
+  zasuvky_stale: "Čísla zásuvek, které mají mít proud a být vidět pořád (220 V, lednice, router, Flip). Když je Flip nepřečte, přijde „🔌 Zkontroluj zásuvku (N)“. Zásuvka měniče se nehlídá, když je měnič vypnutý.",
   zasuvky_stale_min: "Jak dlouho smí zásuvka chybět, než přijde upozornění. Přepnutí chaty solár ↔ River chvíli trvá – kratší čas = víc zbytečných zpráv.",
   river_auto: "Když je solární baterie plná (Float) a slunce dává víc, hlídač zapne zásuvku nabíjení River (8) a přebytek jde do River. Jakmile se solární baterie začne vybíjet, hned ji vypne – solární baterie má vždy přednost. Vypnuto = zásuvka se nepřepíná.",
   river_auto_ip: "Číslo zásuvky, přes kterou se River nabíjí ze soláru (za měničem).",
@@ -8306,7 +8306,7 @@ const SET_HELP = {
   chladnuti_noc_od: "Od kolika v noci se obvykle netopí. Rychlost chladnutí se učí jen z doby mezi „od“ a „do“ – přes den a večer se topí (i udržovacím topením) a to by výsledek zkreslilo.",
   chladnuti_noc_do: "Do kolika ráno se obvykle netopí (konec doby, ze které se učí chladnutí).",
   chladnuti_cil_C: "Kolik °C chceš mít ráno v místnosti. Z toho se počítá, kolik musí být večer při dotopení. Vyšší = víc topit.",
-  lednice_max_C: "Hranice teploty v lednici (teploměr). „🧊 Lednice nechladí“ přijde, když je teplota nad ní déle než 2 h a za poslední hodinu neklesá – po nákupu se lednice ohřeje, ale teplota klesá, takže upozornění nepřijde.",
+  lednice_max_C: "Hranice teploty v lednici (teploměr). „🧊 Zkontroluj hned lednici“ přijde, když je teplota nad ní déle než 2 h a za poslední hodinu neklesá – po nákupu se lednice ohřeje, ale teplota klesá, takže upozornění nepřijde.",
   river_sn: "Která zásuvka patří ke které River v EcoFlow: „číslo zásuvky:konec SN“. Podle toho se u zásuvky ukazují % River. Většinou se spáruje samo podle jména.",
   zasuvka_flip: "Číslo zásuvky s nabíječkou Flipu (9). Prázdné = nabíjení Flipu se neřídí.",
   flip_nabijeni_rizeni: "Flip si zásuvkou řídí nabíjení: když svítí, do 80 % – začne, když panely pokryjí chatu i nabíječku, přestane při 80 % nebo když panely nepokryjí ani chatu; jinak (noc, mrak, chata na River) jen pod spodní hranicí (30 %) a jen na tolik, aby vydržel do slunce; nad 42 °C nikdy. Při vypnutí pojistka „za 3 h zapnout“. Vypnuto = zásuvka se nepřepíná.",

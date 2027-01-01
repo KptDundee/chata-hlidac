@@ -1015,7 +1015,7 @@ def a_zadny_plan_a_vypadek_wifi():
     zásah“; výpadek Wi‑Fi (River offline, Raspberry posílá) není „chata bez proudu“ – to až když mlčí i Raspberry."""
     st = {}
     plan(cas=d(22, 30, den=22), sol=12, rv=(4, 4), cur="r", zdroj="AAA111", slunce=0.0, pryc=[(d(23, 0, 22), d(23, 0, 24))], spani=[], stav=st)
-    assert ((st.get("al") or {}).get("wp_fail") or {}).get("title", "").startswith("🚨 Plán nevychází"), st.get("al")
+    assert ((st.get("al") or {}).get("wp_fail") or {}).get("title", "").startswith("🚨 Omez hned spotřebu a nabij River"), st.get("al")
     q_, n_ = H.in_quiet, H.ntfy
     try:
         a = _river_alarmy([(30, 200, True), (30, 0, False)], pi_mlci=False)
@@ -2101,7 +2101,7 @@ def a_svetla_ve_stejne_kontrole():
         assert beh(st, 0, vse) == [] and not zpr
         for mi in (10, 20, 30, 40, 60, 90):                # S2 odmítá pod jinou adresou, pozná se podle MAC
             beh(st, mi, vse[:3], [["192.168.0.77", "M101", "nesedí"]])
-        assert len(zpr) == 1 and zpr[0][0] == "💡 Světlo (S2) loznice svetlo nejde ovládat" and "ho odeber a znovu přidej" in zpr[0][1], zpr
+        assert len(zpr) == 1 and zpr[0][0] == "💡 Odeber a znovu přidej v Tapo světlo (S2) loznice svetlo" and "ho odeber a znovu přidej" in zpr[0][1], zpr
         assert "má proud" not in zpr[0][1]
         zpr.clear(); assert beh(st, 100, vse) == [] and len(zpr) == 1 and "zase" in zpr[0][0]
         for i, kolik in ((1, 1), (0, 5)):                  # router odmítá → jednou; lednice → opakovaně
@@ -2111,7 +2111,7 @@ def a_svetla_ve_stejne_kontrole():
             assert len(zpr) == kolik and "ji odeber a znovu přidej" in zpr[0][1], (i, zpr)
         st, _ = {}, zpr.clear(); beh(st, 0, vse)
         for mi in (10, 20): beh(st, mi, vse[:2])
-        assert len(zpr) == 1 and zpr[0][0] == "💡 2 světla nejdou ovládat" and "má proud" in zpr[0][1] and "odeber" not in zpr[0][1], zpr
+        assert len(zpr) == 1 and zpr[0][0] == "💡 Zkontroluj 2 světla – nejdou ovládat" and "mají proud" in zpr[0][1] and "odeber" not in zpr[0][1], zpr
     finally:
         H.ntfy, H.in_quiet, H.time.time = puv, pa, puv_t
     sp = importlib.util.spec_from_file_location("pi_ne", os.path.join(ROOT, "pi", "chata_pi.py"))
@@ -2782,6 +2782,68 @@ def a_pripominka_v_cas_kroku():
         assert not k({"al": {}}, at, None)
     finally:
         H.ntfy, H.in_quiet = puv
+
+
+# 7.30: čím smí začínat nadpis upozornění (co udělat); „✓ …“ = vyřešeno, INFO = samy nic nechtějí, jen říkají, co se stalo
+POKYNY = ("zapni", "vypni", "přepni", "pusť", "nabij", "dobij", "odpoj", "zapoj", "omez", "zkontroluj", "odeber", "vytáhni", "uvolni", "dolij",
+          "nastav", "potvrď", "zadej", "doplň", "dokup", "řekni", "nech")
+INFO = ("Připomínám", "📊 Chata – souhrn dne", "☀️ Solární baterie je plná", "⛽ Souhrn nabíjení", "🏠 Přijíždíš", "📅 Zítra", "🔔 Hlídač chaty – test", "🔌 Zapínám zásuvku",
+        "🛑 Zásuvka", "📵 Brána", "📶 Flip", "🪫 Flip", "🔥 Flip", "📶 Router", "⚠️ Brána")          # Flip a M7000 už nejsou zapojené
+
+
+@pravidlo
+def a_upozorneni_zacina_pokynem():
+    """7.30 (Petr 1. 1. 2027: „takovéhle rady se mi líbí: vím co, kdy a proč – takhle by měly vypadat všechny info“; „ano“): nadpis každého
+    upozornění z hlídače i Raspberry začíná tím, co udělat, a zpráva k němu má text (důvod). Nové upozornění bez pokynu zkouška nepustí."""
+    import ast, re
+
+    def var(n):                                     # všechna možná znění výrazu
+        if isinstance(n, ast.Constant):
+            return [str(n.value)]
+        if isinstance(n, ast.JoinedStr):
+            out = [""]
+            for v in n.values:
+                out = [a + b for a in out for b in (var(v) if isinstance(v, ast.Constant) else var(v.value) if isinstance(v.value, (ast.IfExp, ast.Constant)) else ["§"])]
+            return out
+        if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Add):
+            return [a + b for a in var(n.left) for b in var(n.right)]
+        if isinstance(n, ast.IfExp):
+            return var(n.body) + var(n.orelse)
+        if isinstance(n, ast.BoolOp):
+            return [x for v in n.values for x in var(v)]
+        return ["§"]
+    EMO = re.compile(r"^[^\w\s§✓]")
+    spatne, n_ = [], 0
+    for f in ("hlidac.py", os.path.join("pi", "chata_pi.py")):
+        for n in ast.walk(ast.parse(open(os.path.join(ROOT, f), encoding="utf-8").read())):
+            T = None
+            if isinstance(n, ast.Call):
+                nm = getattr(n.func, "id", getattr(n.func, "attr", ""))
+                i = {"alarm": 4, "ntfy": 1, "ntfy_push": 0, "push": 1}.get(nm)
+                if i is not None and len(n.args) > i + 1:
+                    T = n.args[i]
+            elif isinstance(n, ast.Assign) and any(getattr(t, "id", "") in ("title", "t_") for t in n.targets) :
+                T = n.value
+            elif isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Tuple) and [getattr(t, "id", "") for t in n.targets[0].elts][:1] == ["t_"] and isinstance(n.value, ast.Tuple):
+                T = n.value.elts[0]
+            if T is None:
+                continue
+            for x in var(T):
+                if not x or x.startswith(("✓", "§")) or not (isinstance(n, ast.Call) or EMO.match(x)) or x.startswith(INFO):
+                    continue
+                n_ += 1
+                w = re.sub(r"^[^\wÁ-ž§]+", "", x)
+                if w.startswith("§"):                # „🔄 {rada}“ – text rady hlídá Kontrola rad
+                    continue
+                if w.split()[0].lower().strip(",") not in POKYNY:
+                    spatne.append(f"{f}:{n.lineno} {x}")
+    assert n_ > 35 and not spatne, (n_, spatne)
+    for al in ("LOW_VOLTAGE", "OVERLOAD", "HIGH_TEMPERATURE", "SHORT_CIRCUIT", "DC_RIPPLE", "FAULT", "LOW", "LOW_TEMPERATURE"):
+        t, m = H.rada_menic(al)
+        assert t.split()[0].lower() in POKYNY and m, (al, t)
+    for v, riv in ((11.9, False), (11.0, False), (11.9, True)):
+        b = H.bat_state(v, {}, H.DEFAULTS, riv)
+        assert re.sub(r"^\W+", "", b["t"]).split()[0].lower().strip(",") in POKYNY and b["m"] and len(b["t"]) <= 80, b
 
 
 def main():

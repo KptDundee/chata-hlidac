@@ -142,7 +142,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.85"
+VER = "0.86"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2155,8 +2155,8 @@ class Gen:
         p7 = self.cfg()[1]
 
         def go():
-            t_ = f"🔌 Zásuvka {p7} vypnutá, nabíjení skončilo"
-            ev("alert", ntfy_push(t_, f"Vypni generátor. Důvod: {duvod}. (Raspberry)", 4, "electric_plug"), t_)
+            t_ = f"🔌 Vypni generátor – zásuvka {p7} je vypnutá"
+            ev("alert", ntfy_push(t_, f"Nabíjení skončilo. Důvod: {duvod}. (Raspberry)", 4, "electric_plug"), t_)
         threading.Thread(target=go, daemon=True).start()
 
     def p7_ext(self, name, on, why=""):
@@ -2309,6 +2309,21 @@ def ef_pick(q, names):
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             return float(v)
     return None
+
+
+def rada_menic(al):
+    """0.86 / hlídač 7.30 (Petr 1. 1. 2027: rady a zprávy = co udělat, kdy a proč): JEDINÉ místo – co udělat při alarmu měniče Victron
+    → (nadpis, důvod). Bez importů (hlídač si funkci načte odsud)."""
+    a = al.upper()
+    if "OVERLOAD" in a:
+        return "Vypni hned velké spotřebiče – měnič je přetížený", "Jinak se měnič vypne a chata zůstane bez 230 V."
+    if "SHORT" in a:
+        return "Odpoj hned spotřebiče od měniče – hlásí zkrat", "Pak je zapojuj po jednom, ať najdeš vadný."
+    if "HIGH_TEMP" in a:
+        return "Vypni velké spotřebiče a nech měnič vychladnout", "Přehřívá se a mohl by se vypnout, pak by chata zůstala bez 230 V."
+    if a.startswith("LOW") and "TEMP" not in a and "AC_OUT" not in a:
+        return "Přepni hned chatu na River – měnič hlásí slabou baterii", "Jinak se měnič vypne a chata zůstane bez 230 V."
+    return "Zkontroluj měnič – hlásí " + (al or "poruchu"), "Mohl by se vypnout, pak by chata zůstala bez 230 V."
 
 
 def nadpis_prio(title, prio):
@@ -3699,7 +3714,7 @@ class Alerts:
                 self.np_since = self.np_since or now
                 if not self.np_sent and now - self.np_since >= 60 and not self.backup_only():
                     st_ = VIC_ST.get(iv.get("st"), "?") if iv else "neslyším (vypnutý)"
-                    if self.push("230", "⚡ Chata je bez 230 V", f"Už přes minutu: měnič {st_}, River do chaty 0 W. Lednice nejede – zkontroluj zdroj chaty. (Raspberry)", 5, "zap,warning"):
+                    if self.push("230", "⚡ Zapni hned zdroj chaty", f"Chata je přes minutu bez 230 V, lednice nejede a jídlo se může zkazit. Měnič: {st_}, River do chaty: 0 W. (Raspberry)", 5, "zap,warning"):
                         self.np_sent = True
             elif powered is True:
                 if self.np_sent:
@@ -3717,7 +3732,7 @@ class Alerts:
             if al != self.vic_al and not self.backup_only():
                 v_ = f", baterie {iv['v']:.2f} V".replace(".", ",") if iv.get("v") is not None else ""
                 ok = (self.push("vic", "✓ Měnič už alarm nehlásí", f"Victron: {VIC_ST.get(iv.get('st'), '?')} (Raspberry)", 3, "white_check_mark") if not al else
-                      self.push("vic", f"⚠️ Měnič hlásí alarm: {al}", f"Victron: {al} (stav {VIC_ST.get(iv.get('st'), '?')}){v_}. (Raspberry)", 5, "warning"))
+                      self.push("vic", f"⚠️ {rada_menic(al)[0]}", f"{rada_menic(al)[1]} Victron: {al} (stav {VIC_ST.get(iv.get('st'), '?')}){v_}. (Raspberry)", 5, "warning"))
                 if ok:
                     self.vic_al = al
             elif self.backup_only():
@@ -3739,11 +3754,11 @@ class Alerts:
                     with PWR.lk:
                         nadrz = ef_pick((PWR.q.get(str(S["gen"].get("sn"))) or {}).get("q") or {}, ("pd.oilVal",))
                 if nadrz is not None and nadrz <= 2:
-                    ok = self.push("gen", "⛽ Generátor se zastavil – došel benzín", "Jestli chceš nabíjet dál, dolij benzín, nastartuj generátor a zmáčkni "
+                    ok = self.push("gen", "⛽ Dolij benzín – generátor se zastavil", "Jestli chceš nabíjet dál, dolij benzín, nastartuj generátor a zmáčkni "
                                    f"v aplikaci Start. Důvod: nádrž hlásí {nadrz:.0f} %. (Raspberry)", 4, "fuelpump")
                 else:
-                    ok = self.push("gen", "⛽ Generátor se zastavil", "Nabíjení běželo a generátor najednou přestal" + (" (EcoFlow: motor stojí)" if motor_off else " (zásuvka 7 zmizela)")
-                             + " a nebyl zmáčknut Stop. Došel benzín? Zkontroluj generátor; když jsi ho vypnul sám, zmáčkni na webu Stop. (Raspberry)", 4, "fuelpump")
+                    ok = self.push("gen", "⛽ Zkontroluj generátor – sám se zastavil", "Podívej se, jestli má benzín. Nabíjení běželo a generátor najednou přestal" + (" (EcoFlow: motor stojí)" if motor_off else " (zásuvka 7 zmizela)")
+                             + ". Když jsi ho vypnul sám, zmáčkni v aplikaci Stop. (Raspberry)", 4, "fuelpump")
                 if ok:
                     self.gen_sent = now
 

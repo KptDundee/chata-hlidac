@@ -1020,9 +1020,9 @@ def wiring_check(data, st, now, topic, cfg):
     # 5.95: jedno upozornění (kategorie 1) – potvrzené dvěma platnými měřeními, trvá do prvního měření v normě
     wa = st.get("wire_acute") or {}
     stale_w = bool(wa.get("active")) and ts - (wa.get("last_t") or 0) >= 7200     # 2 h bez platného měření (noc) → tiše
-    alarm(st, topic, "wire", bool(wa.get("active")) and not stale_w, "🔥 Velký úbytek napětí na kabelech",
-          f"Regulátor ukazuje o {fmt(wa.get('drop'), 2)} V víc než měnič (při ~{fmt(wa.get('a'), 0)} A, {wa.get('n', 0)}. měření po sobě).\n"
-          "Na cestě regulátor → baterie → měnič je velký odpor – zkontroluj pojistku, pouzdro a spoje (nejsou horké / natavené?).",
+    alarm(st, topic, "wire", bool(wa.get("active")) and not stale_w, "🔥 Zkontroluj hned pojistku a spoje solární baterie",
+          "Podívej se na pojistku, její pouzdro a spoje mezi regulátorem, baterií a měničem, jestli nejsou horké nebo natavené. Některý z nich má velký "
+          f"odpor a mohl by se přehřát: regulátor ukazuje o {fmt(wa.get('drop'), 2)} V víc než měnič při {fmt(wa.get('a'), 0)} A ({wa.get('n', 0)}. měření po sobě).",
           5, "fire,warning", ok_title=False if stale_w else "✓ Úbytek na kabelech zase v normě")
     load = [(r[1] - off) / (r[2] + r[3]) for r in rows if r[0] >= ts - 86400 and r[2] + r[3] >= 5]   # 5.80: od 5 A
     if len(load) >= 4:
@@ -2023,7 +2023,7 @@ def navic_krok(data, st, now, topic, cfg):
             N = {"od": ts, "do": ts + 3600, "w": round(x_, -1), "L": [round(x_)], "vid": 1, "tm": N["tm"], "hi": N["hi"], "ticho": 1, "ptam": ts, "src": "dotaz"}
             st["navic_w"] = N["w"]
             act = lambda lb, b: {"action": "http", "label": lb, "url": f"https://ntfy.sh/{topic}-ack", "method": "POST", "body": f"{b}:navic", "clear": True}
-            ntfy(topic, f"📺 Chata bere o {N['w']:.0f} W víc než obvykle",
+            ntfy(topic, f"📺 Řekni, do kdy to poběží – chata bere o {N['w']:.0f} W víc",
                  f"Zmáčkni dole, jak dlouho to poběží, ať s tím plán počítá. Když neodpovíš, počítám s tím do {hmd(N['do'], now)}.", 4, "",       # 7.25: priorita 4 (Petr 31. 12.: „dej“)
                  actions=[act("1 h", "60"), act("3 h", "180"), act("Do spaní", "spani")], view=False)
         print(f"Něco navíc: teď {x_:+.0f} W proti obvyklé spotřebě (bez lednice), "
@@ -2310,8 +2310,8 @@ def main():
     print("Brána na Flipu: verze", (inv or {}).get("av") or "?")   # 6.155: ať je v záznamu běhu vidět, která verze běží
     if inv and now.timestamp() - inv["t"] < 1200 and not flip_al:   # alarm měniče; 6.127: Brána 1.9.22+ ho hlásí sama hned
         al = inv.get("al") if inv.get("al") not in ("0", "NONE", "No alarm") else None
-        alarm(st, topic, "inv_al", bool(al), f"⚠️ Měnič hlásí alarm: {al}",
-              f"Victron: {al} (stav {inv.get('st', '?')}), baterie {fmt(inv.get('v'), 2)} V.", 4, "warning",
+        alarm(st, topic, "inv_al", bool(al), f"⚠️ {rada_menic(str(al or ''))[0]}",
+              f"{rada_menic(str(al or ''))[1]} Victron: {al} (stav {inv.get('st', '?')}), baterie {fmt(inv.get('v'), 2)} V.", 4, "warning",
               ok_title="✓ Měnič už alarm nehlásí")
         st["inv_al"] = al
     try:
@@ -3265,22 +3265,20 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
         pk_ = [x.get("ts") or 0 for x in data.get("pi_pkts") or [] if isinstance(x, dict)]
         last_ = max([P_["t"]] + pk_)
         alive_ = ts - last_ <= 1500 or (rs_.get("pi") and ts - (rs_.get("t") or 0) < 600)   # připojené k prostředníkovi = žije
-        alarm(st, topic, "pi_down", not alive_, "🍓 Raspberry na chatě se neozývá",
-              f"Naposledy se ozvalo {datetime.fromtimestamp(last_, TZ).strftime('%d. %m. %H:%M')}. Bez Raspberry nejdou data ze "
-              "soláru, teploměrů ani zásuvek. Zkontroluj napájení a zelenou LED na Raspberry; když nesvítí nebo nereaguje, "
-              "vytáhni a znovu zapoj napájení.", prio=4, tags="strawberry", cat=1,   # 6.277: Raspberry je jediný zdroj dat → i v nočním klidu
+        alarm(st, topic, "pi_down", not alive_, "🍓 Vytáhni a znovu zapoj napájení Raspberry",
+              f"Neozývá se od {datetime.fromtimestamp(last_, TZ).strftime('%d. %m. %H:%M')}. Bez něj nejdou data ze soláru, teploměrů ani zásuvek. "
+              "Když to nepomůže, zkontroluj, jestli svítí zásuvka 5 a běží router.", prio=4, tags="strawberry", cat=1,   # 6.277: Raspberry je jediný zdroj dat → i v nočním klidu
               ok_title="✓ Raspberry se zase ozývá")
     # 6.287 (Pi 0.35): podpětí = slabé napájení (baterie dochází, slabý kabel) – Raspberry pak může zamrznout
     pk_last = next((x for x in reversed(data.get("pi_pkts") or []) if isinstance(x, dict) and x.get("thr") is not None), None)
     if pk_last and ts - (pk_last.get("ts") or 0) < 1800:
-        alarm(st, topic, "pi_volt", bool(pk_last["thr"] & 0x1), "⚡ Raspberry má slabé napájení",
-              "Raspberry hlásí podpětí – dochází napájecí baterie nebo je slabý kabel / nabíječka. Při podpětí může zamrznout. "
-              "Vyměň nebo dobij baterii, ze které Raspberry jede.", prio=4, tags="zap", cat=1, ok_title="✓ Napájení Raspberry je zase v pořádku")
+        alarm(st, topic, "pi_volt", bool(pk_last["thr"] & 0x1), "⚡ Zkontroluj kabel a nabíječku Raspberry",
+              "Raspberry má slabé napájení (podpětí) a může zamrznout, pak by z chaty nechodila data. Jestli jede z baterie, dobij ji nebo vyměň.", prio=4, tags="zap", cat=1, ok_title="✓ Napájení Raspberry je zase v pořádku")
     # 6.234 (Petr: Raspberry v krabičce): procesor přes 75 °C → upozornění, konec pod 65 °C (Zero 2 W zpomaluje při 80 °C)
     if P_.get("temp") is not None and ts - P_.get("t", 0) < 3600:
         hot_ = P_["temp"] >= float(cfg.get("pi_teplota_max") or 75) or ("pi_hot" in (st.get("al") or {}) and P_["temp"] > float(cfg.get("pi_teplota_max") or 75) - 10)
-        alarm(st, topic, "pi_hot", hot_, f"🍓 Raspberry se přehřívá – procesor {P_['temp']:.0f} °C",
-              "Při 80 °C začne samo zpomalovat. Zkontroluj větrání krabičky (otvory, nic na ní neleží, není na slunci).",
+        alarm(st, topic, "pi_hot", hot_, f"🍓 Uvolni větrání Raspberry – procesor má {P_['temp']:.0f} °C",
+              "Na krabičce nesmí nic ležet ani na ni svítit slunce a otvory musí být volné. Při 80 °C začne Raspberry samo zpomalovat.",
               prio=4, tags="strawberry,fire", cat=2, ok_title="✓ Raspberry už se nepřehřívá")
     sim_on, vit_on = on_("svetla_simulace"), on_("svetla_vitani")      # 6.241: omylem smazáno v 6.234
     names = [x.strip().lower() for x in str(cfg.get("svetla_simulace_svetla") or "pokoj").split(",") if x.strip()]
@@ -4063,8 +4061,8 @@ def fuse_check(v, st, now, topic, cfg):
         return
     day = now.strftime("%Y-%m-%d")
     on_ = "fuse" in (st.get("al") or {})
-    alarm(st, topic, "fuse", a >= lim or (on_ and a >= fuse), f"⚡ Nabíjecí proud {fmt(a, 1)} A – blízko pojistky {fmt(fuse)} A",
-          f"Panely teď dávají {fmt(v.get('pv_w'))} W. Pokud jsou zapojené dva panely, odpoj jeden, ať se nespálí pojistka.", 5, "warning,zap",
+    alarm(st, topic, "fuse", a >= lim or (on_ and a >= fuse), f"⚡ Odpoj hned jeden panel – nabíjecí proud je {fmt(a, 1)} A",
+          f"Pojistka má {fmt(fuse)} A a mohla by se spálit. Panely teď dávají {fmt(v.get('pv_w'))} W. Platí, když jsou zapojené dva panely.", 5, "warning,zap",
           ok_title="✓ Nabíjecí proud zase pod pojistkou")
     st["fuse_day"] = day
 
@@ -4345,9 +4343,9 @@ def inv_on_river(data, st, now, topic, cfg):
         st.pop("inv_riv_t", None)
     since = st.get("inv_riv_t")
     alarm(st, topic, "inv_riv", bool(since) and ts - since >= 3600,
-          "🔌 Chata jede z River, ale měnič je zapnutý – vypni ho",
-          f"Měnič Victron běží naprázdno od ~{datetime.fromtimestamp(since or ts, TZ):%H:%M} (stav {vs}) a bere ze solární baterie "
-          "~6 W (~12 Ah za den). Když chata jede z River, má být vypnutý – i kvůli ranní kontrole nabití (baterie pak není v klidu).",
+          "🔌 Vypni měnič – chata teď jede z River",
+          f"Od {datetime.fromtimestamp(since or ts, TZ):%H:%M} běží naprázdno (stav {vs}) a bere ze solární baterie asi 6 W, to je asi 12 Ah za den. "
+          "Ranní kontrola nabití by pak taky nebyla přesná.",
           3, "electric_plug", ok_title="✓ Měnič vypnutý", cat=2)
 
 
@@ -6161,8 +6159,8 @@ def water_remind(data, st, now, topic):
     if not on:
         if 3 <= now.month <= 10 and now.weekday() == 5:
             ws["d"] = day
-            ntfy(topic, "💧 Je voda v chatě puštěná?",
-                 "Až vodu pustíš, dej v Plyn a voda „💧 Voda puštěná“ a zadej stav vodoměru. Připomínám každou sobotu, dokud to nepotvrdíš.",
+            ntfy(topic, "💧 Potvrď, až pustíš vodu v chatě",
+                 "V části Plyn a voda zmáčkni „💧 Voda puštěná“ a zadej stav vodoměru, ať se dá počítat spotřeba. Připomínám každou sobotu, dokud to nepotvrdíš.",
                  3, "droplet")
     else:
         m0 = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp()
@@ -6859,10 +6857,11 @@ def fridge_check(data, st, now, topic, cfg):
     t_msg = ((f"Teplota v lednici {fmt((st.get('fridge_t') or {}).get('c'), 1)} °C – přes {fmt(cfg.get('lednice_kriticka_C') or 11, 0)} °C už přes hodinu. "
               f"V pokoji je {fmt(room_, 1)} °C, ale tohle už je moc – jídlo se může kazit.") if (st.get("fridge_t") or {}).get("crit") else
              (f"Teplota v lednici {fmt((st.get('fridge_t') or {}).get('c'), 1)} °C – přes {fmt(cfg.get('lednice_max_C') or 8, 0)} °C už přes 2 h a neklesá. "
-              "Otevřené dveře, porucha, nebo lednice bez proudu?")) if t_hot else ""
+              "")) if t_hot else ""
     fid = str(cfg.get("zasuvka_lednice") or "").strip()
+    LED_CO = "Podívej se, jestli jsou zavřené dveře, svítí zásuvka" + (f" {fid}" if fid else "") + " a není v ní námraza. Jinak se jídlo může zkazit."
     if not fid:
-        alarm(st, topic, "fridge", t_hot, "🧊 Lednice nechladí", t_msg, 4, "warning", ok_title="✓ Lednice zase chladí")
+        alarm(st, topic, "fridge", t_hot, "🧊 Zkontroluj hned lednici – nechladí", LED_CO + "\n" + t_msg, 4, "warning", ok_title="✓ Lednice zase chladí")
         return
     ts = now.timestamp()
     on_w = 20                                                   # kompresor běží (~55–80 W), v klidu ~0–2 W
@@ -6906,15 +6905,15 @@ def fridge_check(data, st, now, topic, cfg):
     hm = lambda t: f"{rel_day(t, now)} {datetime.fromtimestamp(t, TZ).strftime('%H:%M')}"
     if state == "off":
         c_msg = (f"Kompresor neběžel od {hm(info['od'])} (už {fmt_h(info['h'])}, obvykle nejdéle ~{fmt_h(max_off / 3600)}). "
-                 "Porucha, vypnutá lednice, nebo je v chatě hodně zima?")
+                 "Může to být i tím, že je v chatě hodně zima.")
     elif state == "on":
         c_msg = (f"Kompresor běží od {hm(info['od'])} (už {fmt_h(info['h'])}, obvykle nejdéle ~{fmt_h(max_on / 3600)}). "
-                 "Otevřené dveře, námraza, nebo porucha?")
+                 "Takhle dlouho bez přestávky běžet nemá.")
     else:
         c_msg = ""
     alarm(st, topic, "fridge", t_hot or state in ("off", "on"),
-          "🧊 Lednice nechladí" if t_hot or state == "off" else "🧊 Lednice běží bez přestávky",
-          "\n".join(x for x in (t_msg, c_msg) if x), 4, "warning", ok_title="✓ Lednice zase normálně chladí")
+          "🧊 Zkontroluj hned lednici – nechladí" if t_hot or state == "off" else "🧊 Zkontroluj lednici – běží bez přestávky",
+          "\n".join(x for x in (LED_CO, t_msg, c_msg) if x), 4, "warning", ok_title="✓ Lednice zase normálně chladí")
     fs["state"] = state
     if vyp_:
         state, info = "vyp", {"od": fs["vyp"]["od"]}
@@ -7590,8 +7589,8 @@ def frost_check(data, st, now, topic, cfg):
     # 6.6 (Petr: „na kolik ji mám nabít?“): cíl = kdy upozornění končí (mraz_hash + 10 #); i do karty (data.frost)
     tgt = lim_h + 10
     data["frost"] = {"risk": bool(fz.get("risk")), "T": T, "pct": pct, "min": lim_h, "tgt": tgt}
-    alarm(st, topic, "frost", bool(fz.get("risk")), f"❄️⚠️ Vybitá baterie v mrazu – nabij aspoň na {tgt} #", f"Baterie {pct} # při {fmt(T, 1)} °C. Vybitá AGM může v mrazu zamrznout a prasknout. "
-          f"Nevybíjej ji dál (chata na River) a nech ji panely dobít aspoň na {tgt} # (pod {lim_h} # je v mrazu riziko).", 4, "snowflake,warning", ok_title="✓ Baterie v mrazu už není vybitá")
+    alarm(st, topic, "frost", bool(fz.get("risk")), f"❄️ Dobij solární baterii aspoň na {tgt} # – mrzne", f"Nech chatu na River a panely ať baterii dobijí. Má {pct} # při {fmt(T, 1)} °C a vybitá může "
+          f"v mrazu zamrznout a prasknout (riziko je pod {lim_h} #).", 4, "snowflake,warning", ok_title="✓ Baterie v mrazu už není vybitá")
 
 
 def night_learn(data, st, now, cfg):
@@ -8354,6 +8353,7 @@ def _load_pi(jm):
 
 
 rozdel_vykon = _load_pi("rozdel_vykon")
+rada_menic = _load_pi("rada_menic")                   # 7.30
 ef_ac_in = _load_pi("ef_ac_in")                       # 7.22
 nadpis_prio = _load_pi("nadpis_prio")                 # 7.27
 
@@ -11443,7 +11443,7 @@ def window_plan(data, st, now, topic, cfg):
                      f"(nejpozději {hmv(late_u, now)}) – {stav_}",
                      "warn", "rv", at=max(int(ts), int(s20_)), act="charge", to=need["k"], cat=2)
         else:
-            todo_add(data, 8 if ts >= late_u else 6, f"nejpozději {hmv(late_u, now)} pusť generátor {fzw_} a nabij {rv_short(need['name'])}{sm_and_} aspoň na {need['target']} % – jinak plán nevyjde",
+            todo_add(data, 8 if ts >= late_u else 6, f"nejpozději {hmv(late_u, now)} pusť generátor {fzw_} a nabij {rv_short(need['name'])}{sm_and_} aspoň na {need['target']} % – jinak energie v River do {hmd(w1, now)} nevydrží",
                      "crit" if ts >= late_u else "warn", "rv", at=late_u, act="charge", to=need["k"], cat=1 if ts >= late_u else 2)
         alarm(st, topic, "wp_none", False, ok_title=False)
     if need and need.get("s0") and not found and not charging:
@@ -11469,8 +11469,8 @@ def window_plan(data, st, now, topic, cfg):
         data["wplan"]["pre"] = pre_
     if not (act and need):
         late_n = min(w0_end - 2 * 3600, now.replace(hour=20, minute=0, second=0, microsecond=0).timestamp())
-        alarm(st, topic, "wp_none", act and not need and ts >= late_n, f"⚠️ Do {rd(w1)} {hm(w1)} to nevydrží ani s nabitím River",
-              why + " Nepomůže ani nabití River do plna – omez spotřebu, nebo uprav plán (návrat dřív).", 5, "warning", ok_title=False, cat=1)
+        alarm(st, topic, "wp_none", act and not need and ts >= late_n, f"⚠️ Omez hned spotřebu – do {hmd(w1, now)} energie nevydrží",
+              why + " Nestačí na to ani River nabité do plna. Pomůže i to, když se vrátíš dřív – pak uprav plán.", 5, "warning", ok_title=False, cat=1)
     # 6.78 (večerní kontrola 24. 11.: plán chtěl nabíjení, „Co teď udělat“ ukazovalo „nic“; Petr: „rada nabij aspoň na X %,
     # když to jde, nabíjím do plna; když dojde benzín a už je nad potřebnou hranicí, generátor hned nepouštím – pak jen info,
     # ne hlavní rada“): hlavní rada jen dokud River není na minimu; nabíjí se / minimum splněno → informace
@@ -11478,7 +11478,7 @@ def window_plan(data, st, now, topic, cfg):
     if in_win and need and not found and not charging and not (act and need.get("start") is not None and ts < late_u) \
             and not (act and need.get("first")):   # 6.494 / 6.508: rada výš
         todo_add(data, 7, f"nejpozději {hmv(late_u, now)} pusť generátor a " + (f"nabij {rv_short(need['name'])}{sm_and_} do plna" if need["target"] >= 100 else
-                           f"nabij {rv_short(need['name'])}{sm_and_} aspoň na {need['target']} % (když to jde, do plna)") + " – jinak plán nevyjde",
+                           f"nabij {rv_short(need['name'])}{sm_and_} aspoň na {need['target']} % (když to jde, do plna)") + f" – jinak energie v River do {hmd(w1, now)} nevydrží",
                  "warn", "rv")
     # 6.489 (Petr 22. 12.: „15 % a více – standardní plán; 5–15 % jen když neexistuje lepší – výrazně upozornit na nedostatečnou
     # rezervu; pod 5 % plán nepovolit – když bezpečný plán neexistuje, jasně oznámit problém a potřebu zásahu“)
@@ -11490,9 +11490,9 @@ def window_plan(data, st, now, topic, cfg):
         # naléhavá „Plán nevychází“ (pod 5 %) zůstává
         alarm(st, topic, "wp_rezerva", False)
         alarm(st, topic, "wp_fail", bool(not found and not need and RV),
-              "🚨 Plán nevychází – hrozí vybití" if not found and not need else "",
-              ("Žádný plán zdrojů nevychází ani s nabitím z generátoru – River by klesla pod 5 % nebo solární baterie pod alarm. "
-               "Je potřeba zásah: nabít River, omezit spotřebu nebo změnit odjezd." if not found and not need else ""), 5, cat=1)
+              "🚨 Omez hned spotřebu a nabij River – energie nevydrží" if not found and not need else "",
+              (f"Ani s nabíjením z generátoru to do {hmd(w1, now)} nevychází: River by klesla pod 5 % nebo solární baterie pod alarm a chata by zůstala bez proudu. "
+               "Pomůže i změna odjezdu." if not found and not need else ""), 5, cat=1)
         if sh_:
             print(f"Plán – rezerva: nejlepší plán nechá na spaní / odjezd jen ~{mg_x:.0f} % (méně než {mg_r:.0f} %)")
     except Exception as e_:
@@ -11539,8 +11539,8 @@ def rsol_rules(data, st, now, topic, cfg):
     else:
         st.pop("rsol_idle", None)
     alarm(st, topic, "rsol_idle", bool(st.get("rsol_idle")) and ts - st["rsol_idle"] >= 600,
-          f"🔌 Zásuvka {p8_} (nabíjení ze soláru) je zapnutá, ale nic nebere",
-          "Není na ní zapojená River, nebo je River už plná.", 3, "electric_plug", ok_title=False, cat=2)
+          f"🔌 Zapoj River na zásuvku {p8_}, nebo zásuvku vypni",
+          f"Zásuvka {p8_} (nabíjení ze soláru) je zapnutá, ale nic nebere: River na ní není zapojená, nebo je už plná.", 3, "electric_plug", ok_title=False, cat=2)
 
 
 def sun_for_river(M, t):
@@ -12239,7 +12239,7 @@ def gen_sessions(data, st, now, topic, cfg):
     go = st.get("gen_off")
     if go and fresh:                                       # 5.95: „vypni generátor“ trvá, dokud generátor běží (max 6 h)
         still = gen_on and ts - go.get("t", ts) < 6 * 3600
-        alarm(st, topic, "gen_off", still, "⛽ Nabíjení skončilo – vypni generátor", go.get("msg", ""), 4, "fuelpump",
+        alarm(st, topic, "gen_off", still, "⛽ Vypni generátor – nabíjení skončilo", go.get("msg", ""), 4, "fuelpump",
               ok_title="✓ Generátor vypnutý")
         if not still:
             st.pop("gen_off", None)
@@ -12431,16 +12431,18 @@ def plug_watch(data, st, now, topic, cfg):
     rada_ = lambda L: "\n".join(x for x in (
         "V aplikaci Tapo " + ("ho" if len(L) == 1 and L[0]["id"][0] == "S" else "ji" if len(L) == 1 else "každé z nich")
         + " odeber a znovu přidej – je na Wi‑Fi, ale nesedí údaje účtu, takže nejde číst ani ovládat z chaty." if any(x["odm"] for x in L) else "",
-        "Zkontroluj, jestli má proud a Wi-Fi (v aplikaci Tapo je online?)." if any(not x["odm"] for x in L) else "") if x)
+        ("Zkontroluj, jestli má proud a jestli je v aplikaci Tapo online." if len(L) == 1 else "Zkontroluj, jestli mají proud a jestli jsou v aplikaci Tapo online.") if any(not x["odm"] for x in L) else "") if x)
     led_ = str(cfg.get("zasuvka_lednice") or "")
     hm_ = lambda t: datetime.fromtimestamp(t, TZ).strftime("%H:%M")
     alarm(st, topic, "plugs", bool(ready) and not st.get("gw_nowifi"),
-          f"🔌 {ready[0]['n']} není vidět" if len(ready) == 1 else f"🔌 {len(ready)} zásuvky nejsou vidět",
-          "\n".join(f"{x['n']}: od {hm_(x['since'])} – {x['why']}." + (" Bez ní hlídač nezná odběr chaty ze solární baterie." if x["id"] == mip else "")
-                    for x in ready) + "\n" + rada_(ready),
+          (f"🔌 Odeber a znovu přidej v Tapo: {ready[0]['n']}" if ready[0]["odm"] else f"🔌 Zkontroluj {'hned ' if ready[0]['id'] == led_ else ''}zásuvku {ready[0]['n']} – není vidět")
+          if len(ready) == 1 else f"🔌 Zkontroluj {len(ready)} zásuvky – nejsou vidět",
+          rada_(ready) + "\n" + "\n".join(f"{x['n']}: od {hm_(x['since'])} – {x['why']}." + (" Bez ní hlídač nezná odběr chaty ze solární baterie." if x["id"] == mip else
+                    " Bez ní nepoznám, jestli lednice jede." if x["id"] == led_ else "") for x in ready),
           4, "electric_plug,warning", ok_title="✓ Zásuvky jsou zase vidět", opak=any(x["id"] == led_ or not x["odm"] for x in ready))
     alarm(st, topic, "lights", bool(sv_) and not st.get("gw_nowifi"),
-          f"💡 Světlo {sv_[0]['n']} nejde ovládat" if len(sv_) == 1 else f"💡 {len(sv_)} světla nejdou ovládat",
+          f"💡 {'Odeber a znovu přidej v Tapo' if all(x['odm'] for x in sv_) else 'Zkontroluj'} "
+          + (f"světlo {sv_[0]['n']}" if len(sv_) == 1 else f"{len(sv_)} světla – nejdou ovládat"),
           rada_(sv_) + "\n" + "\n".join(f"{x['n']}: od {hm_(x['since'])} – {x['why']}." for x in sv_), 3, "bulb",
           ok_title="✓ Světla zase jdou ovládat", cat=2)
     data["plug_miss"] = miss
@@ -12804,7 +12806,7 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                          f"Vypni generátor, nebo hned dolij benzín (pak zásuvku {p7} zase zapnu). {p7_konec_txt(data, st, p7, tnow)} "
                          f"Motor ale běží dál. Opakuju každou minutu.", 5, "rotating_light")
                 else:
-                    ntfy(topic, f"⛽ Benzín {fv_:.0f} % – dolij",
+                    ntfy(topic, f"⛽ Dolij hned benzín – v nádrži jsou {fv_:.0f} %",
                          f"Ať generátor nedojede na sucho (vadí motoru). Po dolití spočítám, kolik se vešlo. Při {stp_:.0f} % "
                          f"nabíjení zastavím. Opakuju každou minutu.", 5, "fuelpump")
         elif fv_ is not None and fv_ > lo_ + 3 and (gs.get("fuel_al") or gs.get("fuel_stop")):
@@ -12849,8 +12851,8 @@ def gen_charge_ctl(data, st, now, topic, cfg):
             if el_ >= 180 and tnow - (gs.get("p7_al") or 0) >= 60:
                 gs["p7_al"] = tnow
                 todo_add(data, 9, f"zkontroluj generátor, zásuvku {p7}, zapnuté River a kabely – nabíjení z generátoru neběží, River nic neberou", "crit", "gen", act="info", cat=1)
-                ntfy(topic, f"🚨 Nabíjení z generátoru neběží – River nic neberou",
-                     f"Už {el_ // 60} min River nic neberou. Zkontroluj: 1) běží generátor? 2) svítí zásuvka {p7}? (zapni ji ručně) "
+                ntfy(topic, f"🚨 Zkontroluj hned generátor a zásuvku {p7} – nenabíjí se",
+                     f"River už {el_ // 60} min nic neberou, i když je nabíjení zapnuté. Postup: 1) běží generátor? 2) svítí zásuvka {p7}? (zapni ji ručně) "
                      f"3) jsou River zapnuté? (vypnutá River se sama nezapne) 4) kabely. Opakuju každou minutu.", 5, "rotating_light")
         elif gs.get("p7_t"):
             if gs.get("p7_al") or gs.get("p7_sent"):
@@ -12984,7 +12986,7 @@ def gen_charge_ctl(data, st, now, topic, cfg):
             if known_ and tnow - (gs.get("off_note") or 0) >= 1800:
                 gs["off_note"] = tnow
                 gs["off_names"] = off_all
-                ntfy(topic, f"ℹ️ {', '.join(off_all)} – pořád bez spojení s EcoFlow",
+                ntfy(topic, f"📶 Zkontroluj Wi‑Fi: {', '.join(off_all)} nemá spojení s EcoFlow",
                      "Počítám s výkonem, který jsi zadal (" + "; ".join(f"{pn_(byid(k).get('name'))} {w_:.0f} W" for k, w_ in off_map.items() if k in off_ok)
                      + "). Nabíjení běží. Připomenu za 30 min, dokud se nepřipojí.", 3, "information_source")
             elif not known_ and tnow - (gs.get("off_note") or 0) >= 60:
@@ -12993,9 +12995,8 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 nm_ = ", ".join(off_all)
                 det_ = "; ".join(f"{pn_(byid(k).get('name'))} jede na {w_:.0f} W (naposledy nastaveno)" for k, w_ in off_map.items())
                 todo_add(data, 9, f"oprav hned spojení {nm_} s EcoFlow (Wi‑Fi, vypnout a zapnout) – je bez spojení", "crit", "gen", act="info", cat=1)
-                ntfy(topic, f"🚨 {nm_} – bez spojení s EcoFlow, oprav hned",
-                     f"Nabíjí se z generátoru, ale {nm_} není online v EcoFlow. " + (f"{det_} – ostatním dávám jen zbytek. " if det_ else "")
-                     + "Zkontroluj Wi-Fi, případně vypni a zapni. "
+                ntfy(topic, f"🚨 Vypni a zapni {nm_} – nemá spojení s EcoFlow",
+                     "Když to nepomůže, zkontroluj její Wi‑Fi. Nabíjí se z generátoru a výkon jí teď nejde nastavit. " + (f"{det_} – ostatním dávám jen zbytek. " if det_ else "")
                      + ("Když River výkon nastavíš jinak přes Bluetooth, zadej ho v kartě ⚡ Výkon generátoru. " if off_map else
                         "Nabíjení běží dál – výkon River řídím podle toho, kolik berou. ")
                      + "Opakuju každou minutu, dokud se nepřipojí.", 5, "rotating_light")
@@ -13080,9 +13081,9 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 gs["w200_al"] = tnow
                 nm_ = ", ".join(f"{pn_(byid(r['sn']).get('name'))} bere {acw(r):.0f} W (chci {float(want_(r)):.0f} W)" for r in lw_)
                 todo_add(data, 9, f"nastav výkon nabíjení v aplikaci EcoFlow ({nm_}) – River nabíjejí jen asi 200 W", "crit", "gen", act="info", cat=1)
-                ntfy(topic, "🚨 River nabíjejí jen na ~200 W – nastavení se nedaří",
+                ntfy(topic, "🚨 Nastav hned v aplikaci EcoFlow výkon nabíjení River",
                      f"{nm_}. " + (f"Poslední chyba: {gs['last_err']}. " if gs.get("last_err") else "")
-                     + "Nastav výkon v aplikaci EcoFlow (nebo zadej výkon v kartě ⚡ Výkon generátoru). Opakuju každou minutu.",
+                     + "Hlídač ho nastavit nedokázal a generátor by běžel zbytečně dlouho. Jde to i v kartě ⚡ Výkon generátoru. Opakuju každou minutu.",
                      5, "rotating_light")
                 print(f"Nabíjení z generátoru: POJISTKA 200 W – {nm_}")
         elif gs.get("w200_t"):
@@ -13259,7 +13260,7 @@ def gen_charge_ctl(data, st, now, topic, cfg):
                 st["gen_sum_t"] = tnow
                 if (gw or 0) > 20:                          # 5.95: generátor ještě běží → „vypni“ (opakuje se, gen_sessions)
                     st["gen_off"] = {"t": int(tnow), "msg": txt_}
-                    alarm(st, topic, "gen_off", True, "⛽ Nabíjení skončilo – vypni generátor", txt_, 4, "fuelpump",
+                    alarm(st, topic, "gen_off", True, "⛽ Vypni generátor – nabíjení skončilo", txt_, 4, "fuelpump",
                           ok_title="✓ Generátor vypnutý")
                 else:
                     ntfy(topic, "⛽ Souhrn nabíjení z generátoru", txt_, 3, "fuelpump,white_check_mark")
@@ -13357,11 +13358,11 @@ def pi_silence(st, data, cfg, topic):
         sol_dead_ = st.get("src_last") == "s" and pct_ is not None and pct_ <= a_soc_ + 2
         rv_dead_ = any(k_.startswith("rv_") and (e_.get("lvl") or 0) >= 3 for k_, e_ in (st.get("al") or {}).items())
         alarm(st, topic, "pi_ticho", sil_ and not rv_dead_,
-              (f"🔴 Chata je bez proudu – solární baterie vybitá ({pct_} #), z chaty nechodí data od {datetime.fromtimestamp(t_pi, TZ):%H:%M} – přepni na River"
+              ("🔴 Přepni hned chatu na River – je bez proudu"
                if sol_dead_ else
-               f"📡 Z chaty nechodí data od {datetime.fromtimestamp(t_pi, TZ):%H:%M} – zkontroluj zásuvku 5 (router + Raspberry) a proud"),
-              ("Chata jela ze soláru a baterie byla naposledy u alarmu – měnič se nejspíš vypnul (lednice, Wi‑Fi bez proudu)." if sol_dead_ else
-               "Raspberry ani router se neozývají. Bývá to vypnutá zásuvka 5, výpadek proudu nebo zaseklý router."), 5,
+               f"📡 Zkontroluj zásuvku 5 a proud – z chaty nechodí data od {datetime.fromtimestamp(t_pi, TZ):%H:%M}"),
+              (f"Solární baterie je vybitá ({pct_} #) a měnič se nejspíš vypnul, takže nejede lednice ani Wi‑Fi. Z chaty nechodí data od {datetime.fromtimestamp(t_pi, TZ):%H:%M}." if sol_dead_ else
+               "Ze zásuvky 5 jede router a Raspberry. Raspberry není připojené, takže nevím, co se v chatě děje. Bývá to vypnutá zásuvka, výpadek proudu nebo zaseklý router."), 5,
               "rotating_light,satellite", ok_title="✓ Data z chaty zase chodí", cat=1, lvl=3 if sol_dead_ else 1)
 
 
@@ -13400,9 +13401,8 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
             # 6.463 (Petr 20. 12.: „když jede chata z River, měnič mlčí vždy“): z chaty nic nechodí = Raspberry není připojené
             # k prostředníkovi (jako pi_ticho, 6.461) – ne podle měniče
             to_, tn_ = nouze_kam(data or {}, cfg, k6_, soc_l)                    # 6.547: kam přepnout, říká jen nouze_kam (dřív vlastní výběr)
-            alarm(st, topic, k, True, f"🔴 Chata je bez proudu – River {r['name']} se vybila ({fmt(soc_l)} %) – "
-                  + (f"přepni chatu na {tn_}" if to_ else "pusť generátor a nabij River"),
-                  f"River {r['name']} je offline s {fmt(soc_l)} % a z chaty nechodí žádná data (Raspberry mlčí od "
+            alarm(st, topic, k, True, (f"🔴 Přepni hned chatu na {tn_} – je bez proudu" if to_ else "🔴 Pusť hned generátor a nabij River – chata je bez proudu"),
+                  f"River {r['name']} se vybila: je offline s {fmt(soc_l)} % a z chaty nechodí žádná data (Raspberry mlčí od "
                   f"{datetime.fromtimestamp(inv_.get('t') or 0, TZ):%H:%M}) – chata je nejspíš bez 230 V (lednice, Wi‑Fi).",
                   5, "rotating_light,battery", lvl=3)
         return
@@ -13422,13 +13422,13 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
         uM_ = vydrz_mala(data or {}, cfg, datetime.now(TZ), sm=r) if active else None      # 6.547: stejně jako plán a aplikace (dřív vlastní, do 2 %)
         until = datetime.fromtimestamp(uM_, TZ) if uM_ else None
         ut = f"{rel_day(until.timestamp(), datetime.now(TZ))} ~{until.strftime('%H:%M')}" if until else ""
-        title = f"🔴 Malá River se vypnula – světla jsou bez proudu" if died else f"💡 Malá River {fmt(soc)} % – světla zhasnou {ut}"
-        msg = f"{io}.\nMalá River napájí 12V osvětlení. Vyměň ji nebo nabij."
+        title = "🔴 Nabij nebo vyměň malou River – světla jsou bez proudu" if died else f"💡 Nabij nebo vyměň malou River – světla zhasnou {ut}"
+        msg = f"Jede z ní 12V osvětlení. {io}."
     else:
         # 6.541: co dělat, když River dochází, radí jen centrum (plan_card – nouze); tady zůstává jen porucha „chata je bez proudu“
         to_, tn_ = nouze_kam(data or {}, cfg, str(r["sn"])[-6:], soc)
-        title = f"🔴 Chata je bez proudu – River {name} se vybila ({fmt(soc)} %) – " + (f"přepni chatu na {tn_}" if to_ else "pusť generátor a nabij River")
-        msg = f"{io}.\nRiver přestala dodávat – pokud z ní jela chata, je teď bez 230 V (lednice, Wi‑Fi)."
+        title = f"🔴 Přepni hned chatu na {tn_} – je bez proudu" if to_ else "🔴 Pusť hned generátor a nabij River – chata je bez proudu"
+        msg = f"River {name} se vybila. Pokud z ní jela chata, je teď bez 230 V a nejede lednice ani Wi‑Fi.\n{io}."
         active = died
         # 5.251: generátor právě startuje na nabíjení (povel do 15 min) → nehlásit, nabíjení se řeší
         # 6.35 (Petr: „píše, že se River vypnula, a já to už vyřešil“): vypnutá River, ale chata už jede z jiné River
@@ -13573,15 +13573,15 @@ def bat_state(bv, st, cfg, riv):
     st["bat_lvl"] = lvl
     v_ = fmt(bv, 2)
     if lvl in ("crit", "off") and riv:
-        t_, m_, a_ = (f"⚠️ Solární baterie {v_} V, i když chata jede z River",
-                      "Něco ji vybíjí (měnič zapnutý naprázdno?) nebo je poškozená. Zkontroluj, co je na ní zapojené.",
+        t_, m_, a_ = (f"⚠️ Zkontroluj, co vybíjí solární baterii – má {v_} V",
+                      "Chata jede z River, a přesto je baterie slabá. Nejčastěji ji vybíjí měnič zapnutý naprázdno, nebo je poškozená.",
                       "zkontroluj, co ji vybíjí (měnič zapnutý naprázdno?)")
     elif lvl == "off":
-        t_, m_, a_ = (f"🔌 Solární baterie {v_} V – měnič se vypíná, přepni chatu na River",
-                      f"Pod {fmt(off_v, 2)} V měnič vypíná 230 V kvůli ochraně baterie.", "přepni chatu na River – měnič se vypíná")
+        t_, m_, a_ = (f"🔌 Přepni hned chatu na River – solární baterie má jen {v_} V",
+                      f"Pod {fmt(off_v, 2)} V měnič kvůli ochraně baterie vypíná 230 V a chata zůstane bez proudu.", "přepni chatu na River – měnič se vypíná")
     elif lvl == "crit":
-        t_, m_, a_ = (f"🛑 Solární baterie {v_} V – přepni chatu na River",
-                      f"Pod {fmt(lim, 2)} V se baterie poškozuje. Přepni chatu na River (nebo odpoj, co nejde nutně).",
+        t_, m_, a_ = (f"🛑 Přepni hned chatu na River – solární baterie má jen {v_} V",
+                      f"Pod {fmt(lim, 2)} V se baterie poškozuje. Když to hned nejde, odpoj aspoň, co nepotřebuješ.",
                       "přepni chatu na River (nebo odpoj, co nejde nutně)")
     elif lvl == "warn":
         t_, m_, a_ = (f"Solární baterie slábne ({v_} V)", f"Pod {fmt(wv, 2)} V.", "" if riv else "omez spotřebu – večer to může dojít")
@@ -13610,11 +13610,10 @@ def check(v, st, now, topic, cfg, rise, set_, data_ref=None):
         flip_ok = inv and now.timestamp() - inv.get("t", 0) < 1800
         last_t = data_ref.get("updated")
         since = f"od {rel_day(last_t, now)} {datetime.fromtimestamp(last_t, TZ).strftime('%H:%M')}" if last_t else ""
-        why = (f"{gw_name(cfg)} data posílá." if flip_ok else f"Nechodí ani data z {gw_name(cfg, True)}.") + \
-            "\n💡 Často pomůže vypnout a zapnout Wi‑Fi modul regulátoru."
+        why = (f"{gw_name(cfg)} data posílá." if flip_ok else f"Nechodí ani data z {gw_name(cfg, True)}.")
         vv = f"\nNapětí teď podle Victronu: {fmt(inv.get('v'), 2)} V." if flip_ok and inv.get("v") is not None else ""
-    alarm(st, topic, "reg", stale, "📡 Regulátor neposílá data",
-          f"Poslední údaje {since} (před {v['age_min'] or 0:.0f} min). {why}{vv}", 4, "warning",
+    alarm(st, topic, "reg", stale, "📡 Vypni a zapni Wi‑Fi modul regulátoru, až budeš u něj",
+          f"Regulátor mlčí {since} ({v['age_min'] or 0:.0f} min). Do té doby nevím, kolik solár vyrábí, a plán to jen odhaduje. {why}{vv}", 4, "warning",
           ok_title="✓ Regulátor zase posílá data", ok_msg=line, opak=False)      # 7.00: jednou (11× za sebou 29. 12.)
     st["stale"] = stale
     if stale or bv is None:
@@ -13644,9 +13643,9 @@ def check(v, st, now, topic, cfg, rise, set_, data_ref=None):
             st.pop("pv_low_since", None)
         low_min = (now.timestamp() - st["pv_low_since"]) / 60 if st.get("pv_low_since") else 0
         alarm(st, topic, "pv", bool(st.get("pv_low_since")) and low_min >= 59,
-              "🌥 Panely nevyrábí",
-              f"Už {low_min:.0f} min jen {fmt(pv)} W, i když podle předpovědi má svítit (čekal bych ~{fmt(exp_w)} W). "
-              f"Sníh, zastínění, nebo vypadlý kabel?\n{line}", 4, "warning",
+              "🌥 Zkontroluj panely – sníh, stín a kabel",
+              f"Už {low_min:.0f} min dávají jen {fmt(pv)} W, i když podle předpovědi má svítit a čekal bych asi {fmt(exp_w)} W. "
+              f"Solární baterie se bez nich nedobije.\n{line}", 4, "warning",
               ok_title="✓ Panely zase vyrábí", ok_msg=line)
 
     # Solární baterie – 5.95: jedno upozornění podle napětí (baterie_kriticka_V, 12,0 V), drží do baterie_kriticka_reset_V

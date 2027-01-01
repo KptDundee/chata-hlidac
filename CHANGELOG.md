@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.30 / Raspberry 0.86 – 1. 1. 2027
+- **Všechna upozornění = co udělat, kdy a proč:** nadpis začíná pokynem, text říká důvod a následek. Mění se jen texty, ne kdy a s jakou
+  prioritou zprávy chodí. Alarm měniče radí podle druhu (`rada_menic`). Zkouška `a_upozorneni_zacina_pokynem` nepustí upozornění bez pokynu.
+
 ## 7.29 – 1. 1. 2027
 - **Připomínka v čas kroku:** přepnutí zdroje a start generátoru se oznámí 30 minut předem a podruhé v daný čas („Teď přepni na …“), jen když
   to ještě neudělal. Ne po „Řeším“, ve spánku a pryč.
