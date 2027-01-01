@@ -2846,6 +2846,13 @@ def a_upozorneni_zacina_pokynem():
         assert re.sub(r"^\W+", "", b["t"]).split()[0].lower().strip(",") in POKYNY and b["m"] and len(b["t"]) <= 80, b
 
 
+@pravidlo
+def a_obrazek_jedno_mereni():
+    """7.31 (Petr 1. 1. 2027: „lednice bere proud, ale 16 W do chaty?“): odběr chaty z River v obou obrázcích jen přes rvDom (zásuvka River)."""
+    src = open(os.path.join(ROOT, "web", "index.html"), encoding="utf-8").read()
+    assert src.count("const rvDom =") == 1 and src.count("rvDom(") == 2 and "r.outw || r.w" not in src and "w: x.outw" not in src
+
+
 def main():
     ok, bad = 0, []
     for f in TESTY:

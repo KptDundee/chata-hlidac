@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.31 – 1. 1. 2027
+- **Obrázek chaty:** odběr chaty z River se bere z její zásuvky, tedy ze stejného měření jako lednice (dřív „chata 16 W, lednice 45 W“).
+- **Hlavička:** text o regulátoru a Raspberry je pod tlačítky přes celou šířku (byl namačkaný do úzkého sloupce).
+
 ## 7.30 / Raspberry 0.86 – 1. 1. 2027
 - **Všechna upozornění = co udělat, kdy a proč:** nadpis začíná pokynem, text říká důvod a následek. Mění se jen texty, ne kdy a s jakou
   prioritou zprávy chodí. Alarm měniče radí podle druhu (`rada_menic`). Zkouška `a_upozorneni_zacina_pokynem` nepustí upozornění bez pokynu.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "7.30", WEB_DEN = "1. 1.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "7.31", WEB_DEN = "1. 1.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -29,6 +29,7 @@ html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-u
 header{margin:4px 0 16px}
 header .hrow{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:nowrap;margin-top:6px}
 header .hrow>.sub{min-width:0;font-size:13px}
+@media (max-width:560px){ header .hrow{flex-wrap:wrap} header .hrow>.sub{order:2;flex:1 0 100%} }   /* 7.31: text pod tlačítky přes celou šířku */
 h1{font-size:clamp(17px,5.2vw,22px);margin:0;font-weight:700;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap}
 #sunhd{font-size:12.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text2);margin-left:10px;vertical-align:middle;white-space:nowrap}
 #sunhd svg{width:27px;height:18px;vertical-align:-4px;margin-right:3px}
@@ -2628,7 +2629,7 @@ function sceneState(d, h){
   /* 6.457 (Petr 20. 12.: „hlavní animace ukazuje odběr 80 W a spotřeba 65 W ve stejnou chvíli“): šipka baterie → chata nese obojí –
      spotřebu chaty (za měničem) a kolik se bere z baterie (+ ztráty a klidový odběr měniče) */
   if(!h.rvOn && h.loadB!=null && h.loadB > RU(DATA, "flow_W")) flows.push({k:"bh", w:h.loadB, ac:(h.invF && h.inv && h.inv.mw!=null) ? h.inv.mw : null});
-  R.forEach((x,i)=>{ if(x.sup) flows.push({k:"rh", i, w: x.outw || sup.w || (h.inv && h.inv.mw) || null}); });
+  R.forEach((x,i)=>{ if(x.sup) flows.push({k:"rh", i, w: rvDom(x) || sup.w || (h.inv && h.inv.mw) || null}); });
   if(GP) R.forEach((x,i)=>{ if(x.inw > RU(DATA, "rv_in_W") || (R.every(y=>y.inw <= RU(DATA, "rv_in_W")) && i===0)) flows.push({k:"gr", i, w: x.inw || GP.gw || GP.tot_in || null}); });
   /* 6.275 (Petr: „app ví, že chata je na ČERV, ale animace ukazuje napájení ze ŽLUTÉ i ČERVENÉ“): 230 V z River, ze které chata
      nejede, do chaty nevede (tok měl stejnou cestu jako River → chata) – zůstane jen štítek „230 V“ u River */
@@ -3019,7 +3020,7 @@ function insideData(d, h){
   const th = (inv && inv.th) || (d.inverter && d.inverter.th) || [];
   const T = re => { const x = th.find(q=>re.test(norm0(q.n))); return x && x.t!=null ? x.t : null; };
   const temps = {pokoj:T(/pokoj/), loznice:T(/loznic/), kuchyne:T(/kuchyn/), koupelna:T(/koupel/), lednice:T(/lednic/), baterie:T(/bater/), venku:T(/outdoor|venku/)};
-  const cw = h.cs==="s" ? (inv && inv.mw!=null ? inv.mw : null) : h.cs==="r" ? (()=>{ const r = s.R.find(x=>x.sup); return r ? (r.outw || r.w || null) : null; })() : null;
+  const cw = h.cs==="s" ? (inv && inv.mw!=null ? inv.mw : null) : h.cs==="r" ? (()=>{ const r = s.R.find(x=>x.sup); return r ? rvDom(r) : null; })() : null;
   /* 6.185 (Petr): (1) 220 V na terase u solární baterie, lednice (4) v kuchyni, Wi‑Fi (5) a Flip (9) v pokoji, výstupy River,
      nabíjení ze soláru (8) a z generátoru (7) v chodbě u River – jiné zásuvky nejsou */
   const aid = String(cfg.river_auto_ip ?? "8");
@@ -6672,6 +6673,9 @@ function rivColor(name, i){
   if(/mal|small|mini/.test(n)) return css("--s1");
   return css(["--s3","--s5","--s7"][i % 3]);
 }
+/* 7.31 (Petr 1. 1.: „lednice bere proud, ale 16 W do chaty?“): kolik River dává do chaty – z její zásuvky, tedy ze stejného měření jako lednice
+   a ostatní zásuvky; EcoFlow (jiný čas) jen když zásuvka není změřená. Jediné místo pro oba obrázky. */
+const rvDom = r => r.w > 0 && !r.off ? r.w : r.outw || null;
 function rivModel(d, h){
   const U = useModel(d), names = d.plug_names || {}, live = h.invF ? (h.inv.tp||[]) : [];
   const ef = d.rivers || [], efFresh = h.now - (d.rivers_t||0) < 3600, norm = x => String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");   // 4.62: bez diakritiky (Žlutá = zluta)
