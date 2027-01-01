@@ -142,7 +142,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.86"
+VER = "0.87"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1928,6 +1928,8 @@ class Gen:
             ev("gen", True, "nabíjet dál až do plna")
             if on_:
                 self.p7_first_off = self.p7_said = False
+                if PWR:
+                    PWR.pokracuj()                            # 0.87
                 threading.Thread(target=lambda: self.tapo.set(self.cfg()[1], True, "nabíjet dál až do plna"), daemon=True).start()
         elif c == "stop":
             # 0.10 (Petr: „dal jsem Stop, potvrdilo to, ale nabíjelo se dál, až když jsem vypnul motor“): po Stopu
@@ -2167,8 +2169,12 @@ class Gen:
             self.p7_hold = not on
             if on:
                 self.p7_said = False
+                if PWR:
+                    PWR.pokracuj()                            # 0.87: dolitý benzín → hlídač zásuvku zapnul, nabíjí se dál
             else:
                 w_ = str(why or "")
+                if PWR and w_.startswith("benzín"):
+                    PWR.konec()                               # 0.87
                 self.p7_vyp("zmáčkl jsi v aplikaci Stop" if w_.startswith("Stop") else w_ or "vypnul jsi ji v aplikaci", poslat=not w_.startswith("benzín"))
 
     def p7_state(self, ip):
@@ -2266,6 +2272,7 @@ class Gen:
                 r = self.tapo.set(p7, False, "nabíjení podle plánu končí")
                 self.p7_first_off = r == 0
                 if r == 0:
+                    PWR.konec()                               # 0.87
                     self.p7_vyp(why_)
                 ev("gen7", r == 0, f"({p7}) vyp – {why_}")
                 log("Generátor: vypínám zásuvku 7 –", why_)
@@ -2396,6 +2403,8 @@ class Pwr:
         self.stop_t = 0
         self.fuel = None
         self.end_t = None                   # konec relace → klidový výkon, pak odpojit
+        self.end_p7 = False                 # 0.87: skončila vypnutím zásuvky 7 (ne Stopem) → „Nabíjet dál“ / dolitý benzín ji smí obnovit
+        self.pig_o = None                   # 0.87: poslední hlášení o nabíjení
         self.msgs = [0, 0]                  # zpráv, bajtů (pro odhad dat)
         self.last_pig = 0
         self.last_ask = 0
@@ -2438,13 +2447,32 @@ class Pwr:
     def cmd(self, c):
         a = c.split(":")
         if a[0] == "start":
-            self.start_t, self.end_t = time.time(), None
+            self.start_t, self.end_t, self.end_p7 = time.time(), None, False
             if len(a) > 1 and a[1] in ("lpg", "plyn", "benzin"):
                 self.fuel = "lpg" if a[1] in ("lpg", "plyn") else "benzin"
             self.reset()
         elif a[0] == "stop":
             self.stop_t = time.time()
-            self.end_t = self.end_t or time.time()
+            self.end_t, self.end_p7 = self.end_t or time.time(), False
+
+    def konec(self):
+        """0.87 (Petr 1. 1. 2027: generátor vypnul po konci podle plánu a přišlo falešné „sám se zastavil“): zásuvku 7 vypnulo Raspberry
+        (end_why) nebo hlídač (dochází benzín) = konec nabíjení. Zastavení motoru potom je v pořádku; další nabíjení až novým Startem."""
+        if self.start_t and not self.end_t:
+            self.end_t, self.end_p7 = time.time(), True
+
+    def pokracuj(self):
+        """0.87: zásuvka 7 je po takovém konci povelem zase zapnutá („Nabíjet dál až do plna“, dolitý benzín) → totéž nabíjení běží dál"""
+        if self.end_p7:
+            self.end_t, self.end_p7 = None, False
+
+    def po_konci(self, now):
+        """0.87: motor po konci podle plánu ještě běží → konec se hlásí dál (à 15 s), ať hlídač zásuvku 7 znovu nezapne a v aplikaci
+        zůstane „Nabíjet dál“. Dřív ho hlásila běžící relace."""
+        if self.end_p7 and self.pig_o and getattr(GEN, "p7_first_off", False) and now - getattr(GEN, "p7_seen", 0) < 45 and now - self.last_pig >= 15:
+            self.last_pig = now
+            self.pig_o.update(c=0, end=1, keep=0, t=int(now))
+            self.relay.send({"pig": self.pig_o})
 
     def active(self, now):
         """Relace nabíjení: Start z webu (prostředník) nebo „on“ v rozvrhu od hlídače (i relace bez tlačítka).
@@ -2635,6 +2663,8 @@ class Pwr:
         g, _ = self.par()
         C = g.get("c") if isinstance(g.get("c"), dict) else None
         act = self.active(now)
+        if not act:
+            self.po_konci(now)
         if not C or not g.get("sn"):
             if self.cl:
                 self.disconnect()
@@ -2792,14 +2822,15 @@ class Pwr:
             self.ctl_on = True
             ev("genw", True, "řídím výkon River")
         s6 = lambda sn: str(sn)[-6:]
-        self.relay.send({"pig": {"c": 1 if on else 0, "end": 1 if getattr(GEN, "p7_first_off", False) else 0, "keep": 1 if getattr(GEN, "p7_keep", False) else 0,   # 0.67: skončilo podle plánu
+        self.pig_o = {"c": 1 if on else 0, "end": 1 if getattr(GEN, "p7_first_off", False) else 0, "keep": 1 if getattr(GEN, "p7_keep", False) else 0,   # 0.67: skončilo podle plánu
                                   "t": int(now), "ver": VER,
                                  "gw": round(G["gw"]) if G and G.get("fresh") and G.get("gw") is not None else None,
                                  "bud": round(bud) if bud is not None else None,
                                  "w": {s6(sn): self.cur(sn, V[sn]) for sn in R if V.get(sn) and V[sn]["fresh"]},
                                  "p": {s6(sn): w for sn, w in self.plan.items()},
                                  "in": {s6(sn): round(V[sn]["acw"]) for sn in R if V.get(sn) and V[sn]["fresh"]},
-                                 "soc": {s6(sn): round(V[sn]["soc"]) for sn in R if V.get(sn) and V[sn]["fresh"] and V[sn]["soc"] is not None}}})
+                                 "soc": {s6(sn): round(V[sn]["soc"]) for sn in R if V.get(sn) and V[sn]["fresh"] and V[sn]["soc"] is not None}}
+        self.relay.send({"pig": self.pig_o})
 
 
 PWR = None

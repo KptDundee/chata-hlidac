@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.32 / Raspberry 0.87 – 1. 1. 2027
+- **Falešné „Zkontroluj generátor – sám se zastavil“:** když se zásuvka 7 vypne podle plánu (`end_why`) nebo kvůli benzínu, je to konec nabíjení
+  (`Pwr.konec`). Další nabíjení až novým Startem; „Nabíjet dál až do plna“ a dolitý benzín ho obnoví. Konec se hlídači hlásí, dokud motor běží.
+
 ## 7.31 – 1. 1. 2027
 - **Obrázek chaty:** odběr chaty z River se bere z její zásuvky, tedy ze stejného měření jako lednice (dřív „chata 16 W, lednice 45 W“).
 - **Hlavička:** text o regulátoru a Raspberry je pod tlačítky přes celou šířku (byl namačkaný do úzkého sloupce).

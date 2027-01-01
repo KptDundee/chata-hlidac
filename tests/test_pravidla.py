@@ -2853,6 +2853,49 @@ def a_obrazek_jedno_mereni():
     assert src.count("const rvDom =") == 1 and src.count("rvDom(") == 2 and "r.outw || r.w" not in src and "w: x.outw" not in src
 
 
+@pravidlo
+def a_konec_podle_planu_neni_porucha():
+    """0.87 (Petr 1. 1. 2027, „ano“: 19:40 Raspberry vypnulo zásuvku 7 podle plánu, 19:43 Petr vypnul motor → falešné „sám se zastavil“):
+    vypnutí zásuvky 7 podle plánu / kvůli benzínu = konec nabíjení; další až novým Startem. „Nabíjet dál“ a dolitý benzín ho obnoví, Stop ne.
+    Konec se hlásí hlídači dál, dokud motor běží."""
+    import time as _t, types
+    P = _pi() if "_pi" in globals() else None
+    if P is None:
+        import importlib.util
+        sp = importlib.util.spec_from_file_location("chata_pi_t", os.path.join(ROOT, "pi", "chata_pi.py"))
+        P = importlib.util.module_from_spec(sp); sp.loader.exec_module(P)
+    ven, puv = [], (P.GEN, P.PWR)
+    R = types.SimpleNamespace(send=lambda o: ven.append(o), send_lights=lambda: None)
+    st = {"sched": {"t": 0, "gen": {"on": 0, "p7": "7"}}}
+    try:
+        w = P.Pwr(st, R)
+        now = _t.time()
+        w.cmd("start:benzin")
+        assert w.active(now)
+        st["sched"] = {"t": int(now), "gen": {"on": int(now) + 60, "p7": "7"}}
+        w.konec()
+        assert not w.active(now + 30) and not w.active(now + 400), "po konci podle plánu se nesmí brát jako běžící"
+        P.GEN = types.SimpleNamespace(p7_first_off=True, p7_seen=now, p7_keep=False)
+        w.pig_o = {"c": 1, "end": 0, "keep": 0, "t": 0}
+        w.po_konci(now + 20)
+        w.po_konci(now + 25)
+        assert len(ven) == 1 and ven[0]["pig"]["end"] == 1 and ven[0]["pig"]["c"] == 0 and H.pi_end({"pig": ven[0]["pig"]}, now + 100)
+        w.po_konci(now + 90)                                 # motor už nejede (zásuvka 7 zmizela) → nehlásí se
+        assert len(ven) == 1
+        w.pokracuj(); assert w.active(now + 60)               # „Nabíjet dál“ / dolitý benzín
+        w.konec(); w.cmd("start:benzin"); assert w.active(_t.time())
+        w.cmd("stop"); w.pokracuj(); assert not w.active(_t.time() + 1)   # po Stopu nic neobnoví
+        # povel hlídače kvůli benzínu = konec, ruční vypnutí zásuvky ne
+        w.cmd("start:benzin"); P.PWR = w
+        g = P.Gen.__new__(P.Gen); g.st = st; g.p7_said = True
+        g.tapo = types.SimpleNamespace(find=lambda n: {"ip": "x"})
+        g.p7_ext("7", False); assert w.active(_t.time())
+        g.p7_ext("7", False, "benzín 2 % – zastavit nabíjení"); assert not w.active(_t.time())
+        g.p7_ext("7", True, "benzín dolitý"); assert w.active(_t.time())
+    finally:
+        P.GEN, P.PWR = puv
+
+
 def main():
     ok, bad = 0, []
     for f in TESTY:
