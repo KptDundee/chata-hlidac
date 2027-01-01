@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.27 / Raspberry 0.84 – 1. 1. 2027
+- **Důležitost v nadpisu oznámení:** `!!!` = 5 (naléhavé), `!!` = 4 (důležité), `!` = 3 (běžné), nižší bez značky. Jedno místo (`nadpis_prio`).
+
 ## 7.26 – 1. 1. 2027
 - **☀️ Solární baterie je plná (Float):** jedna zpráva denně (priorita 3) s tím, co udělat se sluncem, které by propadlo. Přepnutí bere z plánu.
   Platí hned při prvním měření; když spíš nebo jsi pryč, čeká. Dlaždice solární baterie: „dnes plná od …“.

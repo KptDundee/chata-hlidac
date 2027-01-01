@@ -142,7 +142,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.83"
+VER = "0.84"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -2310,6 +2310,12 @@ def ef_pick(q, names):
     return None
 
 
+def nadpis_prio(title, prio):
+    """0.84 / hlídač 7.27 (Petr 1. 1. 2027: „5. !!!, 4. !!, 3. !“): JEDINÉ místo – důležitost poznat z nadpisu oznámení. Bez importů
+    (hlídač si funkci načte odsud)."""
+    return {5: "!!! ", 4: "!! ", 3: "! "}.get(prio, "") + title
+
+
 def ef_ac_in(celkem, ac):
     """0.83 / hlídač 7.22 (Petr 31. 12.: „malá se vůbec nenabíjela“ – EcoFlow u ní visel příjem ze zásuvky 108 W, i když celkový příjem
     byl 0 W): JEDINÉ místo – když River celkem nic nebere, nebere nic ani ze zásuvky. Bez importů (hlídač si funkci načte odsud)."""
@@ -3590,8 +3596,7 @@ def ntfy_push(title, msg, prio=4, tags=""):
     if not t:
         return False
     try:
-        body = json.dumps({"topic": t, "title": title, "message": msg, "priority": prio,
-                           "tags": [x for x in tags.split(",") if x]}).encode()
+        body = json.dumps({"topic": t, "title": nadpis_prio(title, prio), "message": msg, "priority": prio}).encode()
         req = urllib.request.Request("https://ntfy.sh/", data=body, headers={"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=20).read()
         log("Upozornění:", title)

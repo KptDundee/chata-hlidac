@@ -2731,6 +2731,15 @@ def a_solarni_baterie_plna():
         H.ntfy, H.cur_source, H.sun_for_river, H.energy_model, H.is_away, H.asleep = puv
 
 
+@pravidlo
+def a_dulezitost_v_nadpisu():
+    """7.27 (Petr 1. 1. 2027: „5. !!!, 4. !!, 3. !“): každé oznámení z hlídače i Raspberry má důležitost na začátku nadpisu."""
+    assert [H.nadpis_prio("🛑 X", p) for p in (5, 4, 3, 2, 1)] == ["!!! 🛑 X", "!! 🛑 X", "! 🛑 X", "🛑 X", "🛑 X"]
+    for f in ("hlidac.py", os.path.join("pi", "chata_pi.py")):
+        src = open(os.path.join(ROOT, f), encoding="utf-8").read()
+        assert src.count('"title": nadpis_prio(title, prio), "message": msg') == 1 and '"title": title, "message"' not in src, f
+
+
 def main():
     ok, bad = 0, []
     for f in TESTY:

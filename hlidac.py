@@ -1195,9 +1195,8 @@ def flush_log(data):
 #   2 Malá     = jen pro informaci (nabito / Float, zase posílá, nabíjení River zapnuto, souhrn dne bez chyb)
 #   1 Nejnižší = data pro hodinky a probouzení Flipu (jiná témata)
 def ntfy(topic, title, msg, prio=3, tags="", note=None, actions=None, delay=None, view=True):
-    body = {"topic": topic, "title": title, "message": msg, "priority": prio}
-    if tags:
-        body["tags"] = tags.split(",")
+    # 7.27: důležitost na začátku nadpisu (!!! / !! / !); tags se neposílají – ntfy z nich dělá obrázek před nadpis (nadpis má vlastní)
+    body = {"topic": topic, "title": nadpis_prio(title, prio), "message": msg, "priority": prio}
     # ťuknutí otevře zprávu v aplikaci ntfy; přehled je tlačítko pod notifikací (ntfy dovolí nejvýš 3 tlačítka)
     body["actions"] = (actions or []) + ([{"action": "view", "label": "Přehled", "url": DASHBOARD, "clear": False}] if view else [])
     if delay:
@@ -1207,7 +1206,7 @@ def ntfy(topic, title, msg, prio=3, tags="", note=None, actions=None, delay=None
     for attempt in range(3):
         try:
             urllib.request.urlopen(req, timeout=30).read()
-            print("NTFY:", title, "|", msg)
+            print("NTFY:", body["title"], "|", msg)
             if "bar_chart" not in tags and "test" not in title:
                 log("auto" if title.startswith("🔌") else "ev", note or title)
             return
@@ -8356,6 +8355,7 @@ def _load_pi(jm):
 
 rozdel_vykon = _load_pi("rozdel_vykon")
 ef_ac_in = _load_pi("ef_ac_in")                       # 7.22
+nadpis_prio = _load_pi("nadpis_prio")                 # 7.27
 
 
 def gen_rates(cfg, st, data, rems, small_on=True):
