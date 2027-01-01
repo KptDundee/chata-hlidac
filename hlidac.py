@@ -2499,6 +2499,7 @@ def main():
                          ("Večerní souhrn", lambda: daily_summary(data, v, st, now, topic, cfg, rise, set_)),
                          ("Plán – karta a řetěz kroků", lambda: plan_card(data, st, now, cfg, topic)),
                          ("Co teď udělat", lambda: build_todo(data, st, now, cfg, topic)),
+                         ("Solární baterie plná", lambda: float_zprava(data, st, now, topic, cfg)),       # 7.26
                          ("Výhled soláru pro aplikaci", lambda: (data.__setitem__("sol_out", sol_outlook(data, now.timestamp(), cfg)),   # 6.477
                                                                  bat_advice(data))),                                                   # 6.481
                          ("Z čeho chata jede", lambda: data.__setitem__("cabin", cabin_state(data, st, cfg, now))),
@@ -9560,6 +9561,32 @@ def nouze(data, cfg, now, chain, BLK_, W):
         print(f"Nouze: {wN_}, plán to do té doby neřeší → {nmN_ or 'nabít'}")
 
 
+def float_zprava(data, st, now, topic, cfg):
+    """7.26 (Petr 1. 1. 2027: „bylo by dobré mě informovat, kdy solár přešel do Float – vymysli jak a účel“; „udělej, ale ověřovat to 2× je
+    zbytečné“): baterie plná → co slunce dá navíc, propadne → jedna zpráva denně s tím, co s ním udělat. Nic nerozhoduje: přepnutí
+    bere z hotového seznamu rad (data["todo"]), dost slunce pro River z sun_for_river. Když spí nebo je pryč, čeká; souhrn zůstává."""
+    ts, v, dk = now.timestamp(), data.get("last") or {}, now.date().isoformat()
+    if not cfg.get("nabito") or v.get("status") != 1 or ts - (data.get("updated") or 0) > 1800 or st.get("float_zpr") == dk \
+            or is_away(cfg, PLAN, now) or asleep(cfg, now):
+        return
+    T_ = data.get("todo") or {}
+    rady, src = [x for x in (T_.get("list") or []) + (T_.get("later") or []) if x.get("act") == "switch"], cur_source(data, cfg, ts)
+    fl_ = (data.get("days", {}).get(dk) or {}).get("fl")
+    if src != "s" and sol_now(T_.get("list") or [], ts):
+        m = "Přepni teď na solár. Panely by jinak vyráběly naprázdno a River se zbytečně vybíjí."
+    else:
+        if src == "s" and sun_for_river(energy_model(data, cfg, now), ts):
+            m = "Zapoj River na zásuvku 8, nabije se zadarmo ze slunce, které by jinak propadlo."
+        else:
+            m = "Nic přepínat nemusíš. Jestli chceš něco nabít (telefon, počítač), teď je to zadarmo – slunce by jinak propadlo." if src == "s" \
+                else "Teď nic přepínat nemusíš, podle plánu zůstaň na River."
+        if rady:
+            co_ = str(rady[0].get("co") or rady[0]["txt"]).strip().rstrip(".")
+            m += f" Další krok: {co_}."
+    ntfy(topic, "☀️ Solární baterie je plná", m + (f" (Float od {hmd(fl_, now)})" if fl_ else ""), 3, "")
+    st["float_zpr"] = dk
+
+
 def build_todo(data, st, now, cfg, topic):
     """5.215 (Petr: upozornění a dlaždice musí sedět): jedno místo, kde je „co teď udělat“ – z aktivních upozornění
     a rad. Dlaždice ukazuje to nejdůležitější, stejně jako přišlo upozornění."""
@@ -13570,8 +13597,7 @@ def check(v, st, now, topic, cfg, rise, set_, data_ref=None):
         return
 
     # Float – 5.95: jen do souhrnu
-    st["float_n"] = min(st.get("float_n", 0) + 1, 2) if status == 1 else 0
-    if cfg["nabito"] and st["float_n"] >= 2 and not st.get("full_sent"):
+    if cfg["nabito"] and status == 1 and not st.get("full_sent"):             # 7.26: bez ověřování druhým měřením (Petr 1. 1.)
         digest(st, "🔋 Solární baterie plně nabitá (Float)", line)
         st["full_sent"] = True
     if status != 1 and bv < 13.2:

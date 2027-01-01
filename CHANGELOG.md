@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.26 – 1. 1. 2027
+- **☀️ Solární baterie je plná (Float):** jedna zpráva denně (priorita 3) s tím, co udělat se sluncem, které by propadlo. Přepnutí bere z plánu.
+  Platí hned při prvním měření; když spíš nebo jsi pryč, čeká. Dlaždice solární baterie: „dnes plná od …“.
+
 ## 7.25 – 31. 12. 2026
 - Otázka „Chata bere víc než obvykle“ přijde s vyšší prioritou (4 místo 3), pořád jen jednou.
 

@@ -2702,6 +2702,35 @@ def a_neco_navic():
         H.ntfy, H.navic_odpoved = puv
 
 
+@pravidlo
+def a_solarni_baterie_plna():
+    """7.26 (Petr 1. 1. 2027): Float → hned jedna zpráva denně s tím, co udělat; přepnutí jen z hotových rad; když spí / je pryč, čeká."""
+    _reset()
+    puv, zpr = (H.ntfy, H.cur_source, H.sun_for_river, H.energy_model, H.is_away, H.asleep), []
+    H.ntfy = lambda *a, **k: zpr.append(a[2])
+    H.energy_model = lambda *a: {}
+    try:
+        now = d(13, 43, 20)
+        ts = int(now.timestamp())
+
+        def zkus(src, L, slunce=False, pryc=False, st=None, status=1):
+            zpr.clear()
+            H.cur_source, H.sun_for_river, H.is_away, H.asleep = (lambda *a: src), (lambda *a: slunce), (lambda *a: pryc), (lambda *a: False)
+            H.float_zprava({"last": {"status": status}, "updated": ts, "todo": {"list": L, "later": []}, "days": {}}, st if st is not None else {}, now, "t", {"nabito": True})
+            return zpr[0] if zpr else None
+        cerv = [{"act": "switch", "to": "AAA111", "at": ts + 9000, "co": "v 16:10 přepni na River ČERV", "txt": ""}]
+        assert zkus("AAA111", [{"act": "switch", "to": "s", "txt": "přepni na solár teď"}]).startswith("Přepni teď na solár")
+        assert zkus("s", cerv, slunce=True).startswith("Zapoj River na zásuvku 8")
+        x = zkus("s", cerv)
+        assert x.startswith("Nic přepínat nemusíš") and "v 16:10 přepni na River ČERV." in x, x
+        assert "zůstaň na River" in zkus("AAA111", [])
+        st = {}
+        assert zkus("s", [], pryc=True, st=st) is None and zkus("s", [], st=st) and zkus("s", [], st=st) is None
+        assert zkus("s", [], status=2) is None
+    finally:
+        H.ntfy, H.cur_source, H.sun_for_river, H.energy_model, H.is_away, H.asleep = puv
+
+
 def main():
     ok, bad = 0, []
     for f in TESTY:

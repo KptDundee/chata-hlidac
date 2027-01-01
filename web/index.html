@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chata</title>
-<script>const WEB_VER = "7.25", WEB_DEN = "31. 12.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
+<script>const WEB_VER = "7.26", WEB_DEN = "1. 1.", FLIP_VER = "1.9.30";  // FLIP_VER = nejnovější aplikace pro Flip v repozitáři</script>
 <meta name="theme-color" content="#1a1a19">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1825,6 +1825,7 @@ function tileSolar(d, h){
     // 6.36 (Petr: „zmatené a nevejde se“): bez řádku „nabití %“ od regulátoru (počítá z napětí, vedle # mate – je v detailu);
     // rada o přepnutí na solár se neopakuje, když totéž už říká řádek „přepnout na solár?“
     rows:[["☀ panely", h.pv!=null ? `${nf(h.pv)} W` : "–"], ...(off ? [] : [["🔋 z baterie", odb]]),
+      ...((d.days||{})[dkey(h.now)]?.fl ? [["✓ dnes plná", `od ${hmT(d.days[dkey(h.now)].fl)}`]] : []),     // 7.26: Float dnes
       ...(dayFcRow(d, h) ? [dayFcRow(d, h)] : []), ...t50Row(d, h), ...nightRows2(d, h),
       ...(todoRow(d, h) && !(dayFcRow(d, h) && dayFcRow(d, h)[0]==="přepnout na solár?" && /^můžeš/.test(todoRow(d, h)[1])) ? [todoRow(d, h)] : []),
       // 6.6 (Petr): mráz a vybitá baterie → na kolik nabít
