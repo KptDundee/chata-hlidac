@@ -28,6 +28,9 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.28 / Raspberry 0.85 – 1. 1. 2027
+- Oprava: u zařízení, které odmítá přihlášení, Raspberry neposílalo jeho MAC (chyběl import).
+
 ## 7.27 / Raspberry 0.84 – 1. 1. 2027
 - **Důležitost v nadpisu oznámení:** `!!!` = 5 (naléhavé), `!!` = 4 (důležité), `!` = 3 (běžné), nižší bez značky. Jedno místo (`nadpis_prio`).
 

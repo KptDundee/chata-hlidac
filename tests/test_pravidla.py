@@ -2740,6 +2740,22 @@ def a_dulezitost_v_nadpisu():
         assert src.count('"title": nadpis_prio(title, prio), "message": msg') == 1 and '"title": title, "message"' not in src, f
 
 
+@pravidlo
+def x_odmitnute_zarizeni_ma_mac():
+    """0.85: zařízení, které odmítá přihlášení, se hlásí i s MAC adresou (Petr: MAC vždy vedle jména)."""
+    import ast, re, subprocess, time as _t, types
+    t = ast.parse(open(os.path.join(ROOT, "pi", "chata_pi.py"), encoding="utf-8").read())
+    fn = next(n for n in ast.walk(t) if isinstance(n, ast.FunctionDef) and n.name == "odmita")
+    fn.decorator_list = []
+    ns = {"time": _t, "re": re, "TAPO_NE": {"192.168.1.107": ("odmítá heslo", _t.time())}}
+    exec(compile(ast.Module([fn], []), "x", "exec"), ns)
+    puv, subprocess.run = subprocess.run, lambda *a, **k: types.SimpleNamespace(stdout="192.168.1.107 dev wlan0 lladdr aa:bb:cc:dd:ee:ff REACHABLE\n")
+    try:
+        assert ns["odmita"]() == [["192.168.1.107", "AA-BB-CC-DD-EE-FF", "odmítá heslo"]]
+    finally:
+        subprocess.run = puv
+
+
 def main():
     ok, bad = 0, []
     for f in TESTY:

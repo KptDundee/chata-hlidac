@@ -142,7 +142,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-VER = "0.84"
+VER = "0.85"
 REPO = "KptDundee/chata-hlidac"
 RAW = f"https://raw.githubusercontent.com/{REPO}/main/pi/"
 CONF = "/etc/chata-pi/conf"
@@ -1469,6 +1469,7 @@ class Tapo:
         L = {ip: w for ip, (w, t) in dict(TAPO_NE).items() if time.time() - t < 3600}
         if not L:
             return []
+        import subprocess                                  # 0.85: chyběl → MAC se nikdy nezjistila
         try:
             nb = subprocess.run(["ip", "neigh"], capture_output=True, text=True, timeout=5).stdout
         except Exception:
