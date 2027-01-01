@@ -338,3 +338,9 @@ Našel jsem 2 věci – pro tebe: 0.
 === 2026-12-31 19:38 ===
 Našel jsem 1 věc – pro tebe: 0.
 1. 🔧 Oprava v hlídači: Hlídač si od dnešních 8:03 myslí, že se něco nabíjí, i když generátor nejede. Malá River pořád hlásí vstup 108 W, který jí zůstal z včerejšího nabíjení (končilo ve 20:40), přestože celkový vstup má 0 W, a funkce `rivers_charging` ji proto počítá jako nabíjenou. Proto teď rada zní „Nejpozději v 20:00 pusť generátor znovu…“, přitom plán sám počítá nejzazší začátek ve 21:33, a po příjezdu v 18:33 se rada posunula z 21:09 na 20:00. Domněnka: údaj o vstupu střídače se u malé po nabíjení nevynuluje. Návrh: v `rivers_charging` brát jen celkový vstup River (ten, co ukazuje „vstup … W“). Ovlivní plán, „rada drží“ a rady k nabíjení a přepnutí.
+
+=== 2027-01-01 19:38 ===
+Našel jsem 3 věci – pro tebe: 1.
+1. 🔴 Udělej ty: Malá River od 16:13 neposílá data (hned po přepnutí na ČERV; domněnka: po restartu routeru se nepřipojila), aplikace to nehlásí a hlídač počítá se starými 39 %; Raspberry ji do dnešního nabíjení nezařadilo, přestože rada zněla „a malou (39 %)“. Ještě dnes večer se podívej na její displej, kolik má a jestli se nabíjí, a vypni a zapni ji, ať se znovu připojí. Světla svítí, takže jede.
+2. 🔧 Oprava v hlídači: U malé River bez spojení se poslední známé procento bere jako teď (`gen_small`, `vydrz_mala`), takže čas „světla dojdou“ se posouvá s hodinami (dnes 16:43 „do zítra 16:31“, 19:23 „do zítra 19:19“). Návrh: od posledního údaje odečíst odhadnutou spotřebu (stejný výpočet jako plán). Ovlivní výdrž světel a rozhodnutí, kdy nabít malou.
+3. 🔧 Oprava v hlídači: Včera 19:59 a 20:08 byla rada „přepni na River ČERV teď – celkem méně přepínání (2 místo 1)“. Držený plán měl o přepnutí víc než stejně dobrá možnost bez něj, rada přesto platila dál (19:48–22:03) a důvod tvrdil opak. Návrh: když držený krok vychází hůř než plán bez něj, plán přepočítat. Ovlivní „rada drží“ a důvody přepnutí.
