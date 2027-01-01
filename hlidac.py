@@ -9155,6 +9155,29 @@ def adv_topic(x):
     return {"switch": "zdroj", "charge": "nabíjení", "refuel": "palivo", "heat": "topení", "dry": "hrnec", "temp": "teplota", "limit": "odběr", "dojde": "varování"}.get(x.get("act"), "jiné")
 
 
+def krok_ted(st, topic, k, x, co, proc, ts, doma=True):
+    """7.29 (Petr 1. 1. 2027: „takže přesně v 16:10 by mi měla přijít zpráva?“; „ano“): krok z plánu (přepnutí zdroje, start generátoru) se
+    oznámí 30 min předem a podruhé v jeho čas – jen když rada pořád platí (= ještě to neudělal). Termín si pamatuje upozornění; když ho
+    plán posune o víc než krok (10 min), čeká se na nový. Ne: potvrzené („Řeším“), odložené, ve spánku, pryč, naléhavé (to se opakuje samo)."""
+    e, at = (st.get("al") or {}).get(k), x.get("at")
+    if not e:
+        return False
+    if at and at > ts + 600:
+        e["at"] = int(at)
+        return False
+    if not e.get("at"):
+        if at and at > ts:
+            e["at"] = int(at)
+        return False                                       # první zpráva už řekla „teď“
+    if e.get("pri") or ts < e["at"] - 30 or e.get("ack") or ts < (e.get("snz") or 0) or not doma or in_quiet(ts):
+        return False
+    m = re.search(r"\b(přepni|pusť|nabij|nabíjej)\b.*", co.rstrip("."))
+    t = "Teď " + re.sub(r"\s+teď$", "", m.group(0)) if m else co.rstrip(".")
+    ntfy(topic, f"{'🔋' if x.get('act') == 'charge' else '🔄'} {t}", f"{t}.\n{proc}", 4)
+    e["pri"] = int(ts)
+    return True
+
+
 def adv_supersede(st, x, now_ts):
     """Nová rada k téže věci jako dřív poslaná, ale jiná → věta „dřívější rada … už neplatí“ (a zapamatovat novou). Jinak ''.
     6.465 (Petr 20. 12.: „přepni na ŽLUT teď“ + „přepni na ŽLUT už neplatí“ = blbost): rada se porovnává podle toho, CO udělat
@@ -9770,6 +9793,9 @@ def build_todo(data, st, now, cfg, topic):
         alarm(st, topic, k_, True, f"{'🔋' if ch_ else '🔄'} {t_}", f"{co_}\n{pr_}" + adv_supersede(st, x, tsn),
               5 if x["lvl"] == "crit" else 4, "battery" if ch_ else "arrows_counterclockwise", ok_title=False, cat=1 if hned_ else 2, lvl=1 if hned_ else 0,
               tise=id(x) in prij_ids)
+        if not hned_ and x["lvl"] != "crit" and not (ch_ and (st.get("gen_ctl") or {}).get("active")) \
+                and krok_ted(st, topic, k_, x, co_, pr_, tsn, not is_away(cfg, PLAN, now)):      # 7.29: v čas kroku podruhé
+            print(f"Připomínka v čas kroku: {t_}")
         print(f"Upozornění z rady: {t_}" if hned_ or not in_quiet(tsn) else f"Upozornění až po probuzení: {t_}")
     for k_ in [k_ for k_ in (st.get("al") or {}) if k_.startswith("todo_") and k_ not in want_]:
         alarm(st, topic, k_, False, ok_title=False)

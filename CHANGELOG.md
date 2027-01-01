@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.29 – 1. 1. 2027
+- **Připomínka v čas kroku:** přepnutí zdroje a start generátoru se oznámí 30 minut předem a podruhé v daný čas („Teď přepni na …“), jen když
+  to ještě neudělal. Ne po „Řeším“, ve spánku a pryč.
+
 ## 7.28 / Raspberry 0.85 – 1. 1. 2027
 - Oprava: u zařízení, které odmítá přihlášení, Raspberry neposílalo jeho MAC (chyběl import).
 

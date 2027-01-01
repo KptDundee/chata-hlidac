@@ -2756,6 +2756,34 @@ def x_odmitnute_zarizeni_ma_mac():
         subprocess.run = puv
 
 
+@pravidlo
+def a_pripominka_v_cas_kroku():
+    """7.29 (Petr 1. 1. 2027: „ano“): krok z plánu se oznámí předem a podruhé v jeho čas, jen když ho ještě neudělal; pak už ne."""
+    _reset()
+    puv, zpr = (H.ntfy, H.in_quiet), []
+    H.ntfy = lambda *a, **k: zpr.append(a[1])
+    H.in_quiet = lambda ts: False
+    try:
+        at = int(d(16, 10, 20).timestamp())
+        r = lambda a: {"act": "switch", "to": "AAA111", "at": a}
+        k = lambda st, ts, a, co="v 16:10 přepni na River ČERV", **kw: H.krok_ted(st, "t", "k", r(a), co, "důvod", ts, **kw)
+        st = {"al": {"k": {"t0": 1}}}
+        assert not k(st, at - 1620, at) and not k(st, at - 420, at) and not zpr
+        assert k(st, at + 180, None, "přepni na River ČERV teď") and zpr == ["🔄 Teď přepni na River ČERV"], zpr
+        assert not k(st, at + 780, None) and len(zpr) == 1                                  # jen jednou
+        st = {"al": {"k": {"t0": 1}}}; k(st, at - 1620, at); k(st, at - 420, at + 1800)            # plán posunul krok → čeká na nový čas
+        assert not k(st, at + 180, at + 1800) and k(st, at + 1860, at + 1800)
+        st = {"al": {"k": {"t0": 1}}}; k(st, at - 1620, at)
+        assert k(st, at + 180, at + 600)                                                    # posun o krok mřížky = pořád teď
+        for z in ({"ack": True}, {"snz": at + 3600}):
+            st = {"al": {"k": {"t0": 1, **z}}}; k(st, at - 1620, at); assert not k(st, at + 180, None), z
+        st = {"al": {"k": {"t0": 1}}}; k(st, at - 1620, at); assert not k(st, at + 180, None, doma=False)
+        st = {"al": {"k": {"t0": 1}}}; assert not k(st, at, None) and not k(st, at + 600, None)    # první zpráva už byla „teď“
+        assert not k({"al": {}}, at, None)
+    finally:
+        H.ntfy, H.in_quiet = puv
+
+
 def main():
     ok, bad = 0, []
     for f in TESTY:
