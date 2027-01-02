@@ -2927,6 +2927,33 @@ def a_mala_river_nebudi():
         H.ntfy, H.in_quiet, H.vydrz_mala, H.nouze_kam = puv
 
 
+# 7.34: co smí budit (kategorie 1) – jen ohrožení chodu chaty; cokoli nového se sem musí vědomě doplnit
+BUDI = {"wire": "horké spoje", "fuse": "pojistka panelů (jen za slunce)", "pv": "jen za slunce", "data": "dochází data – stahuje se dál", "data_dev": "stahuje se dál",
+        "fridge_vyp": "lednice", "fridge": "lednice", "plugs": "jen zásuvka lednice", "bat_low": "měnič se vypíná", "inv_al": "měnič se vypíná",
+        "pi_down": "bez dat z chaty", "pi_ticho": "chata bez proudu", "wp_none": "energie nevydrží", "wp_fail": "energie nevydrží", "gen_off": "běží generátor",
+        "k": "velká River bez proudu", "k_": "jen naléhavá rada", "gw": "Flip – nezapojený", "wifi": "Flip – nezapojený", "flip_low": "Flip – nezapojený",
+        "flip_hot": "Flip – nezapojený", "router": "M7000 – nezapojený"}
+
+
+@pravidlo
+def a_ve_spanku_jen_ohrozeni_chaty():
+    """7.34 (Petr 2. 1. 2027, „souhlasím“): ve spánku chodí jen upozornění ze seznamu BUDI; regulátor bez dat, mráz, slabé napájení Raspberry
+    a zásuvky kromě lednice počkají do rána (přes den beze změny, i s opakováním)."""
+    import ast
+    nalez, kat = {}, {}
+    for n in ast.walk(ast.parse(open(os.path.join(ROOT, "hlidac.py"), encoding="utf-8").read())):
+        if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "alarm" and len(n.args) > 4:
+            kw = {k.arg: k.value for k in n.keywords}
+            k = n.args[2].value if isinstance(n.args[2], ast.Constant) else ast.unparse(n.args[2])
+            c = ast.unparse(kw["cat"]) if "cat" in kw else "1"
+            kat[k] = (c, ast.unparse(kw["opak"]) if "opak" in kw else None)
+            if c != "2":
+                nalez[k] = n.lineno
+    assert not set(nalez) - set(BUDI), f"budí, a není v seznamu: {set(nalez) - set(BUDI)}"
+    assert kat["reg"] == ("2", None) and kat["frost"] == kat["pi_volt"] == ("2", "True"), kat
+    assert "led_" in kat["plugs"][0]
+
+
 def main():
     ok, bad = 0, []
     for f in TESTY:

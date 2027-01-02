@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.34 – 2. 1. 2027
+- **Ve spánku nebudí ani:** regulátor bez dat, solární baterie v mrazu, slabé napájení Raspberry a neviditelné zásuvky (kromě lednice). Přijdou
+  po probuzení, když pořád platí; přes den beze změny. Zkouška drží seznam toho, co budit smí (`BUDI`).
+
 ## 7.33 – 2. 1. 2027
 - **Docházející malá River nebudí:** 2. 1. v 5:33 přišlo s prioritou 5, že světla zhasnou za 12 hodin. Malá napájí jen světla → ve spánku nic,
   jinak jednou s prioritou 3. Opakuje se, až když světla opravdu nejedou (a nespí).

@@ -3273,7 +3273,7 @@ def pi_sched(data, st, now, topic, cfg, quiet=False):
     pk_last = next((x for x in reversed(data.get("pi_pkts") or []) if isinstance(x, dict) and x.get("thr") is not None), None)
     if pk_last and ts - (pk_last.get("ts") or 0) < 1800:
         alarm(st, topic, "pi_volt", bool(pk_last["thr"] & 0x1), "⚡ Zkontroluj kabel a nabíječku Raspberry",
-              "Raspberry má slabé napájení (podpětí) a může zamrznout, pak by z chaty nechodila data. Jestli jede z baterie, dobij ji nebo vyměň.", prio=4, tags="zap", cat=1, ok_title="✓ Napájení Raspberry je zase v pořádku")
+              "Raspberry má slabé napájení (podpětí) a může zamrznout, pak by z chaty nechodila data. Jestli jede z baterie, dobij ji nebo vyměň.", prio=4, tags="zap", cat=2, opak=True, ok_title="✓ Napájení Raspberry je zase v pořádku")
     # 6.234 (Petr: Raspberry v krabičce): procesor přes 75 °C → upozornění, konec pod 65 °C (Zero 2 W zpomaluje při 80 °C)
     if P_.get("temp") is not None and ts - P_.get("t", 0) < 3600:
         hot_ = P_["temp"] >= float(cfg.get("pi_teplota_max") or 75) or ("pi_hot" in (st.get("al") or {}) and P_["temp"] > float(cfg.get("pi_teplota_max") or 75) - 10)
@@ -7590,7 +7590,8 @@ def frost_check(data, st, now, topic, cfg):
     tgt = lim_h + 10
     data["frost"] = {"risk": bool(fz.get("risk")), "T": T, "pct": pct, "min": lim_h, "tgt": tgt}
     alarm(st, topic, "frost", bool(fz.get("risk")), f"❄️ Dobij solární baterii aspoň na {tgt} # – mrzne", f"Nech chatu na River a panely ať baterii dobijí. Má {pct} # při {fmt(T, 1)} °C a vybitá může "
-          f"v mrazu zamrznout a prasknout (riziko je pod {lim_h} #).", 4, "snowflake,warning", ok_title="✓ Baterie v mrazu už není vybitá")
+          f"v mrazu zamrznout a prasknout (riziko je pod {lim_h} #).", 4, "snowflake,warning", ok_title="✓ Baterie v mrazu už není vybitá",
+          cat=2, opak=True)                                  # 7.34: ve spánku ne (v noci se stejně nedobije)
 
 
 def night_learn(data, st, now, cfg):
@@ -12439,7 +12440,8 @@ def plug_watch(data, st, now, topic, cfg):
           if len(ready) == 1 else f"🔌 Zkontroluj {len(ready)} zásuvky – nejsou vidět",
           rada_(ready) + "\n" + "\n".join(f"{x['n']}: od {hm_(x['since'])} – {x['why']}." + (" Bez ní hlídač nezná odběr chaty ze solární baterie." if x["id"] == mip else
                     " Bez ní nepoznám, jestli lednice jede." if x["id"] == led_ else "") for x in ready),
-          4, "electric_plug,warning", ok_title="✓ Zásuvky jsou zase vidět", opak=any(x["id"] == led_ or not x["odm"] for x in ready))
+          4, "electric_plug,warning", ok_title="✓ Zásuvky jsou zase vidět", opak=any(x["id"] == led_ or not x["odm"] for x in ready),
+          cat=1 if any(x["id"] == led_ for x in ready) else 2)     # 7.34: ve spánku jen lednice
     alarm(st, topic, "lights", bool(sv_) and not st.get("gw_nowifi"),
           f"💡 {'Odeber a znovu přidej v Tapo' if all(x['odm'] for x in sv_) else 'Zkontroluj'} "
           + (f"světlo {sv_[0]['n']}" if len(sv_) == 1 else f"{len(sv_)} světla – nejdou ovládat"),
@@ -13617,7 +13619,7 @@ def check(v, st, now, topic, cfg, rise, set_, data_ref=None):
         vv = f"\nNapětí teď podle Victronu: {fmt(inv.get('v'), 2)} V." if flip_ok and inv.get("v") is not None else ""
     alarm(st, topic, "reg", stale, "📡 Vypni a zapni Wi‑Fi modul regulátoru, až budeš u něj",
           f"Regulátor mlčí {since} ({v['age_min'] or 0:.0f} min). Do té doby nevím, kolik solár vyrábí, a plán to jen odhaduje. {why}{vv}", 4, "warning",
-          ok_title="✓ Regulátor zase posílá data", ok_msg=line, opak=False)      # 7.00: jednou (11× za sebou 29. 12.)
+          ok_title="✓ Regulátor zase posílá data", ok_msg=line, cat=2)      # 7.00: jednou (11× za sebou 29. 12.); 7.34: ve spánku ne
     st["stale"] = stale
     if stale or bv is None:
         if data_ref is not None:
