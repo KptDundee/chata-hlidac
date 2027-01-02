@@ -13441,7 +13441,10 @@ def check_river(r, st, topic, cfg, data=None, rivers=None):
                 alarm(st, topic, k, False, ok_title=f"✓ {name} vypnutá ({fmt(soc)} %), chata už jede z "
                       f"{'River ' + other_['name'] if other_ else 'soláru'} – {name} se nabije podle plánu")
                 return
-    alarm(st, topic, k, active, title, msg, 5, "rotating_light,battery", lvl=(3 if died else 2) if not small else 0,   # 6.473: varování = stupeň 2
+    # 7.33 (Petr 2. 1. 2027 v 5:39: „tohle když spím? světla zhasnou za 12 hod a priorita nejvyšší?“): malá jsou jen světla – ve spánku nic,
+    # varování je obyčejný pokyn (priorita 3, jednou); teprve když světla opravdu nejedou a nespí, opakuje se
+    alarm(st, topic, k, active, title, msg, 3 if small and not died else 5, "rotating_light,battery", lvl=(3 if died else 2) if not small else 0,   # 6.473: varování = stupeň 2
+          cat=2 if small else 1, opak=died if small else None,
           ok_title=f"✓ {name}: {'nabíjí se' if in_w > 20 else 'už nedodává'} ({fmt(soc)} %)")
     # Nabitá při nabíjení → jen do souhrnu (konec nabíjení z generátoru hlásí řízení generátoru)
     charging = in_w > 20

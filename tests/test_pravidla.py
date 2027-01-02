@@ -2896,6 +2896,37 @@ def a_konec_podle_planu_neni_porucha():
         P.GEN, P.PWR = puv
 
 
+@pravidlo
+def a_mala_river_nebudi():
+    """7.33 (Petr 2. 1. 2027 v 5:39: „tohle když spím?? světla zhasnou za 12 hod a priorita nejvyšší?“): docházející malá River (jen světla)
+    ve spánku nepřijde, jinak jednou s prioritou 3; velká bez proudu (lednice) budí dál."""
+    _reset()
+    import time as _t
+    puv, zpr, spi = (H.ntfy, H.in_quiet, H.vydrz_mala, H.nouze_kam), [], [True]
+    H.ntfy = lambda *a, **k: zpr.append((a[1], a[3]))
+    H.in_quiet = lambda *a: spi[0]
+    H.vydrz_mala = lambda *a, **k: _t.time() + 12 * 3600
+    H.nouze_kam = lambda *a, **k: (None, None)
+    try:
+        cfg = {**H.DEFAULTS, "river_vymenit": True, "river_vymenit_pod": 15}
+        mala = {"sn": "MALA01", "name": "malá", "online": 1, "soc": 12, "wh": 256, "in_w": 0, "out_w": 12}
+        st = {}
+        H.check_river(mala, st, "t", cfg, {})
+        assert not zpr, zpr
+        spi[0] = False
+        H.check_river(mala, st, "t", cfg, {})
+        assert len(zpr) == 1 and zpr[0][1] == 3, zpr
+        next(iter(st["al"].values()))["last"] -= 7200
+        H.check_river(mala, st, "t", cfg, {})
+        assert len(zpr) == 1, "obyčejný pokyn jen jednou"
+        spi[0] = True; zpr.clear()
+        velka = {"sn": "VELKA1", "name": "ČERV", "online": 1, "soc": 2, "wh": 768, "in_w": 0, "out_w": 0}
+        H.check_river(velka, {"rv_sup_last": "VELKA1"}, "t", cfg, {})
+        assert len(zpr) == 1 and zpr[0][1] == 5, zpr
+    finally:
+        H.ntfy, H.in_quiet, H.vydrz_mala, H.nouze_kam = puv
+
+
 def main():
     ok, bad = 0, []
     for f in TESTY:

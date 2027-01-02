@@ -28,6 +28,10 @@ Každá změna = +0.1. Aplikace pro Flip dostane nové číslo jen, když se mě
 
 
 
+## 7.33 – 2. 1. 2027
+- **Docházející malá River nebudí:** 2. 1. v 5:33 přišlo s prioritou 5, že světla zhasnou za 12 hodin. Malá napájí jen světla → ve spánku nic,
+  jinak jednou s prioritou 3. Opakuje se, až když světla opravdu nejedou (a nespí).
+
 ## 7.32 / Raspberry 0.87 – 1. 1. 2027
 - **Falešné „Zkontroluj generátor – sám se zastavil“:** když se zásuvka 7 vypne podle plánu (`end_why`) nebo kvůli benzínu, je to konec nabíjení
   (`Pwr.konec`). Další nabíjení až novým Startem; „Nabíjet dál až do plna“ a dolitý benzín ho obnoví. Konec se hlídači hlásí, dokud motor běží.
